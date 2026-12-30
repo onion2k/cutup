@@ -162,7 +162,8 @@ export async function readBundle(file: Blob): Promise<Bundle> {
     throw new NotABundle('It was made by a newer version of Cutup than this.');
   if ('refused' in read) throw new NotABundle('It is not a Cutup project.');
   const files = new Map<string, File>();
-  const paths = loose(given.files);
+  // Another version of this wrote them as a list, and the name of the project in that itself.
+  const paths = loose(Array.isArray(given.files) ? Object.fromEntries(given.files.map((one) => [loose(one).id, one])) : given.files); // prettier-ignore
   // All of them together are no larger than the file, unless many names are for one part of it, to keep a browser busy.
   let left = file.size;
   for (const { id, name } of read.project.media) {
@@ -172,5 +173,10 @@ export async function readBundle(file: Blob): Promise<Bundle> {
     const content = left >= 0 ? await contentOf(file, entry) : undefined;
     if (content) files.set(id, new File([content], name, { type: typeOf(type) }));
   }
-  return { name: nameOf(given.name), project: read.project, files, problems: read.problems };
+  return {
+    name: nameOf(given.name ?? loose(given.project).name),
+    project: read.project,
+    files,
+    problems: read.problems,
+  };
 }

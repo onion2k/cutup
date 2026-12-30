@@ -85,6 +85,7 @@ pinned to a version whose browser is on this machine.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
+    Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
   - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
     persisted as `project.ts` is, and read as if anyone had written it.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP. `projects.ts`: the list. **To open another project the page is loaded again,** as

@@ -1,7 +1,23 @@
 /** Keeping: what was done is there again, in this browser and out of a file in another. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
-import { apart, BRICKS, expect, item, lay, LEAVES, mediaOf, open, project, svg, test, video, type Drawn } from './app';
+import {
+  apart,
+  BRICKS,
+  expect,
+  item,
+  lay,
+  LEAVES,
+  mediaOf,
+  numbers,
+  open,
+  project,
+  svg,
+  test,
+  video,
+  WHOLE,
+  type Drawn,
+} from './app';
 
 const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Projects' });
@@ -393,4 +409,114 @@ test('a file that is gone comes back to its place when it is added again, and on
   await again(page);
   await expect(status).toBeEmpty();
   expect(await loudness(page)).toBeGreaterThan(0.005);
+});
+
+/** As another version of this left them: two projects, each with its files in the database beside it. */
+async function leaveBeside(page: Page, version: number): Promise<void> {
+  const text = readFileSync('smoke/clips/thirty.mp4').toString('base64');
+  // A page of the same place that has nothing of ours open.
+  await page.goto('/licences.txt');
+  await page.evaluate(
+    async ([text, version]) => {
+      // Or this tab would go on with what it had open.
+      sessionStorage.clear();
+      const bytes = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+      await new Promise((done) => (indexedDB.deleteDatabase('cutup').onsuccess = done));
+      const asked = indexedDB.open('cutup', version);
+      asked.onupgradeneeded = () => {
+        asked.result.createObjectStore('projects', { keyPath: 'id' });
+        asked.result.createObjectStore('files');
+      };
+      await new Promise((done) => (asked.onsuccess = done));
+      const work = asked.result.transaction(['projects', 'files'], 'readwrite');
+      ['One', 'Two'].forEach((name, i) => {
+        const items = [{ id: 'n3', at: 0, lasts: 30, what: { kind: 'video', media: 'n1', from: 0, speed: 100 } }];
+        const media = [{ id: 'n1', kind: 'video', name: 'thirty.mp4', lasts: 6000, width: 160, height: 96, heard: false }]; // prettier-ignore
+        const project = { version: 1, name, frame: 'wide', made: 3, media, layers: [{ id: 'n2', kind: 'picture', items }] }; // prettier-ignore
+        work.objectStore('projects').put({ id: name, name, length: 30, changed: 9 - i, project });
+        work.objectStore('files').put(new File([bytes], 'thirty.mp4', { type: 'video/mp4' }), [name, 'n1']);
+      });
+      await new Promise((done) => (work.oncomplete = done));
+      asked.result.close();
+    },
+    [text, version] as const,
+  );
+}
+/** Whose files are still in the database. */
+const beside = (page: Page) =>
+  page.evaluate(async () => {
+    const asked = indexedDB.open('cutup');
+    await new Promise((done) => (asked.onsuccess = done));
+    const keys = asked.result.transaction('files').objectStore('files').getAllKeys();
+    await new Promise((done) => (keys.onsuccess = done));
+    asked.result.close();
+    return keys.result.map((key) => (key as string[])[0]);
+  });
+/** Presses this, and waits for the page to be loaded again with what it opens. */
+const opened = async (page: Page, name: string) => {
+  await Promise.all([page.waitForEvent('load'), dialog(page).getByRole('button', { name }).click()]);
+  await page.waitForFunction(() => 'cutup' in window && window.cutup.project().media.length > 0);
+};
+const shows = async (page: Page, frame: number) => {
+  await page.evaluate((frame) => window.cutup.go(frame), frame);
+  await expect.poll(async () => (await numbers(page, WHOLE)).numbers).toEqual([frame]);
+};
+
+for (const version of [1, 2])
+  test(`what another version kept is listed, copied, opened and deleted, from a database of version ${version}`, async ({
+    page,
+  }) => {
+    await leaveBeside(page, version);
+    await page.goto('/');
+    await ready(page);
+    await expect(dialog(page).locator('#all .name')).toHaveText(['One', 'Two']);
+    expect(await beside(page)).toEqual(['One', 'Two']);
+
+    await opened(page, 'Open One');
+    await shows(page, 12);
+    await expect(page.locator('#status')).toBeEmpty();
+    expect(await beside(page)).toEqual(['Two']);
+    // It goes on being kept, with its file.
+    await call(page, 'One again');
+    await again(page);
+    await shows(page, 7);
+
+    await page.getByRole('button', { name: 'Projects' }).click();
+    await dialog(page).getByRole('button', { name: 'Copy Two' }).click();
+    await expect(dialog(page).getByRole('button', { name: 'Open Two copy' })).toBeVisible();
+    expect(await beside(page)).toEqual([]);
+    await dialog(page).getByRole('button', { name: 'Delete Two', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Delete Two for good' }).click();
+    await expect(dialog(page).getByRole('button', { name: 'Open Two', exact: true })).toHaveCount(0);
+    await opened(page, 'Open Two copy');
+    await shows(page, 21);
+  });
+
+test('one that another version kept stays as it was where there is no room for it, and goes whole if it is deleted', async ({
+  page,
+}) => {
+  await leaveBeside(page, 1);
+  await page.goto('/');
+  await ready(page);
+  await page.evaluate(() => sessionStorage.setItem('full', 'yes'));
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const usual = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = function (...all) {
+      if (sessionStorage.getItem('full')) throw new DOMException('Full.', 'QuotaExceededError');
+      return usual.apply(this, all);
+    };
+  });
+  await dialog(page).getByRole('button', { name: 'Open One' }).click();
+  await expect(page.locator('#kept-said')).toContainText('could not be opened');
+  expect((await project(page)).media).toEqual([]);
+  expect(await beside(page)).toEqual(['One', 'Two']);
+  await dialog(page).getByRole('button', { name: 'Delete Two' }).click();
+  await dialog(page).getByRole('button', { name: 'Delete Two for good' }).click();
+  await expect(dialog(page).getByRole('button', { name: 'Open Two' })).toHaveCount(0);
+  await expect.poll(() => beside(page)).toEqual(['One']);
+  // Once there is room, it is all there.
+  await page.evaluate(() => sessionStorage.removeItem('full'));
+  await opened(page, 'Open One');
+  await shows(page, 12);
 });

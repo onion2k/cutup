@@ -77,6 +77,12 @@ export function listedOf(value: unknown): Listed {
   if ('refused' in read) return { id, title: titleOf(name), changed, lasts: 0, refused: read.refused };
   return { id, title: titleOf(name, read.project), changed, lasts: lengthOf(read.project) };
 }
+/**
+ * Whether it is as another version of this kept it, for a day: with its files in the database beside it, and nothing said of
+ * them here. `Store` makes one of those as all others are before anything else is done with it.
+ */
+export const isBeside = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'project' in value && !('files' in value);
 /** The names of all the files it has, for what is to be let go of, whatever else of it cannot be read. */
 export const keysOf = (value: unknown): string[] =>
   Object.values(loose(loose(value).files)).flatMap((one) => {
