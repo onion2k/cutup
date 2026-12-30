@@ -15,7 +15,8 @@ import * as scripts from '../src/core/script';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
-import { broken, frozen, onAt, sourceAt } from './rules';
+import { broken, frozen, heardAt, onAt, sourceAt } from './rules';
+import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
 const STEPS = 60;
@@ -33,13 +34,6 @@ function varying(random: Random, least: number, most: number): Varying {
     value: value(),
     ease: oneOf(random, ['straight', 'soft', 'hold'] as const),
   }));
-}
-
-interface Done {
-  readonly name: string;
-  readonly next: Project;
-  /** What ought to be true of this edit alone, or what is wrong. */
-  readonly check?: () => string | undefined;
 }
 
 /** Whether one item shows at each frame that it still has what it did there before. */
@@ -136,6 +130,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
+  if (item && random() < 0.18) return useTool(project, items, random);
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
@@ -203,6 +198,7 @@ function edit(project: Project, random: Random): Done {
         if (all(next).length !== items.length + 1) return 'it is not in two';
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
+          if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
           const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/"from":\d+/g, ''); // prettier-ignore
           if (item.what.kind !== 'image' && item.what.kind !== 'title' && plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`; // prettier-ignore
@@ -260,7 +256,7 @@ function edit(project: Project, random: Random): Done {
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.94) {
+  if (kind < 0.93) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
@@ -349,11 +345,11 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
           const other = shows(next, Math.max(0, near));
           if (other) fail(other);
         }
+        if (heardIn(next).some(({ from, lasts, comes, goes, gone, left }) => from < 0 || lasts < 1 || gone > comes || left > goes)) fail('it is heard wrongly'); // prettier-ignore
         // It is known by a picture just where there is one to be had, and that is as it is in the video.
         const face = faceOf(next);
         if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.length)) fail('it has a picture of nothing, or none'); // prettier-ignore
         if (face && !same(seenAt(face.project, face.frame), seenAt(next, face.frame))) fail('its picture is not of the video'); // prettier-ignore
-        if (heardIn(next).some(({ from, lasts, comes, goes }) => from < 0 || comes + goes > lasts)) fail('it is heard wrongly'); // prettier-ignore
         const text = writeProject(next);
         const read = readProject(JSON.parse(text));
         if (!('project' in read) || read.problems.length || !isDeepStrictEqual(read.project, next)) fail('it is not read as it was written'); // prettier-ignore
@@ -409,6 +405,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'addLayer',
       'moveLayer',
       'removeLayer',
+      ...TOOLS,
       'addShot',
       'changeShot',
       'moveShot',
