@@ -75,6 +75,8 @@ pinned to a version whose browser is on this machine.
   - `decode.ts`: the frames by `VideoDecoder`. It owns every frame: one is lent until the next is asked for. It begins again from the last
     frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
+- `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `heart.ts` is the one there is, from the files in `mesm/`,
+  which are as they came and are held to their checksums. They come as scripts, by `?bytes` in `vite.config.ts`, as the page may open no connection. `tidy.ts`: how loud, and how long a pause.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -97,7 +99,8 @@ pinned to a version whose browser is on this machine.
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
-    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone.
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `reading.ts` and
+    `reading.worker.ts`: have one read, a sentence at a time.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -132,6 +135,7 @@ pinned to a version whose browser is on this machine.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
+- **A voice:** `heart` in `voices.ts`, `openers.ts`, and a file beside `heart.ts`. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
   in `smoke/tools.spec.ts`.
@@ -203,7 +207,8 @@ wrote it, and is never written again.
 - **Scripts:** none; one shot; a shot that says nothing; 100 of them; pasted in whole, or with no room for all of it, which is refused; cut in the middle of an
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Voices:** a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
-  layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing.
+  layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
+  letters in it, another language, a sentence longer than the model has room for, called off, words it does not know.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
@@ -224,6 +229,8 @@ wrote it, and is never written again.
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
 | scripts and styles, gzipped   | 500 KB      | none             | none      | `smoke/page.spec.ts`    |
+| a voice, gzipped, to read     | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
+| what a voice says             | none: exact | `heart.test.ts`  | none      | `test/heart.test.ts`    |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
@@ -263,6 +270,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Undo does not go back past a reload.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
+- How a voice says names and rare words, which it guesses. It speaks American English alone.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - There is no CI, mutation tool or licence script.
 

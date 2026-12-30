@@ -83,7 +83,13 @@ for (const [width, height, scheme] of [
     }
   });
 
-test('all there is to download is small', () => {
-  const files = readdirSync('dist/assets').map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length);
-  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(500);
+test('all there is to download is small, but for a voice, which is only fetched to read', () => {
+  const size = (is: boolean) =>
+    readdirSync('dist/assets')
+      .filter((name) => /^heart-/.test(name) === is)
+      .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
+  expect(size(false).reduce((sum, one) => sum + one, 0)).toBeLessThan(500);
+  // There is one of it, and not another for the page.
+  expect(size(true)).toHaveLength(1);
+  expect(size(true)[0]).toBeLessThan(1000);
 });

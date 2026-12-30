@@ -101,7 +101,7 @@ test('it is called off, and its shot can go meanwhile', async ({ page }) => {
   await page.waitForTimeout(300);
   await press(page, 'Take out shot 1').click();
   // Its own button went with it, so it is ended as its shot is.
-  await expect(page.locator('#script-said')).toHaveText('Its shot is gone, so the recording was not kept.');
+  await expect(page.locator('#script-said')).toHaveText('Its shot is gone, so its voice was not kept.');
   expect((await project(page)).media).toEqual([]);
   await press(page, 'Add a shot').click();
   await expect(press(page, 'Record, shot 1')).toBeEnabled();
@@ -140,4 +140,70 @@ test('it says that the microphone is not allowed', async ({ page }) => {
   await press(page, 'Record, shot 1').click();
   await expect(page.locator('#script-said')).toContainText('not allowed to use the microphone');
   await expect(press(page, 'Record, shot 1')).toBeFocused();
+});
+
+test('the shots are read aloud, all at once and one by one, and nothing is asked of anyone', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
+  await write(page, 'Hello there. This is a test.', '…', 'Goodbye.');
+  await expect(press(page, 'Read shot 2 aloud')).toBeDisabled();
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Record again, shot 3')).toBeVisible({ timeout: 20_000 });
+  const [sounds] = await heard(page);
+  expect(sounds!.map(({ file }) => file!.name)).toEqual(['Shot 1, Heart.wav', 'Shot 3, Heart.wav']);
+  const [one, three] = sounds!;
+  const { by, parts } = one!.file!.voice!;
+  expect([by, parts.map(({ says }) => says)]).toEqual(['heart', ['Hello there.', 'This is a test.']]);
+  expect(parts[1]!.ends).toBe(one!.file!.lasts);
+  // Between half a second and a second and a half for each.
+  expect(parts[0]!.ends).toBeGreaterThan(1500);
+  expect(parts[0]!.ends).toBeLessThan(4500);
+  expect(three!.at).toBe(one!.lasts + 12);
+  await expect(press(page, 'Read aloud what is left')).toBeDisabled();
+  await page.waitForFunction(() => window.cutup.playing.heard);
+  const loud = await page.evaluate(() => Math.sqrt(window.cutup.playing.mix!.left.subarray(0, 48000).reduce((sum, one) => sum + one * one, 0) / 48000)); // prettier-ignore
+  expect(loud).toBeGreaterThan(0.03);
+
+  // All of it is one step back.
+  await press(page, 'Undo').click();
+  expect(await heard(page)).toEqual([[]]);
+  await press(page, 'Redo').click();
+  // One whose words changed is read again, and that alone.
+  await box(page, 3).fill('Farewell.');
+  await expect(state(page, 3)).toContainText('of other words');
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Record again, shot 3')).toBeEnabled({ timeout: 20_000 });
+  await expect(state(page, 3)).toHaveText(/ s$/);
+  expect((await heard(page))[0]!.map(({ file }) => file!.name)).toEqual(['Shot 1, Heart.wav', 'Shot 3, Heart 2.wav']);
+  await press(page, 'Read shot 1 aloud').press('Enter');
+  await expect.poll(async () => (await heard(page))[0]![0]!.file!.name).toBe('Shot 1, Heart 2.wav');
+  await expect(press(page, 'Read shot 1 aloud')).toBeFocused();
+
+  // What it asked for were its own scripts, by which nothing can be sent.
+  const own = new URL(page.url()).origin;
+  expect(asked.some((one) => one.includes('reading.worker'))).toBe(true);
+  for (const one of asked) expect(one).toMatch(new RegExp(`^GET (blob:)?${own}/(assets/[\\w.-]+\\.js$|[\\w-]+$)`));
+  if (process.env.SHOTS)
+    for (const [width, height] of [
+      [1280, 800],
+      [375, 667],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: `${process.env.SHOTS}/read-${width}.png`, fullPage: true });
+    }
+});
+
+test('reading is called off, and says what the voice cannot', async ({ page }) => {
+  await write(page, 'One.', 'Two.');
+  for (const shot of [1, 2]) await box(page, shot).fill('This is one long sentence after another. '.repeat(48));
+  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Stop reading').click();
+  await expect(press(page, 'Read aloud what is left')).toBeEnabled({ timeout: 20_000 });
+  expect((await project(page)).media).toEqual([]);
+  await box(page, 1).fill('שלום');
+  await press(page, 'Read shot 1 aloud').click();
+  await expect(page.locator('#script-said')).toHaveText('Heart could not say shot 1. It reads English alone.', {
+    timeout: 20_000,
+  });
 });

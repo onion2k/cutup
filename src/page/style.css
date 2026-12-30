@@ -498,7 +498,7 @@ main {
   display: none;
 }
 #script-panel > .choices {
-  margin-top: 12px;
+  margin: 12px 0;
 }
 
 /* The script to be read from while filming: light on dark whatever the page is, as it stands beside a lens. */
@@ -1271,6 +1271,7 @@ button.head[aria-pressed='true'] {
   #panels:not([data-tab='details']) #details-panel {
     display: none;
   }
+  #script-panel a,
   #transitions-panel a {
     display: inline-flex;
     align-items: center;

@@ -136,6 +136,8 @@ it('cuts words into sentences, and not after what is short for something', () =>
   expect(sentencesOf('Dr. Smith met Mr. J. Doe at 3.5 km. Then left.')).toEqual(['Dr. Smith met Mr. J. Doe at 3.5 km.', 'Then left.']); // prettier-ignore
   expect(sentencesOf('He said “stop.” She did… and\nleft')).toEqual(['He said “stop.”', 'She did…', 'and', 'left']);
   expect(sentencesOf('Wait. - ... Go')).toEqual(['Wait. - ...', 'Go']);
+  expect(sentencesOf('— Hello. Bye')).toEqual(['— Hello.', 'Bye']);
+  expect(sentencesOf('…\nHello.')).toEqual(['… Hello.']);
   expect(sentencesOf(' \n ')).toEqual([]);
 });
 

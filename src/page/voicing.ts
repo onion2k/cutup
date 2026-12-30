@@ -183,7 +183,8 @@ export function createVoicing(
         element.setAttribute('aria-label', `Voice of shot ${i + 1}`);
         const recording = !!mine?.take && !mine.reads;
         const does = recording ? 'Stop' : there ? 'Record again' : 'Record';
-        write(main, does);
+        // The rest of it is in its name, as there is little room.
+        write(main, recording ? 'Stop' : 'Record');
         main.setAttribute('aria-label', recording ? `Stop recording shot ${i + 1}` : `${does}, shot ${i + 1}`);
         main.classList.toggle('strong', recording);
         // One that waits goes on having the keyboard, which it would lose if it were disabled.

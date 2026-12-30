@@ -159,7 +159,9 @@ Captions from speech with no script; movement by points and effects that come an
 - `Chosen` has `also`, the other items, so that whatever is for one item goes by the first of them as it did. "Choose several" is for a finger, which has no Shift.
 - Captions, in part 6, are to be cut with their words, as `cutAway` goes by the frames of the item.
 
-**7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
+**7. Voiceover**
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
 - A shorter one leaves the shots after it where they are, as pictures may have been laid by them.
-- **Reading aloud is parked, on the branch `claude/project-thread-8gjfp6` alone.** What asks for it, runs it and puts it on the timeline is written, and has never been run. The five files of the voice itself are not there, as they could not be fetched where it was written, so that branch does not build. They are those in `src/voices/mesm/SHA256SUMS` that are missing beside it, from `web/v5/` at `ddaed5a`. Still to do with them: its own budget, its tests, a test that fails on any request, how long a minute takes, and ears.
+- Reading aloud is built, and its box is ticked once it has been listened to. A minute of speech takes 0.3 s in Node on one core, and the voice 0.15 s to open. It is 868 KB gzipped, fetched only to read.
+- Of the two engines there are the slower is used, as the faster rounds by the machine it is on. So what it says is held to its makers' own checksum.
+- The model leaves 0.8 s between sentences and speaks at -25 LUFS. `tidy.ts` makes that 0.35 s and -20.

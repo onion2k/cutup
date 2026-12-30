@@ -2,6 +2,7 @@
 import { PARTS, RATE, type Voice } from '../core/project';
 import { sentencesOf } from '../core/voice';
 import type { FromReading, ToReading } from './reading.worker';
+import type { VoiceId } from './voices';
 
 export interface Reading {
   readonly sound: Float32Array<ArrayBuffer>;
@@ -10,7 +11,7 @@ export interface Reading {
 }
 export interface Reads {
   /** What a voice makes of a text, or nothing once it is called off. */
-  read(voice: string, text: string, signal: AbortSignal): Promise<Reading | undefined>;
+  read(voice: VoiceId, text: string, signal: AbortSignal): Promise<Reading | undefined>;
 }
 
 /** One sound of many, with where each of them ends in hundredths of a frame, none past the last whole one there is. */

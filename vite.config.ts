@@ -49,13 +49,22 @@ const bytes: Plugin = {
   },
 };
 
+/** What a voice reads its files by outside of a browser, which it never comes to here. */
+const noFiles: Plugin = {
+  name: 'no-files',
+  apply: 'build',
+  enforce: 'pre',
+  resolveId: (id) => (id === 'node:fs' ? '\0no-files' : undefined),
+  load: (id) => (id === '\0no-files' ? 'export {}' : undefined),
+};
+
 export default defineConfig({
-  plugins: [shaders, bytes],
+  plugins: [shaders, bytes, noFiles],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
-  build: { modulePreload: { polyfill: false } },
-  worker: { format: 'es', plugins: () => [bytes] },
+  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 1300 }, // A voice is one, fetched as it is wanted.
+  worker: { format: 'es', plugins: () => [bytes, noFiles] },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {

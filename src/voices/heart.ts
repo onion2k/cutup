@@ -2,7 +2,6 @@
  * Heart, an American woman, by version 5.9 of mesm-tts. It is made of a list of how words are said, which guesses those it
  * does not have, and a small model that says them. Both run here, and neither asks anything of anyone.
  */
-import type { Reader } from '../page/voices';
 import { bytesOf } from './bytes';
 import { createV5Engine } from './mesm/engine/pdn_v5.mjs';
 import engineWasm from './mesm/engine/pdn_v5.wasm?bytes';
@@ -14,6 +13,7 @@ import tokens from './mesm/frontend/tokenizer.json';
 import { loadTokenizer, tokenize } from './mesm/frontend/tokenizer.mjs';
 import lexicon from './mesm/frontend/us_neon.plx3?bytes';
 import model from './mesm/models/v59_hq.pdn5?bytes';
+import type { Reader } from './openers';
 
 const NONE = { get: () => undefined, has: () => false, raw: () => undefined };
 
@@ -40,6 +40,8 @@ export async function open(): Promise<Reader> {
   const engine = await createV5Engine(voice!, { relaxed: false, wasm: wasm! });
   return {
     rate: 24_000,
+    // It speaks at -25 LUFS, and never at more than half of what there is room for.
+    gain: 1.8,
     async read(sentence) {
       const said = piecesOf(await g2p(sentence), engine.maxIds - 12).map((one) => engine.synth(tokenize(one)));
       const whole = new Float32Array(said.reduce((sum, { length }) => sum + length, 0));
