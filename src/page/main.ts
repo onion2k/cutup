@@ -30,6 +30,7 @@ import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
 import { clock } from './scale';
+import type { Scripting } from './scripting';
 import { createSaver } from './saver';
 import { createSound } from './sound';
 import { createStage } from './stage';
@@ -91,6 +92,7 @@ const timeline = createTimeline({
 const tabs = createTabs(() => {
   picker.show();
   dresser.show();
+  withScript();
 });
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
@@ -134,6 +136,24 @@ const noPacks = (error: unknown) => {
   tell('Packs could not be opened.');
 };
 
+/** The script too, once its panel is opened. */
+let scripting: Scripting | undefined;
+let written: Promise<void> | undefined;
+function withScript(): void {
+  scripting?.show();
+  if (find('panels').dataset.tab !== 'script') return;
+  written ??= import('./scripting')
+    .then(({ createScripting }) => {
+      scripting = createScripting(editor, say);
+      scripting.show();
+    })
+    .catch((error: unknown) => {
+      console.warn(error);
+      written = undefined;
+      tell('The script could not be opened. Reload the page to try again.');
+    });
+}
+
 /** All that shows the project, once for however much was changed. */
 function show(): void {
   const { project } = editor;
@@ -163,6 +183,7 @@ function show(): void {
   bin.show();
   picker.show();
   dresser.show();
+  scripting?.show();
   inspector.show();
   moved();
 }
@@ -369,7 +390,7 @@ async function start(): Promise<void> {
   projects = createProjects({
     ...{ store, say, fileOf, takeUp, project: () => editor.project },
     saving: () => saver.on,
-    blank: () => !files.size && !lengthOf(editor.project),
+    blank: () => !files.size && !lengthOf(editor.project) && !editor.project.script,
     trouble: (words) => (find('trouble').textContent = words),
   });
   try {
