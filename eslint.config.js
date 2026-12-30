@@ -20,6 +20,16 @@ export default tseslint.config(
       'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Chance is handed in.' }],
     },
   },
+  {
+    // Files of video and sound, and nothing of what they are for. All but the speaker runs in a worker.
+    files: ['src/clipkit/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['**/core/**', '**/page/**', '**/draw/**'] }] },
+  },
+  {
+    files: ['src/clipkit/**'],
+    ignores: ['src/clipkit/speaker.ts'],
+    rules: { 'no-restricted-globals': ['error', 'document', 'window', 'location'] },
+  },
   { files: ['test/*.mjs'], languageOptions: { globals: { process: 'readonly' } } },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
 );

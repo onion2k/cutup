@@ -1,5 +1,5 @@
 /** What passes between the page and the worker that draws. */
-import type { SoundTrack } from 'clipkit/mp4';
+import type { SoundTrack } from '../clipkit/mp4';
 import type { Seen } from '../core/at';
 import type { Upright } from './compositor';
 import type { Size } from './passes';

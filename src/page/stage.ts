@@ -3,7 +3,7 @@
  * worker that draws show it. That finds the frames of videos for itself, but for those that only a player can read, which
  * come from here, as pictures do. One frame is drawn at a time, and of those that wait only the newest is.
  */
-import type { SoundTrack } from 'clipkit/mp4';
+import type { SoundTrack } from '../clipkit/mp4';
 import { seenAt, type Seen, type Shown } from '../core/at';
 import { FRAMES, lengthOf, RATE, SPEEDS, type Project } from '../core/project';
 import type { FromDraw, Given, ToDraw } from '../draw/messages';

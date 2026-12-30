@@ -2,7 +2,7 @@
  * The frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. There is one reel for each item in
  * sight and for each that soon will be, which is already at its first frame when it comes, so that a cut waits for nothing.
  */
-import { decoded, type Frames } from 'clipkit/decode';
+import { decoded, type Frames } from '../clipkit/decode';
 import type { Size } from './passes';
 
 /** What of a file is wanted for an item, and how large it is once it is upright. */

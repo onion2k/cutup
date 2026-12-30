@@ -1,7 +1,7 @@
 /** Reads the sound of files and mixes that of a project, so that nothing else waits for it. */
-import type { SoundTrack } from 'clipkit/mp4';
-import { canEncode, decodedSound, reelOf, soundTrack } from 'clipkit/sound';
-import type { SoundReel } from 'clipkit/mp4read';
+import type { SoundTrack } from '../clipkit/mp4';
+import { canEncode, decodedSound, reelOf, soundTrack } from '../clipkit/sound';
+import type { SoundReel } from '../clipkit/mp4read';
 import type { Heard } from '../core/at';
 import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
 import { RATE } from '../core/project';

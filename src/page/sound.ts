@@ -1,5 +1,5 @@
 /** The sound of a project, on the page: which files there is something to hear in, and what a worker makes of them. */
-import type { SoundTrack } from 'clipkit/mp4';
+import type { SoundTrack } from '../clipkit/mp4';
 import { heardIn } from '../core/at';
 import { MOMENTS, type Stereo } from '../core/mix';
 import { lengthOf, type Project } from '../core/project';

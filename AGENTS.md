@@ -10,9 +10,10 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
 
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
+    npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
     npm run smoke          a build, and the browser tests against it, WebGL done in software (~45 s)
     npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
-    npm run check          the quick check, the smoke tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
+    npm run check          the quick check, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
     npm run format         the formatter, writing: by hand, never by the hook
     mutate                 no mutation tool: bugs are planted by hand
@@ -21,7 +22,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     sh guardrails/next     where every plan in plans/ stands, and what comes next
 
 On npm 10.9 adding a package can fail with `reading 'edgesOut'`, which is npm's own fault: use `npx npm@11 install`. Playwright is
-pinned to a version whose browser is on this machine. `clipkit` is taken in from `../clipkit`, which has to be there.
+pinned to a version whose browser is on this machine.
 
 ## Layout
 
@@ -48,6 +49,12 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
   - `film.ts`: the browser's encoder, and the file by `clipkit`. A frame is taken from the canvas in the same turn as it is drawn.
   - `draw.worker.ts` and `messages.ts`: the worker's end, one message after another. No more than one frame is on its way on the graphics card,
     but in saving, where the encoder's queue is what holds it back.
+- `src/clipkit/` reads and writes files of video and sound. Lint keeps the rest of the app out of it, and the page out of all but `speaker.ts`.
+  - `mp4read.ts`: where the frames and the sound of an MP4 or a MOV are. It says nothing of a file it is not sure of. `mp4.ts`: writes one.
+    The sound encoder's delay goes in an edit list, or all sound would come late.
+  - `decode.ts`: the frames by `VideoDecoder`. It owns every frame: one is lent until the next is asked for. It begins again from the last
+    frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
+  - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -90,6 +97,10 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
 with the clock and the mix, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 
+`test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
+Its `same.json` holds what imgsvg2 made of the clips beside it, at its commit 82a09bf. It is never written from this code, and a change meant to
+move it says why in its commit.
+
 The core is called directly. `test/scene.ts` sets up layers from spans and writes them down in a line. `test/rules.ts` is what
 must be true of every project, and works out what is on show the long way round: it shares nothing with the code but the shape. A failing
 seed says its number and its last edits, and `npm run fuzz -- 14-14` does it again. `test/shapes/1.json` is a project as version 1
@@ -116,6 +127,8 @@ wrote it, and is never written again.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
+- **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
+  over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
 - **Titles:** no letters; 500 of them, ending in half an emoji.
 
 ## Gates
@@ -123,6 +136,7 @@ wrote it, and is never written again.
 | Figure                        | Budget      | Baseline kept in | Tolerance | Held by                |
 | ----------------------------- | ----------- | ---------------- | --------- | ---------------------- |
 | what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts` |
+| what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`        |
 | rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`   |
 | a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`   |
@@ -174,4 +188,4 @@ It is at https://github.com/onion2k/cutup, which is public. There is no release,
 
 ## Who uses it
 
-Nothing. It takes in `clipkit` (`~/projects/clipkit`) from its folder until that has a remote and a tag, so it cannot be built elsewhere yet.
+Nothing. `src/clipkit/` came out of imgsvg2, which has its own copies: a fault found in either is looked for in the other.

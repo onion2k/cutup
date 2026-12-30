@@ -2,7 +2,7 @@
  * Plays a project: one clock, which the sound leads where there is any, and the picture and its players go by. An edit made
  * as it plays is seen at once, and heard once it has been mixed.
  */
-import { createSpeaker } from 'clipkit/speaker';
+import { createSpeaker } from '../clipkit/speaker';
 import { heardIn } from '../core/at';
 import type { Stereo } from '../core/mix';
 import { lengthOf, RATE, type Project } from '../core/project';

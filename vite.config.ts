@@ -14,9 +14,12 @@ function liveHeaders(): Record<string, string> {
 export default defineConfig({
   // Relative, so that the built site works from any folder it is served from.
   base: './',
-  // clipkit is taken in from the folder beside this one, until it has a release of its own.
-  server: { fs: { allow: ['.', '../clipkit'] } },
   worker: { format: 'es' },
   preview: { headers: liveHeaders() },
-  test: { include: ['test/**/*.test.ts'], testTimeout: 60_000 },
+  // Those of the browser's own decoders are run by vitest.browser.config.ts.
+  test: {
+    include: ['test/**/*.test.ts'],
+    exclude: ['test/**/*.browser.test.ts', 'node_modules/**'],
+    testTimeout: 60_000,
+  },
 });

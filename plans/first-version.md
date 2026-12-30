@@ -194,3 +194,4 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **The shape of the video is chosen under the picture now,** to make room for Save on a phone.
   - **The file is always named Cutup.mp4,** as a project has no name until part 9.
   - **Playing was not measured cleanly.** Another app was at work on the graphics card all the while, and the test of four layers passed at its third try. Side by side with the commit before, both went up and down from 12 or 19 to 30 frames a second. It is to be run again when the card is free.
+- **`clipkit` moved in, 2026-12-30,** at the user's word: it is `src/clipkit/` now and not a package of its own, with its tests in `test/clipkit/`, from commit b4bbd86 of `~/projects/clipkit`. Its code is the same to the byte. What is said above of its folder, tag and release no longer holds. Were imgsvg2 to take it in, it would have to come out again.

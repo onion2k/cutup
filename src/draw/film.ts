@@ -1,5 +1,5 @@
 /** The frames of a video one after another through the browser's encoder, and the file that they and the sound make. */
-import { writeMp4, type Sample, type SoundTrack } from 'clipkit/mp4';
+import { writeMp4, type Sample, type SoundTrack } from '../clipkit/mp4';
 import { RATE } from '../core/project';
 import type { Size } from './passes';
 
