@@ -165,13 +165,32 @@ const noPacks = (error: unknown) => {
   tell('Packs could not be opened.');
 };
 
+/**
+ * What is pressed in a panel before its own code has come, which would do nothing and say nothing. It is done once the code is
+ * here, by what this gives, or let go of if that never comes.
+ */
+function early(panel: string): (here: boolean) => void {
+  const pressed: HTMLButtonElement[] = [];
+  const hear = ({ target }: Event) => {
+    const one = (target as Element).closest('button');
+    if (one) pressed.push(one);
+  };
+  find(panel).addEventListener('click', hear);
+  return (here) => {
+    find(panel).removeEventListener('click', hear);
+    if (here) for (const one of pressed) one.click();
+  };
+}
+
 /** The script too, once its panel is opened. */
 let scripting: Scripting | undefined;
 let written: Promise<void> | undefined;
 function withScript(): void {
   scripting?.show();
   if (find('panels').dataset.tab !== 'script') return;
-  written ??= import('./scripting')
+  if (written) return;
+  const done = early('script-panel');
+  written = import('./scripting')
     .then(({ createScripting }) => {
       scripting = createScripting(editor, say, {
         go,
@@ -180,16 +199,18 @@ function withScript(): void {
           const first = !lengthOf(editor.project);
           const work = opening.then(() => open(all, after));
           opening = work.catch(() => undefined);
-          const done = await work;
+          const ids = await work;
           if (first) timeline.fit();
-          return done;
+          return ids;
         },
       });
       scripting.show();
+      done(true);
     })
     .catch((error: unknown) => {
       console.warn(error);
       written = undefined;
+      done(false);
       tell('The script could not be opened. Reload the page to try again.');
     });
 }
@@ -200,7 +221,9 @@ let captioned: Promise<void> | undefined;
 function withCaptions(): void {
   captioning?.show();
   if (find('panels').dataset.tab !== 'captions') return;
-  captioned ??= import('./captioning')
+  if (captioned) return;
+  const done = early('captions-panel');
+  captioned = import('./captioning')
     .then(({ createCaptioning }) => {
       captioning = createCaptioning(editor, {
         ...{ frame, go, say, small: (name) => small.includes(name) },
@@ -210,10 +233,12 @@ function withCaptions(): void {
         },
       });
       captioning.show();
+      done(true);
     })
     .catch((error: unknown) => {
       console.warn(error);
       captioned = undefined;
+      done(false);
       tell('The captions could not be opened. Reload the page to try again.');
     });
 }

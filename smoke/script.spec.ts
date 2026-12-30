@@ -1,7 +1,7 @@
 /** The script: written, put in order, undone, kept and exported, and read from in large type, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, project, test } from './app';
+import { expect, late, project, test } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -46,7 +46,9 @@ test('it is typed from the first shot to the last without the mouse', async ({ p
 
   // Cut in the middle and joined again, with the keyboard where it was.
   await box(page, 'Said', 2).focus();
-  for (let i = 0; i < 6; i++) await page.keyboard.press(i ? 'ArrowRight' : 'Home');
+  // By the arrows alone, as Home goes to the start of a line on some computers and not on others.
+  for (let i = 0; i < 'Three things'.length; i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 'Three'.length; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   expect(await says(page)).toEqual(['Hello there.\nI am here.', 'Three', 'things', 'Bye']);
   await expect(box(page, 'Said', 3)).toBeFocused();
@@ -54,6 +56,22 @@ test('it is typed from the first shot to the last without the mouse', async ({ p
   await expect(box(page, 'Said', 2)).toBeFocused();
   await type(page, 'odd ');
   expect((await says(page))[1]).toBe('Three odd things');
+});
+
+test('what is pressed before its code has come is done once it has, and once each', async ({ page }) => {
+  const come = await late(page, 'scripting');
+  await tab(page);
+  const add = page.getByRole('button', { name: 'Add a shot' });
+  await add.press('Enter');
+  await add.click();
+  expect(await says(page)).toEqual([]);
+  come();
+  await expect(box(page, 'Said', 2)).toBeFocused();
+  expect(await says(page)).toEqual(['', '']);
+  // No press is done twice from then on.
+  await add.click();
+  await expect(box(page, 'Said', 3)).toBeFocused();
+  expect(await says(page)).toEqual(['', '', '']);
 });
 
 test('it goes back a rest at a time, by the keyboard and by the button', async ({ page }) => {

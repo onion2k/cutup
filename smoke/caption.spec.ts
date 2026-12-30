@@ -1,7 +1,7 @@
 /** Captions: begun from the script, corrected and timed as somebody does it, and seen on the picture and in the file. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { apart, colourAt, expect, go, item, open, project, see, shown, test, video, type Drawn } from './app';
+import { apart, colourAt, expect, go, item, late, open, project, see, shown, test, video, type Drawn } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -55,6 +55,18 @@ test('they begin as the words of the script, and are on the picture while they a
   await expect.poll(async () => near(await block(page), YELLOW)).toBe(false);
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(box(page, 2)).toHaveValue('And this one comes after it.');
+});
+
+test('one asked for before its code has come is put in once it has', async ({ page }) => {
+  const come = await late(page, 'captioning');
+  await page.getByLabel('Add files').setInputFiles([file('heard.mp4')]);
+  await expect(page.locator('.item')).toHaveCount(1);
+  await tab(page, 'Captions');
+  await press(page, 'Add one at the line');
+  expect(await captions(page)).toEqual([]);
+  come();
+  await expect(box(page, 1)).toBeFocused();
+  expect(await captions(page)).toHaveLength(1);
 });
 
 test('they are typed, cut in two, joined and taken out without the mouse', async ({ page }) => {
