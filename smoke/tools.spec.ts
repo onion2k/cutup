@@ -246,3 +246,45 @@ test('silences are shown on a sound, and cut out by the button and by the key', 
   await expect(part.getByRole('status')).toHaveText('There are none like this.');
   await expect(part.getByRole('button', { name: 'Cut them out' })).toBeDisabled();
 });
+
+test('a sound layer goes quieter under what is said on another', async ({ page }) => {
+  await put(page, talk('55555555555555555555555555555555555555555555555555'));
+  await tool(page, 'Add sound layer').click();
+  const { name, mimeType, buffer } = talk('0000000000000000000000000999990000000000000000000');
+  await page.getByLabel('Add files').setInputFiles({ name: `Voice ${name}`, mimeType, buffer });
+  await expect(page.locator('.item')).toHaveCount(2);
+  // It is put after the other, and goes under it on the layer that was added.
+  await at(page, 'Voice').click();
+  await press(page, 'Shift+ArrowDown');
+  await details(page).getByRole('spinbutton', { name: 'Start' }).fill('0');
+  await press(page, 'Tab');
+  expect((await project(page)).layers.map(({ items }) => items.map(({ at }) => at))).toEqual([[0], [], [0]]);
+  /** How loud it is in the first second, and in the last half of the one after the voice. */
+  const loud = async () => {
+    await page.waitForFunction(() => window.cutup.playing.heard);
+    return page.evaluate(() => {
+      const { left } = window.cutup.playing.mix!;
+      const most = (from: number, to: number) => left.subarray(from * 1600, to * 1600).reduce((most, one) => Math.max(most, Math.abs(one)), 0); // prettier-ignore
+      return most(92, 104) / most(10, 30);
+    });
+  };
+  expect(await loud()).toBeCloseTo(1, 1);
+  await page.locator('.head', { hasText: 'Sound 1' }).click();
+  const box = details(page).getByRole('checkbox', { name: 'Quieter under speech' });
+  const down = details(page).getByRole('spinbutton', { name: 'Goes down to' });
+  await expect(down).toBeHidden();
+  await box.check();
+  await expect.poll(loud).toBeCloseTo(0.25, 1);
+  await down.fill('50');
+  await press(page, 'Tab');
+  await expect.poll(loud).toBeCloseTo(0.5, 1);
+  await undo(page).click();
+  await undo(page).click();
+  await expect(box).not.toBeChecked();
+  // And from the item, by the key.
+  await at(page, 'Talk').first().click();
+  await press(page, 'u');
+  await expect(details(page).getByRole('checkbox', { name: 'Quieter under speech' })).toBeChecked();
+  await press(page, 'u');
+  expect((await project(page)).layers.every((layer) => !('under' in layer))).toBe(true);
+});

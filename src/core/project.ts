@@ -136,6 +136,8 @@ export interface Layer {
   readonly kind: 'picture' | 'sound';
   /** In order. See `fits`. */
   readonly items: readonly Item[];
+  /** Of a sound layer that makes way for whatever is said on the others: how much of it is left meanwhile, from 0 to 1. */
+  readonly under?: number;
 }
 
 /** One shot of a script: what is said in it, and what is seen. */

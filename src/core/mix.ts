@@ -5,6 +5,7 @@
 import type { Heard } from './at';
 import { rises } from './fades';
 import { RATE } from './project';
+import { dipsFor } from './under';
 import { valueAt } from './varying';
 
 export const MOMENTS = 48000;
@@ -64,7 +65,15 @@ function read(side: Float32Array, at: number, phase: number, { reach, rows }: We
   return sum;
 }
 
-function put(out: Stereo, one: Heard, sound: Sound, weights: Weights | undefined, begin: number, end: number): void {
+function put(
+  out: Stereo,
+  one: Heard,
+  sound: Sound,
+  weights: Weights | undefined,
+  begin: number,
+  end: number,
+  dips?: Float32Array,
+): void {
   const starts = one.at * TO_A_FRAME;
   const long = one.lasts * TO_A_FRAME;
   const [comes, goes] = [one.comes * TO_A_FRAME, one.goes * TO_A_FRAME];
@@ -93,6 +102,11 @@ function put(out: Stereo, one: Heard, sound: Sound, weights: Weights | undefined
     if (cutIn && on < RAMP) gain *= on / RAMP;
     if (goes) gain *= rises((long - on + still) / goes);
     if (cutOff && long - on < RAMP) gain *= (long - on) / RAMP;
+    if (dips) {
+      const at = Math.floor(i / TO_A_FRAME);
+      const down = dips[at]! + (dips[at + 1]! - dips[at]!) * (i / TO_A_FRAME - at);
+      gain *= 1 - (1 - one.under!) * down;
+    }
     // Where the file ends it need not be quiet.
     const left = (sound.ends - its) / one.speed;
     if (left < RAMP && !one.carriedOn) gain *= left / RAMP;
@@ -116,12 +130,30 @@ export function* mixing(
   const out: Stereo = { left: new Float32Array(length), right: new Float32Array(length) };
   const speeds = new Set(heard.map(({ speed }) => speed).filter((speed) => speed !== 1));
   const weights = new Map([...speeds].map((speed) => [speed, weightsFor(speed)]));
+  // What makes way comes after all that it makes way for, by how loud those are together.
+  const under = heard.filter((one) => one.under !== undefined);
+  const over = under.length ? heard.filter((one) => one.under === undefined) : heard;
+  const loud = new Float32Array(under.length ? frames : 0);
+  if (under.length)
+    for (let begin = 0; begin < length; begin += SLICE) {
+      const end = Math.min(length, begin + SLICE);
+      for (const one of over) {
+        const sound = sounds.get(one.media);
+        if (sound) put(out, one, sound, weights.get(one.speed), begin, end);
+      }
+      for (let i = begin; i < end; i++) {
+        const at = Math.floor(i / TO_A_FRAME);
+        loud[at] = Math.max(loud[at]!, Math.abs(out.left[i]!), Math.abs(out.right[i]!));
+      }
+      yield;
+    }
+  const dips = under.length ? dipsFor(loud) : undefined;
   let peak = 0;
   for (let begin = 0; begin < length; begin += SLICE) {
     const end = Math.min(length, begin + SLICE);
-    for (const one of heard) {
+    for (const one of dips ? under : over) {
       const sound = sounds.get(one.media);
-      if (sound) put(out, one, sound, weights.get(one.speed), begin, end);
+      if (sound) put(out, one, sound, weights.get(one.speed), begin, end, dips);
     }
     for (let i = begin; i < end; i++) peak = Math.max(peak, Math.abs(out.left[i]!), Math.abs(out.right[i]!));
     yield;

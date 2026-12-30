@@ -68,6 +68,19 @@ function sameFades(before: readonly Heard[], after: readonly Heard[], was: strin
   return said(before, '', was) === said(after, was, is);
 }
 
+/** How much is left of a sound that makes way for speech, before anyone says. */
+export const USUAL_UNDER = 0.25;
+/** Has a sound layer make way for whatever is said on the others, with so much of it left meanwhile, or no longer. */
+export function setUnder(project: Project, layerId: string, to: number | undefined): Project {
+  const layer = project.layers.find(({ id }) => id === layerId);
+  if (layer?.kind !== 'sound' || (to !== undefined && !Number.isFinite(to))) return project;
+  const under = to === undefined ? undefined : Math.max(0, Math.min(1, to)) + 0;
+  if (under === layer.under) return project;
+  const { id, kind, items } = layer;
+  const next = { id, kind, items, ...(under === undefined ? {} : { under }) };
+  return { ...project, layers: project.layers.map((one) => (one === layer ? next : one)) };
+}
+
 /** How much larger a picture is once it is gone in to. */
 export const CLOSER = 1.2;
 /**

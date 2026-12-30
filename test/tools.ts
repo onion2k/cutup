@@ -2,7 +2,7 @@
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
 import { cutAway, cuttable, withPair } from '../src/core/silences';
-import { punch, setFades, soundApart } from '../src/core/tools';
+import { punch, setFades, setUnder, soundApart } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
 import { heardAt, onAt } from './rules';
@@ -30,7 +30,7 @@ function together(before: Project, after: Project, mine: readonly Item[], now: r
 }
 
 /** The names of all of them, which are to have been done often. */
-export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences'];
+export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences', 'under'];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   const some = items.filter(() => random() < 0.4);
@@ -39,7 +39,8 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const by = (next: Project) => ids.map((id) => all(next).find((one) => one.id === id)!);
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
-  switch (oneOf(random, TOOLS)) {
+  // Most look like each other, so there is often nothing to give.
+  switch (oneOf(random, [...TOOLS, 'look'])) {
     case 'moveAll': {
       const far = between(random, -200, 200);
       const next = moveAll(project, ids, far, layer);
@@ -84,6 +85,14 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         return undefined;
       };
       return { name: `punch ${ids[0]} at ${at}`, next, check };
+    }
+    case 'under': {
+      const sounds = project.layers.filter(({ kind }) => kind === 'sound');
+      const { id } = oneOf(random, sounds.length ? sounds : project.layers);
+      const to = oneOf(random, [undefined, random() * 1.4 - 0.2]);
+      const next = setUnder(project, id, to);
+      const check = () => (same(all(project), all(next)) ? undefined : 'an item was changed');
+      return { name: `under ${id} ${to}`, next, check };
     }
     case 'silences': {
       const [{ lasts, at }] = mine as [Item];

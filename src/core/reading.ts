@@ -214,6 +214,7 @@ export function readProject(value: unknown): Read {
   const layers: Layer[] = [];
   listOf(given.layers).forEach((one, l) => {
     const { kind, items } = loose(one) ?? {};
+    const under = loose(one)?.under;
     const known = kind === 'picture' || kind === 'sound' ? kind : undefined;
     const full = known && layers.filter((layer) => layer.kind === known).length >= MOST_LAYERS[known];
     const id = known && !full ? idOf(one) : undefined;
@@ -234,7 +235,9 @@ export function readProject(value: unknown): Read {
       const beside = overlapAt([...all.slice(-1), next], all.length ? 1 : 0);
       all.push({ ...rest, id: its, ...(beside ? { transition: transition ?? usual } : {}) });
     });
-    layers.push({ id, kind: known, items: all });
+    const quieter =
+      known === 'sound' && typeof under === 'number' && under >= 0 && under <= 1 ? { under: under + 0 } : {};
+    layers.push({ id, kind: known, items: all, ...quieter });
   });
 
   const script: Shot[] = [];

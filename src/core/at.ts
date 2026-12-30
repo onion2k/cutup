@@ -101,6 +101,8 @@ export interface Heard {
   /** How many of those were over before it begins, and how many are still to come as it ends. */
   readonly gone: number;
   readonly left: number;
+  /** How much of it is left while something is heard that is not itself to make way. */
+  readonly under?: number;
   /** Whether it goes on from the one before as if there were no cut, and the next from it. */
   readonly carriesOn: boolean;
   readonly carriedOn: boolean;
@@ -116,7 +118,7 @@ function carries(before: Item | undefined, one: Item | undefined): boolean {
 }
 
 export function heardIn({ layers, media }: Project): Heard[] {
-  return layers.flatMap(({ items }) =>
+  return layers.flatMap(({ items, under }) =>
     items.flatMap((item, i): Heard[] => {
       const { id, what, at, lasts, volume, fades = { in: 0, out: 0 } } = item;
       const { gone = 0, left = 0 } = fades;
@@ -137,6 +139,7 @@ export function heardIn({ layers, media }: Project): Heard[] {
           ...{ comes, goes },
           gone: comes === fades.in ? gone : 0,
           left: goes === fades.out ? left : 0,
+          ...(under === undefined ? {} : { under }),
           carriesOn: carries(items[i - 1], item),
           carriedOn: carries(item, items[i + 1]),
         },

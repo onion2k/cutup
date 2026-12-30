@@ -1,13 +1,15 @@
 /** The tools of the timeline that need more than one edit, each by its key there and by a button in the details. */
 import { findItem, idOf } from '../core/edits';
 import { endOf, type Project } from '../core/project';
-import { CLOSER, punch, soundApart } from '../core/tools';
+import { CLOSER, punch, setUnder, soundApart, USUAL_UNDER } from '../core/tools';
 import type { Editor } from './editor';
 
 export interface Tools {
   /** Has the picture be closer in from the line on, or farther out again. */
   punch(way: 'in' | 'out'): void;
   soundApart(): void;
+  /** Has the sound layer of what is chosen make way for speech, or no longer. */
+  under(): void;
   /** Does what a key pressed in the timeline is for, and says if there was anything. */
   key(key: string, shift: boolean): boolean;
 }
@@ -53,10 +55,22 @@ export function createTools(
       if (item && item.what.kind === 'video' && item.volume === 0) return tell('This video says nothing already.');
       use(soundApart, idOf, 'Its sound is on a layer of its own', 'There is no sound to take off, or no sound layer with room for it.'); // prettier-ignore
     },
+    under() {
+      const id = target(editor.project);
+      const layer = id && findItem(editor.project, id)?.layer;
+      if (!layer || layer.kind !== 'sound') return tell('Choose a sound for its layer to go quieter under speech.');
+      const to = layer.under === undefined ? USUAL_UNDER : undefined;
+      editor.edit((from) => setUnder(from, layer.id, to));
+      tell('');
+      say(to === undefined ? 'As loud under speech as ever' : 'Quieter under speech');
+    },
     key(key, shift) {
-      const by = { p: () => tools.punch(shift ? 'out' : 'in'), a: () => tools.soundApart(), q: silences }[
-        key.toLowerCase()
-      ];
+      const by = {
+        p: () => tools.punch(shift ? 'out' : 'in'),
+        a: () => tools.soundApart(),
+        q: silences,
+        u: () => tools.under(),
+      }[key.toLowerCase()];
       by?.();
       return !!by;
     },

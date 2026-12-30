@@ -6,7 +6,7 @@
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
-import { canBeHeard, setFades } from '../core/tools';
+import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
   endOf,
   LIMITS,
@@ -62,6 +62,7 @@ const KEYS = [
   ['[ and ]', 'Begin or end at the line'],
   ['P', 'Punch in at the line, and with Shift out again'],
   ['A', 'Take the sound off a video'],
+  ['U', 'Have a sound layer go quieter under speech'],
   ['Q', 'Find the silences, and again to cut them'],
   ['Ctrl or Cmd, and D', 'Duplicate'],
   ['And C, or V', 'Copy, or paste at the line'],
@@ -163,6 +164,7 @@ export function createInspector(
       for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
         row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
       hushing.rows(id, add, row);
+      if (sound) showUnder(findItem(project, id)!.layer.id);
       if (!sound) add(button('Take the sound off', () => tools.soundApart()));
     }
     if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
@@ -304,6 +306,14 @@ export function createInspector(
       ),
     );
   };
+  /** Whether a sound layer makes way for speech, and how far. */
+  const showUnder = (id: string) => {
+    const under = (from: Project) => from.layers.find((one) => one.id === id)?.under;
+    row(switchRow('Quieter under speech', (is) => editor.edit((from) => setUnder(from, id, is ? USUAL_UNDER : undefined)), 'All of this layer goes down wherever something is heard on another'), (from) => under(from) !== undefined); // prettier-ignore
+    const left = numberRow('Goes down to', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => editor.edit((from) => setUnder(from, id, to), { doing: `${id} under` }) }); // prettier-ignore
+    row(left, (from) => under(from) ?? USUAL_UNDER);
+    refresh.push((from) => (left.element.hidden = under(from) === undefined));
+  };
   const showLayer = (project: Project, id: string) => {
     const layer = project.layers.find((one) => one.id === id)!;
     const count = layer.items.length;
@@ -320,6 +330,7 @@ export function createInspector(
     const last = listed(project).filter(({ kind }) => kind === layer.kind).length === 1;
     const away = button('Delete the layer', () => editor.edit((from) => removeLayer(from, id)));
     away.disabled = last;
+    if (layer.kind === 'sound') showUnder(id);
     add(group(go('Move up', -1), go('Move down', 1)), away);
   };
   const showNothing = () => {

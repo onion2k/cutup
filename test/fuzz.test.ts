@@ -129,7 +129,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
-  if (item && random() < 0.15) return useTool(project, items, random);
+  if (item && random() < 0.18) return useTool(project, items, random);
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
@@ -255,7 +255,7 @@ function edit(project: Project, random: Random): Done {
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.94) {
+  if (kind < 0.93) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };

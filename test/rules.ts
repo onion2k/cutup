@@ -52,7 +52,8 @@ export function broken(project: Project): string[] {
     for (const { picture } of Object.values(cards))
       say(!picture || project.media.find(({ id }) => id === picture)?.kind === 'image', 'a card begins with a picture that is none'); // prettier-ignore
   }
-  for (const { kind, items } of project.layers) {
+  for (const { kind, items, under } of project.layers) {
+    say(under === undefined || (kind === 'sound' && under >= 0 && under <= 1), 'a layer makes way for no speech');
     const same = project.layers.filter((layer) => layer.kind === kind);
     say(same.length <= (kind === 'picture' ? 4 : 2), 'too many layers');
     const on = new Uint8Array(9000);

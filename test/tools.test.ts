@@ -5,7 +5,7 @@ import { add, addLayer, change, findItem, idOf, setJoin, setSpeed, split, trimEn
 import { mixing, type Sound } from '../src/core/mix';
 import { lengthOf, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
-import { punch, setFades, soundApart } from '../src/core/tools';
+import { punch, setFades, setUnder, soundApart } from '../src/core/tools';
 import { files, line, PICTURES, SOUNDS } from './scene';
 
 const { project, song, long, short, image } = files();
@@ -121,6 +121,56 @@ describe('a sound taken off its picture', () => {
     const mute = add(project, PICTURES, { media: short });
     expect(soundApart(mute, idOf(mute))).toBe(mute);
     expect(soundApart(one, id)).toBe(one);
+  });
+});
+
+describe('music under speech', () => {
+  // Speech from 60 to 90 on the pictures, and music all through 200 on the sounds.
+  const music = trimEnd(add(project, SOUNDS, { media: song }), `n${project.made + 1}`, 200);
+  const both = trimEnd(add(music, PICTURES, { media: long }, 60), `n${music.made + 1}`, 90);
+  const under = setUnder(both, SOUNDS, 0.25);
+  const loud = { [song]: 0.4, [long]: 0.3 };
+  it('is down before anyone speaks, waits, and comes up slowly', () => {
+    const left = mixed(under, loud);
+    // Nine frames down, fifteen of waiting, and eighteen up again, each half way at half of the way.
+    for (const [at, is] of [
+      [30, 0.4],
+      [51, 0.4],
+      [55.5, 0.25],
+      [75, 0.4],
+      [90, 0.1],
+      [105, 0.1],
+      [114, 0.25],
+      [123, 0.4],
+    ] as const)
+      // prettier-ignore
+      expect(frame(left, at), `${at}`).toBeCloseTo(is, 5);
+    expect(differs(mixed(both, loud), mixed(setUnder(under, SOUNDS, undefined), loud))).toBe(-1);
+  });
+  it('makes way for what is loud enough to be speech, and not for what does so itself, or is shut off', () => {
+    const same = (project: Project, loud: Record<string, number>) => frame(mixed(project, loud), 100);
+    expect(same(under, { ...loud, [long]: 0.019 })).toBeCloseTo(0.4, 5);
+    expect(same(under, { ...loud, [long]: 0.021 })).toBeCloseTo(0.1, 5);
+    expect(same(change(under, idOf(both), { volume: 0 }), loud)).toBeCloseTo(0.4, 5);
+    expect(same(setUnder(under, SOUNDS, 0), loud)).toBe(0);
+    // Two that make way take no notice of each other.
+    const more = addLayer(music, 'sound');
+    const two = setUnder(setUnder(add(more, idOf(more), { media: long }), SOUNDS, 0.25), idOf(more), 0.25);
+    expect(same(two, { [song]: 0.4, [long]: 0.3 })).toBeCloseTo(0.7, 5);
+  });
+  it('is kept with its layer, and only of a sound layer', () => {
+    const read = readProject(JSON.parse(writeProject(under)));
+    expect('project' in read && read.project).toEqual(under);
+    for (const none of [-1, 2, '1', null]) {
+      const text = JSON.parse(writeProject(both)) as Project;
+      Object.assign(text.layers[0]!, { under: none });
+      Object.assign(text.layers[1]!, { under: 0.5 });
+      expect(readProject(text)).toEqual({ project: both, problems: [] });
+    }
+    expect(setUnder(both, PICTURES, 0.5)).toBe(both);
+    expect(setUnder(both, SOUNDS, NaN)).toBe(both);
+    expect(setUnder(under, SOUNDS, 0.25)).toBe(under);
+    expect(setUnder(both, SOUNDS, 7).layers[0]!.under).toBe(1);
   });
 });
 
