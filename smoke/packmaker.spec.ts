@@ -230,7 +230,7 @@ test('a pack is made of what an answer says, and what is wrong in that is named'
   await press(page, 'Redo');
   await press(page, 'Keep');
   const { pack } = await exported(page, 'Gazette');
-  expect(Object.keys(pack.cards!)).toEqual(['title', 'credits', 'strip', 'quote']);
+  expect(Object.keys(pack.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'quote']);
   expect(pack.colours).toMatchObject({ paper: '#fbf3dd', ink: '#0a0a0a' });
   expect(pack.transitions!.map(({ id }) => id)).toEqual(['BookFlip']);
 });
