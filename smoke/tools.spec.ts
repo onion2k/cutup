@@ -100,6 +100,10 @@ test('only the look is pasted, and words in a field are copied as words', async 
   await put(page, ...PICTURES);
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
   await expect(details(page).getByRole('button', { name: 'Paste the look' })).toBeDisabled();
+  // Words that are marked on the page are what is copied then.
+  await details(page).getByRole('heading').dblclick();
+  await press(page, 'ControlOrMeta+c');
+  expect(await page.locator('#said').textContent()).not.toContain('copied');
   const size = details(page).getByRole('spinbutton', { name: 'Size' });
   await size.fill('50');
   await press(page, 'Tab');
@@ -287,4 +291,126 @@ test('a sound layer goes quieter under what is said on another', async ({ page }
   await expect(details(page).getByRole('checkbox', { name: 'Quieter under speech' })).toBeChecked();
   await press(page, 'u');
   expect((await project(page)).layers.every((layer) => !('under' in layer))).toBe(true);
+});
+
+test.describe('several at once', () => {
+  const FOUR = ['Leaves', 'Bricks', 'Ferns', 'Moss'];
+  const START = 'Leaves 0+120, Bricks 90+120, Ferns 180+120, Moss 270+120';
+  const chosen = async (page: Page) =>
+    (await page.locator('.item[aria-pressed="true"] .name').allTextContents()).join();
+  test.beforeEach(async ({ page }) => {
+    await put(page, ...FOUR.map((name, i) => picture(`${name}.svg`, i % 2 ? BRICKS : LEAVES)));
+    expect((await laid(page))[0]).toBe(START);
+  });
+  const middle = async (page: Page, name: string) => {
+    const { x, y, width } = (await at(page, name).boundingBox())!;
+    return [x + width / 2, y + 12] as const;
+  };
+
+  test('are chosen by a press with the shift key, and moved together by the mouse', async ({ page }) => {
+    await at(page, 'Bricks').click();
+    await page.mouse.move(...(await middle(page, 'Ferns')));
+    await page.keyboard.down('Shift');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await chosen(page)).toBe('Bricks,Ferns');
+    await expect(details(page).getByRole('heading')).toHaveText('2 items');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await chosen(page)).toBe('Bricks');
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    // Past the last of them, by one of the two, with room for that in sight.
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    const each = (await at(page, 'Bricks').boundingBox())!.width / 120;
+    const [x, y] = await middle(page, 'Bricks');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 150 * each, y, { steps: 4 });
+    await page.mouse.move(x + 300 * each, y, { steps: 4 });
+    await page.mouse.up();
+    expect((await laid(page))[0]).toBe('Leaves 0+120, Moss 270+120, Bricks 390+120, Ferns 480+120');
+    expect(await chosen(page)).toBe('Bricks,Ferns');
+    await undo(page).click();
+    expect((await laid(page))[0]).toBe(START);
+    // A press on one of them has it alone.
+    await at(page, 'Ferns').click();
+    expect(await chosen(page)).toBe('Ferns');
+  });
+
+  test('are chosen by a box that is drawn over them, which Escape calls off', async ({ page }) => {
+    const [from, to] = [await middle(page, 'Bricks'), (await at(page, 'Moss').boundingBox())!];
+    const [x, y] = [to.x + to.width + 40, to.y + to.height - 6];
+    const draw = async (more: () => Promise<void> = async () => {}) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move((x + from[0]) / 2, y - 10, { steps: 3 });
+      await page.mouse.move(from[0], from[1], { steps: 3 });
+      await more();
+      await page.mouse.up();
+    };
+    await draw(async () => {
+      await expect(page.locator('.drawn')).toBeVisible();
+      await press(page, 'Escape');
+      await expect(page.locator('.drawn')).toHaveCount(0);
+    });
+    expect(await chosen(page)).toBe('');
+    await draw();
+    await expect(page.locator('.drawn')).toHaveCount(0);
+    expect(await chosen(page)).toBe('Bricks,Ferns,Moss');
+    await expect(page.locator('#said')).toHaveText('3 items are chosen');
+    // No words were marked by it, which would be copied in their place.
+    await press(page, 'ControlOrMeta+c');
+    await expect(tool(page, 'Paste')).toBeEnabled();
+    await tool(page, 'Delete').click();
+    expect((await laid(page))[0]).toBe('Leaves 0+120');
+    await undo(page).click();
+    expect((await laid(page))[0]).toBe(START);
+    // A press where there is nothing chooses nothing.
+    await at(page, 'Leaves').click({ position: { x: 20, y: 12 } });
+    await page.mouse.click(x, y);
+    expect(await chosen(page)).toBe('');
+  });
+
+  test('are chosen, moved, copied, dressed and deleted by the keyboard', async ({ page }) => {
+    await at(page, 'Bricks').click();
+    const size = details(page).getByRole('spinbutton', { name: 'Size' });
+    await size.fill('50');
+    await press(page, 'Tab');
+    await at(page, 'Bricks').focus();
+    await press(page, 'ControlOrMeta+c', 'ControlOrMeta+Shift+ArrowRight', 'ControlOrMeta+Shift+ArrowRight');
+    expect(await chosen(page)).toBe('Bricks,Ferns,Moss');
+    await expect(at(page, 'Moss')).toBeFocused();
+    await press(page, 'ControlOrMeta+Shift+ArrowLeft');
+    expect(await chosen(page)).toBe('Bricks,Ferns');
+    await press(page, 'ControlOrMeta+Shift+v');
+    expect((await itemsOf(page)).map(({ place }) => place.size)).toEqual([1, 0.5, 0.5, 1]);
+    await press(page, 'Shift+ArrowRight', 'Shift+ArrowRight');
+    expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 92+120, Ferns 182+120, Moss 270+120');
+    expect(await chosen(page)).toBe('Bricks,Ferns');
+    await press(page, 'ControlOrMeta+d');
+    expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 92+120, Ferns 182+120, Bricks 302+120, Ferns 392+120, Moss 480+120'); // prettier-ignore
+    await press(page, 'ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+z');
+    expect((await laid(page))[0]).toBe(START);
+    await at(page, 'Bricks').click();
+    await press(page, 'ControlOrMeta+a');
+    expect(await chosen(page)).toBe(FOUR.join());
+    await press(page, 'ArrowRight', 'ArrowRight', 'ControlOrMeta+Shift+ArrowLeft', 'Shift+Delete');
+    expect((await laid(page))[0]).toBe('Leaves 0+120, Moss 120+120');
+    await undo(page).click();
+    expect((await laid(page))[0]).toBe(START);
+  });
+
+  test('are chosen one press after another without a key, as a finger does', async ({ page }) => {
+    await tool(page, 'Choose several').click();
+    for (const name of ['Leaves', 'Ferns']) await at(page, name).click({ position: { x: 20, y: 12 } });
+    expect(await chosen(page)).toBe('Leaves,Ferns');
+    await details(page).getByRole('button', { name: 'Delete and close the gaps' }).click();
+    expect((await laid(page))[0]).toMatch(/^Bricks \d+\+120, Moss \d+\+120$/);
+    await tool(page, 'Choose several').click();
+    await at(page, 'Bricks').click();
+    await at(page, 'Moss').click();
+    expect(await chosen(page)).toBe('Moss');
+  });
 });

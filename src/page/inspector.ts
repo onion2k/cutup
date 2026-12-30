@@ -25,7 +25,7 @@ import { valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
-import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
+import { idsOf, itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
 import type { Hushing } from './hushing';
@@ -44,6 +44,9 @@ type Refresh = (project: Project) => void;
 const KEYS = [
   ['Space', 'Play or pause'],
   ['Arrows', 'Go between items'],
+  ['Shift and a press', 'Choose one more, or one less'],
+  ['Ctrl or Cmd, Shift and arrows', 'Choose what is beside it too'],
+  ['Ctrl or Cmd, and A', 'Choose all'],
   ['Shift and arrows', 'Move an item'],
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
@@ -171,6 +174,14 @@ export function createInspector(
     refresh.push(() => (look.disabled = !clipboard.full));
     add(look);
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
+  };
+
+  /** Several at once have only what can be done with all of them. */
+  const showSeveral = (ids: readonly string[]) => {
+    add(heading(`${ids.length} items`, 'Dragging one of them moves them all.'));
+    const look = button('Paste the look on all of them', () => clipboard.pasteLook());
+    refresh.push(() => (look.disabled = !clipboard.full));
+    add(look, group(button('Delete', () => editor.edit((from) => remove(from, ids))), button('Delete and close the gaps', () => editor.edit((from) => remove(from, ids, true))))); // prettier-ignore
   };
 
   /** One of the effects of an item, in the order they are put on: how strong it is, and all it has to choose. */
@@ -320,6 +331,7 @@ export function createInspector(
         if (!chosen) showNothing();
         else if (chosen.kind === 'layer') showLayer(project, chosen.id);
         else if (chosen.kind === 'join') showJoin(project, chosen.id);
+        else if (chosen.also) showSeveral(idsOf(chosen));
         else showItem(project, found!.item);
         // One that was just put on is not to be out of sight, with all there is to set above it.
         if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
