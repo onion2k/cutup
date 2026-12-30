@@ -348,6 +348,10 @@ test('one from a newer version is listed, and is neither opened nor written over
   await change(2);
   await page.getByRole('button', { name: 'Projects' }).click();
   await expect(dialog(page).getByRole('listitem')).toHaveCount(2);
+  // Nobody has it open, this tab least of all, so it can be deleted.
+  await dialog(page).getByRole('button', { name: 'Delete Later' }).click();
+  await dialog(page).getByRole('button', { name: 'Delete Later for good' }).click();
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
 });
 
 for (const [width, height, scheme] of [

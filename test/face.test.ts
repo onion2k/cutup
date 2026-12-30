@@ -20,13 +20,14 @@ const of = (...layers: Item[][]): Project => ({
   made: 999,
   layers: layers.map((items, i) => ({ id: `n${900 + i}`, kind: 'picture', items })),
 });
+const becoming = (one: Item): Item => ({ ...one, transition: { id: 'Fade', settings: {} } });
 const frameOf = (project: Project) => faceOf(project)?.frame;
 
 it('is that of the first shot, once the card before it has gone', () => {
   expect(frameOf(of([item(0, 60, film)]))).toBe(0);
   expect(frameOf(of([item(0, 90, card('title')), item(90, 60, film)]))).toBe(90);
   // It comes in over 15 frames, and is whole at the 90th.
-  expect(frameOf(of([item(0, 90, card('title')), item(75, 60, film)]))).toBe(90);
+  expect(frameOf(of([item(0, 90, card('title')), becoming(item(75, 60, film))]))).toBe(90);
   // It begins after nothing at all.
   expect(frameOf(of([item(40, 60, film)]))).toBe(40);
 });
@@ -37,6 +38,8 @@ it('is of a shot that a card has lain over, once that is gone, but for one that 
   expect(frameOf(of([item(30, 50, film)], [item(0, 80, card('credits'))]))).toBe(30);
   // One that cannot be seen is no better than a card.
   expect(frameOf(of([item(0, 50, film, 0), item(50, 50, { kind: 'image', media: image })]))).toBe(50);
+  // Nor is one that is still on its way out of it, for 15 frames.
+  expect(frameOf(of([item(0, 50, film, 0), becoming(item(35, 50, { kind: 'image', media: image }))]))).toBe(50);
 });
 it('is of a card where there is no more, and of nothing where there is nothing to see', () => {
   expect(frameOf(of([item(12, 60, card('title')), item(72, 60, card('credits'))]))).toBe(12);
