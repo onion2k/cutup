@@ -45,7 +45,8 @@ const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
 export const isSaid = ({ says }: Shot, { parts }: Voice): boolean =>
   plain(says) === plain(parts.map((one) => one.says).join(' '));
 /** Whether there is anything in it to say: a letter or a number. */
-export const speaks = ({ says }: Shot): boolean => /[\p{L}\p{N}]/u.test(says);
+export const speaks = ({ says }: Shot): boolean => HEARD.test(says);
+const HEARD = /[\p{L}\p{N}]/u;
 
 /** The shots that a voice is still to read. What somebody recorded is left as it is, even where the words changed since. */
 export const unread = (project: Project): readonly Shot[] =>
@@ -56,7 +57,7 @@ export const unread = (project: Project): readonly Shot[] =>
 
 /** What has a full stop after it and does not end a sentence. */
 const SHORT = /(^|[\s("“‘'])(\p{Lu}|(\p{L}\.)+\p{L}|Mrs?|Ms|Dr|St|Jr|Sr|Prof|Rev|Gen|Capt|Lt|Sgt|Mt|vs|etc|Inc|Ltd|Co|Corp|No|e\.g|i\.e)\.$/u; // prettier-ignore
-/** Text as what is read in one go: sentences, and lines. One that has nothing in it to say goes with that before it. */
+/** Text as what is read in one go: sentences, and lines. One that has nothing in it to say goes with another. */
 export function sentencesOf(text: string): string[] {
   const all: string[] = [];
   for (const line of text.split(/\n+/)) {
@@ -65,7 +66,7 @@ export function sentencesOf(text: string): string[] {
       const part = plain(one);
       if (!part) continue;
       const last = all.at(-1);
-      if (last !== undefined && ((more && SHORT.test(last)) || !/[\p{L}\p{N}]/u.test(part)))
+      if (last !== undefined && ((more && SHORT.test(last)) || !HEARD.test(part) || !HEARD.test(last)))
         all.push(`${all.pop()!} ${part}`); // prettier-ignore
       else all.push(part);
       more = true;

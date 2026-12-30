@@ -243,6 +243,7 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     show() {
       if (!list.parentElement!.checkVisibility()) return;
       const all = script();
+      voicing.show();
       if (all === shown || (shown && !all.length && !shown.length)) {
         // What is heard for them may have changed all the same.
         all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i));
