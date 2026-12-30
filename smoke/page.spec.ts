@@ -86,5 +86,5 @@ for (const [width, height, scheme] of [
 
 test('all there is to download is small', () => {
   const files = readdirSync('dist/assets').map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length);
-  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(80);
+  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(500);
 });

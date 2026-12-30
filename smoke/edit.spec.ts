@@ -252,7 +252,7 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   await details(page).getByRole('button', { name: 'Blur earlier' }).focus();
   await press(page, 'Enter');
   expect(await effects()).toBe('Blur,Duotone');
-  await expect(details(page).getByRole('group')).toHaveCount(2);
+  await expect(details(page).getByRole('group', { name: /Blur|Duotone/ })).toHaveCount(2);
   await part.getByLabel('Highlights').fill('#00ff00');
   const { settings } = (await project(page)).layers[1]!.items[0]!.effects[1]!;
   expect(settings).toEqual({ highlights_r: 0, highlights_g: 1, highlights_b: 0 });

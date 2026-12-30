@@ -12,7 +12,8 @@ it('one that was kept has its name in it, and says where its files are', () => {
   expect(asideOf(kept)).toEqual([{ media: 'n3', name: 'video', key: 'k', type: 'video/mp4', size: 22 }]);
   expect(keysOf(kept)).toEqual(['k']);
   const read = readProject(withName(kept.project, kept.name));
-  expect(read).toMatchObject({ project: { name: 'A walk', made: 8 }, problems: [] });
+  // All of it, and nothing more but the name.
+  expect(read).toEqual({ project: { ...kept.project, name: 'A walk' }, problems: [] });
 });
 
 it('one that had no name is called what it was listed as', () => {

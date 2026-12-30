@@ -51,11 +51,19 @@ export const keysOf = (kept: unknown): string[] =>
   });
 
 const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('files');
-/** One of those files, or nothing where it is gone or cut short. */
+/** How much of a file is read at once. */
+const PART = 1 << 26;
+/**
+ * One of those files, or nothing where it is gone or cut short. It is all read, as a database that is given the file itself
+ * keeps no more than where it is, and has nothing once it is let go of there.
+ */
 export async function fileAside({ key, name, type, size }: Aside): Promise<File | undefined> {
   try {
     const file = await (await (await folder()).getFileHandle(key)).getFile();
-    return file.size === size ? new File([file], name, { type }) : undefined;
+    if (file.size !== size) return undefined;
+    const parts: Blob[] = [];
+    for (let at = 0; at < size; at += PART) parts.push(new Blob([await file.slice(at, at + PART).arrayBuffer()]));
+    return new File(parts, name, { type });
   } catch {
     return undefined;
   }

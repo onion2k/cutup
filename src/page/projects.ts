@@ -172,6 +172,8 @@ export function createProjects({
     return row;
   };
   const show = async () => {
+    // Or what was typed just now would not be in the list yet.
+    await keep();
     const all = (await store?.list().catch(() => [])) ?? [];
     list.replaceChildren(...all.map(rowOf));
     const { usage = 0, quota = 0 } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {};

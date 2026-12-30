@@ -334,10 +334,11 @@ async function resume(id: string): Promise<string> {
   const its = await store?.get(id);
   if (!its) return 'That project is not kept in this browser.';
   const name = its.name || UNNAMED;
-  if (!(await claim(id))) return `${name} is open in another tab.`;
   const read = readProject(its.project);
   if ('refused' in read)
     return `${name} ${read.refused === 'newer' ? 'was made by a newer version of this.' : 'is damaged, and cannot be read.'}`; // prettier-ignore
+  // Not before it is known that it can be opened, or this tab would have one that it does not show, and nobody could delete it.
+  if (!(await claim(id))) return `${name} is open in another tab.`;
   const { media } = read.project;
   // Before anything of it is kept again. Where there is no room for that it is not opened, and stays as it was.
   await store!.settle(id);

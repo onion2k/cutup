@@ -5,6 +5,11 @@ import { expect, go, numbers, project, test, WHOLE } from './app';
 
 const rows = (page: Page) => page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
 const ready = (page: Page) => page.waitForFunction(() => 'cutup' in window);
+/** It goes to a frame of its clip and has it, once all of the project is open. */
+const shows = async (page: Page, frame: number) => {
+  await go(page, frame);
+  await expect.poll(async () => (await numbers(page, WHOLE)).numbers).toEqual([frame]);
+};
 /** Under which names files are still there from before. */
 const aside = (page: Page) =>
   page.evaluate(async () => {
@@ -65,8 +70,7 @@ test('one that the version before kept is listed, opens with its files, and is t
   await ready(page);
   await expect.poll(async () => (await project(page)).name).toBe('One');
   await expect(page.locator('#status')).toBeEmpty();
-  await go(page, 12);
-  expect((await numbers(page, WHOLE)).numbers).toEqual([12]);
+  await shows(page, 12);
   // The others still have it there.
   expect(await aside(page)).toEqual(['shared']);
   await page.getByLabel('Name of the project').fill('One again');
@@ -75,8 +79,7 @@ test('one that the version before kept is listed, opens with its files, and is t
   await page.reload();
   await ready(page);
   await expect.poll(async () => (await project(page)).name).toBe('One again');
-  await go(page, 7);
-  expect((await numbers(page, WHOLE)).numbers).toEqual([7]);
+  await shows(page, 7);
 
   // One that cannot be read is not opened, and neither it nor its file is touched.
   await page.goto('/?project=new');
@@ -91,8 +94,7 @@ test('one that the version before kept is listed, opens with its files, and is t
   await ready(page);
   await expect.poll(async () => (await project(page)).name).toBe('thirty');
   await expect.poll(() => aside(page)).toEqual([]);
-  await go(page, 21);
-  expect((await numbers(page, WHOLE)).numbers).toEqual([21]);
+  await shows(page, 21);
 });
 
 test('a copy has files of its own, whichever version kept the first, and can be opened and deleted', async ({
@@ -106,12 +108,18 @@ test('a copy has files of its own, whichever version kept the first, and can be 
   await page.getByRole('button', { name: 'Delete One', exact: true }).click();
   await page.getByRole('button', { name: 'Delete One for good' }).click();
   await expect(rows(page)).toHaveCount(3);
+  // With all that had the same file gone, it has its own.
+  for (const name of ['thirty', 'Newer']) {
+    await page.getByRole('button', { name: `Delete ${name}` }).click();
+    await page.getByRole('button', { name: `Delete ${name} for good` }).click();
+    await expect(page.locator('#told')).toHaveText(`${name} is deleted.`);
+  }
+  expect(await aside(page)).toEqual([]);
   await page.getByRole('button', { name: 'Open One copy' }).click();
   await page.waitForURL(/project=/);
   await ready(page);
   await expect.poll(async () => (await project(page)).name).toBe('One copy');
-  await go(page, 12);
-  expect((await numbers(page, WHOLE)).numbers).toEqual([12]);
+  await shows(page, 12);
   // One that is open is copied as it is now.
   await page.getByLabel('Name of the project').fill('Mine');
   await page.getByRole('button', { name: 'Projects' }).click();
