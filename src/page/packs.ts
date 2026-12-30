@@ -5,6 +5,7 @@
  */
 import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
 import { add, idOf } from '../core/edits';
+import { newPack } from '../core/packing';
 import { hadFrom, type Packed } from '../core/pack';
 import { PARTS, type Media } from '../core/project';
 import { readPack, writePack } from '../core/reading';
@@ -13,6 +14,7 @@ import { TRANSITIONS } from '../draw/transitions';
 import { layerFor } from './bin';
 import { readPackFile, writePackFile } from './bundle';
 import type { Editor } from './editor';
+import type { PackMaker } from './packmaker';
 import { fileNameOf, NotABundle, typeOf, type KeptFile } from './kept';
 import { button, group } from './rows';
 import { lasting } from './scale';
@@ -32,6 +34,8 @@ export interface Packs {
   take(id: string): Promise<string | undefined>;
   /** Whether a file of the project is among the clips on show here, and so need not be listed twice. */
   lists(media: string): boolean;
+  /** Whether one is being made that is not kept yet. */
+  readonly risky: boolean;
 }
 interface Held {
   readonly pack: Packed;
@@ -45,6 +49,7 @@ export function createPacks({
   editor,
   fileOf,
   ready,
+  look,
   download,
   tell,
   say,
@@ -54,6 +59,8 @@ export function createPacks({
   readonly fileOf: (media: string) => File | undefined;
   /** Makes a file known everywhere by the id it is to have, before the project has it. */
   readonly ready: (id: string, media: Media, file: File, had: KeptFile | undefined) => Promise<void>;
+  /** What there is to know of a file, or `Unreadable`. */
+  readonly look: (file: File) => Promise<Omit<Media, 'id'>>;
   readonly download: (file: Blob, name: string) => void;
   readonly tell: (words: string) => void;
   readonly say: (words: string) => void;
@@ -121,7 +128,7 @@ export function createPacks({
   };
   /** Keeps a pack, with copies of those of its files that are new. */
   const keep = async (pack: Packed, files: ReadonlyMap<string, File>, had: Readonly<Record<string, KeptFile>> = {}) => {
-    const its: Record<string, KeptFile> = { ...had };
+    const its: Record<string, KeptFile> = Object.fromEntries(Object.entries(had).filter(([id]) => pack.media.some((one) => one.id === id))); // prettier-ignore
     const fresh: KeptFile[] = [];
     if (store) {
       try {
@@ -172,6 +179,33 @@ export function createPacks({
     said.textContent = `${pack.from.name} has the words, colours and fonts of this project now.`;
   };
 
+  /** The page to make one on is fetched only now. */
+  let maker: PackMaker | undefined;
+  let making: Promise<PackMaker> | undefined;
+  const make = async (held: Held | undefined) => {
+    maker = await (making ??= import('./packmaker').then(({ createPackMaker }) =>
+      createPackMaker({
+        ...{ look, say },
+        async keep(pack, files) {
+          const had = all.get(pack.from.id);
+          await keep(pack, files, had?.kept);
+          show();
+          dialog.showModal();
+          show();
+          said.textContent =
+            pack.from.id === editor.project.pack?.from?.id ? `${pack.from.name} is kept. This video is as it was until you press Update, beside the pack.` : `${pack.from.name} is kept. Press Use to put it on this video.`; // prettier-ignore
+        },
+      }),
+    ));
+    const files = new Map<string, File>();
+    for (const { id } of held?.pack.media ?? []) {
+      const its = await file(held!, id);
+      if (its) files.set(id, its);
+    }
+    dialog.close();
+    maker.open(held?.pack ?? newPack(crypto.randomUUID(), 'My pack'), files, !held);
+  };
+
   const row = (held: Held): HTMLElement => {
     const { from, media } = held.pack;
     const [line, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -192,6 +226,7 @@ export function createPacks({
           })
         : press('Use', `Use ${from.name}`, () => void does('Opening…', () => use(held))),
       ...(on ? [press('Keep these words in it', `Keep the words, colours and fonts of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
+      press('Edit', `Edit ${from.name}`, () => void does('Opening…', () => make(held))),
       press('Export', `Export ${from.name}`, () => void does('Making the file…', () => exported(held))),
       press('Delete', `Delete ${from.name}`, () => {
         buttons.replaceChildren(sure, stay);
@@ -253,6 +288,7 @@ export function createPacks({
     const held = mine();
     if (held) void does('', () => use(held));
   });
+  find('new-pack').addEventListener('click', () => void does('Opening…', () => make(undefined)));
   find('packs-close').addEventListener('click', () => dialog.close());
   const bring = (file: File) =>
     does('Opening…', async () => {
@@ -269,6 +305,9 @@ export function createPacks({
   });
 
   return {
+    get risky() {
+      return !!maker?.risky;
+    },
     async begin() {
       for (const one of (await store?.packs.all()) ?? []) {
         const { pack: text, files } = one as { pack: unknown; files: unknown };

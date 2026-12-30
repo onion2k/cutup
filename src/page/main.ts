@@ -117,6 +117,8 @@ const withPacks = (): Promise<Packs> =>
   (packing ??= import('./packs').then(async ({ createPacks }) => {
     const made = createPacks({
       ...{ store, editor, fileOf, download, tell, say },
+      // It is listened to under a name that no file of a project has, and let go of.
+      look: (file) => look(file, (lasts) => sound.open('a pack', file, lasts)).finally(() => sound.close('a pack')),
       async ready(id, { kind, heard, lasts }, file, had) {
         if (heard) await sound.open(id, file, lasts / PARTS / RATE);
         if (kind === 'video') await stage.open(id, file);
@@ -352,7 +354,7 @@ window.addEventListener('keydown', (event) => {
 // Only for what would be lost. All else is kept as the page goes.
 window.addEventListener('beforeunload', (event) => {
   void keeping?.flush();
-  if (saver.on || keeping?.risky) event.preventDefault();
+  if (saver.on || keeping?.risky || packs?.risky) event.preventDefault();
 });
 document.addEventListener('visibilitychange', () => void keeping?.flush());
 window.addEventListener('pagehide', () => void keeping?.flush());

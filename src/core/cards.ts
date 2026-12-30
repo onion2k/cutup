@@ -1,13 +1,14 @@
 /**
  * The cards there are: what a title in a project looks like, by its `style`. Each is a ground with marks on it, a picture
- * and lines of words, and says where each of them goes in each shape. Only the words differ from one video to the next.
+ * and lines of words, and says where each of them goes in each shape. Only the words differ from one video to the next. A
+ * pack can have a look of its own for any of them, and cards that are not here at all.
  * Places are in pixels of the whole frame, from the left and the top: how far, how wide and how high.
  */
-import { packOf, type Colour, type Font, type Pack } from './pack';
+import { offered, packOf, type CardStart, type Colour, type Font, type Pack } from './pack';
 import type { FrameId, Project, What } from './project';
 
-type Box = readonly [left: number, top: number, width: number, height: number];
-type Boxes = { readonly [shape in FrameId]: Box };
+export type Box = readonly [left: number, top: number, width: number, height: number];
+export type Boxes = { readonly [shape in FrameId]: Box };
 export type Title = Extract<What, { kind: 'title' }>;
 
 export interface Mark {
@@ -31,8 +32,6 @@ export interface Line {
 }
 export interface Card {
   readonly name: string;
-  /** What it is to say before anyone has typed. */
-  readonly text: string;
   /** Nothing behind it, for one that lies over a video. */
   readonly ground?: Colour;
   readonly marks: readonly Mark[];
@@ -101,13 +100,27 @@ export const CARDS = {
     ],
     asks: {},
   },
-} as const satisfies Record<string, Card>;
+} as const satisfies Record<string, Card & { /** What it is to say before anyone has typed. */ readonly text: string }>;
 export type CardId = keyof typeof CARDS;
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
-/** The card of a title, or the plainest of them where it is one that is not known here. */
-export const cardOf = ({ style }: Pick<Title, 'style'>): Card =>
-  Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title;
+/** What a title looks like: as its pack says, or as the card of its name here, or as the plainest where there is neither. */
+export function cardOf({ style }: Pick<Title, 'style'>, pack: Pack | undefined): Card {
+  const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]!.look : undefined;
+  return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title);
+}
+/** What a card is to say as it is put in, and with which picture. */
+export const startOf = (style: string, pack: Pack | undefined): Pick<CardStart, 'text' | 'picture'> => {
+  const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]! : undefined;
+  if (!its) return { text: Object.hasOwn(CARDS, style) ? CARDS[style as CardId].text : '' };
+  return { text: its.text, ...(its.picture ? { picture: its.picture } : {}) };
+};
+/** Every card that can be put in: those that are here, but for what the pack leaves out, and those that only it has. */
+export function cardsIn(project: Project): readonly string[] {
+  const { cards } = offered(project);
+  const own = Object.entries(project.pack?.cards ?? {}).flatMap(([id, { look }]) => (look && !Object.hasOwn(CARDS, id) ? [id] : [])); // prettier-ignore
+  return [...CARD_IDS.filter((id) => !cards || cards.has(id)), ...own];
+}
 /** What a line of a card says, which can be nothing. */
 export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): string {
   const text = name === 'text' ? title.text : (title.words?.[name] ?? pack.always[name] ?? '');
@@ -117,9 +130,24 @@ export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): st
   return font === 'label' ? said.toUpperCase() : said;
 }
 /** The words by which a title is known among others. */
-export const nameOfTitle = (title: Title): string => title.text.replace(/\s+/g, ' ').trim() || cardOf(title).name;
+export const nameOfTitle = (title: Title, pack: Pack | undefined): string =>
+  title.text.replace(/\s+/g, ' ').trim() || cardOf(title, pack).name;
 /** What a card says that is the same on every card, by name, and how that is asked for. */
 export const ALWAYS: Readonly<Record<string, string>> = { series: 'Series', name: 'Your name', role: 'What you do', link: 'Link' }; // prettier-ignore
+
+/**
+ * What is typed for each video of the words that some lines have: by name, and how each is asked for. What a card says of
+ * itself is asked for already, as are the words of every card.
+ */
+export function asked(lines: readonly Line[], words: Readonly<Record<string, unknown>>): Record<string, string> {
+  const names = new Set(
+    lines.map(({ name }) => name).filter((name) => name !== 'text' && !Object.hasOwn(ALWAYS, name)),
+  );
+  return Object.fromEntries([...names].map((name) => {
+    const its = Object.hasOwn(words, name) ? words[name] : undefined;
+    return [name, (typeof its === 'string' && its.trim() && its.slice(0, 60)) || name[0]!.toUpperCase() + name.slice(1)];
+  })); // prettier-ignore
+}
 
 /** The files that the cards of a project are drawn from: its fonts, and the pictures on them. */
 export function filesOfCards(project: Project): readonly string[] {

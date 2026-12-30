@@ -10,7 +10,7 @@ const codes = await Promise.all(
     const from = first + i * each;
     if (from > last) return 0;
     const FUZZ_SEEDS = `${from}-${Math.min(last, from + each - 1)}`;
-    const args = ['vitest', 'run', 'test/fuzz.test.ts', '--reporter', 'dot'];
+    const args = ['vitest', 'run', 'test/fuzz.test.ts', 'test/packfuzz.test.ts', '--reporter', 'dot'];
     const run = spawn('npx', args, { env: { ...process.env, FUZZ_SEEDS }, stdio: 'inherit' });
     return new Promise((done) => run.on('close', (code) => done(code ?? 1)));
   }),

@@ -38,8 +38,8 @@ export function layerBeside(project: Project, id: string, by: -1 | 1): number | 
 }
 
 /** The name of its file without its ending, or the words of a title. */
-export function itemName({ media }: Project, { what }: Item): string {
-  if (what.kind === 'title') return nameOfTitle(what);
+export function itemName({ media, pack }: Project, { what }: Item): string {
+  if (what.kind === 'title') return nameOfTitle(what, pack);
   return (media.find(({ id }) => id === what.media)?.name ?? 'A file that is not here').replace(/\.\w{2,4}$/, '');
 }
 

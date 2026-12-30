@@ -4,11 +4,14 @@
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
 import { limited } from './edits';
+import { lookFrom } from './look';
+import { listOf, loose, nameOf, textOf } from './loose';
 import {
   COLOURS,
   FONTS,
   isColour,
-  isName,
+  MOST_CARDS,
+  MOST_LOOKS,
   USUAL_PACK,
   wordsFrom,
   type CardStart,
@@ -48,15 +51,8 @@ export type Read =
   | { readonly project: Project; /** What was left out, for whoever opened it. */ readonly problems: readonly string[] }
   | { readonly refused: 'newer' | 'not a project' };
 
-type Loose = Readonly<Record<string, unknown>>;
-const loose = (value: unknown): Loose | undefined =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Loose) : undefined;
-const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 const wholeIn = (value: unknown, least: number, most: number): value is number =>
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
-const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value.slice(0, 200) : undefined);
-/** The name of a shader, a style or a setting. */
-const nameOf = (value: unknown): string | undefined => (isName(value) ? value : undefined);
 const isId = (value: unknown): value is string => typeof value === 'string' && /^n[1-9]\d{0,14}$/.test(value);
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
@@ -117,8 +113,6 @@ function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
 
 /** The name of a pack, as the letters and numbers that browsers make up. */
 const packId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,60}$/.test(value);
-/** More than anyone would look through. */
-const MOST_LOOKS = 50;
 
 function fromOf(value: unknown, media: readonly Media[]): From | undefined {
   const { id, name, made, files } = loose(value) ?? {};
@@ -127,15 +121,21 @@ function fromOf(value: unknown, media: readonly Media[]): From | undefined {
   return { id, name: textOf(name) ?? '', made, files: Object.fromEntries(there) as Record<string, string> };
 }
 /** How the cards look, and what is offered. What it does not say, or says wrongly, is as usual. */
-function packOf(value: unknown, media: readonly Media[]): Pack | undefined {
+function packOf(value: unknown, media: readonly Media[], problems: string[]): Pack | undefined {
   const given = loose(value);
   if (!given) return undefined;
   const [colours, fonts, cards] = [loose(given.colours) ?? {}, loose(given.fonts) ?? {}, loose(given.cards)];
   const has = (id: unknown, kind: Media['kind']): id is string => media.some((one) => one.id === id && one.kind === kind); // prettier-ignore
-  const starts = Object.entries(cards ?? {}).flatMap(([style, one]): [string, CardStart][] => {
-    const { text, picture } = loose(one) ?? {};
+  const starts = Object.entries(cards ?? {}).flatMap(([style, one], i): [string, CardStart][] => {
+    if (i >= MOST_CARDS) {
+      problems.push(`The card ${style.slice(0, 60)} is one too many.`);
+      return [];
+    }
+    const { text, picture, look } = loose(one) ?? {};
     if (!nameOf(style) || typeof text !== 'string') return [];
-    return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}) }]];
+    // One whose look is no good looks as one of its name usually does.
+    const its = look === undefined ? undefined : lookFrom(look, style, problems);
+    return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}), ...(its ? { look: its } : {}) }]]; // prettier-ignore
   });
   const from = fromOf(given.from, media);
   const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
@@ -144,7 +144,7 @@ function packOf(value: unknown, media: readonly Media[]): Pack | undefined {
     fonts: Object.fromEntries(FONTS.flatMap((name) => (has(fonts[name], 'font') ? [[name, fonts[name]]] : []))),
     always: wordsFrom(loose(given.always) ?? {}),
     ...(from ? { from } : {}),
-    ...(cards ? { cards: Object.fromEntries(starts.slice(0, MOST_LOOKS)) } : {}),
+    ...(cards ? { cards: Object.fromEntries(starts) } : {}),
     ...looks('transitions'),
     ...looks('effects'),
   };
@@ -165,7 +165,7 @@ export function readPack(
     if (its && isId(id) && !media.some((other) => other.id === id)) media.push({ id, ...its });
     else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
   });
-  const look = packOf(given, media);
+  const look = packOf(given, media, problems);
   if (!look?.from) return { refused: 'not a pack' };
   return { pack: { ...look, from: { ...look.from, files: {} }, media }, problems };
 }
@@ -197,7 +197,7 @@ export function readProject(value: unknown): Read {
     else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
   });
 
-  const pack = packOf(given.pack, media);
+  const pack = packOf(given.pack, media, problems);
   const usual = pack?.transitions?.[0] ?? USUAL_TRANSITION;
   const layers: Layer[] = [];
   listOf(given.layers).forEach((one, l) => {

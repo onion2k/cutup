@@ -1,34 +1,36 @@
 /** The cards as they are worked on: the buttons that put one in, and the rows in the details that say what is on it. */
-import { ALWAYS, CARD_IDS, cardOf, CARDS, type CardId, type Title } from '../core/cards';
+import { ALWAYS, cardOf, cardsIn, type Title } from '../core/cards';
 import { addCard, findItem, idOf, setPack, setTitle } from '../core/edits';
-import { FONTS, hadFrom, offered, packOf, type Font } from '../core/pack';
+import { FONTS, hadFrom, packOf, type Font } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
 import type { Editor } from './editor';
 import { button, group, heading, selectRow, textRow, type Row } from './rows';
 
-/** Puts a button for each card there is in `held`. Whoever presses one is taken to it. What it gives shows those
- * that are on offer. */
+/** Puts a button for each card that is on offer in `held`, as what it gives is called. Whoever presses one is taken to it. */
 export function createCardButtons(
   held: HTMLElement,
   editor: Editor,
   { frame, go, edited, say }: { frame: () => number; go: (frame: number) => void; edited: () => void; say: (words: string) => void }, // prettier-ignore
 ): () => void {
-  const put = (id: CardId) => () => {
+  const named = (id: string) => cardOf({ style: id }, editor.project.pack).name;
+  const put = (id: string) => () => {
     const { chosen } = editor;
     const layer = editor.project.layers.find((one) => one.id === chosen?.id || one.items.some((its) => its.id === chosen?.id)); // prettier-ignore
     const done = editor.edit((from) => addCard(from, id, frame(), layer?.id), { choose: (next) => ({ kind: 'item', id: idOf(next) }) }); // prettier-ignore
-    say(done ? `${CARDS[id].name} was added. What it says is in the details.` : 'There is no room for it.');
+    say(done ? `${named(id)} was added. What it says is in the details.` : 'There is no room for it.');
     if (!done || editor.chosen?.kind !== 'item') return;
     const { items, i, item } = findItem(editor.project, editor.chosen.id)!;
     // Once it has wholly come, or it could not be read yet.
     go(item.at + overlapAt(items, i));
     edited();
   };
-  const buttons = CARD_IDS.map((id) => [id, button(CARDS[id].name, put(id))] as const);
-  held.append(group(...buttons.map(([, one]) => one)));
+  let shown = '';
   return () => {
-    const { cards } = offered(editor.project);
-    for (const [id, one] of buttons) one.hidden = !!cards && !cards.has(id);
+    const all = cardsIn(editor.project).map((id) => [id, named(id)] as const);
+    // Made again only where they are others, or whoever is on one would lose their place.
+    if (shown === (shown = JSON.stringify(all))) return;
+    held.querySelector('.choices')?.remove();
+    held.append(group(...all.map(([id, name]) => button(name, put(id)))));
   };
 }
 
@@ -52,7 +54,7 @@ export function cardRows(
     const { what } = findItem(from, id)!.item;
     return what.kind === 'title' ? what : title;
   };
-  const card = cardOf(title);
+  const card = cardOf(title, editor.project.pack);
   const names = new Set(card.lines.map(({ name }) => name));
   const files = (from: Project, kind: Media['kind'], none: string) =>
     [['', none], ...from.media.filter((one) => one.kind === kind).map((one) => [one.id, one.name])] as [string, string][]; // prettier-ignore
