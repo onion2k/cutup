@@ -1,0 +1,124 @@
+/** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
+import { isDeepStrictEqual as same } from 'node:util';
+import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
+import { cutAway, cuttable, withPair } from '../src/core/silences';
+import { punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import type { Item, Project } from '../src/core/project';
+import { between, oneOf, type Random } from './random';
+import { heardAt, onAt } from './rules';
+
+export interface Done {
+  readonly name: string;
+  readonly next: Project;
+  /** What ought to be true of this edit alone, or what is wrong. */
+  readonly check?: () => string | undefined;
+}
+const all = ({ layers }: Project) => layers.flatMap(({ items }) => items);
+/** All of an item but where it is, which it is, and how it comes of the one before. */
+const self = (item: Item) => ({ ...item, id: 0, at: 0, transition: 0 });
+
+/** Whether all these are as they were to each other, and all others as they were, and none of those sooner. */
+function together(before: Project, after: Project, mine: readonly Item[], now: readonly Item[]): string | undefined {
+  if (now.length !== mine.length || !now.every((one, i) => same(self(one), self(mine[i]!)))) return `they are not the same shots`; // prettier-ignore
+  if (now.some((one, i) => one.at - mine[i]!.at !== now[0]!.at - mine[0]!.at)) return 'they are not as they were to each other'; // prettier-ignore
+  for (const one of all(before)) {
+    if (mine.some(({ id }) => id === one.id && now.some((its) => its.id === id))) continue;
+    const its = all(after).find(({ id }) => id === one.id);
+    if (!its || its.at < one.at || !same(self(its), self(one))) return `${one.id} was changed`;
+  }
+  return undefined;
+}
+
+/** The names of all of them, which are to have been done often. */
+export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences', 'under'];
+
+export function useTool(project: Project, items: readonly Item[], random: Random): Done {
+  const some = items.filter(() => random() < 0.4);
+  const mine = some.length ? some : [oneOf(random, items)];
+  const ids = mine.map(({ id }) => id);
+  const by = (next: Project) => ids.map((id) => all(next).find((one) => one.id === id)!);
+  const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
+  const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
+  // Most look like each other, so there is often nothing to give.
+  switch (oneOf(random, [...TOOLS, 'look'])) {
+    case 'moveAll': {
+      const far = between(random, -200, 200);
+      const next = moveAll(project, ids, far, layer);
+      return { name: `moveAll ${ids.join()} by ${far} to ${layer}`, next, check: () => together(project, next, mine, by(next)) }; // prettier-ignore
+    }
+    case 'paste': {
+      const at = between(random, 0, 1500);
+      const next = pasted(project, copied(project, ids), at, layer);
+      return { name: `paste ${ids.join()} at ${at} on ${layer}`, next, check: () => together(project, next, mine, fresh(next)) }; // prettier-ignore
+    }
+    case 'duplicate': {
+      const next = duplicated(project, ids);
+      return { name: `duplicate ${ids.join()}`, next, check: () => together(project, next, mine, fresh(next)) };
+    }
+    case 'fades': {
+      const of = oneOf(random, [
+        { in: between(random, -5, 350) },
+        { out: between(random, -5, 350) },
+        { in: 0, out: 0 },
+      ]);
+      const next = setFades(project, ids[0]!, of);
+      const plain = (item: Item) => ({ ...item, fades: 0 });
+      const check = () =>
+        same(items.map(plain), all(next).map(plain)) ? undefined : 'more than the fades was changed';
+      return { name: `fades ${ids[0]} ${JSON.stringify(of)}`, next, check };
+    }
+    case 'apart': {
+      const next = soundApart(project, ids[0]!);
+      const check = () => {
+        for (let at = mine[0]!.at; at < mine[0]!.at + mine[0]!.lasts; at += 3)
+          if (!same(heardAt(project, at), heardAt(next, at))) return `it is heard otherwise at ${at}`;
+        return same(self(by(next)[0]!).what, mine[0]!.what) ? undefined : 'it is another shot';
+      };
+      return { name: `apart ${ids[0]}`, next, check };
+    }
+    case 'punch': {
+      const at = oneOf(random, [mine[0]!.at, mine[0]!.at + between(random, 0, mine[0]!.lasts)]);
+      const next = punch(project, ids[0]!, at, oneOf(random, [1.2, 1 / 1.2]));
+      const check = () => {
+        for (let frame = mine[0]!.at; frame < mine[0]!.at + mine[0]!.lasts; frame += 3)
+          if (!same(onAt(project, frame), onAt(next, frame))) return `another is on show at ${frame}`;
+        return undefined;
+      };
+      return { name: `punch ${ids[0]} at ${at}`, next, check };
+    }
+    case 'under': {
+      const sounds = project.layers.filter(({ kind }) => kind === 'sound');
+      const { id } = oneOf(random, sounds.length ? sounds : project.layers);
+      const to = oneOf(random, [undefined, random() * 1.4 - 0.2]);
+      const next = setUnder(project, id, to);
+      const check = () => (same(all(project), all(next)) ? undefined : 'an item was changed');
+      return { name: `under ${id} ${to}`, next, check };
+    }
+    case 'silences': {
+      const [{ lasts, at }] = mine as [Item];
+      const spans = [1, 2, 3].map((k) => between(random, 0, Math.floor(lasts / 4)) + Math.floor((lasts * k) / 5)).map((from) => ({ from, to: from + between(random, 0, Math.ceil(lasts / 9)) })); // prettier-ignore
+      const pair = withPair(project, ids[0]!);
+      const next = cutAway(project, pair, spans);
+      const check = () => {
+        const cuts = cuttable(project, pair, spans);
+        // Each frame that is left is the one that was there, on both layers.
+        for (let on = 0, to = at; on < lasts; on++) {
+          if (cuts.some(({ from, to }) => from <= on && on < to)) continue;
+          for (const id of pair) {
+            const l = project.layers.findIndex(({ items }) => items.some((one) => one.id === id));
+            if (onAt(project, at + on)[l] !== onAt(next, to)[l]) return `${id} shows another at ${to}`;
+          }
+          to++;
+        }
+        return undefined;
+      };
+      return { name: `silences ${pair.join()} ${JSON.stringify(spans)}`, next, check };
+    }
+    default: {
+      const next = lookLike(project, ids, oneOf(random, items));
+      const kept = ({ id, at, lasts, what, transition }: Item) => ({ id, at, lasts, what, transition });
+      const check = () => (same(items.map(kept), all(next).map(kept)) ? undefined : 'more than the look was changed');
+      return { name: `look of ${ids.join()}`, next, check };
+    }
+  }
+}

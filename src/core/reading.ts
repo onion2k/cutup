@@ -4,6 +4,7 @@
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
 import { limited } from './edits';
+import { fading } from './fades';
 import {
   COLOURS,
   FONTS,
@@ -21,6 +22,7 @@ import {
   fits,
   FRAMES,
   LONGEST,
+  LONGEST_FADE,
   LONGEST_SAID,
   MOST_EFFECTS,
   MOST_ITEMS,
@@ -75,6 +77,13 @@ function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefi
     return { at: at as number, value: value as number, ease: EASES.find((known) => known === ease) ?? 'straight' };
   });
   return limited(points, of);
+}
+
+/** Only what says something is taken, so that it is written again just as it was. */
+function fadesOf(value: unknown): Pick<Item, 'fades'> {
+  const { in: comes, out: goes, gone, left } = loose(value) ?? {};
+  const frames = (one: unknown, most: number) => (wholeIn(one, 0, most) ? one : 0);
+  return fading({ in: frames(comes, LONGEST_FADE), out: frames(goes, LONGEST_FADE), gone: frames(gone, LONGEST_FADE), left: frames(left, LONGEST_FADE) }); // prettier-ignore
 }
 
 function lookOf(value: unknown): Look | undefined {
@@ -226,6 +235,7 @@ export function readProject(value: unknown): Read {
   const layers: Layer[] = [];
   listOf(given.layers).forEach((one, l) => {
     const { kind, items } = loose(one) ?? {};
+    const under = loose(one)?.under;
     const known = kind === 'picture' || kind === 'sound' ? kind : undefined;
     const full = known && layers.filter((layer) => layer.kind === known).length >= MOST_LAYERS[known];
     const id = known && !full ? idOf(one) : undefined;
@@ -246,7 +256,9 @@ export function readProject(value: unknown): Read {
       const beside = overlapAt([...all.slice(-1), next], all.length ? 1 : 0);
       all.push({ ...rest, id: its, ...(beside ? { transition: transition ?? usual } : {}) });
     });
-    layers.push({ id, kind: known, items: all });
+    const quieter =
+      known === 'sound' && typeof under === 'number' && under >= 0 && under <= 1 ? { under: under + 0 } : {};
+    layers.push({ id, kind: known, items: all, ...quieter });
   });
 
   const script: Shot[] = [];
@@ -298,6 +310,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
   const transition = lookOf(given.transition);
   return {
     ...{ at, lasts, what, place: { x, y, size, turn }, opacity, volume, effects },
+    ...('speed' in what ? fadesOf(given.fades) : {}),
     ...(given.fit === 'fill' ? { fit: given.fit } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),

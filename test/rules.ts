@@ -3,7 +3,7 @@
  * way round. They share nothing with the code they are held against but the shape and the limits.
  */
 import type { Item, Project } from '../src/core/project';
-import type { Varying } from '../src/core/varying';
+import { valueAt, type Varying } from '../src/core/varying';
 
 const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1] }; // prettier-ignore
 
@@ -52,7 +52,8 @@ export function broken(project: Project): string[] {
     for (const { picture } of Object.values(cards))
       say(!picture || project.media.find(({ id }) => id === picture)?.kind === 'image', 'a card begins with a picture that is none'); // prettier-ignore
   }
-  for (const { kind, items } of project.layers) {
+  for (const { kind, items, under } of project.layers) {
+    say(under === undefined || (kind === 'sound' && under >= 0 && under <= 1), 'a layer makes way for no speech');
     const same = project.layers.filter((layer) => layer.kind === kind);
     say(same.length <= (kind === 'picture' ? 4 : 2), 'too many layers');
     const on = new Uint8Array(9000);
@@ -93,6 +94,17 @@ export function broken(project: Project): string[] {
       say(!('fit' in item) || item.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
+      if ('fades' in item) {
+        const { in: comes, out: goes, gone = 0, left = 0, ...rest } = item.fades!;
+        const each = [comes, goes, gone, left];
+        say(
+          each.every((one) => Number.isInteger(one) && one >= 0 && one <= 300),
+          `${item.id} has a fade that is none`,
+        );
+        say(comes + goes > 0 && 'speed' in what && !Object.keys(rest).length, `${item.id} says that it does not fade`);
+        say(comes ? gone < comes : !gone, `${item.id} comes in by a fade that is over`);
+        say(goes ? left < goes : !left, `${item.id} goes by a fade that is over`);
+      }
       for (const { strength } of item.effects) varies(strength, 'strength');
     });
     say(on.every((many) => many <= 2), 'three are there at once'); // prettier-ignore
@@ -116,6 +128,28 @@ export const onAt = (project: Project, frame: number): string[] =>
       .map((item) => sourceAt(item, frame))
       .join(' becomes '),
   );
+/** Which files are heard at the start of a frame, from where in each, and how loud, with no word of which item it is. */
+export function heardAt(project: Project, frame: number): string[] {
+  const rises = (part: number) => Math.sin((Math.PI / 2) * Math.min(1, part));
+  const all = project.layers.flatMap(({ items }) =>
+    items.map((item, i) => [items[i - 1], item, items[i + 1]] as const),
+  );
+  return all.flatMap(([before, { at, lasts, what, volume, fades }, after]) => {
+    if (!('speed' in what) || at > frame || at + lasts <= frame) return [];
+    const its = project.media.find(({ id }) => id === what.media);
+    const { in: comes = 0, out: goes = 0, gone = 0, left = 0 } = fades ?? {};
+    const [on, off] = [frame - at, at + lasts - frame];
+    let loud = typeof volume === 'number' ? volume : valueAt(volume, on);
+    // Of its own fade and that into the shot beside it the one that takes longer is heard.
+    const over = before ? Math.max(0, before.at + before.lasts - at) : 0;
+    const next = after ? Math.max(0, at + lasts - after.at) : 0;
+    if (comes - gone > over) loud *= rises((on + gone) / comes);
+    else if (over > 0) loud *= rises(on / over);
+    if (goes - left > next) loud *= rises((off + left) / goes);
+    else if (next > 0) loud *= rises(off / next);
+    return its?.heard && loud > 1e-9 ? [`${what.media} at ${what.from + on * what.speed} by ${loud.toFixed(9)}`] : [];
+  }).sort(); // prettier-ignore
+}
 /** It frozen through and through, so that whatever changes it throws. */
 export function frozen<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
