@@ -4,7 +4,7 @@
  */
 import type { Project } from '../core/project';
 import { did, historyOf, redone, settled, undone, type History } from '../core/history';
-import { isThere, same, type Chosen } from './choosing';
+import { idsOf, same, stillThere, type Chosen } from './choosing';
 
 /** One change after another that is one step back, each made from how it was at first, as a drag is. */
 export interface Drag {
@@ -47,7 +47,7 @@ export function createEditor(first: Project, changed: () => void): Editor {
   const set = (next: History) => {
     history = next;
     made = Math.max(made, next.now.made);
-    if (chosen && !isThere(next.now, chosen)) chosen = undefined;
+    chosen = stillThere(next.now, chosen);
     changed();
   };
   /** Ends a drag that somebody undoes in the middle of, and says if there was one. */
@@ -120,8 +120,8 @@ export function createEditor(first: Project, changed: () => void): Editor {
       if (!cancel() && history.future.length) set(redone(history));
     },
     choose(next) {
-      if (same(next, chosen)) return;
-      chosen = next && isThere(history.now, next) ? next : undefined;
+      if (same(next, chosen) && idsOf(next).join() === idsOf(chosen).join()) return;
+      chosen = stillThere(history.now, next);
       changed();
     },
     load(project) {
