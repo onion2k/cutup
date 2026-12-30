@@ -16,6 +16,7 @@ import { giveApi } from './api';
 import { createBin } from './bin';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
+import { createGuide } from './guide';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
 import type { Keeping } from './keeping';
@@ -83,8 +84,9 @@ const inspector = createInspector(editor, { fresh: () => tabs.go('transitions'),
 const handles = createHandles(editor, { frame, plays });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say },
-  name: () => fileNameOf(keeping?.name || 'Cutup', 'mp4'),
+  name: (shape) => fileNameOf([keeping?.name || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
 });
+const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say);
 
 /** All that shows the project, once for however much was changed. */
@@ -100,6 +102,7 @@ function show(): void {
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
   saver.show();
+  guide.show();
   find('add').classList.toggle('strong', !project.media.length);
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
@@ -256,7 +259,7 @@ window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   // What is being typed has a way back of its own.
   const types = target.matches('input[type="number"], input[type="text"], textarea');
-  if (find<HTMLDialogElement>('kept').open) return;
+  if (document.querySelector('dialog[open]')) return;
   const { key, ctrlKey, metaKey, shiftKey } = event;
   if ((ctrlKey || metaKey) && !types && /^[zy]$/i.test(key)) {
     event.preventDefault();

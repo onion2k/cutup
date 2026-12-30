@@ -56,6 +56,7 @@ export function broken(project: Project): string[] {
         }
       }
       for (const of of ['x', 'y', 'size', 'turn'] as const) varies(item.place[of], of);
+      say(!('fit' in item) || item.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       for (const { strength } of item.effects) varies(strength, 'strength');

@@ -233,6 +233,10 @@ main {
   width: 100%;
   background: #000000;
 }
+.transport {
+  flex-wrap: wrap;
+  justify-content: center;
+}
 #time {
   font-variant-numeric: tabular-nums;
 }
@@ -332,8 +336,8 @@ main {
   color: var(--soft);
 }
 
-/* The projects that are kept. */
-#kept {
+/* What is laid over the page: the projects that are kept, and the shapes to save in. */
+dialog {
   width: min(640px, 100vw - 24px);
   max-height: calc(100dvh - 24px);
   margin: auto;
@@ -343,15 +347,15 @@ main {
   background: var(--ground);
   color: var(--ink);
 }
-#kept[open] {
+dialog[open] {
   display: grid;
   gap: 12px;
 }
-#kept::backdrop {
+dialog::backdrop {
   background: var(--ground);
   opacity: 0.8;
 }
-#kept .top {
+dialog .top {
   position: sticky;
   top: -16px;
   z-index: 1;
@@ -383,6 +387,10 @@ main {
 #all label {
   display: grid;
   gap: 4px;
+}
+
+#which .row {
+  min-height: var(--control);
 }
 
 /* Details. */
@@ -635,6 +643,17 @@ button.head[aria-pressed='true'] {
   overflow: hidden;
   touch-action: pan-y;
 }
+#handles .covered {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* What is round it is what is covered. */
+#handles .covered div {
+  position: absolute;
+  outline: 2px dashed #ffffff;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+}
 #handles .box {
   position: absolute;
   min-height: 0;
@@ -694,7 +713,7 @@ button.head[aria-pressed='true'] {
   header .space {
     flex-basis: 100%;
   }
-  #save {
+  #save-shapes {
     margin-left: auto;
   }
   header {

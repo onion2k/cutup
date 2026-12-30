@@ -1,6 +1,6 @@
 # Cutup: social videos from a pack
 
-State: building, part 2 of 17.
+State: building, part 3 of 17.
 
 Agreed 2026-12-30. Facts hold on `ce88869`, which is part 9 of `first-version.md` and is not on GitHub yet. This plan takes the place of that one's parts 8 and 10 to 13. _Where the old parts went_ says where each is now.
 
@@ -135,7 +135,7 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 - [x] **1. Show the look.** You have no logo, colours or fonts yet, so three whole styles are proposed, each with a title card, credits, a name strip and captions at 4:5 and 16:9, and mocks of the pack panel and of making a pack at 1280 and 375. _Check: you choose._
 
 **Stage A**
-- [ ] **2. Shapes.** `portrait`, `fit`, `clear.ts`, the guide over the picture, and saving in several shapes. _Check: criterion 7, and each shape by clips whose frames say their number._
+- [x] **2. Shapes.** `portrait`, `fit`, `clear.ts`, the guide over the picture, and saving in several shapes. _Check: criterion 7, and each shape by clips whose frames say their number._
 - [ ] **3. Cards.** `words`, `lines.ts`, `card.ts`, fonts as files, and their rows in the details. _Check: criteria 2 and 4, preview against file, and the fuzzer adding and changing cards._
 - [ ] **4. Packs.** `pack.ts`, `wear`, the store and `.cutuppack`. _Check: criteria 5 to 8, and a pack of version 1 kept in `test/packs/`._
 - [ ] **5. Only the pack.** `offered`, the panels, `packs.ts` and `packmaker.ts`. _Check: criterion 3, and each action by mouse and by keyboard._
@@ -189,3 +189,9 @@ Parts 1, 3, 5, 8, 10 and 13 are worth Opus. Parts 2, 4, 6, 9, 11, 14 and 15 are 
   - **Colours,** from `src/tokens.mjs` there: ink `#0A0A0A` on `#F3F3F2`, blue `#002FA7` for the link, yellow `#FFE500` behind captions, and a pastel for each subject.
   - **Letters:** Archivo 900 for titles, Atkinson Hyperlegible Next for text, and its Mono in capitals for labels. Corners are square.
   - **Pictures:** another puffin on each title card, and the one in the paper boat on the credits. So a card has a picture that can be changed, which part 3 has to allow. The puffins there are 250 to 360 pixels wide, which is too small for a video.
+- **Part 2, built 2026-12-30** beside part 1, as nothing in it goes by the look. Seven bugs were planted, and each fails a test.
+  - **`fit` is only written where it is `fill`,** so that what was saved before it reads and writes as it did.
+  - **Fill the frame is said of an item and not worked out as a size,** so it goes on filling in every other shape.
+  - **The guide is for tall alone.** Nobody was found to give numbers for the others.
+  - **Several shapes are saved one after another,** from the project as it was when asked. Calling it off keeps those that are made.
+  - **Not run:** the speed, which wants a graphics card. In the cloud, with no AAC encoder, the test of the sound in a saved file cannot pass, and does not with the commit before either.

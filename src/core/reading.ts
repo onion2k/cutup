@@ -173,6 +173,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
   const transition = lookOf(given.transition);
   return {
     ...{ at, lasts, what, place: { x, y, size, turn }, opacity, volume, effects },
+    ...(given.fit === 'fill' ? { fit: given.fit } : {}),
     ...(transition ? { transition } : {}),
   };
 }

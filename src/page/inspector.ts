@@ -6,7 +6,6 @@
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
 import {
   endOf,
-  FRAMES,
   LIMITS,
   LONGEST,
   LONGEST_TRANSITION,
@@ -91,21 +90,11 @@ export function createInspector(
       part('Across', 'x', -0.5, 1.5, parts);
       part('Down', 'y', -0.5, 1.5, parts);
       part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
-      const lay = (size: (from: Project) => number) => () => editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: size(from) })); // prettier-ignore
-      const fill = (from: Project) => {
-        const frame = FRAMES[from.frame];
-        const [across, down] = [frame.width / (file?.width || 1), frame.height / (file?.height || 1)];
-        return Math.max(across, down) / Math.min(across, down);
+      // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size.
+      const lay = (fit: 'whole' | 'fill') => {
+        editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
       };
-      add(
-        group(
-          button(
-            'Show all of it',
-            lay(() => 1),
-          ),
-          button('Fill the frame', lay(fill)),
-        ),
-      );
+      row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
     }
     if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];

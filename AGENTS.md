@@ -39,6 +39,7 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone.
   - `mix.ts`: the sound as one piece, a second at a time.
+  - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
     settings and their limits out of its comments. `transitions.ts` is all there are, and has a fade for one that is not known.
@@ -79,7 +80,7 @@ pinned to a version whose browser is on this machine.
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
-    button, and the line that says how far it is.
+    buttons, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -132,7 +133,9 @@ wrote it, and is never written again.
   sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
-  the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
+  the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
+- **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
+  known of tall alone.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
   over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
 - **Keeping:** no room, for a file or for the project; a browser that keeps nothing; two tabs on one project; the page gone in the middle of a drag;
@@ -175,6 +178,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 
 ## What is not held
 
+- What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
 - Titles and effects are in a project and not drawn yet: parts 11 and 8.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.

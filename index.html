@@ -36,12 +36,13 @@
         <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
           <svg><use href="#i-redo" /></svg>
         </button>
+        <button id="save-shapes" type="button" aria-haspopup="dialog" disabled>Save shapes</button>
         <button id="save" type="button" class="strong" disabled>Save</button>
       </header>
       <section id="saving" aria-label="Saving" hidden>
         <label for="made" id="doing"></label>
         <progress id="made" max="1" value="0"></progress>
-        <a id="file" class="button" hidden>Download again</a>
+        <span id="made-files" class="choices"></span>
         <button id="cancel" type="button">Cancel</button>
       </section>
 
@@ -61,11 +62,15 @@
             <label class="pair"
               ><span class="wide-only">Shape</span>
               <select id="frame" aria-label="Shape of the video">
-                <option value="wide">Wide</option>
-                <option value="tall">Tall</option>
-                <option value="square">Square</option>
+                <option value="wide">Wide, 16:9</option>
+                <option value="square">Square, 1:1</option>
+                <option value="portrait">Portrait, 4:5</option>
+                <option value="tall">Tall, 9:16</option>
               </select></label
             >
+            <button id="guide" type="button" title="Shows what the apps of phones lay over a tall video" hidden>
+              Phone guide
+            </button>
           </div>
           <p id="status" role="status"></p>
           <p id="trouble" role="status"></p>
@@ -152,6 +157,15 @@
       <p id="kept-said" role="status"></p>
       <ul id="all"></ul>
       <p id="kept-room"></p>
+    </dialog>
+    <dialog id="shapes" aria-labelledby="shapes-title">
+      <div class="top">
+        <h2 id="shapes-title">Save in several shapes</h2>
+        <button id="shapes-close" type="button">Close</button>
+      </div>
+      <p>Each is a video of its own. Look at each here first, by choosing its shape under the picture.</p>
+      <div id="which"></div>
+      <button id="save-all" type="button" class="strong">Save</button>
     </dialog>
     <p id="said" class="unseen" aria-live="polite"></p>
     <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
