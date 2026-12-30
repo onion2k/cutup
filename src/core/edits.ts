@@ -1,0 +1,428 @@
+/**
+ * Every change to a project, each a function from one to a new one. What cannot be done gives back the very project it was
+ * given, so that whoever asked can tell, and nothing is ever half done. A place asked for that is not to be had is brought
+ * to the nearest that is, as someone dragging expects.
+ *
+ * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
+ * neighbour's edge is how a transition is made, and moving it far over puts it between.
+ */
+import {
+  cutShort,
+  endOf,
+  fits,
+  FRAMES,
+  footageOf,
+  lengthOf,
+  LIMITS,
+  LONGEST,
+  LONGEST_TRANSITION,
+  MOST_EFFECTS,
+  MOST_ITEMS,
+  MOST_LAYERS,
+  MOST_MEDIA,
+  MOST_POINTS,
+  overlapAt,
+  PARTS,
+  SPEEDS,
+  suits,
+  USUAL_PLACE,
+  USUAL_TRANSITION,
+  type Effect,
+  type FrameId,
+  type Item,
+  type Layer,
+  type Limited,
+  type Look,
+  type Media,
+  type Place,
+  type Project,
+  type What,
+} from './project';
+import { shifted, stretched, type Varying } from './varying';
+
+/** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
+const STILL = 120;
+const JOIN = 30;
+
+/** With 0 added there is no nought below nought, which is not kept as one when it is saved. */
+const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value)) + 0;
+const whole = (value: number, least: number, most: number) =>
+  within(Number.isFinite(value) ? Math.round(value) : least, least, most);
+
+interface Found {
+  readonly layer: Layer;
+  readonly items: readonly Item[];
+  readonly i: number;
+  readonly item: Item;
+}
+export function findItem({ layers }: Project, id: string): Found | undefined {
+  for (const layer of layers) {
+    const i = layer.items.findIndex((one) => one.id === id);
+    if (i >= 0) return { layer, items: layer.items, i, item: layer.items[i]! };
+  }
+  return undefined;
+}
+
+/** The items of some layers put in place of what they were, or nothing changed where they would break a rule. */
+function put(project: Project, changed: Readonly<Record<string, readonly Item[]>>): Project {
+  const layers = project.layers.map((layer) => {
+    const items = changed[layer.id];
+    if (!items) return layer;
+    return {
+      ...layer,
+      items: items.map((item, i): Item => {
+        const { transition, ...rest } = item;
+        if (!overlapAt(items, i)) return transition ? rest : item;
+        return transition ? item : { ...item, transition: USUAL_TRANSITION };
+      }),
+    };
+  });
+  const next = { ...project, layers };
+  const sound = layers.every(
+    ({ id, items }) => !changed[id] || (fits(items) && items.length <= MOST_ITEMS && (items[0]?.at ?? 0) >= 0),
+  );
+  return sound && lengthOf(next) <= LONGEST ? next : project;
+}
+
+const later = (items: readonly Item[], by: number) => (by ? items.map((one) => ({ ...one, at: one.at + by })) : items);
+/** An item that begins so many frames further into itself, with all that varies in it left where it was. */
+function begunLater(item: Item, by: number): Item {
+  if (!by) return item;
+  const { what, place } = item;
+  const go = (varying: Varying) => shifted(varying, by);
+  return {
+    ...item,
+    at: item.at + by,
+    lasts: item.lasts - by,
+    what: 'speed' in what ? { ...what, from: what.from + by * what.speed } : what,
+    ...varied(item, place, go),
+  };
+}
+const varied = (item: Item, { x, y, size, turn }: Place, go: (varying: Varying) => Varying) => ({
+  place: { x: go(x), y: go(y), size: go(size), turn: go(turn) },
+  opacity: go(item.opacity),
+  volume: go(item.volume),
+  effects: item.effects.map((effect) => ({ ...effect, strength: go(effect.strength) })),
+});
+
+/**
+ * A layer with one more item, as near as can be to where it is wanted. It goes before or after each of the others by where
+ * their middles are. Over a neighbour by no more than half of the shorter of them it overlaps it, and farther over it is laid
+ * beside it, or one dropped on another would be spent whole in becoming it. Those after it make way
+ * only as far as they must, and stay together as they were.
+ */
+function withItem(others: readonly Item[], item: Item): readonly Item[] {
+  const middle = (one: Item) => 2 * one.at + one.lasts;
+  const half = ({ lasts }: Item) => Math.min(LONGEST_TRANSITION, Math.floor(lasts / 2));
+  const wanted = { ...item, at: Math.max(0, item.at) };
+  const i = others.filter((one) => middle(one) <= middle(wanted)).length;
+  const [before, after] = [others.slice(0, i), others.slice(i)];
+  const last = before.at(-1);
+  if (last) {
+    const room = Math.min(half(last), half(item), last.lasts - overlapAt(before, i - 1));
+    if (endOf(last) - wanted.at > room) wanted.at = endOf(last);
+  }
+  const all = [...before, wanted];
+  after.forEach((one, k) => {
+    const end = endOf(all.at(-1)!);
+    let beside = overlapAt(after, k);
+    if (!k) {
+      const room = Math.min(half(item), half(one), item.lasts - overlapAt(all, i), one.lasts - overlapAt(after, 1));
+      // By where it was wanted, and not where it had to go.
+      const over = Math.max(0, item.at) + item.lasts - one.at;
+      beside = over > room ? 0 : Math.max(0, over);
+    }
+    all.push({ ...one, at: Math.max(one.at, end - beside) });
+  });
+  return all;
+}
+
+// The project.
+
+export const setFrame = (project: Project, frame: FrameId): Project =>
+  frame === project.frame || !Object.hasOwn(FRAMES, frame) ? project : { ...project, frame };
+
+/** Its id is the project's to give, and is `idOf` the project that comes of it. */
+export function addMedia(project: Project, media: Omit<Media, 'id'>): Project {
+  if (project.media.length >= MOST_MEDIA || (media.kind !== 'image' && media.lasts < PARTS)) return project;
+  const made = project.made + 1;
+  return { ...project, made, media: [...project.media, { ...media, id: `n${made}` }] };
+}
+/** The id that was given last. */
+export const idOf = ({ made }: Project): string => `n${made}`;
+
+/** Takes a file away, and all that shows it. */
+export function removeMedia(project: Project, id: string): Project {
+  if (!project.media.some((one) => one.id === id)) return project;
+  const its = ({ what }: Item) => 'media' in what && what.media === id;
+  const ids = project.layers.flatMap(({ items }) => items.filter(its).map((one) => one.id));
+  return { ...remove(project, ids), media: project.media.filter((one) => one.id !== id) };
+}
+
+// Layers.
+
+/** A new one goes in front of the others. */
+export function addLayer(project: Project, kind: Layer['kind']): Project {
+  if (project.layers.filter((layer) => layer.kind === kind).length >= MOST_LAYERS[kind]) return project;
+  const made = project.made + 1;
+  return { ...project, made, layers: [...project.layers, { id: `n${made}`, kind, items: [] }] };
+}
+export function removeLayer(project: Project, id: string): Project {
+  const layers = project.layers.filter((layer) => layer.id !== id);
+  return layers.length === project.layers.length ? project : { ...project, layers };
+}
+/** Puts a layer so many from the back. */
+export function moveLayer(project: Project, id: string, to: number): Project {
+  const from = project.layers.findIndex((layer) => layer.id === id);
+  if (from < 0) return project;
+  const place = whole(to, 0, project.layers.length - 1);
+  if (place === from) return project;
+  const layers = [...project.layers];
+  layers.splice(place, 0, ...layers.splice(from, 1));
+  return { ...project, layers };
+}
+
+// Items.
+
+/** What part of a file to begin with, or a title. */
+export type Given = { readonly media: string } | { readonly text: string; readonly style: string };
+
+function whatOf(project: Project, given: Given, kind: Layer['kind']): What | undefined {
+  if (!('media' in given)) return { kind: 'title', text: cutShort(given.text), style: given.style };
+  const media = project.media.find(({ id }) => id === given.media);
+  if (!media) return undefined;
+  if (kind === 'sound')
+    return media.heard ? { kind: 'sound', media: media.id, from: 0, speed: SPEEDS.usual } : undefined;
+  if (media.kind === 'sound') return undefined;
+  if (media.kind === 'image') return { kind: 'image', media: media.id };
+  return { kind: 'video', media: media.id, from: 0, speed: SPEEDS.usual };
+}
+
+/**
+ * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it. One that is too
+ * long for what is left of the video is cut short.
+ */
+export function add(project: Project, layerId: string, given: Given, at?: number): Project {
+  const layer = project.layers.find(({ id }) => id === layerId);
+  const what = layer && whatOf(project, given, layer.kind);
+  if (!layer || !what || !suits(what, layer.kind)) return project;
+  const { items } = layer;
+  const last = items.at(-1);
+  let lasts = Math.min(
+    footageOf(what, project.media),
+    what.kind === 'image' || what.kind === 'title' ? STILL : LONGEST,
+  );
+  let from = whole(at ?? 0, 0, LONGEST - 1);
+  if (at === undefined && last) {
+    const room = Math.min(last.lasts - overlapAt(items, items.length - 1), last.lasts / 2, lasts / 2);
+    from = endOf(last) - (layer.kind === 'sound' ? 0 : Math.min(JOIN, Math.floor(room)));
+  }
+  lasts = Math.min(lasts, LONGEST - from);
+  if (lasts < 1) return project;
+  const made = project.made + 1;
+  const item: Item = {
+    id: `n${made}`,
+    at: from,
+    lasts,
+    what,
+    place: USUAL_PLACE,
+    opacity: 1,
+    volume: 1,
+    effects: [],
+  };
+  const next = put({ ...project, made }, { [layerId]: withItem(items, item) });
+  return findItem(next, item.id) ? next : project;
+}
+
+/** Moves an item to begin at a frame, on its own layer or on another. */
+export function move(project: Project, id: string, at: number, layerId?: string): Project {
+  const found = findItem(project, id);
+  const to = layerId === undefined ? found?.layer : project.layers.find((layer) => layer.id === layerId);
+  if (!found || !to || !suits(found.item.what, to.kind)) return project;
+  const item = { ...found.item, at: whole(at, 0, LONGEST) };
+  const left = found.items.filter((one) => one !== found.item);
+  if (to !== found.layer) return put(project, { [found.layer.id]: left, [to.id]: withItem(to.items, item) });
+  return item.at === found.item.at ? project : put(project, { [to.id]: withItem(left, item) });
+}
+
+/** Has an item begin at another frame, and show at each that is left what it did. */
+export function trimStart(project: Project, id: string, at: number): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  const { items, i, item, layer } = found;
+  const [before, second, next] = [items[i - 1], items[i - 2], items[i + 1]];
+  const least = Math.max(
+    0,
+    'speed' in item.what ? item.at - Math.floor(item.what.from / item.what.speed) : 0,
+    before ? Math.max(before.at, endOf(before) - LONGEST_TRANSITION) : 0,
+    second ? endOf(second) : 0,
+  );
+  const by = whole(at, least, Math.min(endOf(item) - 1, next?.at ?? Infinity)) - item.at;
+  if (!by) return project;
+  return put(project, { [layer.id]: items.map((one) => (one === item ? begunLater(item, by) : one)) });
+}
+
+/** Has an item end at another frame, with all the others where they are. */
+export function trimEnd(project: Project, id: string, end: number): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  const { items, i, item, layer } = found;
+  const [before, next, second] = [items[i - 1], items[i + 1], items[i + 2]];
+  const most = Math.min(
+    LONGEST,
+    // One that is past the end of its file already may stay so, and holds its last frame.
+    Math.max(endOf(item), item.at + footageOf(item.what, project.media)),
+    next ? Math.min(endOf(next), next.at + LONGEST_TRANSITION) : Infinity,
+    second?.at ?? Infinity,
+  );
+  const lasts = whole(end, Math.max(item.at + 1, before ? endOf(before) : 0), most) - item.at;
+  if (lasts === item.lasts) return project;
+  return put(project, { [layer.id]: items.map((one) => (one === item ? { ...item, lasts } : one)) });
+}
+
+/** An item of another length, and all after it on its layer as far from its end as they were. */
+function resized(project: Project, { items, i, item, layer }: Found, changed: Item): Project {
+  const by = changed.lasts - item.lasts;
+  return put(project, { [layer.id]: [...items.slice(0, i), changed, ...later(items.slice(i + 1), by)] });
+}
+/** The fewest frames it can have, for what is before it and after it to go on becoming it and coming of it. */
+const leastOf = ({ items, i }: Found) => Math.max(1, overlapAt(items, i) + overlapAt(items, i + 1));
+
+/** Has an item last for so many frames, and those after it on its layer come sooner or later by as much. */
+export function setLength(project: Project, id: string, lasts: number): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  const { item, items } = found;
+  const most = Math.min(
+    Math.max(item.lasts, footageOf(item.what, project.media)),
+    item.lasts + LONGEST - endOf(items.at(-1)!),
+  );
+  const to = whole(lasts, leastOf(found), most);
+  return to === item.lasts ? project : resized(project, found, { ...item, lasts: to });
+}
+
+/** Has a video or a sound go at another speed, and show the same part of its file in more time or less. */
+export function setSpeed(project: Project, id: string, speed: number): Project {
+  const found = findItem(project, id);
+  if (!found || !('speed' in found.item.what)) return project;
+  const { item } = found;
+  const to = whole(speed, SPEEDS.least, SPEEDS.most);
+  const by = found.item.what.speed / to;
+  if (by === 1) return project;
+  const what = { ...found.item.what, speed: to };
+  const lasts = Math.min(Math.max(1, Math.round(item.lasts * by)), footageOf(what, project.media));
+  if (lasts < leastOf(found)) return project;
+  return resized(project, found, {
+    ...item,
+    what,
+    lasts,
+    ...varied(item, item.place, (varying) => stretched(varying, by)),
+  });
+}
+
+/** Cuts an item in two at a frame, which nothing that is seen or heard tells of. Where one becomes another it cannot be. */
+export function split(project: Project, id: string, at: number): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  const { items, i, item, layer } = found;
+  if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
+  const made = project.made + 1;
+  const first = { ...item, lasts: at - item.at };
+  const second = { ...begunLater(item, at - item.at), id: `n${made}` };
+  const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
+  if (!fits(all)) return project;
+  const next = put({ ...project, made }, { [layer.id]: all });
+  return next.layers === project.layers ? project : next;
+}
+
+/** Takes items away, and with `close` brings those after each on its layer to where it was. */
+export function remove(project: Project, ids: readonly string[], close = false): Project {
+  return ids.reduce((all, id) => {
+    const found = findItem(all, id);
+    if (!found) return all;
+    const { items, i, item, layer } = found;
+    const [before, after] = [items.slice(0, i), items.slice(i + 1)];
+    const start = Math.max(item.at, i ? endOf(items[i - 1]!) : 0);
+    const by = close && after[0] ? Math.min(0, start - after[0].at) : 0;
+    return put(all, { [layer.id]: [...before, ...later(after, by)] });
+  }, project);
+}
+
+// How one becomes the next.
+
+/**
+ * Has the one before take so many frames to become this one, or none, which is a cut. This one and those after it on its
+ * layer are moved together, a gap before it is closed, and all of them stay as they were to each other.
+ */
+export function setJoin(project: Project, id: string, frames: number): Project {
+  const found = findItem(project, id);
+  const before = found?.items[found.i - 1];
+  if (!found || !before) return project;
+  const { items, i, item, layer } = found;
+  const room = Math.min(
+    LONGEST_TRANSITION,
+    before.lasts - overlapAt(items, i - 1),
+    item.lasts - overlapAt(items, i + 1),
+  );
+  const by = endOf(before) - whole(frames, 0, room) - item.at;
+  return by ? put(project, { [layer.id]: [...items.slice(0, i), ...later(items.slice(i), by)] }) : project;
+}
+/** Anything but a number in a setting would not be there once it is saved. */
+const sound = ({ settings }: Look) => Object.values(settings).every(Number.isFinite);
+
+export function setTransition(project: Project, id: string, transition: Look): Project {
+  const found = findItem(project, id);
+  if (!found?.item.transition || !sound(transition)) return project;
+  return replaced(project, found, { ...found.item, transition });
+}
+
+// What an item is like.
+
+const replaced = (project: Project, { items, item, layer }: Found, changed: Item) =>
+  put(project, { [layer.id]: items.map((one) => (one === item ? changed : one)) });
+
+/** Within its limits, its points in order and on whole frames, or nothing where it is no number at all. */
+export function limited(varying: Varying, of: Limited): Varying | undefined {
+  const [least, most] = LIMITS[of];
+  if (typeof varying === 'number') return Number.isFinite(varying) ? within(varying, least, most) : undefined;
+  if (!varying.length || varying.length > MOST_POINTS) return undefined;
+  if (varying.some(({ at, value }) => !Number.isInteger(at) || !Number.isFinite(value))) return undefined;
+  if (varying.some(({ at }, i) => i && at <= varying[i - 1]!.at)) return undefined;
+  return varying.map((point) => ({ ...point, at: point.at + 0, value: within(point.value, least, most) }));
+}
+
+export type Change = Partial<Place> & { readonly opacity?: Varying; readonly volume?: Varying };
+/** Where it is, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
+export function change(project: Project, id: string, changes: Change): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  let { place, opacity, volume } = found.item;
+  for (const key of ['x', 'y', 'size', 'turn', 'opacity', 'volume'] as const) {
+    const asked = changes[key];
+    if (asked === undefined) continue;
+    const to = limited(asked, key);
+    if (to === undefined) return project;
+    if (key === 'opacity') opacity = to;
+    else if (key === 'volume') volume = to;
+    else place = { ...place, [key]: to };
+  }
+  return replaced(project, found, { ...found.item, place, opacity, volume });
+}
+
+/** All its effects, from the first that is put on it to the last. */
+export function setEffects(project: Project, id: string, effects: readonly Effect[]): Project {
+  const found = findItem(project, id);
+  if (!found || found.layer.kind === 'sound' || effects.length > MOST_EFFECTS) return project;
+  const all = effects.flatMap((effect) => {
+    const strength = limited(effect.strength, 'strength');
+    return strength === undefined || !sound(effect) ? [] : [{ ...effect, strength }];
+  });
+  return all.length === effects.length ? replaced(project, found, { ...found.item, effects: all }) : project;
+}
+
+export function setTitle(project: Project, id: string, text: string, style: string): Project {
+  const found = findItem(project, id);
+  if (found?.item.what.kind !== 'title') return project;
+  const what = { kind: 'title', text: cutShort(text), style } as const;
+  return replaced(project, found, { ...found.item, what });
+}

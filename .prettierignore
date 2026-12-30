@@ -1,0 +1,7 @@
+node_modules
+package-lock.json
+guardrails
+.agents/skills
+.claude/skills
+plans
+test/shapes

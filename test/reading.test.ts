@@ -1,0 +1,143 @@
+/** Projects read as if anyone had written them. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { add, addLayer, change, idOf, setEffects, setSpeed, setTransition } from '../src/core/edits';
+import type { Project } from '../src/core/project';
+import { readProject, writeProject } from '../src/core/reading';
+import { between, oneOf, randomFrom, type Random } from './random';
+import { broken } from './rules';
+import { files, line, PICTURES, SOUNDS } from './scene';
+
+/** One with something of every kind in it. */
+function full(): Project {
+  const { project, long, short, image, song } = files();
+  let all = [long, short, image].reduce((so, media) => add(so, PICTURES, { media }), project);
+  all = add(addLayer(all, 'picture'), `n${all.made + 1}`, { text: 'Two days', style: 'plain' }, 30);
+  all = add(all, SOUNDS, { media: song });
+  const [first, second] = all.layers.find(({ id }) => id === PICTURES)!.items;
+  all = change(all, first!.id, { opacity: [{ at: 0, value: 0, ease: 'soft' }, { at: 15, value: 1, ease: 'hold' }] }); // prettier-ignore
+  all = setEffects(all, first!.id, [{ id: 'Blur', settings: { radius: 0.2 }, strength: 0.5 }]);
+  all = setTransition(all, second!.id, { id: 'WhipPan', settings: { blur: 0.3 } });
+  return setSpeed(all, idOf(all), 150);
+}
+const read = (value: unknown) => {
+  const got = readProject(value);
+  if ('refused' in got) throw new Error(got.refused);
+  return got;
+};
+type Open = Record<string, unknown>;
+const loose = (project: Project) => JSON.parse(writeProject(project)) as { media: Open[]; layers: { items: Open[] }[] } & Open; // prettier-ignore
+
+it('is the same once it is written and read', () => {
+  expect(read(loose(full()))).toEqual({ project: full(), problems: [] });
+});
+
+it('is still read from every shape it was ever written in', () => {
+  const shapes = readdirSync('test/shapes');
+  expect(shapes.length).toBeGreaterThan(0);
+  for (const name of shapes) {
+    const { project, problems } = read(JSON.parse(readFileSync(`test/shapes/${name}`, 'utf8')));
+    expect([name, problems, line(project)]).toEqual([name, [], '0-300 270-330 300-420']);
+    expect(broken(project)).toEqual([]);
+  }
+  expect(read(JSON.parse(readFileSync('test/shapes/1.json', 'utf8'))).project).toEqual(full());
+});
+
+it.each([
+  ['newer', { version: 2, layers: [] }],
+  ['not a project', { version: 0 }],
+  ['not a project', { version: '1' }],
+  ['not a project', []],
+  ['not a project', null],
+  ['not a project', 'version'],
+])('is refused by name: %s', (refused, value) => expect(readProject(value)).toEqual({ refused }));
+
+describe('what cannot be made sense of', () => {
+  it('is left out and named, and the rest still opens', () => {
+    const given = loose(full());
+    given.layers[1]!.items[1]!.lasts = -4;
+    given.media[3] = { id: 'n6', kind: 'film', name: 'odd' };
+    given.frame = 'round';
+    const { project, problems } = read(given);
+    expect(problems).toEqual([
+      'File 4 could not be read.',
+      // The song is gone, and what was heard of it goes with it.
+      'Item 1 of layer 1 could not be read.',
+      'Item 2 of layer 2 could not be read.',
+      'The shape of the frame is not known, so it is wide.',
+    ]);
+    expect(line(project)).toBe('0-300 300-420');
+    expect(project.layers[1]!.items[1]).not.toHaveProperty('transition');
+    expect(broken(project)).toEqual([]);
+  });
+
+  it('is an item where three would be at once, or that is there twice', () => {
+    const given = loose(full());
+    const items = given.layers[1]!.items;
+    items.push({ ...items[2]!, id: 'n90', at: 310 }, { ...items[2]!, at: 700 });
+    expect(read(given).problems).toEqual(['Item 4 of layer 2 could not be read.', 'Item 5 of layer 2 could not be read.']); // prettier-ignore
+  });
+
+  it('is an item one frame past what a layer can hold, and not one just within', () => {
+    const opens = (...spans: [number, number][]) => {
+      const given = loose(full());
+      const [, , image] = given.layers[1]!.items;
+      given.layers[1]!.items = spans.map(([at, end], i) => ({ ...image, id: `n${50 + i}`, at, lasts: end - at }));
+      return read(given).problems.length === 0;
+    };
+    expect([opens([0, 100], [50, 200], [100, 300]), opens([0, 100], [50, 200], [99, 300])]).toEqual([true, false]);
+    expect([opens([0, 300], [150, 400]), opens([0, 300], [149, 400])]).toEqual([true, false]);
+    expect([opens([0, 100], [0, 100]), opens([10, 100], [9, 200]), opens([0, 100], [50, 99])]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect([opens([8000, 9000]), opens([8000, 9001])]).toEqual([true, false]);
+  });
+
+  it('is not in what comes of it, however it is named', () => {
+    const text = writeProject(full()).replace('"radius":0.2', '"radius":0.2,"__proto__":{"a":1},"a b":3,"constructor":4,"c":"x"'); // prettier-ignore
+    const { project } = read({ ...(JSON.parse(text) as Open), extra: 1 });
+    const { settings } = project.layers[1]!.items[0]!.effects[0]!;
+    expect(Object.entries(settings)).toEqual([['radius', 0.2], ['constructor', 4]]); // prettier-ignore
+    expect(Object.getPrototypeOf(settings)).toBe(Object.prototype);
+    expect(project).not.toHaveProperty('extra');
+  });
+
+  it('never has an id given out again that is there', () => {
+    const { project } = read({ ...loose(full()), made: 3 });
+    expect(project.made).toBe(full().made);
+  });
+});
+
+/** Something else in one place of it. */
+function spoilt(value: unknown, random: Random): unknown {
+  if (typeof value === 'object' && value !== null && random() < 0.9) {
+    const keys = Object.keys(value);
+    if (keys.length) {
+      const key = oneOf(random, keys);
+      const made = (Array.isArray(value) ? [...(value as unknown[])] : { ...value }) as Record<string, unknown>;
+      made[key] = spoilt(made[key], random);
+      return made;
+    }
+  }
+  return oneOf(random, [null, undefined, -1, 0, 0.5, 1e9, NaN, Infinity, '', 'n5', [], {}, true, [{}], between(random, 0, 9000)]); // prettier-ignore
+}
+it('gives a project that keeps every rule, or none, whatever is done to it', () => {
+  let [opened, named] = [0, 0];
+  for (let seed = 1; seed <= 6000; seed++) {
+    const random = randomFrom(seed);
+    let value: unknown = loose(full());
+    for (let i = between(random, 1, 4); i; i--) value = spoilt(value, random);
+    const got = readProject(value);
+    if ('refused' in got) continue;
+    opened++;
+    if (got.problems.length) named++;
+    // A file that is said to be shorter than what is shown of it holds its last frame, and is no fault.
+    const wrong = broken(got.project).filter((one) => !one.endsWith('past its file'));
+    expect(wrong, `seed ${seed}`).toEqual([]);
+    expect(read(JSON.parse(writeProject(got.project)))).toEqual({ project: got.project, problems: [] });
+  }
+  expect(opened).toBeGreaterThan(2000);
+  expect(named).toBeGreaterThan(1000);
+});

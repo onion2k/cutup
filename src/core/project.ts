@@ -1,0 +1,170 @@
+/**
+ * What a project is: the files it is made of, and layers of items that each show one of them for a while. This is the
+ * shape that is saved, so a key, a kind or an id that has been given out is kept, and what is added has a default in
+ * `reading.ts`. Everything in it is counted in whole numbers where it can be, or a cut would drift a little with each edit.
+ */
+import type { Varying } from './varying';
+
+export const VERSION = 1;
+/** Frames to a second. */
+export const RATE = 30;
+/** How long a video can be, in frames: five minutes, as its file is made in memory. */
+export const LONGEST = 5 * 60 * RATE;
+/** How long one shot can take to become another, in frames. */
+export const LONGEST_TRANSITION = 5 * RATE;
+export const MOST_LAYERS = { picture: 4, sound: 2 } as const;
+/** On one layer. */
+export const MOST_ITEMS = 300;
+export const MOST_MEDIA = 200;
+export const MOST_EFFECTS = 8;
+export const MOST_POINTS = 100;
+export const LONGEST_TEXT = 500;
+
+export const FRAMES = {
+  wide: { width: 1920, height: 1080 },
+  tall: { width: 1080, height: 1920 },
+  square: { width: 1080, height: 1080 },
+} as const;
+export type FrameId = keyof typeof FRAMES;
+
+/** Places in a file are counted in hundredths of a frame, and speeds in hundredths, so that one times the other is whole. */
+export const PARTS = 100;
+export const SPEEDS = { least: 25, most: 400, usual: 100 } as const;
+
+/** The least and the most each number can be. */
+export const LIMITS = {
+  x: [-2, 3],
+  y: [-2, 3],
+  size: [0.01, 10],
+  turn: [-3600, 3600],
+  opacity: [0, 1],
+  volume: [0, 2],
+  strength: [0, 1],
+} as const;
+export type Limited = keyof typeof LIMITS;
+
+export interface Media {
+  readonly id: string;
+  readonly kind: 'video' | 'image' | 'sound';
+  readonly name: string;
+  /** How long it is, in hundredths of a frame. An image has no length, and says 0. */
+  readonly lasts: number;
+  /** In pixels, and 0 for a sound. */
+  readonly width: number;
+  readonly height: number;
+  /** Whether there is sound in it. */
+  readonly heard: boolean;
+}
+
+/** Part of a video or a sound: from where in the file, in hundredths of a frame, and how fast, 100 being as it is. */
+interface Part {
+  readonly media: string;
+  readonly from: number;
+  readonly speed: number;
+}
+export type What =
+  | ({ readonly kind: 'video' | 'sound' } & Part)
+  | { readonly kind: 'image'; readonly media: string }
+  | { readonly kind: 'title'; readonly text: string; readonly style: string };
+
+/** A shader and what is chosen for it. Which there are is not known here, and one that is not is said by who draws. */
+export interface Look {
+  readonly id: string;
+  readonly settings: Readonly<Record<string, number>>;
+}
+export interface Effect extends Look {
+  readonly strength: Varying;
+}
+
+export interface Place {
+  /** Where its middle is, in parts of the frame from the left and from the top. */
+  readonly x: Varying;
+  readonly y: Varying;
+  /** 1 is as large as goes in the frame whole. */
+  readonly size: Varying;
+  /** In degrees, clockwise. */
+  readonly turn: Varying;
+}
+
+/** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
+export interface Item {
+  readonly id: string;
+  /** Which frame of the video it begins at, and for how many it is there. */
+  readonly at: number;
+  readonly lasts: number;
+  readonly what: What;
+  readonly place: Place;
+  readonly opacity: Varying;
+  readonly volume: Varying;
+  readonly effects: readonly Effect[];
+  /** How the one before becomes this one. It is there exactly where the two overlap. */
+  readonly transition?: Look;
+}
+
+export interface Layer {
+  readonly id: string;
+  readonly kind: 'picture' | 'sound';
+  /** In order. See `fits`. */
+  readonly items: readonly Item[];
+}
+
+export interface Project {
+  readonly version: typeof VERSION;
+  readonly frame: FrameId;
+  /** How many ids have been given out. None is given twice, or undoing could bring back two of one. */
+  readonly made: number;
+  readonly media: readonly Media[];
+  /** From the back to the front. */
+  readonly layers: readonly Layer[];
+}
+
+export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };
+export const USUAL_TRANSITION: Look = { id: 'Fade', settings: {} };
+
+export const newProject = (frame: FrameId = 'wide'): Project => ({
+  version: VERSION,
+  frame,
+  made: 2,
+  media: [],
+  layers: [
+    { id: 'n1', kind: 'sound', items: [] },
+    { id: 'n2', kind: 'picture', items: [] },
+  ],
+});
+
+export const endOf = ({ at, lasts }: Item): number => at + lasts;
+export const lengthOf = ({ layers }: Project): number =>
+  Math.max(0, ...layers.flatMap(({ items }) => items.slice(-1).map(endOf)));
+
+/** How long the one before it goes on beside this one, in frames. */
+export const overlapAt = (items: readonly Item[], i: number): number => {
+  const [before, one] = [items[i - 1], items[i]];
+  return before && one ? Math.max(0, endOf(before) - one.at) : 0;
+};
+
+/**
+ * The one rule of a layer: its items begin and end in their order, never three at once, and none takes too long to become
+ * the next. All of one may be spent in becoming another.
+ */
+export const fits = (items: readonly Item[]): boolean =>
+  items.every((one, i) => {
+    const [before, second] = [items[i - 1], items[i - 2]];
+    return (
+      (!before || (before.at <= one.at && endOf(before) <= endOf(one))) &&
+      (!second || endOf(second) <= one.at) &&
+      overlapAt(items, i) <= LONGEST_TRANSITION
+    );
+  });
+
+/** No longer than a title can be, and with no half of a letter at its end, as those made of two could leave. */
+export const cutShort = (text: string): string => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
+
+/** Whether this can be on a layer of that kind. The sound of a video can be on one of its own. */
+export const suits = (what: What, kind: Layer['kind']): boolean => (what.kind === 'sound') === (kind === 'sound');
+
+/** How many frames there are of its file from where it begins, or no end of them. */
+export function footageOf(what: What, media: readonly Media[]): number {
+  if (what.kind === 'image' || what.kind === 'title') return Infinity;
+  const lasts = media.find(({ id }) => id === what.media)?.lasts ?? 0;
+  return Math.max(0, Math.floor((lasts - what.from) / what.speed));
+}

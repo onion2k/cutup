@@ -1,0 +1,91 @@
+/**
+ * What must be true of every project, however it came about, and what is on show at each frame, both worked out the long
+ * way round. They share nothing with the code they are held against but the shape and the limits.
+ */
+import type { Item, Project } from '../src/core/project';
+import type { Varying } from '../src/core/varying';
+
+const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1] }; // prettier-ignore
+
+export function broken(project: Project): string[] {
+  const wrong: string[] = [];
+  const say = (is: boolean, what: string) => {
+    if (!is) wrong.push(what);
+  };
+  const ids = [project.media, project.layers, ...project.layers.map(({ items }) => items)].flat().map(({ id }) => id);
+  say(new Set(ids).size === ids.length, 'an id is there twice');
+  say(ids.every((id) => Number(id.slice(1)) <= project.made), 'an id was never given out'); // prettier-ignore
+  const varies = (varying: Varying, of: string) => {
+    const [least, most] = RANGES[of]!;
+    const points = typeof varying === 'number' ? [{ at: 0, value: varying }] : varying;
+    say(points.length > 0 && points.length <= 100, `${of} has no points, or too many`);
+    points.forEach(({ at, value }, i) => {
+      say(value >= least && value <= most, `${of} is past its limits`);
+      say(Number.isInteger(at) && (!i || at > points[i - 1]!.at), `the points of ${of} are not in order`);
+    });
+  };
+  for (const { kind, items } of project.layers) {
+    const same = project.layers.filter((layer) => layer.kind === kind);
+    say(same.length <= (kind === 'picture' ? 4 : 2), 'too many layers');
+    const on = new Uint8Array(9000);
+    items.forEach((item, i) => {
+      const { at, lasts, what } = item;
+      say(
+        Number.isInteger(at) && Number.isInteger(lasts) && at >= 0 && lasts >= 1,
+        `${item.id} is not on whole frames`,
+      );
+      say(at + lasts <= 9000, `${item.id} goes on past the longest video`);
+      say((what.kind === 'sound') === (kind === 'sound'), `${item.id} is on the wrong kind of layer`);
+      // One that has no end is not gone through frame by frame.
+      if (!(at + lasts <= 9000)) return;
+      let beside = 0;
+      for (let frame = at; frame < at + lasts; frame++) {
+        const before = items[i - 1];
+        if (before && before.at + before.lasts > frame) beside++;
+        on[frame]!++;
+      }
+      say(beside <= 150, `${item.id} takes too long to come`);
+      say(beside > 0 === (item.transition !== undefined), `${item.id} has a transition and no overlap, or the reverse`);
+      if (i) say(at >= items[i - 1]!.at && at + lasts >= items[i - 1]!.at + items[i - 1]!.lasts, `${item.id} is out of order`); // prettier-ignore
+      if ('media' in what) {
+        const media = project.media.find(({ id }) => id === what.media);
+        say(media !== undefined, `${item.id} shows a file that is gone`);
+        if ('speed' in what && media) {
+          say(Number.isInteger(what.from) && Number.isInteger(what.speed), `${item.id} has a part of a part`);
+          say(what.from >= 0 && what.from + what.speed * lasts <= media.lasts, `${item.id} goes on past its file`);
+        }
+      }
+      for (const of of ['x', 'y', 'size', 'turn'] as const) varies(item.place[of], of);
+      varies(item.opacity, 'opacity');
+      varies(item.volume, 'volume');
+      for (const { strength } of item.effects) varies(strength, 'strength');
+    });
+    say(on.every((many) => many <= 2), 'three are there at once'); // prettier-ignore
+  }
+  return wrong;
+}
+
+/** Which part of its file an item shows at a frame of the video, in hundredths of a frame, or which image or title it is. */
+export function sourceAt({ at, what }: Item, frame: number): string {
+  if (what.kind === 'title') return `title ${what.text}`;
+  if (what.kind === 'image') return `image ${what.media}`;
+  let place = what.from + what.speed / 2;
+  for (let i = at; i < frame; i++) place += what.speed;
+  return `${what.kind} ${what.media} at ${place}`;
+}
+/** What every layer has at a frame, from the back to the front, with no word of which item it is. */
+export const onAt = (project: Project, frame: number): string[] =>
+  project.layers.map(({ items }) =>
+    items
+      .filter(({ at, lasts }) => at <= frame && frame < at + lasts)
+      .map((item) => sourceAt(item, frame))
+      .join(' becomes '),
+  );
+/** It frozen through and through, so that whatever changes it throws. */
+export function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(frozen);
+  }
+  return value;
+}

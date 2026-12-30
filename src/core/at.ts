@@ -1,0 +1,130 @@
+/**
+ * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
+ * tests all go by these two, so that they cannot differ.
+ */
+import {
+  endOf,
+  overlapAt,
+  PARTS,
+  RATE,
+  SPEEDS,
+  type Item,
+  type Look,
+  type Media,
+  type Place,
+  type Project,
+  type What,
+} from './project';
+import { valueAt, type Varying } from './varying';
+
+/** One item as it is at a frame, with each number that varies as it is then. */
+export interface Shown {
+  readonly item: string;
+  readonly what: What;
+  /** How far into its file, in seconds. Of an image and a title it is how long that has been there. */
+  readonly seconds: number;
+  readonly place: { readonly [key in keyof Place]: number };
+  readonly opacity: number;
+  readonly effects: readonly (Look & { readonly strength: number })[];
+}
+/** What one layer shows: an item, or one that is becoming another. */
+export type Seen =
+  | { readonly layer: string; readonly one: Shown }
+  | {
+      readonly layer: string;
+      readonly from: Shown;
+      readonly to: Shown;
+      readonly transition: Look;
+      /** Over 0 and under 1: the frame before is all the one, and the frame after all the other. */
+      readonly progress: number;
+    };
+
+/** The middle of a frame is asked for, and a little over, as files round their times to a thousandth or so. */
+const OVER = 0.001;
+
+function secondsInto(what: What, into: number, media: readonly Media[]): number {
+  if (!('speed' in what)) return into / RATE;
+  const its = media.find(({ id }) => id === what.media)?.lasts ?? 0;
+  // Past the end of its file its last frame is held.
+  return Math.min(its, what.from + (into + 0.5) * what.speed) / (RATE * PARTS) + OVER;
+}
+
+function shown(item: Item, frame: number, media: readonly Media[]): Shown {
+  const into = frame - item.at;
+  const now = (varying: Varying) => valueAt(varying, into);
+  const { x, y, size, turn } = item.place;
+  return {
+    item: item.id,
+    what: item.what,
+    seconds: secondsInto(item.what, into, media),
+    place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
+    opacity: now(item.opacity),
+    effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),
+  };
+}
+
+/** From the back to the front. A layer with nothing on it then is not among them. */
+export function seenAt({ layers, media }: Project, frame: number): Seen[] {
+  return layers.flatMap(({ id: layer, kind, items }): Seen[] => {
+    if (kind !== 'picture') return [];
+    const i = items.findIndex((item) => item.at <= frame && frame < endOf(item));
+    const [one, next] = [items[i], items[i + 1]];
+    if (!one) return [];
+    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, media) }];
+    const progress = (frame - next.at + 1) / (overlapAt(items, i + 1) + 1);
+    const { transition } = next;
+    return [{ layer, from: shown(one, frame, media), to: shown(next, frame, media), transition, progress }];
+  });
+}
+
+/** A stretch of the video in which a file is heard. */
+export interface Heard {
+  readonly item: string;
+  readonly media: string;
+  /** In frames of the video. */
+  readonly at: number;
+  readonly lasts: number;
+  /** Where in the file it begins, in seconds, and how much of that goes by in one. */
+  readonly from: number;
+  readonly speed: number;
+  /** By the frames of the item. */
+  readonly volume: Varying;
+  /** For how many frames it comes in as another goes, and goes out as the next comes. */
+  readonly comes: number;
+  readonly goes: number;
+  /** Whether it goes on from the one before as if there were no cut, and the next from it. */
+  readonly carriesOn: boolean;
+  readonly carriedOn: boolean;
+}
+
+/** Whether one is the rest of another that was cut in two, and as loud there. */
+function carries(before: Item | undefined, one: Item | undefined): boolean {
+  if (!before || !one || !('speed' in before.what) || !('speed' in one.what) || endOf(before) !== one.at) return false;
+  const [was, is] = [before.what, one.what];
+  if (was.media !== is.media || was.speed !== is.speed || was.from + before.lasts * was.speed !== is.from) return false;
+  return valueAt(before.volume, before.lasts) === valueAt(one.volume, 0);
+}
+
+export function heardIn({ layers, media }: Project): Heard[] {
+  return layers.flatMap(({ items }) =>
+    items.flatMap((item, i): Heard[] => {
+      const { id, what, at, lasts, volume } = item;
+      if (!('speed' in what) || !media.some((one) => one.id === what.media && one.heard)) return [];
+      return [
+        {
+          item: id,
+          media: what.media,
+          at,
+          lasts,
+          from: what.from / (RATE * PARTS),
+          speed: what.speed / SPEEDS.usual,
+          volume,
+          comes: overlapAt(items, i),
+          goes: overlapAt(items, i + 1),
+          carriesOn: carries(items[i - 1], item),
+          carriedOn: carries(item, items[i + 1]),
+        },
+      ];
+    }),
+  );
+}
