@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: building, part 8 of 13.
+State: parked, as part 9 is not on main yet. Parts 8 and 10 to 13 are in social-videos.md now.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 
@@ -133,14 +133,14 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 - [x] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
 
 **Stage B**
-- [ ] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
+- [-] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
 - [x] **9. Projects.** `store.ts` and `bundle.ts`. _Check: criteria 8 to 10, and every saved shape kept as a test file from the first on._ **Stop: you try Stage B.**
 
 **Stage C**
-- [ ] **10. Points over time.** _Check: criterion 11._
-- [ ] **11. Titles.** _Check: criteria 6 and 12 for them._
-- [ ] **12. Speed.** _Check: criteria 1 and 5 at 0.25×, 1.5× and 4×._
-- [ ] **13. The pass,** then **stop: you try it,** and say whether it goes live and where.
+- [-] **10. Points over time.** _Check: criterion 11._
+- [-] **11. Titles.** _Check: criteria 6 and 12 for them._
+- [-] **12. Speed.** _Check: criteria 1 and 5 at 0.25×, 1.5× and 4×._
+- [-] **13. The pass,** then **stop: you try it,** and say whether it goes live and where.
 
 ## Verification
 
