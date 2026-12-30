@@ -1,6 +1,6 @@
 # Cutup: a usable editor
 
-State: building, part 5 of 9.
+State: building, part 6 of 9.
 
 Agreed 2026-12-30. Facts hold on `0a3366e`. It takes over from `social-videos.md`, whose design, facts and edge cases still hold where this says nothing else. _Where the old parts went_ is at the end.
 
@@ -37,7 +37,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - [x] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
 
 **Round 2,** each once what it leans on is on main
-- [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
+- [x] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
 - [ ] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
 - [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
 - [ ] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
@@ -81,10 +81,23 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 
 ## Design of round 2, to be gone into before it begins
 
-- **5.** An item may say another `place` and `fit` by shape, and only what differs is written. All shapes are drawn side by side, small, by one stage.
+- **5.** See below.
 - **6.** `Media` gets `words` with times in the file, as `social-videos.md` has it, so a cut takes its captions with it. The style is a card of the pack.
 - **7.** See below.
 - **8.** `lineUp` as in `social-videos.md`, by the shots.
+
+## Design of 5, every size
+
+An item lies in every shape by its `place` and `fit`, as before, and may say something else for one shape alone. All four shapes are seen in a row under the picture, and one is pressed to work in it.
+
+- **What is kept:** `Item` gets `shapes`, which may not be there: by the name of a shape, a `place` and a `fit` of its own. Only a shape in which it lies otherwise is written. All of its place is said there, so that it stays put in that shape whatever is done in the others. Only what is on a picture layer has it.
+- `shapes.ts` (new, core): `placeIn` is where an item is in a shape, and `seenAt` goes by that alone, so the preview, the files and the picture of a project all do. `placed` changes it: for this shape alone where that is asked for, or where the item is by itself in this shape already; for all the others otherwise. `asOthers` has it lie as in the others again.
+- **It stays with the item** through a cut, a trim, a change of speed, copying and pasting of the look. Points of it are moved as those of `place` are, by `varied`. Punching in is of every shape: it makes larger what each of them says.
+- `shaping.ts` (new, page): a switch beside the shapes, _This shape alone_, by which `handles.ts` and `inspector.ts` place things. It is off at first, and is not kept. The details say in which shapes an item lies by itself, and have a button to undo that here.
+- `sizes.ts` (new, page, fetched when opened): the four, drawn one after another by a stage of its own, held still. It draws the newest there is and lets go of what came between. While the video plays it waits. Closed, it has no stage at all.
+- Out of scope: a length, a cut, an effect or an opacity by shape; the small ones playing; dragging on the small ones.
+
+_Edge cases:_ a shape not known here; one that says nothing; points outside the item; whole in one and filling the others; a card; a look pasted from a card on a clip and the reverse; moved in every shape while one is by itself; undone in the middle of a drag; a file taken away; a video only a player can read; the graphics card lost; closed while it draws.
 
 ## Design of 7, voiceover
 
@@ -162,3 +175,9 @@ Captions from speech with no script; movement by points and effects that come an
 **7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
 - A shorter one leaves the shots after it where they are, as pictures may have been laid by them.
+
+**5. Every size**
+- All of a place is written for a shape, and not only the number that differs. By numbers, one that was moved down in tall alone would still have gone sideways there with the others.
+- What is by itself in a shape is moved there alone also with the switch off, as nothing would be seen to move otherwise.
+- Pressing one in the row changes the shape of the project, as choosing it in the list does, and is a step back too.
+- The row is not drawn as the video plays. What it costs on a graphics card as one drags has not been measured.

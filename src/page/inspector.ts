@@ -5,7 +5,7 @@
  */
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
-import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
+import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
   endOf,
@@ -21,6 +21,7 @@ import {
   type Look,
   type Project,
 } from '../core/project';
+import { placeIn } from '../core/shapes';
 import { valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
@@ -29,6 +30,7 @@ import { idsOf, itemName, joinBy, layerBeside, layerName, listed } from './choos
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
 import type { Hushing } from './hushing';
+import type { Shaping } from './shaping';
 import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
@@ -71,6 +73,7 @@ export function createInspector(
     clipboard,
     tools,
     hushing,
+    shaping,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -81,6 +84,7 @@ export function createInspector(
     clipboard: Clipboard;
     tools: Tools;
     hushing: Hushing;
+    shaping: Shaping;
   },
 ): Inspector {
   // prettier-ignore
@@ -119,7 +123,7 @@ export function createInspector(
     row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
     row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
-      row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => change(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : now(from).place[key], 0)); // prettier-ignore
+      row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => shaping.place(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : placeIn(now(from), from.frame).place[key], 0)); // prettier-ignore
     if ('speed' in what) {
       // Each from how it was as it was taken hold of, or what is rounded for one would be rounded again for the next.
       let [drag, asked]: [Drag | undefined, number] = [undefined, what.speed];
@@ -145,9 +149,12 @@ export function createInspector(
       part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
       // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
       const lay = (fit: 'whole' | 'fill') => {
-        editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
+        editor.edit((from) => shaping.place(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
       };
-      if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
+      if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => placeIn(now(from), from.frame).fit ?? 'whole'); // prettier-ignore
+      const by = shaping.rows(id, now);
+      add(...by.all);
+      refresh.push(by.show);
     }
     if (canBeHeard(project, now(project))) {
       part('Volume', 'volume', ...LIMITS.volume, parts);

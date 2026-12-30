@@ -5,6 +5,7 @@ import { add, addLayer, change, idOf, setEffects, setSpeed, setTransition } from
 import { USUAL_PACK } from '../src/core/pack';
 import type { Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
+import { placed } from '../src/core/shapes';
 import { between, oneOf, randomFrom, type Random } from './random';
 import { broken } from './rules';
 import { files, line, PICTURES, SOUNDS } from './scene';
@@ -46,6 +47,26 @@ it('says of an item whether it fills the frame, and only where it does', () => {
   expect(writeProject(project).match(/"fit"/g)).toHaveLength(1);
 });
 
+it('says where an item lies in a shape by itself, for the shapes there are and what can be read of them', () => {
+  const given = loose(full());
+  const items = given.layers[1]!.items;
+  const place = { x: 0.2, y: 0.5, size: 2, turn: 0 };
+  items[0]!.shapes = { tall: { place, fit: 'fill', opacity: 0 }, square: { place: { x: 0.2 }, fit: 'whole' }, round: { place }, portrait: { place: { x: 'left' } }, __proto__: { place } }; // prettier-ignore
+  items[1]!.shapes = { tall: 1, wide: null };
+  items[2]!.shapes = [{ place }];
+  given.layers[0]!.items[0]!.shapes = { tall: { place } };
+  const { project, problems } = read(given);
+  expect(problems).toEqual([]);
+  expect(broken(project)).toEqual([]);
+  expect(project.layers[1]!.items.map((one) => one.shapes)).toEqual([
+    { square: { place: { ...place, size: 1 } }, tall: { place, fit: 'fill' } },
+    undefined,
+    undefined,
+  ]);
+  expect(writeProject(project).match(/"shapes"/g)).toHaveLength(1);
+  expect(read(loose(project)).project).toEqual(project);
+});
+
 it('is still read from every shape it was ever written in', () => {
   const shapes = readdirSync('test/shapes');
   expect(shapes.length).toBeGreaterThan(0);
@@ -55,6 +76,9 @@ it('is still read from every shape it was ever written in', () => {
     expect(broken(project)).toEqual([]);
   }
   expect(read(JSON.parse(readFileSync('test/shapes/1.json', 'utf8'))).project).toEqual(full());
+  // Since an item can lie by itself in one shape.
+  const { project } = read(JSON.parse(readFileSync('test/shapes/1-alone.json', 'utf8')));
+  expect(project).toEqual(placed(full(), full().layers[1]!.items[0]!.id, { x: 0.2, size: 2, fit: 'fill' }, true));
 });
 
 it.each([

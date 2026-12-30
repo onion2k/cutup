@@ -101,7 +101,7 @@ function begunLater(item: Item, by: number): Item {
   };
 }
 /** An item that no longer says these things of itself. */
-export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit')[]): Item {
+export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes')[]): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];
   return next;
@@ -110,12 +110,23 @@ export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 
 export function pieceOf(item: Item, from: number, to: number): Item {
   return { ...without(begunLater(item, from), 'fades'), lasts: to - from, ...fadesWithin(item, from, to) };
 }
-const varied = (item: Item, { x, y, size, turn }: Place, go: (varying: Varying) => Varying) => ({
-  place: { x: go(x), y: go(y), size: go(size), turn: go(turn) },
+const moved = ({ x, y, size, turn }: Place, go: (varying: Varying) => Varying): Place => ({
+  ...{ x: go(x), y: go(y), size: go(size), turn: go(turn) },
+});
+const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => ({
+  place: moved(place, go),
   opacity: go(item.opacity),
   volume: go(item.volume),
   effects: item.effects.map((effect) => ({ ...effect, strength: go(effect.strength) })),
+  ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
 });
+/** What it says of each shape, with it somewhere else in all of them. */
+export const eachShape = (
+  shapes: NonNullable<Item['shapes']>,
+  to: (place: Place) => Place,
+): NonNullable<Item['shapes']> =>
+  // prettier-ignore
+  Object.fromEntries(Object.entries(shapes).map(([frame, own]) => [frame, { ...own, place: to(own.place) }]));
 
 /**
  * A layer with a run of items put among the others, as they are to each other. With `drop` they come as near as can be to

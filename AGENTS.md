@@ -37,6 +37,8 @@ pinned to a version whose browser is on this machine.
   - `blocks.ts`: several items moved, copied or pasted, on any layers, and as they are to each other after it. It puts them in by `among` in `edits.ts`.
   - `tools.ts`: fades, the sound taken off its picture, punching in, and a layer that goes quieter under speech. `silences.ts`: finds what is quiet in an item
     and cuts it out. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
+  - `shapes.ts`: where an item is in each shape. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
+    is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
@@ -88,6 +90,8 @@ pinned to a version whose browser is on this machine.
   - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
+  - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
+    while nothing plays.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
@@ -142,7 +146,7 @@ pinned to a version whose browser is on this machine.
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, `editor`, `keeping`, whose `flush` waits until all is kept, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `editor`, `keeping`, whose `flush` waits until all is kept, `shaping`, whose `stage` draws the row of all shapes, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 `smoke/fonts/blocks.ttf` is a font of our own, a block for each letter, made by the script beside it.
 
@@ -184,6 +188,8 @@ wrote it, and is never written again.
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
+- **By itself in one shape:** moved in all while it is by itself in one; back to where the others are, which leaves it by itself; whole in one and filling the
+  others; with points, then cut, trimmed or sped up; its look pasted on a card; a sound, which is in no place; the row closed as it draws, or the graphics card lost.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
   over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
 - **Keeping:** no room, for a file or for the project; a browser that keeps nothing; two tabs on one project; the page gone in the middle of a drag;
@@ -256,6 +262,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
+- What the row of all shapes costs on a graphics card, as one drags, has not been measured. It is still while the video plays.
 - How long an edit takes with 300 items on a layer has no gate.
 - No screen reader has been tried, only that everything has a name of its own. Fingers are only a browser's idea of them.
 - A project over some megabytes has not been exported or opened in a test, nor has one near 4 GB. Safari and Firefox may keep less, or ask first.

@@ -35,6 +35,7 @@ import { createPreviews } from './previews';
 import { clock } from './scale';
 import type { Scripting } from './scripting';
 import { createSaver } from './saver';
+import { createShaping } from './shaping';
 import { createSound } from './sound';
 import { createStage } from './stage';
 import { openStore, type Store } from './store';
@@ -112,13 +113,14 @@ const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, s
 const picker = createPicker(around);
 const dresser = createDresser(around);
 const clipboard = createClipboard(editor, { frame, go, say, changed: () => later() });
+const shaping = createShaping(editor, { fileOf, frame, plays, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing },
+  ...{ clipboard, tools, hushing, shaping },
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
-const handles = createHandles(editor, { frame, plays });
+const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say },
   name: (shape) => fileNameOf([keeping?.name || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
@@ -254,6 +256,7 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   timeline.at(frame(), playing.on);
   handles.show();
+  shaping.show();
 }
 
 /** Goes on with a project from elsewhere, and says what of it is not here, after `more`. */
@@ -458,6 +461,7 @@ async function start(): Promise<void> {
       stage,
       editor,
       saver,
+      shaping,
       keeping,
     },
     use,

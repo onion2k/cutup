@@ -114,6 +114,9 @@ export interface Place {
   readonly turn: Varying;
 }
 
+/** Where an item is in one shape of frame alone, and how it lies there. All of it is said, so that it stays put there. */
+export type Own = Pick<Item, 'place' | 'fit'>;
+
 /** For how many frames a sound comes in, and goes. */
 export interface Fades {
   readonly in: number;
@@ -133,6 +136,8 @@ export interface Item {
   readonly place: Place;
   /** That at a size of 1 it is as small as covers the frame, whatever its shape. One that says nothing goes in it whole. */
   readonly fit?: 'fill';
+  /** Those shapes in which it lies otherwise. See `placeIn`, by which alone it is asked where it is. */
+  readonly shapes?: { readonly [key in FrameId]?: Own };
   readonly opacity: Varying;
   readonly volume: Varying;
   readonly fades?: Fades;
