@@ -1,6 +1,6 @@
 # Cutup: a usable editor
 
-State: building, part 1 of 9.
+State: building, part 5 of 9.
 
 Agreed 2026-12-30. Facts hold on `0a3366e`. It takes over from `social-videos.md`, whose design, facts and edge cases still hold where this says nothing else. _Where the old parts went_ is at the end.
 
@@ -31,7 +31,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 ## Parts, in order
 
 **Round 1,** all four at once
-- [ ] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
+- [x] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
 - [x] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
 - [x] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
 - [x] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
@@ -83,8 +83,24 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 
 - **5.** An item may say another `place` and `fit` by shape, and only what differs is written. All shapes are drawn side by side, small, by one stage.
 - **6.** `Media` gets `words` with times in the file, as `social-videos.md` has it, so a cut takes its captions with it. The style is a card of the pack.
-- **7.** mesm-tts, from mesmer.tools, first: Apache-2.0, 0.8 MB for its main voice, and it runs in WebAssembly by itself. It is taken in as a dependency on purpose, in a commit of its own. Its UK voices call on eSpeak NG for rare words, which is GPL-3.0 and is not to be taken in. The page's policy has to allow `wasm-unsafe-eval`, and its files are served by the app. It has not been run or heard yet: a throwaway page with it is made first, and listened to. Speech is made a sentence at a time, which gives captions their times.
+- **7.** See below.
 - **8.** `lineUp` as in `social-videos.md`, by the shots.
+
+## Design of 7, voiceover
+
+One shot at a time, or all that are left at once, the words of a shot become a sound on the timeline: read by a voice that runs on the device, or recorded by whoever wrote them. Both end in the same file, a WAV of one channel, so that all after it is one path.
+
+- **What is kept:** `Media` gets `voice`, which may not be there: `{ by, parts }`, where `by` is the id of a voice, or `me`, and each of `parts` is what was said and where in the file it ends, in hundredths of a frame. So it is known when the words of a shot are no longer those that were said, and captions have a time for each sentence. The item has the `shot`.
+- `voice.ts` (new, core): `voiced` puts a file on the timeline as the voice of a shot. It goes where the voice it takes the place of was; or else after that of the shots before, and no sooner than what is shown of its own. What comes after makes way only as far as it must, and never overlaps. All voices are on one sound layer, which is an empty one, or a new one. With none to be had it is refused, as music is not to be cut by it. `sentencesOf` cuts words into what is read in one go. `unread` is the shots that are still to be read: never one that somebody recorded.
+- `wav.ts` (new, clipkit): writes the file. `recording.ts` (new, page): the microphone, and what is said where there is none or it is not allowed. `voicing.ts` (new, page): the row of a shot, and the buttons.
+- `voices.ts` (new, page): the voices there are, each a name and how it is fetched, and all that a voice has to do: samples for a sentence. Another is one more line there and a file beside it. `reading.worker.ts` runs them.
+- **The first voice** is Heart v5.9 of mesm-tts, from mesmertech/mesm-tts on Hugging Face at `ddaed5a`, Apache-2.0. It is on no package registry, so its files are copied in as they are, with their licence, notice and checksums, in a commit of their own. It guesses rare words by itself. eSpeak NG, which is GPL-3.0, is not taken in, nor the voices that call on it, which are all the British ones.
+- **The page still opens no connection.** `connect-src` stays `none`: the bytes of a voice are fetched as a script, as shaders are. The policy gets `wasm-unsafe-eval`, and `microphone=(self)`.
+- A voice is only fetched once it is asked to read. It has a budget of its own, 1 MB gzipped, beside that of the page.
+- **Two landings:** recording, which needs no voice, and then reading aloud, once it has been heard.
+- Out of scope: recording from the teleprompter; a voice of one's own made from a sample; other languages; how fast it reads, which the speed of an item does already.
+
+_Edge cases:_ a shot with no words, or only marks; a word with no letters in it; the words changed since; recorded again; a shot cut in two, joined, moved or taken out, before and while it is read or recorded; undone; the voice cut up on the timeline; both sound layers taken; no room in five minutes; no microphone, not allowed, unplugged partway, or silent; the panel left meanwhile; the worker failing.
 
 ## After it
 
@@ -112,11 +128,19 @@ Captions from speech with no script; movement by points and effects that come an
 
 ## As built
 
+**1. Pack and card editor,** 2026-12-30
+- A `look` is read by `look.ts`, and by each part of it: a line that is no good is left out and named, and the rest of the card stands. What is only too large, or out of its frame, is brought within it. `cards.ts` has the words a card begins with beside its look, as a pack says those by themselves.
+- The editor draws the cards on the page by `createDrawer` in `card.ts`, the same code as the worker's, and not by `stage.see`: four shapes are drawn again with each move of a drag, and a worker with a context of its own for that would have been slower and no truer.
+- `packmaker.ts` has the page and `cardmaker.ts` the cards on it, with what they share in `bench.ts`. The rows of a shader's settings came out of `inspector.ts`, into `settings.ts`.
+- A file of a pack has an id by how often the pack was kept, `nextId`. By the next free number, one that was taken out and another that came after would have been one and the same to a project with the pack on.
+- The text of `brief.ts` was tried with three descriptions, each answered by the assistant that built this, from the text and nothing else: bookish with quotes over the video, a loud launch with chapter cards, and a workshop with a picture. All three were read. One asked for a transition by nearly its name, which is known now. No other assistant has been tried.
+- Not in it: a card is not caught by the edges of another as it is dragged, and nothing says that two boxes of words lie on one another.
+
 **2. Script**
 - What is pasted, and what is joined, is refused where there is no room for all of it, so that no words are lost.
 - A split at the very start of a shot puts an empty one before it, so that the words go on being the shot they were. Joining takes the items of the second along.
 - A project with no name goes by how its script begins, before the name of its first file.
-- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet. Part 8 does.
+- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet but part 7, for a voice. Part 8 does for clips.
 - The teleprompter goes at one speed throughout, by how long the whole script takes. Its speed and size are kept until the page is loaded again.
 
 **4. Finding your way**
@@ -134,3 +158,7 @@ Captions from speech with no script; movement by points and effects that come an
 - `under` says how much is left of the layer, a quarter at first. Two layers that both have it take no notice of each other.
 - `Chosen` has `also`, the other items, so that whatever is for one item goes by the first of them as it did. "Choose several" is for a finger, which has no Shift.
 - Captions, in part 6, are to be cut with their words, as `cutAway` goes by the frames of the item.
+
+**7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
+- Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
+- A shorter one leaves the shots after it where they are, as pictures may have been laid by them.

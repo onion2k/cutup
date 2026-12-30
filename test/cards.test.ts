@@ -19,7 +19,7 @@ import { files, line, PICTURES, SOUNDS } from './scene';
 
 const whatOf = (project: Project, id: string) => findItem(project, id)!.item.what;
 const font = { kind: 'font', name: 'one.ttf', lasts: 0, width: 0, height: 0, heard: false } as const;
-const lineOf = (style: keyof typeof CARDS, name: string, nth = 0) => cardOf({ style }).lines.filter((one) => one.name === name)[nth]!; // prettier-ignore
+const lineOf = (style: keyof typeof CARDS, name: string, nth = 0) => cardOf({ style }, undefined).lines.filter((one) => one.name === name)[nth]!; // prettier-ignore
 
 describe('a card that is put in', () => {
   const { project, long, short } = files();
@@ -61,9 +61,9 @@ describe('what a card says', () => {
     expect(saidBy(lineOf('credits', 'link'), title, pack)).toBe('');
   });
   it('is known by its words, or by its kind', () => {
-    expect(nameOfTitle(title)).toBe('Two days');
-    expect(nameOfTitle({ ...title, text: ' \n' })).toBe('Credits');
-    expect(cardOf({ style: 'constructor' })).toBe(CARDS.title);
+    expect(nameOfTitle(title, undefined)).toBe('Two days');
+    expect(nameOfTitle({ ...title, text: ' \n' }, undefined)).toBe('Credits');
+    expect(cardOf({ style: 'constructor' }, undefined)).toBe(CARDS.title);
   });
 });
 

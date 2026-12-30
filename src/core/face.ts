@@ -15,7 +15,7 @@ const shownIn = (seen: readonly Seen[]): Shown[] =>
   seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
 const isShot = ({ what, opacity }: Shown) => what.kind !== 'title' && opacity > 0;
 /** Whether it is a card that leaves nothing of what is under it to be seen. */
-const covers = ({ what }: Shown) => what.kind === 'title' && !!cardOf(what).ground;
+const covers = ({ what }: Shown, pack: Project['pack']) => what.kind === 'title' && !!cardOf(what, pack).ground;
 
 /** Nothing for a project with nothing to see in it. */
 export function faceOf(project: Project): Face | undefined {
@@ -32,7 +32,7 @@ export function faceOf(project: Project): Face | undefined {
     card ??= frame;
     if (!shown.some(isShot)) continue;
     under ??= frame;
-    if (shown.some(covers)) continue;
+    if (shown.some((one) => covers(one, project.pack))) continue;
     clear = frame;
     break;
   }

@@ -142,6 +142,8 @@ const withPacks = (): Promise<Packs> =>
   (packing ??= import('./packs').then(async ({ createPacks }) => {
     const made = createPacks({
       ...{ store, editor, fileOf, download, tell, say },
+      // It is listened to under a name that no file of a project has, and let go of.
+      look: (file) => look(file, (lasts) => sound.open('a pack', file, lasts)).finally(() => sound.close('a pack')),
       async ready(id, { kind, heard, lasts }, file, had) {
         if (heard) await sound.open(id, file, lasts / PARTS / RATE);
         if (kind === 'video') await stage.open(id, file);
@@ -167,7 +169,18 @@ function withScript(): void {
   if (find('panels').dataset.tab !== 'script') return;
   written ??= import('./scripting')
     .then(({ createScripting }) => {
-      scripting = createScripting(editor, say);
+      scripting = createScripting(editor, say, {
+        go,
+        quiet: () => void playing.pause(),
+        async take(all, after) {
+          const first = !lengthOf(editor.project);
+          const work = opening.then(() => open(all, after));
+          opening = work.catch(() => undefined);
+          const done = await work;
+          if (first) timeline.fit();
+          return done;
+        },
+      });
       scripting.show();
     })
     .catch((error: unknown) => {
@@ -272,8 +285,11 @@ async function takeUp(next: Project, its: ReadonlyMap<string, File>, more: reado
   timeline.fit();
 }
 
-/** The files, each known to the project, or named as one that is not. `after` goes on from each in the same step. */
-async function open(all: readonly File[], after?: (project: Project, media: Media) => Project) {
+/**
+ * The files, each known to the project, or named as one that is not. `after` goes on from each in the same step, and gives
+ * nothing where there is no room for it.
+ */
+async function open(all: readonly File[], after?: (project: Project, media: Media) => Project | undefined) {
   const [ids, wrong]: string[][] = [[], []];
   for (const file of all) {
     // It is asked for in many places by this id before the project has it, and others may be given out meanwhile.
@@ -300,7 +316,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
         const media = next.media.find((one) => one.id === id);
         if (!media) return from;
         const all = { ...next, made: Math.max(from.made, next.made) };
-        return after ? after(all, media) : all;
+        return after ? (after(all, media) ?? from) : all;
       }, { doing: 'open' }); // prettier-ignore
       if (!done) throw new Unreadable(`There is no room for ${file.name}.`);
       keeping?.add(id, file);
@@ -406,7 +422,7 @@ window.addEventListener('keydown', (event) => {
 // Only for what would be lost. All else is kept as the page goes.
 window.addEventListener('beforeunload', (event) => {
   void keeping?.flush();
-  if (saver.on || keeping?.risky) event.preventDefault();
+  if (saver.on || keeping?.risky || packs?.risky) event.preventDefault();
 });
 document.addEventListener('visibilitychange', () => void keeping?.flush());
 window.addEventListener('pagehide', () => void keeping?.flush());

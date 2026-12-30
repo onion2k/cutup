@@ -62,6 +62,18 @@ export interface Media {
   readonly height: number;
   /** Whether there is sound in it. */
   readonly heard: boolean;
+  /** Of a sound that is what a shot says. */
+  readonly voice?: Voice;
+}
+/** Who says it, by the name of a voice or `me`, and what, in the parts it was said in. */
+export interface Voice {
+  readonly by: string;
+  readonly parts: readonly Said[];
+}
+export interface Said {
+  readonly says: string;
+  /** Where in the file it ends, in hundredths of a frame. The next begins there. */
+  readonly ends: number;
 }
 
 /** Part of a video or a sound: from where in the file, in hundredths of a frame, and how fast, 100 being as it is. */
