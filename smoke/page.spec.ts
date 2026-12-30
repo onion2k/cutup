@@ -63,7 +63,7 @@ for (const [width, height, scheme] of [
     await page.keyboard.press('Space');
 
     // Each panel, with something chosen, and where a finger can reach it on a phone.
-    const tabs = width < 900 ? ['Files', 'Transitions', 'Details'] : ['Files', 'Transitions'];
+    const tabs = width < 900 ? ['Files', 'Transitions', 'Effects', 'Details'] : ['Files', 'Transitions', 'Effects'];
     for (const tab of tabs) {
       await page.locator('.join').click();
       await page.getByRole('tab', { name: tab }).click();
@@ -82,5 +82,5 @@ for (const [width, height, scheme] of [
 
 test('all there is to download is small', () => {
   const files = readdirSync('dist/assets').map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length);
-  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(70);
+  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(88);
 });

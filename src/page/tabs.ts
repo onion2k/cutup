@@ -1,6 +1,6 @@
 /** One panel at a time. At a desk the details have a place of their own, and are there beside whichever is chosen. */
 export interface Tabs {
-  go(tab: 'files' | 'transitions' | 'details'): void;
+  go(tab: 'files' | 'transitions' | 'effects' | 'details'): void;
 }
 /** `turned` is told once another is in sight. */
 export function createTabs(turned: () => void): Tabs {

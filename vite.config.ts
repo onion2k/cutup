@@ -12,33 +12,38 @@ function liveHeaders(): Record<string, string> {
   );
 }
 
-/**
- * The page wants to know of each transition only what its comments say, and the worker that draws has the whole of it. Vite
- * makes the two apart, and only the page by this, so that no shader is downloaded twice.
- */
-const HEAD = /^\/\/ (@|Name:|Author:|Alpha:)/;
-const shaders = (name: string, keeps: (line: string) => boolean): Plugin => ({
-  name,
+/** Shaders without what is only for whoever reads them, which is a third of them. What `shaderFrom` reads is kept. */
+const shaders: Plugin = {
+  name: 'shaders',
   apply: 'build',
-  enforce: 'pre',
-  load(id) {
-    const [path, query] = id.split('?');
-    if (!path!.endsWith('.glsl') || query !== 'raw') return undefined;
-    const lines = readFileSync(path!, 'utf8').split('\n').map((line) => line.trimStart()).filter(keeps); // prettier-ignore
-    return `export default ${JSON.stringify(lines.join('\n'))}`;
+  transform(code, id) {
+    if (!id.endsWith('.glsl?raw')) return undefined;
+    const source = JSON.parse(/^export default (".*")/s.exec(code)![1]!) as string;
+    const lines = source
+      .split('\n')
+      .map((line) =>
+        /^uniform /.test(line) ? line : line.replace(/\/\/(?! (Name|Author|Alpha|Passes|Levels):|\s@).*/, ''),
+      )
+      .map((line) =>
+        line
+          .trim()
+          .replace(
+            / ?([-+*/=<>,;(){}?:]) ?/g,
+            line.startsWith('//') || line.startsWith('uniform') || line.startsWith('#') ? '$&' : '$1',
+          ),
+      )
+      .filter(Boolean);
+    return { code: `export default ${JSON.stringify(lines.join('\n'))}`, map: null };
   },
-});
-const headsOnly = shaders('heads-only', (line) => HEAD.test(line) || line.startsWith('uniform '));
-/** What their authors wrote for whoever reads them is not downloaded. Their licence is in `licences.txt`. */
-const withoutWords = shaders('without-words', (line) => line !== '' && (HEAD.test(line) || !line.startsWith('//')));
+};
 
 export default defineConfig({
-  plugins: [headsOnly],
+  plugins: [shaders],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
   build: { modulePreload: { polyfill: false } },
-  worker: { format: 'es', plugins: () => [withoutWords] },
+  worker: { format: 'es' },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {

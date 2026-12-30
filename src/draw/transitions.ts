@@ -13,8 +13,8 @@ export const TRANSITIONS: ReadonlyMap<string, Shader> = new Map(
 /** The one asked for, or a plain fade in place of one that is not known here. */
 export const transitionBy = (id: string): Shader => TRANSITIONS.get(id) ?? TRANSITIONS.get(USUAL_TRANSITION.id)!;
 
-/** The ids of all that a project goes by, and of those among them that are not known here. */
-export function transitionsIn({ layers }: Project): { readonly used: string[]; readonly unknown: string[] } {
+/** The ids of those that a project goes by and that are not known here. */
+export function unknownTransitions({ layers }: Project): string[] {
   const all = new Set(layers.flatMap(({ items }) => items.flatMap(({ transition }) => transition?.id ?? [])));
-  return { used: [...all].filter((id) => TRANSITIONS.has(id)), unknown: [...all].filter((id) => !TRANSITIONS.has(id)) };
+  return [...all].filter((id) => !TRANSITIONS.has(id));
 }

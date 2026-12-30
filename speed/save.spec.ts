@@ -20,7 +20,7 @@ test('a minute of two layers, with sound', async ({ page }, info) => {
     { kind: 'picture', items: all(700, a, {}) },
     { kind: 'picture', items: all(800, b, over) },
   ]);
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
 
   // Called off first, a good way in, when most is under way.
   await save.click();

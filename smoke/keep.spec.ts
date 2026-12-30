@@ -253,7 +253,9 @@ test('a file with a damaged part names it, and the rest opens; one that is no pr
   await bring(bytes);
   await expect(other).toHaveTitle('Two - Cutup');
   await ready(other);
-  await expect(other.locator('#status')).toHaveText('picture.svg is not here, and is left out.');
+  await expect(other.locator('#status')).toHaveText(
+    'picture.svg is not here, and is left out. Add it again to have it back.',
+  );
   await expect(other.locator('#bin li')).toHaveCount(2);
   await other.context().close();
 });
@@ -358,3 +360,37 @@ for (const [width, height, scheme] of [
       writeFileSync(`${process.env.SHOTS}/page-kept-${width}.png`, await page.screenshot());
     }
   });
+
+test('a file that is gone comes back to its place when it is added again, and only that one', async ({ page }) => {
+  await add(page, 'smoke/clips/heard.mp4');
+  await expect.poll(async () => (await mediaOf(page)).length).toBe(1);
+  await page.evaluate(() => {
+    const { media, layers } = window.cutup.project();
+    const what = { kind: 'sound', media: media[0]!.id, from: 0, speed: 100 };
+    const heard = { id: 'n500', at: 0, lasts: 20, what, place: {}, opacity: 1, volume: 1, effects: [] };
+    return window.cutup.load({ version: 1, frame: 'wide', made: 999, media, layers: layers.map((one) => ({ ...one, items: one.kind === 'sound' ? [heard] : [] })) }); // prettier-ignore
+  });
+  expect(await loudness(page)).toBeGreaterThan(0.005);
+  const before = await project(page);
+  await kept(page);
+  await page.evaluate(async () => {
+    const all = await (await navigator.storage.getDirectory()).getDirectoryHandle('files');
+    for await (const key of (all as unknown as { keys(): AsyncIterable<string> }).keys()) await all.removeEntry(key);
+  });
+  await again(page);
+  const status = page.locator('#status');
+  await expect(status).toHaveText('heard.mp4 is not here, and is left out. Add it again to have it back.');
+  expect(await loudness(page)).toBe(0);
+  const other = { name: 'heard.mp4', mimeType: 'video/mp4', buffer: readFileSync('smoke/clips/larger.mp4') };
+  await add(page, other);
+  await expect(status).toHaveText('heard.mp4 is not the one that is missing. Give it another name to add it.');
+  await add(page, 'smoke/clips/heard.mp4');
+  await expect(status).toBeEmpty();
+  await expect.poll(() => loudness(page)).toBeGreaterThan(0.005);
+  expect(await project(page)).toEqual(before);
+  // And it is kept again.
+  await kept(page);
+  await again(page);
+  await expect(status).toBeEmpty();
+  expect(await loudness(page)).toBeGreaterThan(0.005);
+});
