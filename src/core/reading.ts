@@ -9,6 +9,7 @@ import {
   fits,
   FRAMES,
   LONGEST,
+  LONGEST_NAME,
   MOST_EFFECTS,
   MOST_ITEMS,
   MOST_LAYERS,
@@ -149,7 +150,8 @@ export function readProject(value: unknown): Read {
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
-  return { project: { version: VERSION, frame: frame ?? 'wide', made, media, layers }, problems };
+  const name = typeof given.name === 'string' ? cutShort(given.name, LONGEST_NAME) : '';
+  return { project: { version: VERSION, name, frame: frame ?? 'wide', made, media, layers }, problems };
 }
 
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {

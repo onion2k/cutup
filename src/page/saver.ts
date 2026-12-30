@@ -1,5 +1,6 @@
 /** The Save button, and the line that says how far it is and can call it off. */
 import { lengthOf, type Project } from '../core/project';
+import { fileName } from './bundle';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
@@ -12,7 +13,6 @@ export interface Saver {
   /** What the last one was drawn on. */
   readonly stage: Stage | undefined;
 }
-const NAME = 'Cutup.mp4';
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
@@ -56,6 +56,7 @@ export function createSaver({
     if (going) return;
     const mine = (going = new AbortController());
     forget();
+    const as = `${fileName(project().name, 'Cutup')}.mp4`;
     const start = performance.now();
     const tell = (part: number) => {
       const gone = performance.now() - start;
@@ -73,9 +74,9 @@ export function createSaver({
     try {
       const { file, notes } = await saveVideo({ project: project(), fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
       url = URL.createObjectURL(file);
-      [link.href, link.download, link.hidden] = [url, NAME, false];
+      [link.href, link.download, link.hidden] = [url, as, false];
       link.click();
-      words.textContent = `Saved as ${NAME}, ${sizeOf(file.size)}. ${notes}`.trim();
+      words.textContent = `Saved as ${as}, ${sizeOf(file.size)}. ${notes}`.trim();
     } catch (error) {
       if (mine.signal.aborted) line.hidden = true;
       words.textContent = mine.signal.aborted ? 'Saving was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be saved.'; // prettier-ignore

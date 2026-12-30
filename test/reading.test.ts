@@ -33,7 +33,7 @@ it('is the same once it is written and read', () => {
 });
 
 it('is still read from every shape it was ever written in', () => {
-  const shapes = readdirSync('test/shapes');
+  const shapes = readdirSync('test/shapes').filter((name) => name.endsWith('.json'));
   expect(shapes.length).toBeGreaterThan(0);
   for (const name of shapes) {
     const { project, problems } = read(JSON.parse(readFileSync(`test/shapes/${name}`, 'utf8')));

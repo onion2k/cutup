@@ -15,6 +15,7 @@ import {
   lengthOf,
   LIMITS,
   LONGEST,
+  LONGEST_NAME,
   LONGEST_TRANSITION,
   MOST_EFFECTS,
   MOST_ITEMS,
@@ -139,6 +140,10 @@ function withItem(others: readonly Item[], item: Item): readonly Item[] {
 
 // The project.
 
+export function setName(project: Project, name: string): Project {
+  const to = cutShort(name, LONGEST_NAME);
+  return to === project.name ? project : { ...project, name: to };
+}
 export const setFrame = (project: Project, frame: FrameId): Project =>
   frame === project.frame || !Object.hasOwn(FRAMES, frame) ? project : { ...project, frame };
 

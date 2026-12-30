@@ -1,10 +1,11 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
-import { add, addLayer, addMedia, setFrame } from '../core/edits';
+import { add, addLayer, addMedia, setFrame, setName } from '../core/edits';
 import {
   FRAMES,
   lengthOf,
   MOST_LAYERS,
   newProject,
+  PARTS,
   RATE,
   type FrameId,
   type Media,
@@ -14,18 +15,23 @@ import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
+import { ENDING } from './bundle';
 import { createDresser } from './dresser';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
+import { addressOf, claim, createKeeper, open as opened } from './keeper';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
 import { createPreviews } from './previews';
+import { createProjects, exportProject, UNNAMED } from './projects';
+import { readProject } from '../core/reading';
 import { clock } from './scale';
 import { createSaver } from './saver';
 import { createSound } from './sound';
 import { createStage } from './stage';
+import { openStore } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
@@ -35,6 +41,7 @@ const canvas = find<HTMLCanvasElement>('stage');
 const [play, time, status, said] = [find<HTMLButtonElement>('play'), find('time'), find('status'), find('said')];
 const input = find<HTMLInputElement>('files');
 const shape = find<HTMLSelectElement>('frame');
+const named = find<HTMLInputElement>('name');
 
 /** What everyone is to see, and what only someone who cannot see it has to be told. */
 const tell = (words: string) => {
@@ -45,13 +52,15 @@ const say = (words: string) => {
   said.textContent = said.textContent === words ? `${words}\u00a0` : words;
 };
 
+const store = await openStore();
 const files = new Map<string, File>();
 const fileOf = (media: string) => files.get(media);
 const editor = createEditor(newProject(), changed);
 const sound = createSound(
   (media) => {
-    const names = editor.project.media.filter(({ id }) => media.includes(id)).map(({ name }) => name);
-    tell(`The sound of ${names.join(', ')} could not be read.`);
+    // Of one that is not here that was said already.
+    const names = editor.project.media.filter(({ id }) => media.includes(id) && files.has(id)).map(({ name }) => name);
+    if (names.length) tell(`The sound of ${names.join(', ')} could not be read.`);
   },
   () => later(),
 );
@@ -83,6 +92,29 @@ const inspector = createInspector(editor, { open: (tab) => tabs.go(tab), say });
 const handles = createHandles(editor, { frame, plays });
 const saver = createSaver({ project: () => editor.project, fileOf, sound, say });
 const bin = createBin(editor, timeline, thumbs, say);
+const keeper = createKeeper({
+  ...{ store, project: () => editor.project, fileOf },
+  picture() {
+    const its = editor.project.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(0, 1) : []))[0];
+    return its && 'media' in its.what ? thumbs.at(its.what.media, 0) : undefined;
+  },
+  shown: kept,
+});
+const send = (tell: (words: string) => void) => exportProject(editor.project, editor.project.name, files, tell);
+const projects = createProjects({
+  ...{ store, send, now: () => keeper.id, freed: () => keeper.again(), left: () => keeper.leave() },
+  busy: () =>
+    saver.on ? 'A video is being saved. Wait for it, or cancel it first.' : keeper.copying ? `${keeper.copying} is still being kept. Wait a moment.` : '', // prettier-ignore
+  async go(id) {
+    await keeper.now();
+    location.assign(addressOf(id));
+  },
+});
+
+/** What of the project is kept, in words under its name. */
+function kept(): void {
+  if (find('keeping').textContent !== keeper.words) find('keeping').textContent = keeper.words;
+}
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
@@ -92,6 +124,12 @@ function show(): void {
   find('picture').style.setProperty('--ratio', String(width / height));
   canvas.style.aspectRatio = `${width} / ${height}`;
   shape.value = project.frame;
+  // Not as it is typed in, or what is typed would leap to its end.
+  if (named.value !== project.name) named.value = project.name;
+  document.title = `${project.name || UNNAMED}, Cutup`;
+  find<HTMLButtonElement>('export').disabled = !project.media.length;
+  keeper.changed();
+  kept();
   find<HTMLButtonElement>('undo').disabled = !editor.canUndo;
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
@@ -141,13 +179,14 @@ function moved(): void {
 }
 
 /** Goes on with a project from elsewhere, and says what of it is not here. */
-async function use(next: Project): Promise<void> {
+async function use(next: Project, problems: readonly string[] = []): Promise<void> {
   const [unknown, odd] = [unknownTransitions(next), unknownEffects(next)];
   const lost = next.media.filter(({ id }) => !files.has(id)).map(({ name }) => name);
   const words = [
+    ...problems,
     unknown.length ? `${unknown.join(', ')} is not known here, so there is a fade in its place.` : '',
     odd.length ? `${odd.join(', ')} is not known here, and is left out.` : '',
-    lost.length ? `${lost.join(', ')} is not here, and is left out.` : '',
+    lost.length ? `${lost.join(', ')} is not here, and is left out. Add it again to have it back.` : '',
   ];
   tell(words.filter(Boolean).join(' '));
   editor.load(next);
@@ -159,9 +198,22 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
   const [ids, wrong]: string[][] = [[], []];
   for (const file of all) {
     // It is asked for in many places by this id before the project has it, and others may be given out meanwhile.
-    const id = editor.reserve();
+    // One that is missing from the project comes back to its place.
+    const lost = editor.project.media.find((one) => !files.has(one.id) && one.name === file.name);
+    const id = lost?.id ?? editor.reserve();
     try {
       const about = await look(file, (lasts) => sound.open(id, file, lasts));
+      if (lost) {
+        const { kind, lasts, width, height } = about;
+        if (kind !== lost.kind || lasts !== lost.lasts || width !== lost.width || height !== lost.height)
+          throw new Unreadable(`${file.name} is not the one that is missing. Give it another name to add it.`);
+        if (kind === 'video') await stage.open(id, file);
+        files.set(id, file);
+        playing.renew();
+        changed();
+        ids!.push(id);
+        continue;
+      }
       if (about.kind === 'video') await stage.open(id, file);
       files.set(id, file);
       const done = editor.edit((from) => {
@@ -186,7 +238,9 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
 let opening: Promise<unknown> = Promise.resolve();
 /** One lot after another, as each is lined up after the last. All of a lot is one step back. */
 function bring(all: readonly File[]): void {
-  if (!all.length) return;
+  const project = all.find(({ name }) => name.toLowerCase().endsWith(ENDING));
+  if (project) void projects.bring(project, project.name);
+  if (project || !all.length) return;
   opening = opening.then(async () => {
     tell('Opening…');
     const first = !lengthOf(editor.project);
@@ -217,6 +271,10 @@ press('split', () => timeline.split());
 press('delete', () => timeline.remove());
 press('in', () => timeline.zoom(1.5));
 press('out', () => timeline.zoom(1 / 1.5));
+press('to-projects', () => projects.open());
+press('export', () => void send(tell));
+named.addEventListener('input', () => editor.edit((from) => setName(from, named.value), { doing: 'name' }));
+named.addEventListener('change', () => editor.settle());
 press('fit', () => timeline.fit());
 press('snap', () => {
   timeline.snaps = !timeline.snaps;
@@ -232,7 +290,7 @@ shape.addEventListener('change', () => editor.edit((from) => setFrame(from, shap
 window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   // What is being typed has a way back of its own.
-  const types = target.matches('input[type="number"], textarea');
+  const types = target.matches('input[type="number"], input:not([type]), textarea');
   const { key, ctrlKey, metaKey, shiftKey } = event;
   if ((ctrlKey || metaKey) && !types && /^[zy]$/i.test(key)) {
     event.preventDefault();
@@ -243,14 +301,59 @@ window.addEventListener('keydown', (event) => {
     playPause();
   }
 });
-// Nothing is kept yet when the page is closed, so it is not to be closed by mistake.
 window.addEventListener('beforeunload', (event) => {
-  if (saver.on || (editor.canUndo && lengthOf(editor.project))) event.preventDefault();
+  if (saver.on || keeper.behind) event.preventDefault();
 });
 new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
 
 giveApi(
-  { open: async (all) => (await open(all)).ids, project: () => editor.project, playing, stage, editor, saver },
+  { open: async (all) => (await open(all)).ids, project: () => editor.project, playing, stage, editor, saver, keeper },
   use,
 );
+
+/** Opens a project that is kept, or says why not, in words. */
+async function resume(id: string): Promise<string> {
+  const its = await store?.get(id);
+  if (!its) return 'That project is not kept in this browser.';
+  const name = its.name || UNNAMED;
+  if (!(await claim(id))) return `${name} is open in another tab.`;
+  const read = readProject(its.project);
+  if ('refused' in read)
+    return `${name} ${read.refused === 'newer' ? 'was made by a newer version of this.' : 'is damaged, and cannot be read.'}`; // prettier-ignore
+  const { media } = read.project;
+  const there = await store!.files(id);
+  // What was undone and never came back, or was taken away.
+  for (const one of there.keys()) if (!media.some(({ id }) => id === one)) void store!.dropFile(id, one);
+  const opens = media.map(async ({ id, kind, lasts, heard }) => {
+    const file = there.get(id);
+    // One can be in the list and yet have been cleared away.
+    const whole = await file?.slice(0, 1).arrayBuffer().then(({ byteLength }) => byteLength, () => 0); // prettier-ignore
+    if (!file || !whole) return;
+    if (heard) await sound.open(id, file, lasts / PARTS / RATE);
+    if (kind === 'video') await stage.open(id, file);
+    files.set(id, file);
+  });
+  await Promise.all(opens);
+  keeper.take(its, read.project, files.keys());
+  await use(read.project, read.problems);
+  timeline.fit();
+  return '';
+}
+
 changed();
+const asks = new URLSearchParams(location.search);
+const wanted = asks.get('project');
+if (wanted) {
+  tell('Opening…');
+  const problem = await resume(wanted).catch((error: unknown) => {
+    console.warn(error);
+    return 'That project could not be opened.';
+  });
+  if (problem) {
+    tell('');
+    // What is made here from now on is another.
+    history.replaceState(null, '', addressOf(''));
+    projects.open(problem);
+  }
+} else if (!asks.has('new') && (await store?.list().catch(() => []))?.length) projects.open();
+void opened().then((is) => store?.sweep(is)).catch((error: unknown) => console.warn(error)); // prettier-ignore

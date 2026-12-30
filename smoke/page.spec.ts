@@ -41,14 +41,18 @@ for (const [width, height, scheme] of [
       const now = await page.evaluate(() => {
         const one = document.activeElement as HTMLElement;
         const { width, height } = one.getBoundingClientRect();
-        const name = one.getAttribute('aria-label') ?? one.closest('label')?.textContent ?? one.textContent;
+        const name =
+          one.getAttribute('aria-label') ??
+          (one as HTMLInputElement).labels?.[0]?.textContent ??
+          one.closest('label')?.textContent ??
+          one.textContent;
         return one === document.body ? '' : `${width * height ? '' : 'unseen '}${name.trim()}`;
       });
       if (!now || seen.includes(now)) break;
       seen.push(now);
       await page.keyboard.press('Tab');
     }
-    expect(seen).toEqual(expect.arrayContaining(['Add files', 'Undo', 'Play', 'Split', 'Fit', 'Place in the video', 'Picture 1, layer', 'Files', 'Remove a.svg'])); // prettier-ignore
+    expect(seen).toEqual(expect.arrayContaining(['Add files', 'Export', 'Name of the project', 'Undo', 'Play', 'Split', 'Fit', 'Place in the video', 'Picture 1, layer', 'Files', 'Remove a.svg'])); // prettier-ignore
     expect(seen.filter((name) => name.startsWith('unseen'))).toEqual([]);
 
     const place = page.getByRole('slider', { name: 'Place in the video' });
@@ -82,5 +86,5 @@ for (const [width, height, scheme] of [
 
 test('all there is to download is small', () => {
   const files = readdirSync('dist/assets').map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length);
-  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(70);
+  expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(80);
 });

@@ -25,8 +25,9 @@
     <div id="app">
       <header>
         <h1>Cutup</h1>
+        <button id="to-projects" type="button">Projects</button>
         <label id="add" class="button strong"
-          >Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple
+          >Add files<input id="files" type="file" accept="image/*,video/*,audio/*,.cutup" multiple
         /></label>
         <span class="space"></span>
         <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
@@ -136,6 +137,12 @@
             </button>
           </div>
           <section id="files-panel" role="tabpanel" aria-labelledby="tab-files">
+            <div class="about">
+              <label for="name">Name of the project</label>
+              <input id="name" placeholder="Untitled" autocomplete="off" />
+              <button id="export" type="button">Export</button>
+              <p id="keeping"></p>
+            </div>
             <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
             <ul id="bin"></ul>
           </section>
@@ -152,6 +159,20 @@
         </div>
       </main>
     </div>
+    <dialog id="projects" aria-labelledby="projects-title">
+      <div class="pair">
+        <h2 id="projects-title">Projects</h2>
+        <span class="space"></span>
+        <button id="close-projects" type="button">Close</button>
+      </div>
+      <div class="choices">
+        <button id="new" type="button" class="strong">New project</button>
+        <label class="button">Open a project file<input id="project-file" type="file" accept=".cutup" /></label>
+      </div>
+      <p id="told" role="status"></p>
+      <ul id="kept"></ul>
+      <p id="storage"></p>
+    </dialog>
     <p id="said" class="unseen" aria-live="polite"></p>
     <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
   </body>

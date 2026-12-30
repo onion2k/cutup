@@ -173,6 +173,10 @@ function edit(project: Project, random: Random): Done {
     const effects: Effect[] = [{ id: 'Blur', settings: { radius: random() }, strength: varying(random, 0, 1) }];
     return { name: `effects of ${id}`, next: edits.setEffects(project, id, effects) };
   }
+  if (kind < 0.973) {
+    const name = oneOf(random, ['', 'A film', 'n'.repeat(120), '\ud83c\udfac'.repeat(60)]);
+    return { name: 'setName', next: edits.setName(project, name) };
+  }
   if (kind < 0.98 && project.media.length)
     return { name: 'removeMedia', next: edits.removeMedia(project, oneOf(random, project.media).id) };
   if (kind < 0.99 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
@@ -268,6 +272,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'opacity',
       'effects',
       'removeMedia',
+      'setName',
       'addLayer',
       'moveLayer',
       'removeLayer',

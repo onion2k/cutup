@@ -79,6 +79,7 @@ a.button {
 button,
 .button,
 select,
+#name,
 input[type='number'],
 input[type='color'] {
   display: inline-flex;
@@ -271,7 +272,74 @@ main {
   display: none;
 }
 
+/* The projects that are kept. */
+dialog {
+  width: min(640px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--ground);
+  color: var(--ink);
+}
+dialog[open] {
+  display: grid;
+  gap: 12px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+#told:empty {
+  display: none;
+}
+#kept {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+#kept li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+#kept img {
+  grid-row: span 3;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  background: var(--item);
+}
+#kept h3 {
+  overflow-wrap: anywhere;
+}
+#kept .choices {
+  padding-top: 4px;
+}
+
 /* Files, transitions and effects. */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--gap);
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.about label,
+.about p {
+  grid-column: 1 / -1;
+}
+#keeping:empty {
+  display: none;
+}
+#name {
+  width: 100%;
+  cursor: text;
+}
 #bin {
   list-style: none;
   padding: 0;
@@ -646,8 +714,16 @@ button.head[aria-pressed='true'] {
   .wide-only {
     display: none;
   }
+  /* Its room is for what can be pressed. It is still there to be read out. */
   h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #to-projects {
     margin-right: auto;
+  }
+  #name {
+    font-size: 1rem;
   }
   header .space {
     display: none;

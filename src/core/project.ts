@@ -19,6 +19,7 @@ export const MOST_MEDIA = 200;
 export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
 export const LONGEST_TEXT = 500;
+export const LONGEST_NAME = 100;
 
 export const FRAMES = {
   wide: { width: 1920, height: 1080 },
@@ -110,6 +111,8 @@ export interface Layer {
 
 export interface Project {
   readonly version: typeof VERSION;
+  /** What its maker calls it, or nothing. */
+  readonly name: string;
   readonly frame: FrameId;
   /** How many ids have been given out. None is given twice, or undoing could bring back two of one. */
   readonly made: number;
@@ -123,6 +126,7 @@ export const USUAL_TRANSITION: Look = { id: 'Fade', settings: {} };
 
 export const newProject = (frame: FrameId = 'wide'): Project => ({
   version: VERSION,
+  name: '',
   frame,
   made: 2,
   media: [],
@@ -157,7 +161,8 @@ export const fits = (items: readonly Item[]): boolean =>
   });
 
 /** No longer than a title can be, and with no half of a letter at its end, as those made of two could leave. */
-export const cutShort = (text: string): string => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
+export const cutShort = (text: string, most: number = LONGEST_TEXT): string =>
+  text.slice(0, most).replace(/[\uD800-\uDBFF]$/, '');
 
 /** Whether this can be on a layer of that kind. The sound of a video can be on one of its own. */
 export const suits = (what: What, kind: Layer['kind']): boolean => (what.kind === 'sound') === (kind === 'sound');

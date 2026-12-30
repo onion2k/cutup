@@ -344,7 +344,9 @@ test('what is not known or not here is named, and the rest is shown', async ({ p
     const front = { id: 'n600', kind: 'picture', items: [over] };
     await window.cutup.load({ ...project, media: [...project.media, gone], layers: [...project.layers, front] });
   });
-  await expect(page.locator('#status')).toContainText('holiday.mp4 is not here, and is left out.');
+  await expect(page.locator('#status')).toContainText(
+    'holiday.mp4 is not here, and is left out. Add it again to have it back.',
+  );
   await go(page, 5);
   expect((await project(page)).layers).toHaveLength(2);
 });

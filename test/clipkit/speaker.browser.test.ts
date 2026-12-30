@@ -10,7 +10,8 @@ it('has the picture go with the sound, sends the sound to a picture far off, and
   const speaker = createSpeaker();
   speaker.wake();
   speaker.play(quiet, 1, true);
-  await wait(150);
+  // A browser can take a good while to begin the first sound there is, and none of it has been heard until then.
+  for (let tries = 0; tries < 300 && speaker.step(1) < 0.005; tries++) await wait(10);
   const start = performance.now();
   let picture = 1.1;
   for (let i = 0; i < 40; i++) picture += speaker.step(picture);

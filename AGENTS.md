@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions and effects, play, and are saved as an MP4. The project itself is not kept yet.
+together on a timeline with transitions and effects, play, and are saved as an MP4. Projects keep themselves in the browser, and go out and in as one file.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -80,6 +80,12 @@ pinned to a version whose browser is on this machine.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
     button, and the line that says how far it is.
+  - `store.ts`: what the browser keeps, in IndexedDB: projects as they were written, and their files. `Kept` is a persisted shape too. `keeper.ts`: keeps
+    the open one within a second of a change, and its files beside that, as those can take long. **No file is let go of while its project is open,** as undoing
+    could bring it back; that is done as it is next opened. A project is open in one tab alone, by a lock.
+  - `bundle.ts`: a project as one file, a ZIP that is not squeezed: `project.json`, with the project and a list of its files, and `media/`. Each part is held
+    to its sum as it is read, and one that is wrong is left out. It is the shape that is sent, so what is given out goes on being read.
+  - `projects.ts`: the list. Another project is another address (`?project=`, `?new`) and the page loaded again, so nothing of one is left in the next.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -98,12 +104,13 @@ pinned to a version whose browser is on this machine.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
+- **Something more to say of a project:** `name`: `Project` and `newProject`, `readProject` with its default, an edit, and its action in the fuzzer.
 - **A new version of the shape,** only where a default will not do: `VERSION`, and a step in `reading.ts` from the one before.
 
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `keeper`, which says how much is kept, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 
 `test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
@@ -113,7 +120,7 @@ move it says why in its commit.
 The core is called directly. `test/scene.ts` sets up layers from spans and writes them down in a line. `test/rules.ts` is what
 must be true of every project, and works out what is on show the long way round: it shares nothing with the code but the shape. A failing
 seed says its number and its last edits, and `npm run fuzz -- 14-14` does it again. `test/shapes/1.json` is a project as version 1
-wrote it, and is never written again.
+wrote it, `test/shapes/kept/1.json` as the browser kept it, and `test/bundles/1.cutup` as it was exported. None is ever written again.
 
 ## Edge cases
 
@@ -138,6 +145,10 @@ wrote it, and is never written again.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
+- **Keeping:** no room, for a file or for the project; a browser that keeps nothing, or clears it; two tabs; closed at once after a change; a file still on its way;
+  undone after it was kept; damaged, bare or from a newer version, which is never written over; thrown away while it is open here, or elsewhere.
+- **A project file:** cut anywhere; damaged; its paths, which are never places; a file missing, or two of one name; over 4 GB; opened while a video is saved.
+- **A file that is missing:** added again by its name, it goes back to its place; another by that name does not.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
   over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
 - **Titles:** no letters; 500 of them, ending in half an emoji.
@@ -156,8 +167,10 @@ wrote it, and is never written again.
 | a minute saved, of two layers | 20 s        | none             | none      | `speed/save.spec.ts`   |
 | Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`   |
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`   |
+| the longest stall in export   | 50 ms       | none             | none      | `speed/keep.spec.ts`   |
+| 370 MB exported, and opened   | 10 s, 3 s   | none             | none      | `speed/keep.spec.ts`   |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
-| scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`   |
+| scripts and styles, gzipped   | 80 KB       | none             | none      | `smoke/page.spec.ts`   |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
@@ -184,7 +197,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
 - How long an edit takes with 300 items on a layer has no gate.
 - No screen reader has been tried, only that everything has a name of its own. Fingers are only a browser's idea of them.
-- The page asks before it is closed with work on it, which no test holds.
+- Safari clears what a site keeps after seven days without a visit, and Firefox may ask whether it can be kept. Neither has been seen.
+- What is kept is safe from a closed tab. From a computer that loses its power just then, it may not be.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands
