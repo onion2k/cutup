@@ -1215,6 +1215,9 @@ button.head[aria-pressed='true'] {
 
 /* On a phone, or close up: one under another, and one panel at a time. */
 @media (max-width: 899px) {
+  #shots .film > :first-child {
+    padding-top: 12px;
+  }
   :root {
     --control: 44px;
   }
