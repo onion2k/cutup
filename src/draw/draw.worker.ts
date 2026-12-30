@@ -1,4 +1,5 @@
 /** Draws, away from the page, so that a shader being made or a heavy frame never holds up a press. */
+import { createCards } from './card';
 import { createCompositor, type Compositor } from './compositor';
 import type { FromDraw, ToDraw } from './messages';
 import { createFilm, type Film } from './film';
@@ -18,11 +19,13 @@ let compositor: Compositor | undefined;
 const wanted: Shader[] = [];
 let film: Film | undefined;
 const reels = createReels();
+const cards = createCards();
 /** The videos whose last frame the graphics card has. */
 const there = new Set<string>();
 
 function begin(): void {
   there.clear();
+  cards.forget();
   compositor = createCompositor(canvas!);
 }
 
@@ -51,8 +54,11 @@ async function handle(message: ToDraw): Promise<void> {
       wanted.push(...message.shaders);
       scope.postMessage({ type: 'ready', id: message.id, refused: compositor?.ready(message.shaders) ?? [] });
       return;
+    case 'card':
+      await cards.take(message);
+      return;
     case 'draw': {
-      const { id, size, frame, seen, films, soon, given, gone, read, keep } = message;
+      const { id, size, frame, seen, films, soon, given, gone, read, keep, shape, pack } = message;
       const start = performance.now();
       const left = reels.keep(new Set([...films, ...soon].map(({ key }) => key)));
       // Frames for a file wait for the encoder instead, which takes no more than a few at once.
@@ -66,6 +72,7 @@ async function handle(message: ToDraw): Promise<void> {
         compositor?.take(key, picture, as);
         picture.close();
       }
+      const small = compositor ? cards.show(message.cards, pack, shape, compositor) : [];
       const before = performance.now();
       const { failed } = await reels.at(films, ({ key, width, height }, picture, turn, again) => {
         if (again && there.has(key)) return;
@@ -76,7 +83,7 @@ async function handle(message: ToDraw): Promise<void> {
       const waited = performance.now() - before;
       const is = compositor;
       if (!is) {
-        scope.postMessage({ type: 'drawn', id, waited, work: 0, made: 0, failed, kept: false });
+        scope.postMessage({ type: 'drawn', id, waited, work: 0, made: 0, failed, small, kept: false });
         return;
       }
       is.resize(size);
@@ -91,6 +98,7 @@ async function handle(message: ToDraw): Promise<void> {
         work: performance.now() - start - waited,
         made: is.made,
         failed,
+        small,
         kept,
       } as const;
       if (pixels) scope.postMessage({ ...drawn, pixels }, [pixels.buffer]);

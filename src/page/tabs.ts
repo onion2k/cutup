@@ -6,7 +6,10 @@ export interface Tabs {
 export function createTabs(turned: () => void): Tabs {
   const panels = document.getElementById('panels')!;
   const all = [...panels.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const desk = matchMedia('(min-width: 900px)');
   const go = (tab: string) => {
+    // They are there already.
+    if (tab === 'details' && desk.matches) return;
     panels.dataset.tab = tab;
     for (const one of all) {
       const is = one.id === `tab-${tab}`;
@@ -27,7 +30,7 @@ export function createTabs(turned: () => void): Tabs {
     go(next.id.slice(4));
   });
   // The one that is only there on a phone cannot be the one chosen at a desk.
-  matchMedia('(min-width: 900px)').addEventListener('change', ({ matches }) => {
+  desk.addEventListener('change', ({ matches }) => {
     if (matches && panels.dataset.tab === 'details') go('files');
     else turned();
   });

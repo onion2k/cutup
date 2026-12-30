@@ -29,7 +29,8 @@ export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, sa
     canvas.setAttribute('aria-hidden', 'true');
     [name.className, length.className] = ['name', 'soft'];
     name.textContent = name.title = media.name;
-    length.textContent = media.kind === 'image' ? 'Image' : lasting(media.lasts / PARTS);
+    const font = media.kind === 'font';
+    length.textContent = font ? 'Font, for the words of cards' : media.kind === 'image' ? 'Image' : lasting(media.lasts / PARTS); // prettier-ignore
     const put = button('Add', () => {
       const layer = layerFor(editor, media);
       const done = editor.edit((from) => add(from, layer, { media: media.id }), { choose: lastOf });
@@ -38,17 +39,17 @@ export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, sa
     put.setAttribute('aria-label', `Add ${media.name} to the timeline`);
     const away = button('Remove', () => {
       editor.edit((from) => removeMedia(from, media.id));
-      say(`${media.name} and all that showed it is gone. Undo brings it back.`);
+      say(`${media.name} ${font ? 'is gone' : 'and all that showed it is gone'}. Undo brings it back.`);
       (list.querySelector('button') ?? document.getElementById('files')!).focus();
     });
     away.setAttribute('aria-label', `Remove ${media.name}`);
     const held = document.createElement('span');
     held.className = 'choices';
-    held.append(put, away);
+    held.append(...(font ? [] : [put]), away);
     row.append(canvas, name, length, held);
 
     canvas.addEventListener('pointerdown', (event) => {
-      if (event.button || event.pointerType !== 'mouse') return;
+      if (event.button || event.pointerType !== 'mouse' || font) return;
       event.preventDefault();
       canvas.setPointerCapture(event.pointerId);
       const drag: Drag = editor.drag();
@@ -90,6 +91,13 @@ export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, sa
         if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
         const picture = thumbs.at(one.id, one.lasts / PARTS / 60);
         const context = row.querySelector('canvas')!.getContext('2d')!;
+        if (one.kind === 'font') {
+          context.clearRect(0, 0, 192, 108);
+          context.font = 'bold 60px system-ui';
+          context.textAlign = 'center';
+          context.fillStyle = getComputedStyle(context.canvas).color;
+          context.fillText('Aa', 96, 76);
+        }
         if (!picture) return;
         const scale = Math.max(192 / picture.width, 108 / picture.height);
         const [w, h] = [picture.width * scale, picture.height * scale];

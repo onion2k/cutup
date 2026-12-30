@@ -1,8 +1,9 @@
 /** The rows of the details: a name, and what it is set by. Each shows what it is now without being made again. */
+import { LONGEST_TEXT } from '../core/project';
 
 export interface Row<T> {
   readonly element: HTMLElement;
-  show(value: T): void;
+  readonly show: (value: T) => void;
 }
 let ids = 0;
 
@@ -76,6 +77,51 @@ export function numberRow(
     element.append(range);
   }
   return { element, show };
+}
+
+/** Words, over several lines or in one. Each letter is there at once. */
+export function textRow(
+  name: string,
+  { lines = false, set, settle }: { lines?: boolean; set: (text: string) => void; settle: () => void },
+): Row<string> {
+  const element = document.createElement('label');
+  element.className = 'row typed';
+  const [label, box] = [document.createElement('span'), document.createElement(lines ? 'textarea' : 'input')];
+  label.textContent = name;
+  box.maxLength = LONGEST_TEXT;
+  if (box instanceof HTMLInputElement) box.type = 'text';
+  else box.rows = 3;
+  box.addEventListener('input', () => set(box.value));
+  box.addEventListener('change', settle);
+  element.append(label, box);
+  return {
+    element,
+    show(text) {
+      // Written again only where it is another, or whoever types would be sent to its end.
+      if (box.value !== text) box.value = text;
+    },
+  };
+}
+
+/** One of as many as there are, which can come and go. */
+export function selectRow(
+  name: string,
+  set: (value: string) => void,
+): Row<{ readonly now: string; readonly all: readonly (readonly [value: string, words: string])[] }> {
+  const element = document.createElement('label');
+  element.className = 'row typed';
+  const [label, box] = [document.createElement('span'), document.createElement('select')];
+  label.textContent = name;
+  box.addEventListener('change', () => set(box.value));
+  element.append(label, box);
+  let made = '';
+  return {
+    element,
+    show({ now, all }) {
+      if (made !== (made = JSON.stringify(all))) box.replaceChildren(...all.map(([value, words]) => new Option(words, value))); // prettier-ignore
+      box.value = now;
+    },
+  };
 }
 
 export function switchRow(name: string, set: (is: boolean) => void, words?: string): Row<boolean> {

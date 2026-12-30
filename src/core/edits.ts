@@ -6,6 +6,8 @@
  * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
+import { CARDS, type CardId } from './cards';
+import { FONTS, isColour, isName, packOf, wordsFrom, type Colour, type Font } from './pack';
 import {
   cutShort,
   endOf,
@@ -149,19 +151,33 @@ export const setFrame = (project: Project, frame: FrameId): Project =>
 
 /** Its id is the project's to give, and is `idOf` the project that comes of it. */
 export function addMedia(project: Project, media: Omit<Media, 'id'>): Project {
-  if (project.media.length >= MOST_MEDIA || (media.kind !== 'image' && media.lasts < PARTS)) return project;
+  if (project.media.length >= MOST_MEDIA || media.lasts < (media.kind === 'image' || media.kind === 'font' ? 0 : PARTS))
+    return project;
   const made = project.made + 1;
   return { ...project, made, media: [...project.media, { ...media, id: `n${made}` }] };
 }
 /** The id that was given last. */
 export const idOf = ({ made }: Project): string => `n${made}`;
 
-/** Takes a file away, and all that shows it. */
+/** Takes a file away, and all that shows it. A card goes on without its picture, or its font. */
 export function removeMedia(project: Project, id: string): Project {
   if (!project.media.some((one) => one.id === id)) return project;
   const its = ({ what }: Item) => 'media' in what && what.media === id;
   const ids = project.layers.flatMap(({ items }) => items.filter(its).map((one) => one.id));
-  return { ...remove(project, ids), media: project.media.filter((one) => one.id !== id) };
+  const without = (item: Item): Item => {
+    if (item.what.kind !== 'title' || item.what.picture !== id) return item;
+    const { kind, text, style, words } = item.what;
+    return { ...item, what: { kind, text, style, ...(words ? { words } : {}) } };
+  };
+  const { pack, ...rest } = remove(project, ids);
+  return {
+    ...rest,
+    media: project.media.filter((one) => one.id !== id),
+    layers: rest.layers.map((layer) => ({ ...layer, items: layer.items.map(without) })),
+    ...(pack
+      ? { pack: { ...pack, fonts: Object.fromEntries(Object.entries(pack.fonts).filter(([, font]) => font !== id)) } }
+      : {}),
+  };
 }
 
 // Layers.
@@ -198,7 +214,7 @@ function whatOf(project: Project, given: Given, kind: Layer['kind']): What | und
   if (!media) return undefined;
   if (kind === 'sound')
     return media.heard ? { kind: 'sound', media: media.id, from: 0, speed: SPEEDS.usual } : undefined;
-  if (media.kind === 'sound') return undefined;
+  if (media.kind === 'sound' || media.kind === 'font') return undefined;
   if (media.kind === 'image') return { kind: 'image', media: media.id };
   return { kind: 'video', media: media.id, from: 0, speed: SPEEDS.usual };
 }
@@ -237,6 +253,32 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   };
   const next = put({ ...project, made }, { [layerId]: withItem(items, item) });
   return findItem(next, item.id) ? next : project;
+}
+
+/**
+ * Puts a card where one of its kind goes: a title before all there is, credits after it, and one with nothing behind it at a
+ * frame, on a layer in front of the rest. `layerId` is where the first two go. It is `idOf` the project that comes of it.
+ */
+export function addCard(project: Project, style: CardId, at: number, layerId?: string): Project {
+  const layers = project.layers.filter(({ kind }) => kind === 'picture');
+  const mine = layers.find(({ id }) => id === layerId) ?? layers[0];
+  const given = { text: CARDS[style].text, style };
+  if (style === 'title' && mine) {
+    // Before the first there is, however short that is, and all of them make way together.
+    const { items } = mine;
+    const alone = { ...project, layers: [{ ...mine, items: [] }] };
+    const next = add(alone, mine.id, given, 0);
+    const [item] = next.layers[0]!.items;
+    if (!item) return project;
+    const by = items[0] ? Math.max(0, item.lasts - items[0].at) : 0;
+    const made = { ...project, made: next.made };
+    const all = put(made, { [mine.id]: [item, ...later(items, by)] });
+    return all === made ? project : all;
+  }
+  if (style === 'credits' && mine) return add(project, mine.id, given);
+  const from = layers.length > 1 ? project : addLayer(project, 'picture');
+  const next = add(from, from.layers.findLast(({ kind }) => kind === 'picture')!.id, given, at);
+  return next === from ? project : next;
 }
 
 /** Moves an item to begin at a frame, on its own layer or on another. */
@@ -396,8 +438,12 @@ export function limited(varying: Varying, of: Limited): Varying | undefined {
   return varying.map((point) => ({ ...point, at: point.at + 0, value: within(point.value, least, most) }));
 }
 
-export type Change = Partial<Place> & { readonly opacity?: Varying; readonly volume?: Varying };
-/** Where it is, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
+export type Change = Partial<Place> & {
+  readonly opacity?: Varying;
+  readonly volume?: Varying;
+  readonly fit?: 'whole' | 'fill';
+};
+/** Where it is, how it lies in the frame, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
 export function change(project: Project, id: string, changes: Change): Project {
   const found = findItem(project, id);
   if (!found) return project;
@@ -411,7 +457,9 @@ export function change(project: Project, id: string, changes: Change): Project {
     else if (key === 'volume') volume = to;
     else place = { ...place, [key]: to };
   }
-  return replaced(project, found, { ...found.item, place, opacity, volume });
+  const { fit: was, ...item } = found.item;
+  const fit = (changes.fit ?? was) === 'fill' ? ({ fit: 'fill' } as const) : {};
+  return replaced(project, found, { ...item, place, opacity, volume, ...fit });
 }
 
 /** All its effects, from the first that is put on it to the last. */
@@ -425,9 +473,49 @@ export function setEffects(project: Project, id: string, effects: readonly Effec
   return all.length === effects.length ? replaced(project, found, { ...found.item, effects: all }) : project;
 }
 
-export function setTitle(project: Project, id: string, text: string, style: string): Project {
+export interface TitleChange {
+  readonly text?: string;
+  readonly style?: string;
+  /** Those of its words that are new, by name. One that is empty is taken away. */
+  readonly words?: Readonly<Record<string, string>>;
+  /** The id of an image, or nothing at all for no picture. */
+  readonly picture?: string;
+}
+/** What a title says, and how. What is not said stays. */
+export function setTitle(project: Project, id: string, changes: TitleChange): Project {
   const found = findItem(project, id);
   if (found?.item.what.kind !== 'title') return project;
-  const what = { kind: 'title', text: cutShort(text), style } as const;
-  return replaced(project, found, { ...found.item, what });
+  const { words: before, picture: was, ...what } = found.item.what;
+  const { text = what.text, style = what.style, picture = was } = changes;
+  const pictured = project.media.some((one) => one.id === picture && one.kind === 'image');
+  if (!isName(style) || (picture && !pictured)) return project;
+  const words = wordsFrom({ ...before, ...changes.words });
+  return replaced(project, found, {
+    ...found.item,
+    what: {
+      ...{ kind: 'title', text: cutShort(text), style },
+      ...(Object.keys(words).length ? { words } : {}),
+      ...(picture ? { picture } : {}),
+    },
+  });
+}
+
+export interface PackChange {
+  readonly colours?: Partial<Record<Colour, string>>;
+  /** Each the id of a font, or nothing at all for the browser's own. */
+  readonly fonts?: Partial<Record<Font, string>>;
+  readonly always?: Readonly<Record<string, string>>;
+}
+/** How every card of the project looks, and what all of them say. What is not said stays. */
+export function setPack(project: Project, { colours = {}, fonts = {}, always = {} }: PackChange): Project {
+  const was = packOf(project);
+  const isFont = (id: string) => project.media.some((one) => one.id === id && one.kind === 'font');
+  if (!Object.values(colours).every(isColour) || !Object.values(fonts).every((id) => !id || isFont(id))) return project;
+  const all = { ...was.fonts, ...fonts };
+  const pack = {
+    colours: { ...was.colours, ...colours },
+    fonts: Object.fromEntries(FONTS.flatMap((name) => (all[name] ? [[name, all[name]]] : []))),
+    always: wordsFrom({ ...was.always, ...always }),
+  };
+  return { ...project, pack };
 }

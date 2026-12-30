@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions and effects, play, and are saved as an MP4. Projects keep themselves in the browser, and go out and in as one file.
+together on a timeline with transitions, effects and cards of words, play, and are saved as an MP4. Projects keep themselves in the browser, and go out and in as one file.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -39,6 +39,9 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone.
   - `mix.ts`: the sound as one piece, a second at a time.
+  - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
+    `pack.ts`: the colours, fonts and words that all the cards of a project share. `lines.ts`: words in a box, whole and as large as goes.
+  - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
     settings and their limits out of its comments. `transitions.ts` is all there are, and has a fade for one that is not known.
@@ -50,6 +53,8 @@ pinned to a version whose browser is on this machine.
     comments out of them, in `vite.config.ts`, but for those that `shader.ts` reads.
   - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
+  - `card.ts`: draws a card to a picture as large as the frame, and again only when what it says or how it looks has changed. The page hands over
+    its fonts and pictures by `handOver` in `stage.ts`, before the first frame that is to have them.
   - `reels.ts`: the frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. One reel for each item in sight and
     each that will be within two seconds, which stands ready at its first frame.
   - `film.ts`: the browser's encoder, and the file by `clipkit`. A frame is taken from the canvas in the same turn as it is drawn.
@@ -77,14 +82,17 @@ pinned to a version whose browser is on this machine.
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+  - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
-    button, and the line that says how far it is.
+    buttons, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
   - `store.ts`: what the browser keeps, in IndexedDB: projects as they were written, and their files. `Kept` is a persisted shape too. `keeper.ts`: keeps
     the open one within a second of a change, and its files beside that, as those can take long. **No file is let go of while its project is open,** as undoing
     could bring it back; that is done as it is next opened. A project is open in one tab alone, by a lock.
   - `bundle.ts`: a project as one file, a ZIP that is not squeezed: `project.json`, with the project and a list of its files, and `media/`. Each part is held
     to its sum as it is read, and one that is wrong is left out. It is the shape that is sent, so what is given out goes on being read.
+  - `before.ts`: another version kept projects for a day with their files in the browser's own file system, and exported them with the name beside the
+    project. `settle` in `store.ts` makes one of those as all others are, once it is open here, and `readBundle` reads both.
   - `projects.ts`: the list. Another project is another address (`?project=`, `?new`) and the page loaded again, so nothing of one is left in the next.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
@@ -101,6 +109,8 @@ pinned to a version whose browser is on this machine.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
+- **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
+  kept once given out, as is the name of each line.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
@@ -112,6 +122,7 @@ pinned to a version whose browser is on this machine.
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
 with the clock and the mix, `keeper`, which says how much is kept, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
+`smoke/fonts/blocks.ttf` is a font of our own, a block for each letter, made by the script beside it.
 
 `test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
 Its `same.json` holds what imgsvg2 made of the clips beside it, at its commit 82a09bf. It is never written from this code, and a change meant to
@@ -120,7 +131,7 @@ move it says why in its commit.
 The core is called directly. `test/scene.ts` sets up layers from spans and writes them down in a line. `test/rules.ts` is what
 must be true of every project, and works out what is on show the long way round: it shares nothing with the code but the shape. A failing
 seed says its number and its last edits, and `npm run fuzz -- 14-14` does it again. `test/shapes/1.json` is a project as version 1
-wrote it, `test/shapes/kept/1.json` as the browser kept it, and `test/bundles/1.cutup` as it was exported. None is ever written again.
+wrote it, `test/shapes/kept/1.json` as the browser kept it, and `test/bundles/1.cutup` as it was exported. `test/kept/` has both as the version before had them. None is ever written again.
 
 ## Edge cases
 
@@ -144,20 +155,26 @@ wrote it, `test/shapes/kept/1.json` as the browser kept it, and `test/bundles/1.
   sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
-  the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
+  the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
 - **Keeping:** no room, for a file or for the project; a browser that keeps nothing, or clears it; two tabs; closed at once after a change; a file still on its way;
-  undone after it was kept; damaged, bare or from a newer version, which is never written over; thrown away while it is open here, or elsewhere.
+  undone after it was kept; damaged, bare or from a newer version, which is never written over; kept by the version before,
+  or copied from one that was; thrown away while it is open here, or elsewhere.
 - **A project file:** cut anywhere; damaged; its paths, which are never places; a file missing, or two of one name; over 4 GB; opened while a video is saved.
 - **A file that is missing:** added again by its name, it goes back to its place; another by that name does not.
+- **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
+  known of tall alone.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
   over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
-- **Titles:** no letters; 500 of them, ending in half an emoji.
+- **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
+  here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
 
 | Figure                        | Budget      | Baseline kept in | Tolerance | Held by                |
 | ----------------------------- | ----------- | ---------------- | --------- | ---------------------- |
 | what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts` |
+| what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`    |
 | what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`        |
 | rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`   |
@@ -188,7 +205,10 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 
 ## What is not held
 
-- Titles are in a project and not drawn yet: part 11. The strength of an effect can go up and down in a project, but not by any control: part 10.
+- What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
+- The strength of an effect can go up and down in a project, but not by any control. The colours of cards can be changed by the core alone, and not on the page yet.
+- A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
+- That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.

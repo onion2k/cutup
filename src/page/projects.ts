@@ -1,8 +1,8 @@
 /** The list of the projects that are kept: to open one, begin another, have one as a file, or throw one away. */
 import { ENDING, fileName, readBundle, Unopened, writeBundle } from './bundle';
-import { claim, open as opened } from './keeper';
+import { claim, holding, open as opened } from './keeper';
 import { readProject } from '../core/reading';
-import { lengthOf, type Media } from '../core/project';
+import { cutShort, lengthOf, LONGEST_NAME, type Media } from '../core/project';
 import { button, group } from './rows';
 import { lasting } from './scale';
 import type { Kept, Store } from './store';
@@ -52,6 +52,7 @@ export function createProjects({
   now,
   send,
   busy,
+  keep,
   go,
   freed,
   left,
@@ -63,6 +64,8 @@ export function createProjects({
   readonly send: (tell: (words: string) => void) => Promise<void>;
   /** Why the page cannot be left just now, or nothing. */
   readonly busy: () => string;
+  /** Keeps what is not kept yet of the one that is open. */
+  readonly keep: () => Promise<void>;
   /** Goes to a project by its id, or to a new one, or to none. */
   readonly go: (id: string) => Promise<void>;
   /** Told when there is more room than there was. */
@@ -107,15 +110,38 @@ export function createProjects({
       if (id === now()) void send(tell);
       else void store!.files(id).then((files) => exportProject(kept.project, name, files, tell));
     });
-    const usual = [open, out, named('Delete', () => ask())];
+    const twin = named('Copy', () => void copy());
+    const usual = [open, out, twin, named('Delete', () => ask())];
     const buttons = group(...usual);
     const keeps = () => {
       buttons.replaceChildren(...usual);
-      usual[2]!.focus();
+      usual.at(-1)!.focus();
     };
     const refuse = (why: string) => {
       keeps();
       tell(why);
+    };
+    /** Another of it as it is now, with files of its own. */
+    const copy = async () => {
+      if (id === now() && busy()) return tell(busy());
+      tell(`Copying ${name}…`);
+      const mine = crypto.randomUUID().slice(0, 8);
+      try {
+        await holding(mine, async () => {
+          if (id === now()) await keep();
+          const [from, files] = [(await store!.get(id))!, await store!.files(id)];
+          const called = `${cutShort(name, LONGEST_NAME - 5)} copy`;
+          for (const [media, file] of files) await store!.putFile(mine, media, file);
+          await store!.put({ ...from, id: mine, name: called, changed: Date.now(), project: { ...(from.project as object), name: called } }); // prettier-ignore
+        });
+      } catch (error) {
+        console.warn(error);
+        await store!.drop(mine).catch(() => {});
+        return tell(`${name} could not be copied. There may be no room.`);
+      }
+      await show();
+      tell(`${name} is copied.`);
+      (list.querySelector('button') ?? find('new')).focus();
     };
     const ask = () => {
       const sure = button('Delete for good', () => void away());

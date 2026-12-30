@@ -70,7 +70,7 @@ export function createThumbs(
   return {
     want(media) {
       const file = fileOf(media.id);
-      if (!file || media.kind === 'sound' || all.has(media.id)) return;
+      if (!file || media.kind === 'sound' || media.kind === 'font' || all.has(media.id)) return;
       all.set(media.id, []);
       // One that has none is shown plain.
       before = before.then(() => make(media, file)).catch((error: unknown) => console.warn(error));

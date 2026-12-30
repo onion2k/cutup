@@ -43,6 +43,8 @@ export const claim = (id: string): Promise<boolean> =>
     };
     navigator.locks.request(lockOf(id), { signal: AbortSignal.timeout(PATIENCE) }, held).catch(() => resolve(false));
   });
+/** Has a project for as long as this takes, so that no other tab takes its files for some that nobody has. */
+export const holding = <T>(id: string, work: () => Promise<T>): Promise<T> => navigator.locks.request(lockOf(id), work) as Promise<T>; // prettier-ignore
 /** Says of a project whether some tab has it open. */
 export async function open(): Promise<(id: string) => boolean> {
   const { held = [] } = await navigator.locks.query();

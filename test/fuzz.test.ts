@@ -51,6 +51,9 @@ const others = (a: Project, b: Project, id: string) => {
   return isDeepStrictEqual(rest(a), rest(b));
 };
 
+/** What can be typed, and some of what should not be. */
+const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300), 'שלום'];
+
 function edit(project: Project, random: Random): Done {
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
@@ -64,8 +67,8 @@ function edit(project: Project, random: Random): Done {
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
-      const what = oneOf(random, ['video', 'image', 'sound'] as const);
-      const lasts = what === 'image' ? 0 : between(random, 100, 60_000);
+      const what = oneOf(random, ['video', 'image', 'sound', 'font'] as const);
+      const lasts = what === 'image' || what === 'font' ? 0 : between(random, 100, 60_000);
       const heard = what === 'sound' || (what === 'video' && random() < 0.7);
       const next = edits.addMedia(project, { kind: what, name: what, lasts, width: 160, height: 96, heard });
       return { name: `addMedia ${what} ${lasts}`, next };
@@ -164,10 +167,56 @@ function edit(project: Project, random: Random): Done {
     const speed = between(random, 10, 450);
     return { name: `speed of ${id} ${speed}`, next: edits.setSpeed(project, id, speed) };
   }
+  if (kind < 0.91) {
+    const fit = oneOf(random, ['whole', 'fill'] as const);
+    const next = edits.change(project, id, { fit });
+    return {
+      name: `fit of ${id} ${fit}`,
+      next,
+      check: () => {
+        const { fit: was, ...rest } = its(next);
+        const before = { ...item };
+        delete (before as { fit?: unknown }).fit;
+        if ((was ?? 'whole') !== fit) return 'it does not lie as it was told to';
+        return same(rest, before) && others(project, next, id) ? undefined : 'something else was changed';
+      },
+    };
+  }
+  if (kind < 0.92) {
+    const frame = oneOf(random, ['wide', 'tall', 'square', 'portrait'] as const);
+    const next = edits.setFrame(project, frame);
+    const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
+    return { name: `frame ${frame}`, next, check };
+  }
   if (kind < 0.95) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
+  }
+  if (kind < 0.96) {
+    const words = oneOf(random, WORDS);
+    const file =
+      project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
+    if (random() < 0.4) {
+      const changes = oneOf(random, [{ always: { name: words } }, { fonts: { heading: file } }, { colours: { ink: oneOf(random, ['#123456', 'red']) } }]); // prettier-ignore
+      const next = edits.setPack(project, changes);
+      const check = () => (same(next.layers, project.layers) ? undefined : 'an item was changed');
+      return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
+    }
+    const title = items.find(({ what }) => what.kind === 'title');
+    if (!title || random() < 0.3) {
+      const style = oneOf(random, ['title', 'credits', 'strip'] as const);
+      const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
+      const check = () => {
+        const made = all(next).find((one) => one.id === edits.idOf(next));
+        return made?.what.kind === 'title' && made.what.style === style ? undefined : 'it is not the card';
+      };
+      return { name: `card ${style}`, next, check };
+    }
+    const changes = oneOf(random, [{ text: words }, { words: { topic: words } }, { picture: file }, { style: 'credits' }]); // prettier-ignore
+    const next = edits.setTitle(project, title.id, changes);
+    const check = () => (others(project, next, title.id) ? undefined : 'another was changed');
+    return { name: `title ${title.id} ${JSON.stringify(changes).slice(0, 60)}`, next, check };
   }
   if (kind < 0.97) {
     const effects: Effect[] = [{ id: 'Blur', settings: { radius: random() }, strength: varying(random, 0, 1) }];
@@ -205,7 +254,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
   const [made, refused] = [new Map<string, number>(), new Map<string, number>()];
   for (let seed = first; seed <= last; seed++) {
     const random = randomFrom(seed);
-    let history = historyOf(frozen(newProject(oneOf(random, ['wide', 'tall', 'square'] as const))));
+    let history = historyOf(frozen(newProject(oneOf(random, ['wide', 'tall', 'square', 'portrait'] as const))));
     const texts = [writeProject(history.now)];
     const names: string[] = [];
     const fail = (what: string) => expect.fail(`Seed ${seed}: ${what}.\n${names.slice(-12).join('\n')}`);
@@ -270,7 +319,12 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'speed',
       'x',
       'opacity',
+      'fit',
+      'frame',
       'effects',
+      'card',
+      'title',
+      'pack',
       'removeMedia',
       'setName',
       'addLayer',

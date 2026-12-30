@@ -1,0 +1,129 @@
+/**
+ * The cards there are: what a title in a project looks like, by its `style`. Each is a ground with marks on it, a picture
+ * and lines of words, and says where each of them goes in each shape. Only the words differ from one video to the next.
+ * Places are in pixels of the whole frame, from the left and the top: how far, how wide and how high.
+ */
+import { packOf, type Colour, type Font, type Pack } from './pack';
+import type { FrameId, Project, What } from './project';
+
+type Box = readonly [left: number, top: number, width: number, height: number];
+type Boxes = { readonly [shape in FrameId]: Box };
+export type Title = Extract<What, { kind: 'title' }>;
+
+export interface Mark {
+  readonly colour: Colour;
+  readonly at: Boxes;
+  /** The colour of a line all round it. */
+  readonly edge?: Colour;
+}
+export interface Line {
+  /** Which words: `text` is what the title itself says. The rest are its own by that name, or else the pack's. */
+  readonly name: string;
+  /** What it says instead, where there are words by that name at all. */
+  readonly says?: string;
+  readonly font: Font;
+  readonly most: number;
+  readonly least: number;
+  readonly colour: Colour;
+  /** The colour of a block behind the words, just as wide as they are. */
+  readonly block?: Colour;
+  readonly at: Boxes;
+}
+export interface Card {
+  readonly name: string;
+  /** What it is to say before anyone has typed. */
+  readonly text: string;
+  /** Nothing behind it, for one that lies over a video. */
+  readonly ground?: Colour;
+  readonly marks: readonly Mark[];
+  readonly picture?: Boxes;
+  readonly lines: readonly Line[];
+  /** What is typed for each video beside its text, by name, and how that is asked for. */
+  readonly asks: Readonly<Record<string, string>>;
+}
+
+const all = (wide: Box, square: Box, portrait: Box, tall: Box): Boxes => ({ wide, square, portrait, tall });
+/** The bar along the top, whose series it is of, and the rule under that. */
+const TOP: Pick<Card, 'marks' | 'lines'> = {
+  marks: [
+    { colour: 'ink', at: all([0, 0, 1920, 16], [0, 0, 1080, 16], [0, 0, 1080, 16], [0, 0, 1080, 16]) },
+    { colour: 'ink', at: all([0, 144, 1920, 6], [0, 124, 1080, 6], [0, 144, 1080, 6], [0, 368, 1080, 6]) },
+  ],
+  lines: [{ name: 'series', font: 'heading', most: 50, least: 30, colour: 'ink', at: all([112, 52, 1696, 64], [80, 44, 920, 56], [80, 52, 920, 64], [80, 284, 920, 64]) }], // prettier-ignore
+};
+const label = (name: string, at: Boxes, more: Partial<Line> = {}): Line => ({ name, font: 'label', most: 34, least: 24, colour: 'ink', at, ...more }); // prettier-ignore
+
+export const CARDS = {
+  title: {
+    name: 'Title',
+    text: 'Your title',
+    ground: 'paper',
+    marks: [
+      ...TOP.marks,
+      { colour: 'subject', at: all([112, 224, 1000, 12], [80, 160, 920, 12], [80, 200, 920, 12], [80, 410, 920, 12]) },
+    ],
+    picture: all([1180, 220, 660, 800], [540, 620, 460, 420], [440, 740, 580, 580], [560, 850, 440, 390]),
+    lines: [
+      ...TOP.lines,
+      label('topic', all([112, 256, 1000, 50], [80, 188, 920, 50], [80, 232, 920, 50], [80, 436, 920, 50])),
+      { name: 'text', font: 'heading', most: 136, least: 44, colour: 'ink', at: all([112, 330, 1040, 580], [80, 250, 920, 360], [80, 300, 920, 420], [80, 500, 920, 340]) }, // prettier-ignore
+      label('name', all([112, 950, 1000, 50], [80, 980, 440, 50], [80, 1250, 340, 50], [80, 1180, 440, 50])),
+    ],
+    asks: { topic: 'Subject' },
+  },
+  credits: {
+    name: 'Credits',
+    text: 'Thanks for watching',
+    ground: 'paper',
+    marks: [
+      ...TOP.marks,
+      { colour: 'ink', at: all([0, 780, 1920, 300], [0, 720, 1080, 360], [0, 930, 1080, 420], [0, 880, 1080, 1040]) },
+    ],
+    picture: all([880, 170, 980, 590], [240, 380, 600, 330], [80, 470, 920, 445], [240, 630, 600, 240]),
+    lines: [
+      ...TOP.lines,
+      { name: 'text', font: 'heading', most: 136, least: 44, colour: 'ink', at: all([112, 190, 740, 380], [80, 144, 920, 120], [80, 176, 920, 160], [80, 390, 920, 120]) }, // prettier-ignore
+      { name: 'link', font: 'body', most: 50, least: 30, colour: 'paper', block: 'accent', at: all([112, 600, 740, 100], [80, 276, 920, 90], [80, 350, 920, 100], [80, 526, 920, 90]) }, // prettier-ignore
+      label('name', all([112, 850, 760, 46], [80, 758, 920, 42], [80, 980, 920, 46], [80, 920, 920, 42]), { says: 'Written and filmed by', colour: 'second' }), // prettier-ignore
+      { name: 'name', font: 'body', most: 50, least: 30, colour: 'paper', at: all([112, 900, 760, 70], [80, 804, 920, 66], [80, 1030, 920, 70], [80, 966, 920, 66]) }, // prettier-ignore
+      label('music', all([960, 850, 848, 46], [80, 898, 920, 42], [80, 1150, 920, 46], [80, 1060, 920, 42]), { says: 'Music', colour: 'second' }), // prettier-ignore
+      { name: 'music', font: 'body', most: 50, least: 30, colour: 'paper', at: all([960, 900, 848, 70], [80, 944, 920, 66], [80, 1200, 920, 70], [80, 1106, 920, 66]) }, // prettier-ignore
+    ],
+    asks: { music: 'Music' },
+  },
+  strip: {
+    name: 'Name strip',
+    text: '',
+    marks: [{ colour: 'paper', edge: 'ink', at: all([112, 700, 620, 168], [80, 700, 560, 168], [80, 900, 560, 168], [80, 900, 560, 168]) }], // prettier-ignore
+    lines: [
+      { name: 'name', font: 'heading', most: 60, least: 34, colour: 'ink', at: all([148, 720, 548, 74], [116, 720, 488, 74], [116, 920, 488, 74], [116, 920, 488, 74]) }, // prettier-ignore
+      label('role', all([148, 802, 548, 44], [116, 802, 488, 44], [116, 1002, 488, 44], [116, 1002, 488, 44]), { most: 30, least: 22 }), // prettier-ignore
+    ],
+    asks: {},
+  },
+} as const satisfies Record<string, Card>;
+export type CardId = keyof typeof CARDS;
+export const CARD_IDS = Object.keys(CARDS) as CardId[];
+
+/** The card of a title, or the plainest of them where it is one that is not known here. */
+export const cardOf = ({ style }: Pick<Title, 'style'>): Card =>
+  Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title;
+/** What a line of a card says, which can be nothing. */
+export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): string {
+  const text = name === 'text' ? title.text : (title.words?.[name] ?? pack.always[name] ?? '');
+  if (!text.trim()) return '';
+  // Only what is typed over several lines is laid in them.
+  const said = says ?? (name === 'text' ? text : text.replace(/\s+/g, ' '));
+  return font === 'label' ? said.toUpperCase() : said;
+}
+/** The words by which a title is known among others. */
+export const nameOfTitle = (title: Title): string => title.text.replace(/\s+/g, ' ').trim() || cardOf(title).name;
+/** What a card says that is the same on every card, by name, and how that is asked for. */
+export const ALWAYS: Readonly<Record<string, string>> = { series: 'Series', name: 'Your name', role: 'What you do', link: 'Link' }; // prettier-ignore
+
+/** The files that the cards of a project are drawn from: its fonts, and the pictures on them. */
+export function filesOfCards(project: Project): readonly string[] {
+  const titles = project.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what] : []))); // prettier-ignore
+  if (!titles.length) return [];
+  return [...new Set([...Object.values(packOf(project).fonts), ...titles.flatMap(({ picture }) => picture ?? [])])];
+}

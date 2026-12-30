@@ -160,11 +160,94 @@ test('it is saved as it was when that was asked for, whatever is done meanwhile'
   const bytes = await saved(page, async () => {
     await page.locator('.item').nth(1).focus();
     await page.keyboard.press('Delete');
-    await page.getByLabel('Shape of the video').selectOption('Tall');
+    await page.getByLabel('Shape of the video').selectOption('tall');
   });
   await expect(page.locator('.item')).toHaveCount(1);
   const id = await reopen(page, bytes);
   expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 1920, height: 1080, lasts: 3000 });
+});
+
+const several = (page: Page) => page.getByRole('button', { name: 'Save shapes' });
+const names = (page: Page) => {
+  const all: string[] = [];
+  page.on('download', (down) => all.push(down.suggestedFilename()));
+  return all;
+};
+
+test('it is saved in several shapes, each a file of its own, and the project stays as it is', async ({ page }) => {
+  await expect(several(page)).toBeDisabled();
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  await lay(page, [item('n101', 0, 6, { kind: 'image', media: leaves }, { fit: 'fill' })]);
+  const before = await project(page);
+  const got = names(page);
+  await several(page).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Save in several shapes' });
+  await expect(dialog.getByRole('checkbox', { name: 'Wide' })).toBeChecked();
+  await dialog.getByRole('checkbox', { name: 'Wide' }).uncheck();
+  await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
+  for (const shape of ['Tall', 'Portrait']) await dialog.getByRole('checkbox', { name: shape }).check();
+  await dialog.getByRole('button', { name: 'Save 2 videos' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(line(page)).toHaveText(/^Saved as Cutup portrait\.mp4, \d+ KB\. Saved as Cutup tall\.mp4, \d+ KB\.$/);
+  await expect.poll(() => got).toEqual(['Cutup portrait.mp4', 'Cutup tall.mp4']);
+  expect(await project(page)).toEqual(before);
+  for (const [shape, width, height] of [
+    ['portrait', 1080, 1350],
+    ['tall', 1080, 1920],
+  ] as const) {
+    const again = page.waitForEvent('download');
+    await page.getByRole('link', { name: `Download ${shape} again` }).click();
+    const id = await reopen(page, readFileSync(await (await again).path()));
+    expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width, height, lasts: 600 });
+    // Filled to its corners, and no black above it or below.
+    const [drawn] = await see(page, [{ layer: 'n1', one: shown('n50', video(id), { seconds: 0.05, fit: 'fill' }) }]);
+    const at = (y: number) => drawn!.data[(Math.floor(y * drawn!.height) * drawn!.width + drawn!.width / 2) * 4 + 1]!;
+    expect([at(0.02) > 60, at(0.98) > 60]).toEqual([true, true]);
+  }
+});
+
+test('a clip is on its own frames in a file of each shape', async ({ page }) => {
+  const [thirty] = (await open(page, 'thirty.mp4')) as [string];
+  await lay(page, [item('n101', 0, 5, video(thirty, 2000))]);
+  const files: Promise<Buffer>[] = [];
+  page.on('download', (down) => files.push(down.path().then((path) => readFileSync(path))));
+  await several(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Save in several shapes' });
+  for (const box of await dialog.getByRole('checkbox').all()) await box.check();
+  await dialog.getByRole('button', { name: 'Save 4 videos' }).click();
+  await expect(line(page)).toHaveText(/^Saved as Cutup wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
+    timeout: 25_000,
+  });
+  const shapes = [['wide', 16 / 9], ['square', 1], ['portrait', 4 / 5], ['tall', 9 / 16]] as const; // prettier-ignore
+  await expect.poll(() => files.length).toBe(shapes.length);
+  for (const [i, [shape, ratio]] of shapes.entries()) {
+    const id = await reopen(page, await files[i]!);
+    await lay(page, [item('n101', 0, 5, video(id))]);
+    await page.getByLabel('Shape of the video').selectOption(shape);
+    // The clip is as wide as the frame, and in the middle of it.
+    const height = ratio / (16 / 9);
+    for (const frame of [0, 4]) {
+      await go(page, frame);
+      const its = await numbers(page, { x: 0, y: (1 - height) / 2, width: 1, height });
+      expect(its, shape).toEqual({ frame, numbers: [20 + frame] });
+    }
+  }
+});
+
+test('calling it off in the second of two keeps the first', async ({ page }) => {
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  await lay(page, [item('n101', 0, 60, { kind: 'image', media: leaves })]);
+  const got = names(page);
+  await several(page).click();
+  await page.getByRole('checkbox', { name: 'Square' }).check();
+  await page.getByRole('button', { name: 'Save 2 videos' }).click();
+  await expect(line(page)).toHaveText(/^Saving 2 of 2, [5-9]\d%/, { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(line(page)).toHaveText(/^Saved as Cutup wide\.mp4, \d+ KB\. Saving was cancelled\.$/);
+  await expect(page.getByRole('link', { name: /^Download/ })).toHaveText(['Download wide again']);
+  expect(got).toEqual(['Cutup wide.mp4']);
+  await expect(save(page)).toBeEnabled();
 });
 
 test('it goes on after the graphics card was taken away', async ({ page }) => {
@@ -215,7 +298,7 @@ for (const width of [375, 320])
   test(`the line that says how far it is fits at ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     const [leaves] = (await open(page, LEAVES)) as [string];
-    await lay(page, [item('n101', 0, 4, { kind: 'image', media: leaves })]);
+    await lay(page, [item('n101', 0, 6, { kind: 'image', media: leaves })]);
     await saved(page);
     await expect(page.getByRole('link', { name: 'Download again' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

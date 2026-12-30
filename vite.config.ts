@@ -41,6 +41,8 @@ export default defineConfig({
   plugins: [shaders],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
+  // There is one script and nothing to load before it.
+  build: { modulePreload: { polyfill: false } },
   worker: { format: 'es' },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.

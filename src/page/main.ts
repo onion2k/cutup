@@ -15,10 +15,12 @@ import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
-import { ENDING } from './bundle';
+import { ENDING, fileName } from './bundle';
 import { createDresser } from './dresser';
+import { createCardButtons } from './carding';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
+import { createGuide } from './guide';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
 import { addressOf, claim, createKeeper, open as opened } from './keeper';
@@ -64,7 +66,12 @@ const sound = createSound(
   },
   () => later(),
 );
-const stage = createStage(canvas, fileOf, tell);
+/** The cards whose words are smaller than they are meant to be read at. */
+let small: readonly string[] = [];
+const stage = createStage(canvas, fileOf, tell, (items) => {
+  small = items;
+  later();
+});
 const playing = createPlaying(stage, sound, moved);
 const plays = () => playing.on;
 const frame = () => Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.floor(playing.seconds * RATE + 1e-6)));
@@ -88,9 +95,16 @@ const tabs = createTabs(() => {
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
 const dresser = createDresser(around);
-const inspector = createInspector(editor, { open: (tab) => tabs.go(tab), say });
+const inspector = createInspector(editor, {
+  ...{ open: (tab) => tabs.go(tab), say },
+  small: (id) => small.includes(id),
+});
 const handles = createHandles(editor, { frame, plays });
-const saver = createSaver({ project: () => editor.project, fileOf, sound, say });
+const saver = createSaver({
+  ...{ project: () => editor.project, fileOf, sound, say },
+  name: (shape) => `${fileName([editor.project.name || 'Cutup', shape].filter(Boolean).join(' '), 'Cutup')}.mp4`,
+});
+const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say);
 const keeper = createKeeper({
   ...{ store, project: () => editor.project, fileOf },
@@ -105,6 +119,7 @@ const projects = createProjects({
   ...{ store, send, now: () => keeper.id, freed: () => keeper.again(), left: () => keeper.leave() },
   busy: () =>
     saver.on ? 'A video is being saved. Wait for it, or cancel it first.' : keeper.copying ? `${keeper.copying} is still being kept. Wait a moment.` : '', // prettier-ignore
+  keep: () => keeper.now(),
   async go(id) {
     await keeper.now();
     location.assign(addressOf(id));
@@ -115,6 +130,7 @@ const projects = createProjects({
 function kept(): void {
   if (find('keeping').textContent !== keeper.words) find('keeping').textContent = keeper.words;
 }
+createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
@@ -135,6 +151,7 @@ function show(): void {
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
   saver.show();
+  guide.show();
   find('add').classList.toggle('strong', !project.media.length);
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
@@ -192,7 +209,6 @@ async function use(next: Project, problems: readonly string[] = []): Promise<voi
   editor.load(next);
   await playing.set(next);
 }
-
 /** The files, each known to the project, or named as one that is not. `after` goes on from each in the same step. */
 async function open(all: readonly File[], after?: (project: Project, media: Media) => Project) {
   const [ids, wrong]: string[][] = [[], []];
@@ -245,6 +261,7 @@ function bring(all: readonly File[]): void {
     tell('Opening…');
     const first = !lengthOf(editor.project);
     const { wrong } = await open(all, (project, media) => {
+      if (media.kind === 'font') return project;
       const kind = media.kind === 'sound' ? 'sound' : 'picture';
       return add(project, project.layers.find((layer) => layer.kind === kind)!.id, { media: media.id });
     });
@@ -290,7 +307,8 @@ shape.addEventListener('change', () => editor.edit((from) => setFrame(from, shap
 window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   // What is being typed has a way back of its own.
-  const types = target.matches('input[type="number"], input:not([type]), textarea');
+  const types = target.matches('input[type="number"], input[type="text"], input:not([type]), textarea');
+  if (document.querySelector('dialog[open]')) return;
   const { key, ctrlKey, metaKey, shiftKey } = event;
   if ((ctrlKey || metaKey) && !types && /^[zy]$/i.test(key)) {
     event.preventDefault();
@@ -321,6 +339,8 @@ async function resume(id: string): Promise<string> {
   if ('refused' in read)
     return `${name} ${read.refused === 'newer' ? 'was made by a newer version of this.' : 'is damaged, and cannot be read.'}`; // prettier-ignore
   const { media } = read.project;
+  // Before anything of it is kept again. Where there is no room for that it is not opened, and stays as it was.
+  await store!.settle(id);
   const there = await store!.files(id);
   // What was undone and never came back, or was taken away.
   for (const one of there.keys()) if (!media.some(({ id }) => id === one)) void store!.dropFile(id, one);

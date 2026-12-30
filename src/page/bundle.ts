@@ -4,6 +4,7 @@
  * disk: a file goes by the id the project knows it by.
  */
 import type { Media } from '../core/project';
+import { typeOf, withName } from './before';
 
 /** Said, in words for whoever gave it, of one that cannot be read or made. */
 export class Unopened extends Error {}
@@ -152,17 +153,21 @@ export async function readBundle(
   } catch {
     throw new Unopened('It is damaged or cut short, or is not a project.');
   }
-  const project = field(list, 'project');
+  // What another version wrote says which it is, and has the name and the files in places of their own.
+  const format = field(list, 'format');
+  if (typeof format === 'number' && format > 1) throw new Unopened('It was made by a newer version of this.');
+  const project = withName(field(list, 'project'), field(list, 'name'));
+  const its = field(list, 'files');
+  const listed = Array.isArray(its) || typeof its !== 'object' || its === null ? listOf(its) : Object.entries(its).map(([id, one]) => ({ id, path: field(one, 'path'), type: field(one, 'type') })); // prettier-ignore
   const names = new Map(listOf(field(project, 'media')).map((one) => [field(one, 'id'), field(one, 'name')]));
   const files = new Map<string, File>();
-  for (const one of listOf(field(list, 'files')).slice(0, MOST_FILES)) {
+  for (const one of listed.slice(0, MOST_FILES)) {
     const [id, path, type] = [field(one, 'id'), field(one, 'path'), field(one, 'type')];
     if (typeof id !== 'string' || typeof path !== 'string' || !names.has(id) || files.has(id)) continue;
     const its = await whole(path, MOST);
     const name = names.get(id);
     // Only what a file added by hand could say of itself.
-    const kind = typeof type === 'string' && /^(image|video|audio)\/[\w.+-]+$/.test(type) ? type : '';
-    if (its) files.set(id, new File([its], typeof name === 'string' ? name : '', { type: kind }));
+    if (its) files.set(id, new File([its], typeof name === 'string' ? name : '', { type: typeOf(type) }));
   }
   return { project, files };
 }

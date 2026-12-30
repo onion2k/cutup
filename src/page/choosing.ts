@@ -1,4 +1,5 @@
 /** What is chosen, what lies beside it, and what a transition that is picked would be for. */
+import { nameOfTitle } from '../core/cards';
 import { findItem, setJoin, setTransition } from '../core/edits';
 import { endOf, overlapAt, type Item, type Layer, type Look, type Project } from '../core/project';
 
@@ -38,7 +39,7 @@ export function layerBeside(project: Project, id: string, by: -1 | 1): number | 
 
 /** The name of its file without its ending, or the words of a title. */
 export function itemName({ media }: Project, { what }: Item): string {
-  if (what.kind === 'title') return what.text;
+  if (what.kind === 'title') return nameOfTitle(what);
   return (media.find(({ id }) => id === what.media)?.name ?? 'A file that is not here').replace(/\.\w{2,4}$/, '');
 }
 

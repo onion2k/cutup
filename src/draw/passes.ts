@@ -34,17 +34,17 @@ export type Pass =
   /** What is in `from` becoming what is in `to`, laid on the screen. */
   | { readonly kind: 'join'; readonly transition: Look; readonly progress: number };
 
-/** What its picture is known by. A video is one for each item, as two can be at different places in the same file. */
+/** What its picture is known by. A video is one for each item, as two can be at different places in the same file, and so is a card. */
 export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string | undefined =>
-  what.kind === 'image' ? what.media : what.kind === 'video' ? item : undefined;
+  what.kind === 'image' ? what.media : what.kind === 'sound' ? undefined : item;
 
 function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return [];
   const { place, opacity } = shown;
-  // At 1 it is as large as goes in the frame whole.
-  const scale = Math.min(frame.width / size.width, frame.height / size.height) * place.size;
+  // At 1 it is as large as goes in the frame whole, or as small as covers it.
+  const scale = Math[shown.fit ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
   const [width, height] = [size.width * scale, size.height * scale];
   // At no strength at all it is not run, and what is left is the picture itself to the last dot.
   const effects = shown.effects.filter(({ strength }) => strength > 0);

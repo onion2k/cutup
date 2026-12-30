@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { add, addLayer, change, idOf, setEffects, setSpeed, setTransition } from '../src/core/edits';
+import { USUAL_PACK } from '../src/core/pack';
 import type { Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
 import { between, oneOf, randomFrom, type Random } from './random';
@@ -30,6 +31,19 @@ const loose = (project: Project) => JSON.parse(writeProject(project)) as { media
 
 it('is the same once it is written and read', () => {
   expect(read(loose(full()))).toEqual({ project: full(), problems: [] });
+});
+
+it('says of an item whether it fills the frame, and only where it does', () => {
+  const given = loose(full());
+  const items = given.layers[1]!.items;
+  const fits = ['fill', 'whole', 'stretch'];
+  fits.forEach((fit, i) => (items[i]!.fit = fit));
+  given.frame = 'portrait';
+  const { project, problems } = read(given);
+  expect(problems).toEqual([]);
+  expect(project.frame).toBe('portrait');
+  expect(project.layers[1]!.items.map((one) => one.fit)).toEqual(['fill', undefined, undefined]);
+  expect(writeProject(project).match(/"fit"/g)).toHaveLength(1);
 });
 
 it('is still read from every shape it was ever written in', () => {
@@ -140,4 +154,37 @@ it('gives a project that keeps every rule, or none, whatever is done to it', () 
   }
   expect(opened).toBeGreaterThan(2000);
   expect(named).toBeGreaterThan(1000);
+});
+
+describe('a card and how it looks', () => {
+  const words = { topic: 'Work', odd: 4, 'no name': 'x', empty: '', long: 'x'.repeat(900) };
+  const given = () => {
+    const all = loose(full());
+    all.media.push({ id: 'n50', kind: 'font', name: 'one.ttf', heard: true });
+    const title = all.layers.flatMap(({ items }) => items).find(({ what }) => (what as Open).kind === 'title')!;
+    const image = all.media.find(({ kind }) => kind === 'image')!.id;
+    return { all, image, what: title.what as Open };
+  };
+  const titleIn = (project: Project) => project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!.what; // prettier-ignore
+
+  it('is read with what is known of it', () => {
+    const { all, image, what } = given();
+    Object.assign(what, { words, picture: image });
+    all.pack = { colours: { ink: '#123456', paper: 'red', odd: '#000000' }, fonts: { heading: 'n50', body: image, label: 4 }, always: { name: 'Ada' } }; // prettier-ignore
+    const { project, problems } = read(all);
+    expect(problems).toEqual([]);
+    expect(titleIn(project)).toMatchObject({ words: { topic: 'Work', long: 'x'.repeat(500) }, picture: image });
+    expect(Object.keys((titleIn(project) as { words: object }).words)).toEqual(['topic', 'long']);
+    expect(project.pack).toEqual({ colours: { ...USUAL_PACK.colours, ink: '#123456' }, fonts: { heading: 'n50' }, always: { name: 'Ada' } }); // prettier-ignore
+    expect(project.media.at(-1)).toMatchObject({ kind: 'font', lasts: 0, heard: false });
+    expect(read(loose(project)).project).toEqual(project);
+  });
+  it('is as it was before there was any of it, where nothing is said', () => {
+    const { all, what } = given();
+    Object.assign(what, { words: [], picture: 'n50' });
+    all.pack = 'none';
+    const { project } = read(all);
+    expect(titleIn(project)).toEqual({ kind: 'title', text: 'Two days', style: 'plain' });
+    expect(project).not.toHaveProperty('pack');
+  });
 });

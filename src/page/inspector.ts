@@ -3,10 +3,10 @@
  * transition come from its shader by themselves. It is made again only when something else is chosen, so that whoever types
  * or drags in it is left to it.
  */
+import { cardOf } from '../core/cards';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
 import {
   endOf,
-  FRAMES,
   LIMITS,
   LONGEST,
   LONGEST_TRANSITION,
@@ -24,9 +24,10 @@ import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import { valuesOf, type Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { dressed } from './dresser';
+import { cardRows } from './carding';
 import type { Editor } from './editor';
 import { withSetting } from './picker';
-import { button, choiceRow, colourRow, group, heading, numberRow, switchRow } from './rows';
+import { button, choiceRow, colourRow, group, heading, numberRow, switchRow, type Row } from './rows';
 
 export interface Inspector {
   show(): void;
@@ -59,7 +60,16 @@ const KEYS = [
 
 export function createInspector(
   editor: Editor,
-  { open, say }: { open: (tab: 'transitions' | 'effects') => void; say: (words: string) => void },
+  {
+    open,
+    say,
+    small,
+  }: {
+    open: (tab: 'transitions' | 'effects') => void;
+    say: (words: string) => void;
+    /** Whether the words of a card are smaller than they are meant to be read at. */
+    small: (id: string) => boolean;
+  },
 ): Inspector {
   // prettier-ignore
   const box = document.getElementById('details-panel')!;
@@ -73,10 +83,7 @@ export function createInspector(
   let room: HTMLElement = box;
   const add = (...all: HTMLElement[]) => room.append(...all);
   /** A row, and how it finds what it is to show. */
-  const row = <T>(
-    { element, show }: { element: HTMLElement; show: (value: T) => void },
-    value: (project: Project) => T,
-  ) => {
+  const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
     // prettier-ignore
     add(element);
     refresh.push((project) => show(value(project)));
@@ -85,7 +92,17 @@ export function createInspector(
   const showItem = (project: Project, { id, what }: Item) => {
     const now = (from: Project) => findItem(from, id)!.item;
     const sound = findItem(project, id)!.layer.kind === 'sound';
-    add(heading(itemName(project, now(project)), layerName(project, findItem(project, id)!.layer.id)));
+    const title = what.kind === 'title' ? what : undefined;
+    add(heading(title ? cardOf(title).name : itemName(project, now(project)), layerName(project, findItem(project, id)!.layer.id))); // prettier-ignore
+    if (title) {
+      const note = document.createElement('p');
+      note.textContent = 'Some of its words are too small to be read easily. Fewer would be larger.';
+      note.setAttribute('role', 'status');
+      add(note);
+      refresh.push(() => (note.hidden = !small(id)));
+      cardRows(editor, id, title, row, add);
+      add(heading('In the video'));
+    }
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
     row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
     row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
@@ -99,21 +116,11 @@ export function createInspector(
       part('Across', 'x', -0.5, 1.5, parts);
       part('Down', 'y', -0.5, 1.5, parts);
       part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
-      const lay = (size: (from: Project) => number) => () => editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: size(from) })); // prettier-ignore
-      const fill = (from: Project) => {
-        const frame = FRAMES[from.frame];
-        const [across, down] = [frame.width / (file?.width || 1), frame.height / (file?.height || 1)];
-        return Math.max(across, down) / Math.min(across, down);
+      // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
+      const lay = (fit: 'whole' | 'fill') => {
+        editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
       };
-      add(
-        group(
-          button(
-            'Show all of it',
-            lay(() => 1),
-          ),
-          button('Fill the frame', lay(fill)),
-        ),
-      );
+      if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
     }
     if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
     if (!sound) {

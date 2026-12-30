@@ -26,6 +26,7 @@ export interface Shown {
   /** How far into the video it is, in seconds, by which an effect moves. It goes on through a cut. */
   readonly clock: number;
   readonly place: { readonly [key in keyof Place]: number };
+  readonly fit?: 'fill';
   readonly opacity: number;
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
@@ -61,6 +62,7 @@ function shown(item: Item, frame: number, media: readonly Media[]): Shown {
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
     place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
+    ...(item.fit ? { fit: item.fit } : {}),
     opacity: now(item.opacity),
     effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),
   };

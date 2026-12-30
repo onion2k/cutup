@@ -80,6 +80,8 @@ button,
 .button,
 select,
 #name,
+textarea,
+input[type='text'],
 input[type='number'],
 input[type='color'] {
   display: inline-flex;
@@ -144,6 +146,16 @@ input[type='number'] {
   padding: 0 6px;
   text-align: right;
   cursor: text;
+}
+input[type='text'],
+textarea {
+  min-width: 0;
+  cursor: text;
+}
+textarea {
+  padding: 6px 12px;
+  resize: vertical;
+  white-space: pre-wrap;
 }
 input[type='color'] {
   width: 76px;
@@ -228,6 +240,10 @@ main {
   display: block;
   width: 100%;
   background: #000000;
+}
+.transport {
+  flex-wrap: wrap;
+  justify-content: center;
 }
 #time {
   font-variant-numeric: tabular-nums;
@@ -359,6 +375,11 @@ dialog::backdrop {
   background: var(--item);
   cursor: grab;
 }
+#cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
 #bin .name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -401,6 +422,10 @@ dialog::backdrop {
   color: var(--soft);
 }
 
+#which .row {
+  min-height: var(--control);
+}
+
 /* Details. */
 h3 {
   font-size: inherit;
@@ -423,6 +448,10 @@ h3 {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 var(--gap);
   align-items: center;
+}
+.row.typed {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 .row input[type='range'],
 .row .choices {
@@ -662,6 +691,17 @@ button.head[aria-pressed='true'] {
   overflow: hidden;
   touch-action: pan-y;
 }
+#handles .covered {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* What is round it is what is covered. */
+#handles .covered div {
+  position: absolute;
+  outline: 2px dashed #ffffff;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+}
 #handles .box {
   position: absolute;
   min-height: 0;
@@ -725,8 +765,12 @@ button.head[aria-pressed='true'] {
   #name {
     font-size: 1rem;
   }
+  /* Two lines: what goes in, and what is done with it. */
   header .space {
-    display: none;
+    flex-basis: 100%;
+  }
+  #save-shapes {
+    margin-left: auto;
   }
   header {
     flex-wrap: wrap;
@@ -794,6 +838,8 @@ button.head[aria-pressed='true'] {
     align-items: center;
     min-height: 44px;
   }
+  input[type='text'],
+  textarea,
   .row input[type='number'] {
     font-size: 1rem;
   }

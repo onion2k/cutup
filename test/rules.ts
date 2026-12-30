@@ -24,6 +24,19 @@ export function broken(project: Project): string[] {
       say(Number.isInteger(at) && (!i || at > points[i - 1]!.at), `the points of ${of} are not in order`);
     });
   };
+  /** Words by name, of which none is empty or too long. */
+  const said = (words: Readonly<Record<string, string>> | undefined, of: string) => {
+    if (!words) return;
+    const all = Object.values(words);
+    say(all.length <= 20 && all.every(({ length }) => length > 0 && length <= 500), `${of} says too much, or nothing`);
+  };
+  if (project.pack) {
+    const { colours, fonts, always } = project.pack;
+    say(Object.values(colours).length === 5 && Object.values(colours).every((one) => /^#[0-9a-f]{6}$/.test(one)), 'a colour is none'); // prettier-ignore
+    const kinds = Object.values(fonts).map((font) => project.media.find(({ id }) => id === font)?.kind);
+    say(kinds.every((kind) => kind === 'font'), 'the cards are in a font that is none'); // prettier-ignore
+    said(always, 'every card');
+  }
   for (const { kind, items } of project.layers) {
     const same = project.layers.filter((layer) => layer.kind === kind);
     say(same.length <= (kind === 'picture' ? 4 : 2), 'too many layers');
@@ -47,7 +60,13 @@ export function broken(project: Project): string[] {
       say(beside <= 150, `${item.id} takes too long to come`);
       say(beside > 0 === (item.transition !== undefined), `${item.id} has a transition and no overlap, or the reverse`);
       if (i) say(at >= items[i - 1]!.at && at + lasts >= items[i - 1]!.at + items[i - 1]!.lasts, `${item.id} is out of order`); // prettier-ignore
+      if (what.kind === 'title') {
+        const its = project.media.find(({ id }) => id === what.picture);
+        say(!('picture' in what) || its?.kind === 'image', `${item.id} has a picture that is none`);
+        said(what.words, item.id);
+      }
       if ('media' in what) {
+        say(project.media.find(({ id }) => id === what.media)?.kind !== 'font', `${item.id} shows a font`);
         const media = project.media.find(({ id }) => id === what.media);
         say(media !== undefined, `${item.id} shows a file that is gone`);
         if ('speed' in what && media) {
@@ -56,6 +75,7 @@ export function broken(project: Project): string[] {
         }
       }
       for (const of of ['x', 'y', 'size', 'turn'] as const) varies(item.place[of], of);
+      say(!('fit' in item) || item.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       for (const { strength } of item.effects) varies(strength, 'strength');
