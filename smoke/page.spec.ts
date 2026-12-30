@@ -87,3 +87,19 @@ test('all there is to download is small', () => {
   const files = readdirSync('dist/assets').map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length);
   expect(files.reduce((sum, size) => sum + size, 0) / 1000).toBeLessThan(500);
 });
+
+// The longest name of a key once took all the room, and what each does was one word to a line.
+test('what each key does has more room than its name', async ({ page }) => {
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    if (width < 900) await page.getByRole('tab', { name: 'Details' }).click();
+    const found = await page.locator('#details-panel dl').evaluate((list) => ({
+      all: list.clientWidth,
+      does: list.querySelector('dd')!.getBoundingClientRect().width,
+      over: list.scrollWidth - list.clientWidth,
+    }));
+    expect(found.does, `at ${width}`).toBeGreaterThan(found.all / 2);
+    expect(found.over, `at ${width}`).toBe(0);
+  }
+});

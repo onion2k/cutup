@@ -129,8 +129,15 @@ export function broken(project: Project): string[] {
           say(what.from >= 0 && what.from + what.speed * lasts <= media.lasts, `${item.id} goes on past its file`);
         }
       }
-      for (const of of ['x', 'y', 'size', 'turn'] as const) varies(item.place[of], of);
-      say(!('fit' in item) || item.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
+      if ('shapes' in item) {
+        const shapes = Object.keys(item.shapes!);
+        say(kind === 'picture' && shapes.length > 0, `${item.id} lies by itself in no shape, or is a sound`);
+        say(shapes.every((shape) => Object.hasOwn(SIZES, shape)), `${item.id} lies in a shape that is none`); // prettier-ignore
+      }
+      for (const own of [item, ...Object.values(item.shapes ?? {})]) {
+        for (const of of ['x', 'y', 'size', 'turn'] as const) varies(own.place[of], of);
+        say(!('fit' in own) || own.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
+      }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       if ('fades' in item) {
@@ -149,6 +156,13 @@ export function broken(project: Project): string[] {
     say(on.every((many) => many <= 2), 'three are there at once'); // prettier-ignore
   }
   return wrong;
+}
+
+/** Where an item is at a frame of the video in a frame of this shape, and how it lies there. */
+export function lies({ at, place, fit, shapes }: Item, frame: number, shape: Project['frame']) {
+  const own = shapes?.[shape];
+  const [its, how] = own ? [own.place, own.fit] : [place, fit];
+  return { ...Object.fromEntries(Object.entries(its).map(([key, one]) => [key, valueAt(one as Varying, frame - at)])), fit: how ?? 'whole' }; // prettier-ignore
 }
 
 /** Which part of its file an item shows at a frame of the video, in hundredths of a frame, or which image or title it is. */

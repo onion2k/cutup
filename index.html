@@ -63,6 +63,7 @@
               <div id="handles"></div>
             </div>
           </div>
+          <div id="sizes" role="group" aria-label="All shapes" hidden></div>
           <div class="transport">
             <button id="play" type="button" class="icon" aria-label="Play" title="Play" disabled>
               <svg><use href="#i-play" /></svg>
@@ -77,6 +78,17 @@
                 <option value="tall">Tall, 9:16</option>
               </select></label
             >
+            <button
+              id="only"
+              type="button"
+              aria-pressed="false"
+              title="What you move, turn or make larger is placed so in this shape alone, and stays as it was in the others"
+            >
+              Only this shape
+            </button>
+            <button id="every" type="button" aria-pressed="false" title="Shows the video in every shape at once">
+              All shapes
+            </button>
             <button id="guide" type="button" title="Shows what the apps of phones lay over a tall video" hidden>
               Phone guide
             </button>
@@ -259,7 +271,7 @@
         <h2 id="shapes-title">Save in several shapes</h2>
         <button id="shapes-close" type="button">Close</button>
       </div>
-      <p>Each is a video of its own. Look at each here first, by choosing its shape under the picture.</p>
+      <p>Each is a video of its own. Look at them first, by All shapes under the picture.</p>
       <div id="which"></div>
       <button id="save-all" type="button" class="strong">Save</button>
     </dialog>

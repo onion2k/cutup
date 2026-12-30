@@ -1,8 +1,8 @@
 /** The tools that are each a few edits in one: a fade, the sound taken off its picture, and closer in from the line on. */
 import { heardIn, type Heard } from './at';
-import { addLayer, change, findItem, idOf, limited, put, split, without } from './edits';
+import { addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
 import { fading } from './fades';
-import { endOf, LONGEST_FADE, type Item, type Project } from './project';
+import { endOf, LONGEST_FADE, type Item, type Place, type Project } from './project';
 import type { Varying } from './varying';
 
 /** Whether there is any sound in what an item shows. */
@@ -46,7 +46,7 @@ export function soundApart(project: Project, id: string): Project {
     const from = project.layers.some((layer) => layer.id === to) ? project : more;
     const next = { ...from, made: from.made + 1 };
     const sound: Item = {
-      ...without(item, 'fades', 'transition', 'fit'),
+      ...without(item, 'fades', 'transition', 'fit', 'shapes'),
       ...{ id: idOf(next), what: { ...found.item.what, kind: 'sound' }, effects: [] },
       ...fading({ in: comes, out: goes, gone, left }),
     };
@@ -85,7 +85,8 @@ export function setUnder(project: Project, layerId: string, to: number | undefin
 export const CLOSER = 1.2;
 /**
  * Has an image or a video be so many times as large from a frame on, about its own middle, which is a cut that looks meant
- * where one is needed. At its first frame it is all of it, with nothing to cut.
+ * where one is needed. At its first frame it is all of it, with nothing to cut. It is so
+ * in every shape, also in one where the item lies by itself.
  */
 export function punch(project: Project, id: string, at: number, by = CLOSER): Project {
   const found = findItem(project, id);
@@ -94,10 +95,17 @@ export function punch(project: Project, id: string, at: number, by = CLOSER): Pr
   const cut = whole ? project : split(project, id, at);
   if (!whole && cut === project) return project;
   const its = whole ? id : idOf(cut);
-  const { size } = findItem(cut, its)!.item.place;
+  const { items, item, layer } = findItem(cut, its)!;
   // Without what is lost in the sum, or in and out again would not be as it was.
   const larger = (value: number) => Math.round(value * by * 1e6) / 1e6;
-  const next: Varying = typeof size === 'number' ? larger(size) : size.map((one) => ({ ...one, value: larger(one.value) })); // prettier-ignore
-  if (JSON.stringify(limited(next, 'size')) === JSON.stringify(size)) return project;
-  return change(cut, its, { size: next });
+  const grown = (size: Varying): Varying =>
+    limited(typeof size === 'number' ? larger(size) : size.map((one) => ({ ...one, value: larger(one.value) })), 'size') ?? size; // prettier-ignore
+  const closer = (place: Place): Place => ({ ...place, size: grown(place.size) });
+  const next: Item = {
+    ...item,
+    place: closer(item.place),
+    ...(item.shapes ? { shapes: eachShape(item.shapes, closer) } : {}),
+  };
+  if (JSON.stringify(next) === JSON.stringify(item)) return project;
+  return put(cut, { [layer.id]: items.map((one) => (one === item ? next : one)) });
 }

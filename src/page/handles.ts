@@ -3,12 +3,12 @@
  * details have a number for each of them, for whoever does not drag.
  */
 import { layersAt, type Shown } from '../core/at';
-import { change } from '../core/edits';
 import { FRAMES } from '../core/project';
 import { passesFor, sourceOf, type Pass } from '../draw/passes';
 import { itemName } from './choosing';
 import type { Drag, Editor } from './editor';
 import { button } from './rows';
+import type { Shaping } from './shaping';
 
 export interface Handles {
   show(): void;
@@ -20,7 +20,7 @@ const STEP = 0.01;
 
 export function createHandles(
   editor: Editor,
-  { frame, plays }: { frame: () => number; plays: () => boolean },
+  { frame, plays, place: placed }: { frame: () => number; plays: () => boolean; place: Shaping['place'] },
 ): Handles {
   // prettier-ignore
   const over = document.getElementById('handles')!;
@@ -94,9 +94,9 @@ export function createHandles(
         const turned = place.turn + angle(to) - angle(spot);
         // Between half a turn either way, and in even steps with the shift key.
         const near = Math.round(turned / (moved.shiftKey ? 15 : 1)) * (moved.shiftKey ? 15 : 1);
-        mineNow.to((from) => change(from, item, { turn: ((((near + 180) % 360) + 360) % 360) - 180 }));
-      } else if (grip) mineNow.to((from) => change(from, item, { size: (place.size * far(to)) / Math.max(1, far(spot)) })); // prettier-ignore
-      else mineNow.to((from) => change(from, item, { x: middled(place.x + (to[0] - spot[0]) / whole.width), y: middled(place.y + (to[1] - spot[1]) / whole.height) })); // prettier-ignore
+        mineNow.to((from) => placed(from, item, { turn: ((((near + 180) % 360) + 360) % 360) - 180 }));
+      } else if (grip) mineNow.to((from) => placed(from, item, { size: (place.size * far(to)) / Math.max(1, far(spot)) })); // prettier-ignore
+      else mineNow.to((from) => placed(from, item, { x: middled(place.x + (to[0] - spot[0]) / whole.width), y: middled(place.y + (to[1] - spot[1]) / whole.height) })); // prettier-ignore
     };
     const stop = (how: 'end' | 'cancel') => (ended: PointerEvent) => {
       if (ended.pointerId !== event.pointerId) return;
@@ -119,7 +119,7 @@ export function createHandles(
     const to = { ArrowLeft: { x: place.x - step }, ArrowRight: { x: place.x + step }, ArrowUp: { y: place.y - step }, ArrowDown: { y: place.y + step }, '+': { size: place.size + step }, '=': { size: place.size + step }, '-': { size: place.size - step } }[event.key]; // prettier-ignore
     if (!to) return;
     event.preventDefault();
-    editor.edit((from) => change(from, item, to), { doing: `${item} by keys` });
+    editor.edit((from) => placed(from, item, to), { doing: `${item} by keys` });
   });
   box.addEventListener('blur', () => editor.settle());
 
