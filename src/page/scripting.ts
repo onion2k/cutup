@@ -228,7 +228,6 @@ export function createScripting(editor: Editor, say: (words: string) => void): S
     if (!(event.ctrlKey || event.metaKey) || !/^[zy]$/i.test(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    settle();
     if (event.shiftKey || event.key.toLowerCase() === 'y') editor.redo();
     else editor.undo();
   });
