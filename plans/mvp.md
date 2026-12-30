@@ -34,7 +34,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - [ ] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
 - [ ] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
 - [ ] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
-- [ ] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
+- [x] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
 
 **Round 2,** each once what it leans on is on main
 - [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
@@ -111,3 +111,9 @@ Captions from speech with no script; movement by points and effects that come an
 | 14 to 17 | after it |
 
 ## As built
+
+**4. Finding your way**
+- `faceOf` in `src/core/face.ts` picks the moment, passing over what lies under a card with a ground, and `src/page/face.ts` draws it by a stage of its own once nothing has changed for 1.5 s. `Kept` has `picture`, with `of`, which says what it was made from.
+- A new picture does not make a project newer in the list. One is not made while a file of it is missing, so the one from before stays.
+- A project gets its address once it is first kept, as that of an empty one would lead nowhere. Going back and on in the browser goes between projects.
+- What it costs on a graphics card has not been measured.

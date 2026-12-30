@@ -3,7 +3,7 @@
  * copied in one after another as they come, and a project names only those that have been.
  */
 import type { Project } from '../core/project';
-import { nameOf, titleOf, type Kept, type KeptFile } from './kept';
+import { nameOf, titleOf, type Kept, type KeptFile, type KeptPicture } from './kept';
 import type { Store } from './store';
 
 /** How long after a change it is kept, with all that came since, in milliseconds. */
@@ -18,6 +18,10 @@ export interface Keeping {
   changed(): void;
   /** Copies in a file that is known to the project by this id, or names the copy that there is of it already. */
   add(media: string, file: File, had?: KeptFile): void;
+  /** What the picture that is kept with it is of. */
+  readonly pictured: string | undefined;
+  /** Keeps another picture with it, or none. That is no change to the project. */
+  picture(made?: { readonly file: Blob; readonly of: string }): Promise<void>;
   /** Keeps what there is at once, and says whether all of it is. */
   flush(): Promise<boolean>;
   /** Keeps nothing from now on, as it was taken away or is to be gone on without. */
@@ -32,11 +36,14 @@ export function createKeeping({
   from,
   project,
   trouble,
+  wrote = () => {},
 }: {
   readonly store: Store | undefined;
   readonly from: Kept | { readonly id: string };
   readonly project: () => Project;
   readonly trouble: (words: string) => void;
+  /** Told each time that it was kept. */
+  readonly wrote?: () => void;
 }): Keeping {
   const { id } = from;
   let name = 'name' in from ? from.name : '';
@@ -44,7 +51,9 @@ export function createKeeping({
   /** How many were copied in, as one can take the place of one that is gone. */
   let came = 0;
   /** What is kept, or was open to begin with. */
-  let was = { project: 'project' in from ? from.project : undefined, name, came };
+  let picture: KeptPicture | undefined = 'picture' in from ? from.picture : undefined;
+  let was = { project: 'project' in from ? from.project : undefined, name, came, picture };
+  let when = 'changed' in from ? from.changed : 0;
   let there = 'project' in from;
   let failed = false;
   let stopped = false;
@@ -63,19 +72,22 @@ export function createKeeping({
       trouble(`${lost.join(', ')} could not be kept, and will be missing once the page is closed. There may be no room.`); // prettier-ignore
     else trouble('');
   };
-  const same = () => was.project === project() && was.name === name && was.came === came;
+  const alike = () => was.project === project() && was.name === name && was.came === came;
+  const same = () => alike() && was.picture === picture;
   const write = async () => {
     if (!store || stopped || same()) return;
     const now = project();
     // One with nothing in it is not worth a place in the list, unless it was there.
     if (!there && !now.media.length && !name) return;
-    const next = { project: now, name, came };
+    const next = { project: now, name, came, picture };
+    const changed = alike() ? when : Date.now();
     const its = Object.fromEntries(now.media.flatMap((one) => (files.has(one.id) ? [[one.id, files.get(one.id)!]] : []))); // prettier-ignore
     try {
-      await store.write({ id, name, changed: Date.now(), project: now, files: its });
-      was = next;
+      await store.write({ id, name, changed, project: now, files: its, ...(picture ? { picture } : {}) });
+      [was, when] = [next, changed];
       failed = false;
       there = true;
+      wrote();
     } catch (error) {
       console.warn(error);
       failed = true;
@@ -127,6 +139,14 @@ export function createKeeping({
         copying--;
         changed();
       });
+    },
+    get pictured() {
+      return picture?.of;
+    },
+    async picture(made) {
+      // The one before may be that of a copy as well. It goes with all others that nobody names.
+      picture = made && store ? { ...(await store.keep(made.file)), of: made.of } : undefined;
+      changed();
     },
     async flush() {
       // At once, as there may be no time for more.
