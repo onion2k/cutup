@@ -1,6 +1,6 @@
 # Cutup: a library of clips
 
-State: building, part 4 of 4.
+State: landed on main at 1badbfe, 2026-12-30.
 
 Agreed 2026-12-30. Facts hold on `d3a8f92`. It is the first half of part 17 of `social-videos.md`. The other half, one pack put on a whole set of videos, gets a plan of its own.
 
@@ -36,7 +36,7 @@ _Edge cases:_ an empty library; nothing found; a browser that keeps nothing; no 
 - [x] **1. The list and the search.** _Check: `test/library.test.ts`, with anything at all in any place, and the search against one written another way._
 - [x] **2. Keeping it.** _Check: criteria 1, 7 and 8, in `smoke/library.spec.ts`, and one of version 1 in `test/clips/`._
 - [x] **3. The page.** _Check: criteria 2 to 6, each action by mouse and by keyboard, and at 1280, 375 and 320 wide._
-- [ ] **4. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+- [x] **4. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
 
 ## As built
 
