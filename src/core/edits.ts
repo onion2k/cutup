@@ -391,8 +391,12 @@ export function limited(varying: Varying, of: Limited): Varying | undefined {
   return varying.map((point) => ({ ...point, at: point.at + 0, value: within(point.value, least, most) }));
 }
 
-export type Change = Partial<Place> & { readonly opacity?: Varying; readonly volume?: Varying };
-/** Where it is, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
+export type Change = Partial<Place> & {
+  readonly opacity?: Varying;
+  readonly volume?: Varying;
+  readonly fit?: 'whole' | 'fill';
+};
+/** Where it is, how it lies in the frame, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
 export function change(project: Project, id: string, changes: Change): Project {
   const found = findItem(project, id);
   if (!found) return project;
@@ -406,7 +410,9 @@ export function change(project: Project, id: string, changes: Change): Project {
     else if (key === 'volume') volume = to;
     else place = { ...place, [key]: to };
   }
-  return replaced(project, found, { ...found.item, place, opacity, volume });
+  const { fit: was, ...item } = found.item;
+  const fit = (changes.fit ?? was) === 'fill' ? ({ fit: 'fill' } as const) : {};
+  return replaced(project, found, { ...item, place, opacity, volume, ...fit });
 }
 
 /** All its effects, from the first that is put on it to the last. */

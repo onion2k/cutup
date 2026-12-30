@@ -24,6 +24,7 @@ export const FRAMES = {
   wide: { width: 1920, height: 1080 },
   tall: { width: 1080, height: 1920 },
   square: { width: 1080, height: 1080 },
+  portrait: { width: 1080, height: 1350 },
 } as const;
 export type FrameId = keyof typeof FRAMES;
 
@@ -80,7 +81,7 @@ export interface Place {
   /** Where its middle is, in parts of the frame from the left and from the top. */
   readonly x: Varying;
   readonly y: Varying;
-  /** 1 is as large as goes in the frame whole. */
+  /** 1 is as large as goes in the frame whole, or as covers it, by `fit`. */
   readonly size: Varying;
   /** In degrees, clockwise. */
   readonly turn: Varying;
@@ -94,6 +95,8 @@ export interface Item {
   readonly lasts: number;
   readonly what: What;
   readonly place: Place;
+  /** That at a size of 1 it is as small as covers the frame, whatever its shape. One that says nothing goes in it whole. */
+  readonly fit?: 'fill';
   readonly opacity: Varying;
   readonly volume: Varying;
   readonly effects: readonly Effect[];

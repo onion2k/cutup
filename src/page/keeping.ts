@@ -1,0 +1,142 @@
+/**
+ * Keeps the project that is open as it is worked on, so that closing the page loses no more than its last moment. Files are
+ * copied in one after another as they come, and a project names only those that have been.
+ */
+import type { Project } from '../core/project';
+import { nameOf, titleOf, type Kept, type KeptFile } from './kept';
+import type { Store } from './store';
+
+/** How long after a change it is kept, with all that came since, in milliseconds. */
+const SOON = 400;
+
+export interface Keeping {
+  readonly id: string;
+  /** As its owner calls it, or nothing. */
+  name: string;
+  readonly title: string;
+  /** The project may have changed. */
+  changed(): void;
+  /** Copies in a file that is known to the project by this id. */
+  add(media: string, file: File): void;
+  /** Keeps what there is at once, and says whether all of it is. */
+  flush(): Promise<boolean>;
+  /** Keeps nothing from now on, as it was taken away or is to be gone on without. */
+  stop(): void;
+  /** Whether something would be lost if the page were closed now, but for what a moment makes good. */
+  readonly risky: boolean;
+}
+
+/** `store` is what there is to keep it in, if anything. `trouble` is told what is wrong, or of nothing once all is well. */
+export function createKeeping({
+  store,
+  from,
+  project,
+  trouble,
+}: {
+  readonly store: Store | undefined;
+  readonly from: Kept | { readonly id: string };
+  readonly project: () => Project;
+  readonly trouble: (words: string) => void;
+}): Keeping {
+  const { id } = from;
+  let name = 'name' in from ? from.name : '';
+  const files = new Map<string, KeptFile>('files' in from ? Object.entries(from.files) : []);
+  /** What is kept, or was open to begin with. */
+  let was = { project: 'project' in from ? from.project : undefined, name, files: files.size };
+  let there = 'project' in from;
+  let failed = false;
+  let stopped = false;
+  let copying = 0;
+  /** Names of files that there was no room for. */
+  const without = new Map<string, string>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let before: Promise<unknown> = Promise.resolve();
+
+  const tell = () => {
+    const lost = project().media.filter((one) => without.has(one.id)).map((one) => one.name); // prettier-ignore
+    const some = there || project().media.length > 0;
+    if (!store && some) trouble('This browser keeps nothing for this page, so the project is gone once it is closed.');
+    else if (failed) trouble('The project could not be kept. It is gone once the page is closed.');
+    else if (lost.length)
+      trouble(`${lost.join(', ')} could not be kept, and will be missing once the page is closed. There may be no room.`); // prettier-ignore
+    else trouble('');
+  };
+  const same = () => was.project === project() && was.name === name && was.files === files.size;
+  const write = async () => {
+    if (!store || stopped || same()) return;
+    const now = project();
+    // One with nothing in it is not worth a place in the list, unless it was there.
+    if (!there && !now.media.length && !name) return;
+    const next = { project: now, name, files: files.size };
+    const its = Object.fromEntries(now.media.flatMap((one) => (files.has(one.id) ? [[one.id, files.get(one.id)!]] : []))); // prettier-ignore
+    try {
+      await store.write({ id, name, changed: Date.now(), project: now, files: its });
+      was = next;
+      failed = false;
+      there = true;
+    } catch (error) {
+      console.warn(error);
+      failed = true;
+    }
+    tell();
+  };
+  const writing = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    const work = before.then(write);
+    before = work;
+    return work;
+  };
+  const changed = () => {
+    // Not put off by what comes after, or a long drag would never be kept.
+    if (!same()) timer ||= setTimeout(() => void writing(), SOON);
+    tell();
+  };
+
+  let copied: Promise<unknown> = Promise.resolve();
+  return {
+    id,
+    get name() {
+      return name;
+    },
+    set name(next) {
+      name = nameOf(next);
+      changed();
+    },
+    get title() {
+      return titleOf(name, project());
+    },
+    changed,
+    add(media, file) {
+      if (!store) return;
+      copying++;
+      copied = copied.then(async () => {
+        try {
+          files.set(media, await store.keep(file));
+        } catch (error) {
+          console.warn(error);
+          without.set(media, file.name);
+        }
+        copying--;
+        changed();
+      });
+    },
+    async flush() {
+      // At once, as there may be no time for more.
+      await writing();
+      if (copying) {
+        await copied;
+        await writing();
+      }
+      return !this.risky;
+    },
+    stop() {
+      stopped = true;
+    },
+    get risky() {
+      const { media } = project();
+      const lost = media.some((one) => without.has(one.id));
+      return !stopped && (copying > 0 || failed || lost || (!store && media.length > 0));
+    },
+  };
+}

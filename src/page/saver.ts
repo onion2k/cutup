@@ -1,5 +1,7 @@
-/** The Save button, and the line that says how far it is and can call it off. */
-import { lengthOf, type Project } from '../core/project';
+/** The Save button, that which saves in several shapes, and the line that says how far it is and can call it off. */
+import { setFrame } from '../core/edits';
+import { lengthOf, type FrameId, type Project } from '../core/project';
+import { switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
@@ -12,7 +14,6 @@ export interface Saver {
   /** What the last one was drawn on. */
   readonly stage: Stage | undefined;
 }
-const NAME = 'Cutup.mp4';
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
@@ -25,43 +26,57 @@ const leftOf = (seconds: number) => {
 
 export function createSaver({
   project,
+  name,
   fileOf,
   sound,
   say,
 }: {
   readonly project: () => Project;
+  /** What the file is to be called, with its shape where there are others. */
+  readonly name: (shape?: FrameId) => string;
   readonly fileOf: (media: string) => Blob | undefined;
   readonly sound: Sound;
   readonly say: (words: string) => void;
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [save, cancel, line, words] = [find<HTMLButtonElement>('save'), find('cancel'), find('saving'), find('doing')];
-  const [made, link] = [find<HTMLProgressElement>('made'), find<HTMLAnchorElement>('file')];
+  const [made, links] = [find<HTMLProgressElement>('made'), find('made-files')];
+  const [several, dialog, all] = [find<HTMLButtonElement>('save-shapes'), find<HTMLDialogElement>('shapes'), find<HTMLButtonElement>('save-all')]; // prettier-ignore
+  /** Every shape there is, by what it is called where one is chosen. */
+  const shapes = [...find<HTMLSelectElement>('frame').options].map(({ value, text }) => [value as FrameId, text] as const); // prettier-ignore
+  const wanted = new Set<FrameId>();
   let going: AbortController | undefined;
-  let url = '';
+  let urls: string[] = [];
   let stage: Stage | undefined;
 
   const forget = () => {
-    if (url) URL.revokeObjectURL(url);
-    url = '';
-    link.hidden = true;
+    urls.forEach((url) => URL.revokeObjectURL(url));
+    urls = [];
+    links.replaceChildren();
   };
   /** The button says what it does now: calls it off, or puts away the line once there is nothing to call off. */
   const show = () => {
-    save.disabled = going !== undefined || !lengthOf(project());
+    save.disabled = several.disabled = going !== undefined || !lengthOf(project());
     made.hidden = !going;
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
-  const begin = async () => {
+  /** Saves it as it is now, in one shape after another. Those that are made stay, whatever comes of the rest. */
+  const begin = async (frames: readonly FrameId[], from: HTMLElement) => {
     if (going) return;
     const mine = (going = new AbortController());
     forget();
     const start = performance.now();
+    const many = frames.length > 1;
+    const its = project();
+    const called = frames.map((frame) => name(many ? frame : undefined));
+    const done: string[] = [];
+    const said = new Set<string>();
     const tell = (part: number) => {
       const gone = performance.now() - start;
-      made.value = part;
-      const left = gone > TELLS && part ? `, ${leftOf(((gone / part) * (1 - part)) / 1000)}` : '';
-      const now = `Saving, ${Math.floor(part * 100)}%${left}`;
+      const so = (done.length + part) / frames.length;
+      made.value = so;
+      const left = gone > TELLS && so ? `, ${leftOf(((gone / so) * (1 - so)) / 1000)}` : '';
+      const now = `Saving${many ? ` ${done.length + 1} of ${frames.length}` : ''}, ${Math.floor(so * 100)}%${left}`;
       if (words.textContent !== now) words.textContent = now;
     };
     tell(0);
@@ -69,25 +84,36 @@ export function createSaver({
     line.hidden = false;
     // The button that was pressed can no longer be.
     cancel.focus();
-    say('Saving the video. You can go on with it meanwhile.');
+    say(`Saving the ${many ? 'videos' : 'video'}. You can go on with it meanwhile.`);
+    let wrong = '';
     try {
-      const { file, notes } = await saveVideo({ project: project(), fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
-      url = URL.createObjectURL(file);
-      [link.href, link.download, link.hidden] = [url, NAME, false];
-      link.click();
-      words.textContent = `Saved as ${NAME}, ${sizeOf(file.size)}. ${notes}`.trim();
+      for (const [i, frame] of frames.entries()) {
+        const { file, notes } = await saveVideo({ project: setFrame(its, frame), fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        const link = document.createElement('a');
+        [link.href, link.download, link.className] = [url, called[i]!, 'button'];
+        link.textContent = many ? `Download ${frame} again` : 'Download again';
+        links.append(link);
+        link.click();
+        done.push(`Saved as ${called[i]}, ${sizeOf(file.size)}.`);
+        // What is so of each of them is said once.
+        said.add(notes);
+      }
     } catch (error) {
-      if (mine.signal.aborted) line.hidden = true;
-      words.textContent = mine.signal.aborted ? 'Saving was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be saved.'; // prettier-ignore
+      wrong = mine.signal.aborted ? 'Saving was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be saved.'; // prettier-ignore
+      // There is nothing to be had from it, and whoever called it off knows.
+      if (mine.signal.aborted && !done.length) line.hidden = true;
     }
+    words.textContent = [...done, ...said, wrong].filter(Boolean).join(' ');
     going = undefined;
     show();
     say(words.textContent);
     // The one that was pressed is out of sight.
-    if (line.hidden) save.focus();
+    if (line.hidden) from.focus();
   };
 
-  save.addEventListener('click', () => void begin());
+  save.addEventListener('click', () => void begin([project().frame], save));
   cancel.addEventListener('click', () => {
     if (going) going.abort();
     else {
@@ -95,6 +121,32 @@ export function createSaver({
       line.hidden = true;
       save.focus();
     }
+  });
+
+  const choose = () => {
+    all.disabled = !wanted.size;
+    all.textContent = wanted.size > 1 ? `Save ${wanted.size} videos` : 'Save 1 video';
+  };
+  const rows = shapes.map(([frame, words]) => {
+    const row = switchRow(words, (is) => {
+      if (is) wanted.add(frame);
+      else wanted.delete(frame);
+      choose();
+    });
+    find('which').append(row.element);
+    return [frame, row] as const;
+  });
+  several.addEventListener('click', () => {
+    wanted.add(project().frame);
+    for (const [frame, row] of rows) row.show(wanted.has(frame));
+    choose();
+    dialog.showModal();
+  });
+  find('shapes-close').addEventListener('click', () => dialog.close());
+  all.addEventListener('click', () => {
+    dialog.close();
+    // As they are listed, and not as they were chosen.
+    void begin(shapes.map(([frame]) => frame).filter((frame) => wanted.has(frame)), several); // prettier-ignore
   });
   return {
     show,

@@ -321,13 +321,66 @@ test('layers are added, moved and taken away, up to as many as there can be', as
 
 test('the shape of the video is chosen', async ({ page }) => {
   await three(page);
-  await page.getByLabel('Shape of the video').selectOption('Tall');
+  await page.getByLabel('Shape of the video').selectOption('tall');
   expect((await project(page)).frame).toBe('tall');
   await expect.poll(() => page.evaluate(async () => { const { width, height } = await window.cutup.pixels(); return width < height; })).toBe(true); // prettier-ignore
   const { width, height } = (await page.locator('#stage').boundingBox())!;
   expect(width / height).toBeCloseTo(9 / 16, 1);
   await undo(page).click();
   await expect(page.getByLabel('Shape of the video')).toHaveValue('wide');
+});
+
+test('a picture fills the frame, and goes on filling it in every other shape', async ({ page }) => {
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  await lay(page, [item('n1', 0, 60, { kind: 'image', media: leaves })]);
+  const shape = page.getByLabel('Shape of the video');
+  /** What is at the top and at the bottom, where one that goes in whole leaves the frame empty. */
+  const edges = () => page.evaluate(async () => {
+    const { data, width, height } = await window.cutup.pixels();
+    const at = (y: number) => [...data.subarray((Math.floor(y * height) * width + Math.floor(width / 2)) * 4)].slice(0, 3).reduce((sum, one) => sum + one, 0);
+    return { ratio: Math.round((width / height) * 100) / 100, top: at(0.03) > 30, bottom: at(0.97) > 30 };
+  }); // prettier-ignore
+  await shape.selectOption('portrait');
+  await expect.poll(edges).toEqual({ ratio: 0.8, top: false, bottom: false });
+  await page.locator('.item').first().click();
+  const fill = details(page).getByRole('button', { name: 'Fill the frame' });
+  const all = details(page).getByRole('button', { name: 'Show all of it' });
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await fill.focus();
+  await press(page, 'Enter');
+  await expect(fill).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(edges).toEqual({ ratio: 0.8, top: true, bottom: true });
+  for (const [to, ratio] of [
+    ['tall', 0.56],
+    ['square', 1],
+    ['wide', 1.78],
+  ] as const) {
+    await shape.selectOption(to);
+    await expect.poll(edges).toEqual({ ratio, top: true, bottom: true });
+  }
+  for (let i = 0; i < 4; i++) await undo(page).click();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(edges).toEqual({ ratio: 0.8, top: false, bottom: false });
+});
+
+test('what phones lay over a tall video is shown on the picture, and is in no way of it', async ({ page }) => {
+  await three(page);
+  const guide = page.getByRole('button', { name: 'Phone guide' });
+  await expect(guide).toBeHidden();
+  await page.getByLabel('Shape of the video').selectOption('tall');
+  await guide.focus();
+  await press(page, 'Enter');
+  await expect(guide).toHaveAttribute('aria-pressed', 'true');
+  const [whole, clear] = [(await page.locator('#handles').boundingBox())!, (await page.locator('.covered div').boundingBox())!]; // prettier-ignore
+  expect((clear.x - whole.x) / whole.width).toBeCloseTo(0.06, 2);
+  expect((clear.y - whole.y) / whole.height).toBeCloseTo(0.14, 2);
+  expect(clear.width / whole.width).toBeCloseTo(0.88, 2);
+  expect(clear.height / whole.height).toBeCloseTo(0.51, 2);
+  await page.locator('#handles').click({ position: { x: whole.width / 2, y: whole.height / 2 } });
+  await expect(page.getByRole('button', { name: /^Place of/ })).toBeFocused();
+  await page.getByLabel('Shape of the video').selectOption('portrait');
+  await expect(page.locator('.covered')).toHaveCount(0);
+  await expect(guide).toBeHidden();
 });
 
 test('a file is put on the timeline by its button and by dragging it, and taken away', async ({ page }) => {

@@ -34,6 +34,20 @@ it('lays each whole in the frame, by its own proportions, and then by its place'
   ]);
 });
 
+it('fills the frame with one that is to, over its edges and not up to them, and then goes by its place', () => {
+  const portrait = { width: 1080, height: 1350 };
+  const place = { x: 0.25, y: 0.5, size: 2, turn: 0 };
+  const laid = (item: string, frame: typeof FRAME, more: Partial<Shown> = {}) =>
+    passesFor([{ layer: 'n1', one: shown(item, { fit: 'fill', ...more }) }], sizes, frame);
+  // Square in a wide frame goes by the width, and one four times as wide as it is high by the height of either.
+  expect(laid('a', FRAME)).toMatchObject([{ middle: [960, 540], half: [960, 960] }]);
+  expect(laid('b', FRAME)).toMatchObject([{ half: [2160, 540] }]);
+  expect(laid('b', portrait)).toMatchObject([{ middle: [540, 675], half: [2700, 675] }]);
+  expect(laid('a', portrait, { place })).toMatchObject([{ middle: [270, 675], half: [1350, 1350] }]);
+  const joined = passesFor([{ ...join('a', 'b'), to: shown('b', { fit: 'fill' }) }], sizes, FRAME);
+  expect(joined).toMatchObject([{ to: 'from', half: [540, 540] }, { to: 'to', half: [2160, 540] }, { kind: 'join' }]);
+});
+
 it('lays the two of a transition aside, the one before in from and the other in to, and joins them', () => {
   const passes = passesFor([{ layer: 'n1', one: shown('a') }, join('a', 'b')], sizes, FRAME);
   expect(passes.map((pass) => [pass.kind, 'to' in pass && pass.to, 'source' in pass && pass.source])).toEqual([['place', 'screen', 'a'], ['place', 'from', 'a'], ['place', 'to', 'b'], ['join', false, false]]); // prettier-ignore

@@ -79,6 +79,7 @@ a.button {
 button,
 .button,
 select,
+input[type='text'],
 input[type='number'],
 input[type='color'] {
   display: inline-flex;
@@ -142,6 +143,10 @@ input[type='number'] {
   width: 76px;
   padding: 0 6px;
   text-align: right;
+  cursor: text;
+}
+input[type='text'] {
+  min-width: 0;
   cursor: text;
 }
 input[type='color'] {
@@ -228,10 +233,16 @@ main {
   width: 100%;
   background: #000000;
 }
+.transport {
+  flex-wrap: wrap;
+  justify-content: center;
+}
 #time {
   font-variant-numeric: tabular-nums;
 }
-#status:empty {
+#status:empty,
+#trouble:empty,
+#kept-said:empty {
   display: none;
 }
 .tabs {
@@ -323,6 +334,63 @@ main {
 }
 #picks button:disabled {
   color: var(--soft);
+}
+
+/* What is laid over the page: the projects that are kept, and the shapes to save in. */
+dialog {
+  width: min(640px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--ground);
+  color: var(--ink);
+}
+dialog[open] {
+  display: grid;
+  gap: 12px;
+}
+dialog::backdrop {
+  background: var(--ground);
+  opacity: 0.8;
+}
+dialog .top {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding: 16px 0 8px;
+  margin: -16px 0 -8px;
+  background: var(--ground);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#all {
+  list-style: none;
+  padding: 0;
+}
+#all:empty {
+  display: none;
+}
+#all li {
+  display: grid;
+  gap: 6px;
+  /* The ring of what has the keyboard lies outside of it. */
+  padding: 12px 5px;
+  border-top: 1px solid var(--rule);
+}
+#all .name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#all label {
+  display: grid;
+  gap: 4px;
+}
+
+#which .row {
+  min-height: var(--control);
 }
 
 /* Details. */
@@ -575,6 +643,17 @@ button.head[aria-pressed='true'] {
   overflow: hidden;
   touch-action: pan-y;
 }
+#handles .covered {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* What is round it is what is covered. */
+#handles .covered div {
+  position: absolute;
+  outline: 2px dashed #ffffff;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+}
 #handles .box {
   position: absolute;
   min-height: 0;
@@ -630,8 +709,12 @@ button.head[aria-pressed='true'] {
   h1 {
     margin-right: auto;
   }
+  /* Two lines: what goes in, and what is done with it. */
   header .space {
-    display: none;
+    flex-basis: 100%;
+  }
+  #save-shapes {
+    margin-left: auto;
   }
   header {
     flex-wrap: wrap;
@@ -657,7 +740,8 @@ button.head[aria-pressed='true'] {
     width: min(100cqw, 56vh * var(--ratio, 1.7778));
     margin: 0 auto;
   }
-  #status {
+  #status,
+  #trouble {
     padding: 0 12px;
   }
   #timeline {
@@ -697,6 +781,7 @@ button.head[aria-pressed='true'] {
     align-items: center;
     min-height: 44px;
   }
+  input[type='text'],
   .row input[type='number'] {
     font-size: 1rem;
   }

@@ -37,8 +37,8 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return undefined;
   const { place, opacity } = shown;
-  // At 1 it is as large as goes in the frame whole.
-  const scale = Math.min(frame.width / size.width, frame.height / size.height) * place.size;
+  // At 1 it is as large as goes in the frame whole, or as small as covers it.
+  const scale = Math[shown.fit ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
   return {
     kind: 'place',
     source,

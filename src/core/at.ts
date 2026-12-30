@@ -24,6 +24,7 @@ export interface Shown {
   /** How far into its file, in seconds. Of an image and a title it is how long that has been there. */
   readonly seconds: number;
   readonly place: { readonly [key in keyof Place]: number };
+  readonly fit?: 'fill';
   readonly opacity: number;
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
@@ -58,6 +59,7 @@ function shown(item: Item, frame: number, media: readonly Media[]): Shown {
     what: item.what,
     seconds: secondsInto(item.what, into, media),
     place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
+    ...(item.fit ? { fit: item.fit } : {}),
     opacity: now(item.opacity),
     effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),
   };

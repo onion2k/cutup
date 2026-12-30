@@ -28,6 +28,7 @@
         <label id="add" class="button strong"
           >Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple
         /></label>
+        <button id="projects" type="button" aria-haspopup="dialog">Projects</button>
         <span class="space"></span>
         <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
           <svg><use href="#i-undo" /></svg>
@@ -35,12 +36,13 @@
         <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
           <svg><use href="#i-redo" /></svg>
         </button>
+        <button id="save-shapes" type="button" aria-haspopup="dialog" disabled>Save shapes</button>
         <button id="save" type="button" class="strong" disabled>Save</button>
       </header>
       <section id="saving" aria-label="Saving" hidden>
         <label for="made" id="doing"></label>
         <progress id="made" max="1" value="0"></progress>
-        <a id="file" class="button" hidden>Download again</a>
+        <span id="made-files" class="choices"></span>
         <button id="cancel" type="button">Cancel</button>
       </section>
 
@@ -60,13 +62,18 @@
             <label class="pair"
               ><span class="wide-only">Shape</span>
               <select id="frame" aria-label="Shape of the video">
-                <option value="wide">Wide</option>
-                <option value="tall">Tall</option>
-                <option value="square">Square</option>
+                <option value="wide">Wide, 16:9</option>
+                <option value="square">Square, 1:1</option>
+                <option value="portrait">Portrait, 4:5</option>
+                <option value="tall">Tall, 9:16</option>
               </select></label
             >
+            <button id="guide" type="button" title="Shows what the apps of phones lay over a tall video" hidden>
+              Phone guide
+            </button>
           </div>
           <p id="status" role="status"></p>
+          <p id="trouble" role="status"></p>
         </section>
 
         <section id="timeline" aria-label="Timeline">
@@ -138,6 +145,28 @@
         </div>
       </main>
     </div>
+    <dialog id="kept" aria-labelledby="kept-title">
+      <div class="top">
+        <h2 id="kept-title">Projects</h2>
+        <button id="kept-close" type="button">Close</button>
+      </div>
+      <div class="choices">
+        <button id="new" type="button">New project</button>
+        <label class="button">Open a file<input id="bundle" type="file" accept=".cutup,.zip" /></label>
+      </div>
+      <p id="kept-said" role="status"></p>
+      <ul id="all"></ul>
+      <p id="kept-room"></p>
+    </dialog>
+    <dialog id="shapes" aria-labelledby="shapes-title">
+      <div class="top">
+        <h2 id="shapes-title">Save in several shapes</h2>
+        <button id="shapes-close" type="button">Close</button>
+      </div>
+      <p>Each is a video of its own. Look at each here first, by choosing its shape under the picture.</p>
+      <div id="which"></div>
+      <button id="save-all" type="button" class="strong">Save</button>
+    </dialog>
     <p id="said" class="unseen" aria-live="polite"></p>
     <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
   </body>

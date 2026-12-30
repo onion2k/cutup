@@ -164,6 +164,27 @@ function edit(project: Project, random: Random): Done {
     const speed = between(random, 10, 450);
     return { name: `speed of ${id} ${speed}`, next: edits.setSpeed(project, id, speed) };
   }
+  if (kind < 0.91) {
+    const fit = oneOf(random, ['whole', 'fill'] as const);
+    const next = edits.change(project, id, { fit });
+    return {
+      name: `fit of ${id} ${fit}`,
+      next,
+      check: () => {
+        const { fit: was, ...rest } = its(next);
+        const before = { ...item };
+        delete (before as { fit?: unknown }).fit;
+        if ((was ?? 'whole') !== fit) return 'it does not lie as it was told to';
+        return same(rest, before) && others(project, next, id) ? undefined : 'something else was changed';
+      },
+    };
+  }
+  if (kind < 0.92) {
+    const frame = oneOf(random, ['wide', 'tall', 'square', 'portrait'] as const);
+    const next = edits.setFrame(project, frame);
+    const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
+    return { name: `frame ${frame}`, next, check };
+  }
   if (kind < 0.95) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
@@ -201,7 +222,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
   const [made, refused] = [new Map<string, number>(), new Map<string, number>()];
   for (let seed = first; seed <= last; seed++) {
     const random = randomFrom(seed);
-    let history = historyOf(frozen(newProject(oneOf(random, ['wide', 'tall', 'square'] as const))));
+    let history = historyOf(frozen(newProject(oneOf(random, ['wide', 'tall', 'square', 'portrait'] as const))));
     const texts = [writeProject(history.now)];
     const names: string[] = [];
     const fail = (what: string) => expect.fail(`Seed ${seed}: ${what}.\n${names.slice(-12).join('\n')}`);
@@ -266,6 +287,8 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'speed',
       'x',
       'opacity',
+      'fit',
+      'frame',
       'effects',
       'removeMedia',
       'addLayer',

@@ -5,6 +5,7 @@ import {
   lengthOf,
   MOST_LAYERS,
   newProject,
+  PARTS,
   RATE,
   type FrameId,
   type Media,
@@ -15,14 +16,19 @@ import { giveApi } from './api';
 import { createBin } from './bin';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
+import { createGuide } from './guide';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
+import type { Keeping } from './keeping';
+import { fileNameOf } from './kept';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
+import { createProjects, isBundle, type Projects } from './projects';
 import { clock } from './scale';
 import { createSaver } from './saver';
 import { createSound } from './sound';
 import { createStage } from './stage';
+import { openStore } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
@@ -42,6 +48,9 @@ const say = (words: string) => {
   said.textContent = said.textContent === words ? `${words}\u00a0` : words;
 };
 
+/** Once it is known what there is to keep it in. Until then nobody can do anything. */
+let keeping: Keeping | undefined;
+let projects: Projects | undefined;
 const files = new Map<string, File>();
 const fileOf = (media: string) => files.get(media);
 const editor = createEditor(newProject(), changed);
@@ -73,7 +82,11 @@ const tabs = createTabs(() => picker.show());
 const picker = createPicker({ editor, thumbs, frame, go, plays, say });
 const inspector = createInspector(editor, { fresh: () => tabs.go('transitions'), say });
 const handles = createHandles(editor, { frame, plays });
-const saver = createSaver({ project: () => editor.project, fileOf, sound, say });
+const saver = createSaver({
+  ...{ project: () => editor.project, fileOf, sound, say },
+  name: (shape) => fileNameOf([keeping?.name || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
+});
+const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say);
 
 /** All that shows the project, once for however much was changed. */
@@ -89,6 +102,7 @@ function show(): void {
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
   saver.show();
+  guide.show();
   find('add').classList.toggle('strong', !project.media.length);
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
@@ -113,6 +127,7 @@ function later(): void {
 }
 function changed(): void {
   void playing.set(editor.project, editor.busy);
+  keeping?.changed();
   show();
 }
 /** Told with each frame as it plays, so it does no more than it has to. */
@@ -131,17 +146,32 @@ function moved(): void {
   handles.show();
 }
 
-/** Goes on with a project from elsewhere, and says what of it is not here. */
-async function use(next: Project): Promise<void> {
+/** Goes on with a project from elsewhere, and says what of it is not here, after `more`. */
+async function use(next: Project, more: readonly string[] = []): Promise<void> {
   const { unknown } = transitionsIn(next);
   const lost = next.media.filter(({ id }) => !files.has(id)).map(({ name }) => name);
   const words = [
+    ...more,
     unknown.length ? `${unknown.join(', ')} is not known here, so there is a fade in its place.` : '',
     lost.length ? `${lost.join(', ')} is not here, and is left out.` : '',
   ];
   tell(words.filter(Boolean).join(' '));
   editor.load(next);
   await playing.set(next);
+}
+/** The same of one whose files come with it, and are what it says of them. */
+async function takeUp(next: Project, its: ReadonlyMap<string, File>, more: readonly string[]): Promise<void> {
+  await Promise.all(
+    next.media.map(async ({ id, kind, heard, lasts }) => {
+      const file = its.get(id);
+      if (!file) return;
+      if (heard) await sound.open(id, file, lasts / PARTS / RATE);
+      if (kind === 'video') await stage.open(id, file);
+      files.set(id, file);
+    }),
+  );
+  await use(next, more);
+  timeline.fit();
 }
 
 /** The files, each known to the project, or named as one that is not. `after` goes on from each in the same step. */
@@ -162,6 +192,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
         return after ? after(all, media) : all;
       }, { doing: 'open' }); // prettier-ignore
       if (!done) throw new Unreadable(`There is no room for ${file.name}.`);
+      keeping?.add(id, file);
       ids!.push(id);
     } catch (error) {
       sound.close(id);
@@ -177,6 +208,11 @@ let opening: Promise<unknown> = Promise.resolve();
 /** One lot after another, as each is lined up after the last. All of a lot is one step back. */
 function bring(all: readonly File[]): void {
   if (!all.length) return;
+  const whole = all.find(isBundle);
+  if (whole) {
+    projects?.bring(whole);
+    return;
+  }
   opening = opening.then(async () => {
     tell('Opening…');
     const first = !lengthOf(editor.project);
@@ -222,7 +258,8 @@ shape.addEventListener('change', () => editor.edit((from) => setFrame(from, shap
 window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   // What is being typed has a way back of its own.
-  const types = target.matches('input[type="number"], textarea');
+  const types = target.matches('input[type="number"], input[type="text"], textarea');
+  if (document.querySelector('dialog[open]')) return;
   const { key, ctrlKey, metaKey, shiftKey } = event;
   if ((ctrlKey || metaKey) && !types && /^[zy]$/i.test(key)) {
     event.preventDefault();
@@ -233,14 +270,46 @@ window.addEventListener('keydown', (event) => {
     playPause();
   }
 });
-// Nothing is kept yet when the page is closed, so it is not to be closed by mistake.
+// Only for what would be lost. All else is kept as the page goes.
 window.addEventListener('beforeunload', (event) => {
-  if (saver.on || (editor.canUndo && lengthOf(editor.project))) event.preventDefault();
+  void keeping?.flush();
+  if (saver.on || keeping?.risky) event.preventDefault();
 });
+document.addEventListener('visibilitychange', () => void keeping?.flush());
+window.addEventListener('pagehide', () => void keeping?.flush());
 new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
 
-giveApi(
-  { open: async (all) => (await open(all)).ids, project: () => editor.project, playing, stage, editor, saver },
-  use,
-);
+/** Goes on with what this tab had open, or has whoever comes choose. */
+async function start(): Promise<void> {
+  const app = find('app');
+  app.inert = true;
+  const store = await openStore().catch((error: unknown) => {
+    console.warn(error);
+    return undefined;
+  });
+  projects = createProjects({
+    ...{ store, say, fileOf, takeUp, project: () => editor.project },
+    saving: () => saver.on,
+    blank: () => !files.size && !lengthOf(editor.project),
+    trouble: (words) => (find('trouble').textContent = words),
+  });
+  try {
+    keeping = await projects.begin();
+  } finally {
+    app.inert = false;
+  }
+  giveApi(
+    {
+      open: async (all) => (await open(all)).ids,
+      project: () => editor.project,
+      playing,
+      stage,
+      editor,
+      saver,
+      keeping,
+    },
+    use,
+  );
+}
 changed();
+void start();
