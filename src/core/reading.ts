@@ -4,6 +4,7 @@
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
 import { limited } from './edits';
+import { COLOURS, FONTS, isColour, isName, USUAL_PACK, wordsFrom, type Pack } from './pack';
 import {
   cutShort,
   fits,
@@ -44,8 +45,7 @@ const wholeIn = (value: unknown, least: number, most: number): value is number =
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value.slice(0, 200) : undefined);
 /** The name of a shader, a style or a setting. */
-const nameOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && /^[A-Za-z][\w-]{0,60}$/.test(value) ? value : undefined;
+const nameOf = (value: unknown): string | undefined => (isName(value) ? value : undefined);
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
 
@@ -74,9 +74,16 @@ function effectOf(value: unknown): Effect | undefined {
 }
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
-  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style } = loose(value) ?? {};
+  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture } = loose(value) ?? {};
   if (kind === 'title') {
-    return typeof text !== 'string' ? undefined : { kind, text: cutShort(text), style: nameOf(style) ?? 'plain' };
+    if (typeof text !== 'string') return undefined;
+    const said = wordsFrom(loose(words) ?? {});
+    const its = media.find((one) => one.id === picture && one.kind === 'image');
+    return {
+      ...{ kind, text: cutShort(text), style: nameOf(style) ?? 'plain' },
+      ...(Object.keys(said).length ? { words: said } : {}),
+      ...(its ? { picture: its.id } : {}),
+    };
   }
   const its = media.find((one) => one.id === id);
   if (!its) return undefined;
@@ -89,10 +96,24 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
 
 function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   const { kind, name, lasts = 0, width = 0, height = 0, heard } = loose(value) ?? {};
-  if (kind !== 'video' && kind !== 'image' && kind !== 'sound') return undefined;
-  if (!wholeIn(lasts, kind === 'image' ? 0 : PARTS, A_DAY)) return undefined;
+  if (kind !== 'video' && kind !== 'image' && kind !== 'sound' && kind !== 'font') return undefined;
+  const still = kind === 'image' || kind === 'font';
+  if (!wholeIn(lasts, still ? 0 : PARTS, A_DAY)) return undefined;
   if (!wholeIn(width, 0, 1 << 16) || !wholeIn(height, 0, 1 << 16)) return undefined;
-  return { kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && kind !== 'image' };
+  return { kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still };
+}
+
+/** How the cards look. What it does not say, or says wrongly, is as usual. */
+function packOf(value: unknown, media: readonly Media[]): Pack | undefined {
+  const given = loose(value);
+  if (!given) return undefined;
+  const [colours, fonts] = [loose(given.colours) ?? {}, loose(given.fonts) ?? {}];
+  const isFont = (id: unknown): id is string => media.some((one) => one.id === id && one.kind === 'font');
+  return {
+    colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
+    fonts: Object.fromEntries(FONTS.flatMap((name) => (isFont(fonts[name]) ? [[name, fonts[name]]] : []))),
+    always: wordsFrom(loose(given.always) ?? {}),
+  };
 }
 
 export function readProject(value: unknown): Read {
@@ -149,7 +170,9 @@ export function readProject(value: unknown): Read {
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
-  return { project: { version: VERSION, frame: frame ?? 'wide', made, media, layers }, problems };
+  const pack = packOf(given.pack, media);
+  const project = { version: VERSION, frame: frame ?? 'wide', made, media, layers, ...(pack ? { pack } : {}) } as const;
+  return { project, problems };
 }
 
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {

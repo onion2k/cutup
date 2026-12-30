@@ -267,10 +267,10 @@ describe('what an item is like', () => {
 
   it('is new words for a title, and for nothing else', () => {
     const titled = add(project, PICTURES, { text: 'One', style: 'plain' });
-    const next = edits.setTitle(titled, idOf(titled), 'x'.repeat(900), 'bold');
+    const next = edits.setTitle(titled, idOf(titled), { text: 'x'.repeat(900), style: 'bold' });
     expect(its(next, idOf(titled)).what).toEqual({ kind: 'title', text: 'x'.repeat(500), style: 'bold' });
-    const smiles = edits.setTitle(titled, idOf(titled), 'x' + '\u{1F600}'.repeat(400), 'plain');
+    const smiles = edits.setTitle(titled, idOf(titled), { text: 'x' + '\u{1F600}'.repeat(400) });
     expect(its(smiles, idOf(titled)).what).toMatchObject({ text: 'x' + '\u{1F600}'.repeat(249) });
-    expect(edits.setTitle(project, ids[0]!, 'Two', 'plain')).toBe(project);
+    expect(edits.setTitle(project, ids[0]!, { text: 'Two' })).toBe(project);
   });
 });

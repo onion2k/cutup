@@ -11,6 +11,7 @@ const TYPES = {
   webm: 'video/webm',
   png: 'image/png',
   svg: 'image/svg+xml',
+  ttf: 'font/ttf',
 } as const;
 
 /** Every test fails on an error that the page says to the console, unless it says that it will. */
@@ -34,7 +35,9 @@ export { expect };
 export async function open(page: Page, ...names: string[]): Promise<string[]> {
   const files = names.map((name) => {
     const drawn = name.startsWith('<svg');
-    const bytes = drawn ? Buffer.from(name) : readFileSync(`smoke/clips/${name}`);
+    const bytes = drawn
+      ? Buffer.from(name)
+      : readFileSync(name.endsWith('.ttf') ? `smoke/fonts/${name}` : `smoke/clips/${name}`);
     const ending = drawn ? 'svg' : (name.split('.').at(-1) as keyof typeof TYPES);
     return { name: drawn ? 'picture.svg' : name, type: TYPES[ending], text: bytes.toString('base64') };
   });

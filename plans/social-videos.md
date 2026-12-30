@@ -1,6 +1,6 @@
 # Cutup: social videos from a pack
 
-State: building, part 3 of 17.
+State: building, part 4 of 17.
 
 Agreed 2026-12-30. Facts hold on `ce88869`, which is part 9 of `first-version.md` and is not on GitHub yet. This plan takes the place of that one's parts 8 and 10 to 13. _Where the old parts went_ says where each is now.
 
@@ -136,7 +136,7 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 
 **Stage A**
 - [x] **2. Shapes.** `portrait`, `fit`, `clear.ts`, the guide over the picture, and saving in several shapes. _Check: criterion 7, and each shape by clips whose frames say their number._
-- [ ] **3. Cards.** `words`, `lines.ts`, `card.ts`, fonts as files, and their rows in the details. _Check: criteria 2 and 4, preview against file, and the fuzzer adding and changing cards._
+- [x] **3. Cards.** `words`, `lines.ts`, `card.ts`, fonts as files, and their rows in the details. _Check: criteria 2 and 4, preview against file, and the fuzzer adding and changing cards._
 - [ ] **4. Packs.** `pack.ts`, `wear`, the store and `.cutuppack`. _Check: criteria 5 to 8, and a pack of version 1 kept in `test/packs/`._
 - [ ] **5. Only the pack.** `offered`, the panels, `packs.ts` and `packmaker.ts`. _Check: criterion 3, and each action by mouse and by keyboard._
 - [ ] **6. A video by itself.** `lineUp`, and what an empty project shows once a pack is loaded. _Check: criterion 1, and the fuzzer lining up at random._
@@ -195,3 +195,11 @@ Parts 1, 3, 5, 8, 10 and 13 are worth Opus. Parts 2, 4, 6, 9, 11, 14 and 15 are 
   - **The guide is for tall alone.** Nobody was found to give numbers for the others.
   - **Several shapes are saved one after another,** from the project as it was when asked. Calling it off keeps those that are made.
   - **Not run:** the speed, which wants a graphics card. In the cloud, with no AAC encoder, the test of the sound in a saved file cannot pass, and does not with the commit before either.
+- **Part 3, built 2026-12-30.** Fifteen bugs were planted. One that a test did not see led to another that was real, a picture not waited for where two changes came at once, which is put right and has a test. Two change nothing that can be seen: an empty guard on fonts, and waiting for a font, which Chromium has at once.
+  - **`pack` is in a project already,** with its colours, fonts and `always`, as cards want them. Part 4 adds its name, its cards and the rest. It has `label` as a third font, and `second` and `subject` as colours, as Field guide has them. Colours are not on the page yet.
+  - **The three cards are built in,** in `cards.ts`, as data that a pack can hold later.
+  - **A title goes before all there is, credits after it, and a name strip where the line is,** on a layer in front, made if there is none.
+  - **`style` that is not known is the title card,** `plain` of version 1 among them.
+  - **Words that must be small are still whole.** The details say so, for a card that is or was in sight.
+  - **No font is shipped,** so until one is added the cards are in the device's own.
+  - **Not run:** the speed. A card took 11 to 16 ms to draw in the cloud, without a graphics card, and is drawn two seconds before it is seen.

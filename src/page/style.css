@@ -79,6 +79,7 @@ a.button {
 button,
 .button,
 select,
+textarea,
 input[type='text'],
 input[type='number'],
 input[type='color'] {
@@ -145,9 +146,15 @@ input[type='number'] {
   text-align: right;
   cursor: text;
 }
-input[type='text'] {
+input[type='text'],
+textarea {
   min-width: 0;
   cursor: text;
+}
+textarea {
+  padding: 6px 12px;
+  resize: vertical;
+  white-space: pre-wrap;
 }
 input[type='color'] {
   width: 76px;
@@ -295,6 +302,11 @@ main {
   background: var(--item);
   cursor: grab;
 }
+#cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
 #bin .name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -404,6 +416,10 @@ dialog .top {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 var(--gap);
   align-items: center;
+}
+.row.typed {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 .row input[type='range'],
 .row .choices {
@@ -782,6 +798,7 @@ button.head[aria-pressed='true'] {
     min-height: 44px;
   }
   input[type='text'],
+  textarea,
   .row input[type='number'] {
     font-size: 1rem;
   }

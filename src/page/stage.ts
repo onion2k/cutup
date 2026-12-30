@@ -5,7 +5,10 @@
  */
 import type { SoundTrack } from '../clipkit/mp4';
 import { seenAt, type Seen, type Shown } from '../core/at';
+import { cardOf, filesOfCards } from '../core/cards';
+import { packOf, USUAL_PACK } from '../core/pack';
 import { FRAMES, lengthOf, RATE, SPEEDS, type Project } from '../core/project';
+import type { CardShown } from '../draw/card';
 import type { FromDraw, Given, ToDraw } from '../draw/messages';
 import { sourceOf, type Size } from '../draw/passes';
 import type { Film } from '../draw/reels';
@@ -70,6 +73,8 @@ export function createStage(
   fileOf: (media: string) => Blob | undefined,
   /** Told of what cannot be drawn, in words, or of nothing once it can. */
   said: (problem: string) => void,
+  /** Told of the cards at hand whose words are smaller than they are meant to be read at, as those change. */
+  small: (items: readonly string[]) => void = () => {},
 ): Stage {
   const worker = new Worker(new URL('../draw/draw.worker.ts', import.meta.url), { type: 'module' });
   const post = (message: ToDraw, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
@@ -90,6 +95,8 @@ export function createStage(
   const late: number[] = [];
   /** Videos whose frames the worker has by itself. */
   const films = new Set<string>();
+
+  let tight = '';
 
   const players = createPlayers(fileOf);
   /** Pictures at hand in the worker, or on their way, by their file. */
@@ -124,6 +131,8 @@ export function createStage(
       const its = what.kind === 'video' && films.has(what.media) && sizeOf(what.media);
       return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
     });
+  const cardsOf = (shown: readonly Shown[]): CardShown[] =>
+    shown.flatMap(({ item, what }) => (what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what) }] : []));
   const sizeOf = (media: string): Size | undefined => {
     const its = project?.media.find(({ id }) => id === media);
     return its && { width: its.width, height: its.height };
@@ -192,6 +201,36 @@ export function createStage(
     return given;
   };
 
+  /** Files for the cards that the worker has, or that are on their way there, each until it has gone. */
+  const carded = new Map<string, Promise<void>>();
+  /** Hands over what the cards of a project are drawn from, and waits until all of it has gone. */
+  const handOver = async (next: Project) => {
+    const wanted = filesOfCards(next);
+    for (const media of carded.keys()) {
+      if (wanted.includes(media)) continue;
+      carded.delete(media);
+      post({ type: 'card', media });
+    }
+    const send = async (media: string, file: Blob) => {
+      if (next.media.find(({ id }) => id === media)?.kind === 'font') {
+        post({ type: 'card', media, font: file });
+        return;
+      }
+      const picture = await pictureOf(file).catch(() => undefined);
+      if (!picture) return;
+      if (carded.has(media)) post({ type: 'card', media, picture }, [picture]);
+      else picture.close();
+      // As it plays, the same frame is not drawn again without a reason.
+      lately = undefined;
+    };
+    for (const media of wanted) {
+      const file = fileOf(media);
+      if (file && !carded.has(media)) carded.set(media, send(media, file));
+    }
+    // Those that somebody else had sent off as well.
+    await Promise.all(carded.values());
+  };
+
   let drawing = false;
   const draw = async (
     seen: readonly Seen[],
@@ -208,7 +247,10 @@ export function createStage(
       seen,
       films: filmsOf(shownIn(seen)),
       soon: filmsOf(soon),
+      cards: [...new Map(cardsOf([...shownIn(seen), ...soon]).map((card) => [card.key, card])).values()],
+      pack: project ? packOf(project) : USUAL_PACK,
       given,
+      shape: project?.frame ?? 'wide',
       frame: FRAMES[project?.frame ?? 'wide'],
       gone: gone.splice(0),
       read: how === 'read',
@@ -223,11 +265,16 @@ export function createStage(
     works.push(answer.work);
     late.push(performance.now() - start);
     for (const all of [waits, works, late]) if (all.length > 600) all.shift();
+    if (answer.small.join() !== tight) {
+      tight = answer.small.join();
+      small(answer.small);
+    }
     // From now on they are had from a player.
     for (const media of answer.failed) films.delete(media);
     if (answer.failed.length && !playing && how !== 'keep') void still(last);
     slowness += (answer.work - slowness) * SMOOTH;
-    return answer;
+    // As large as it was drawn, as the page may have been resized since.
+    return { ...answer, size: message.size };
   };
 
   /** One after another, or each would let go of what the other has made ready. */
@@ -292,7 +339,7 @@ export function createStage(
   let lost = false;
   let found = () => {};
 
-  let reading: ((pixels: Uint8ClampedArray) => void)[] = [];
+  let reading: ((drawn: Size & { readonly data: Uint8ClampedArray }) => void)[] = [];
   let playing = false;
   /** What was last drawn as it played. */
   let lately: { readonly project: Project; readonly frame: number; readonly width: number } | undefined;
@@ -330,6 +377,7 @@ export function createStage(
     async set(next) {
       const before = project;
       project = next;
+      await handOver(next);
       // One that is not known has a fade in its place, which is to be made ready too.
       const all = (one: Project) => Object.values(transitionsIn(one)).flat();
       const [was, used] = [before ? all(before) : [], all(next)];
@@ -379,21 +427,23 @@ export function createStage(
       const readers = reading;
       reading = [];
       void draw(seen, soon, given, readers.length ? 'read' : 'show').then((answer) => {
-        if (answer?.pixels) for (const one of readers) one(answer.pixels);
+        if (answer?.pixels) for (const one of readers) one({ ...answer.size, data: answer.pixels });
       });
     },
     async pixels() {
       if (playing) {
-        const data = await new Promise<Uint8ClampedArray>((resolve) => reading.push(resolve));
-        return { ...sizeFor(), data, frame: last };
+        const drawn = await new Promise<Size & { readonly data: Uint8ClampedArray }>((resolve) =>
+          reading.push(resolve),
+        );
+        return { ...drawn, frame: last };
       }
       const answer = await show(project ? seenAt(project, last) : [], project ? soonFrom(last) : [], 'read');
-      return { ...sizeFor(), data: answer?.pixels ?? new Uint8ClampedArray(), frame: last };
+      return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray(), frame: last };
     },
     async see(seen) {
       playing = false;
       const answer = await show(seen, [], 'read');
-      return { ...sizeFor(), data: answer?.pixels ?? new Uint8ClampedArray() };
+      return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray() };
     },
     async film(sound, done) {
       const its = project!;

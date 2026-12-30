@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions, play, and are saved as an MP4. Projects are kept in the browser, and go out and in as one file.
+together on a timeline with transitions and cards of words, play, and are saved as an MP4. Projects are kept in the browser, and go out and in as one file.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -39,12 +39,16 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone.
   - `mix.ts`: the sound as one piece, a second at a time.
+  - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
+    `pack.ts`: the colours, fonts and words that all the cards of a project share. `lines.ts`: words in a box, whole and as large as goes.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
     settings and their limits out of its comments. `transitions.ts` is all there are, and has a fade for one that is not known.
   - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
+  - `card.ts`: draws a card to a picture as large as the frame, and again only when what it says or how it looks has changed. The page hands over
+    its fonts and pictures by `handOver` in `stage.ts`, before the first frame that is to have them.
   - `reels.ts`: the frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. One reel for each item in sight and
     each that will be within two seconds, which stands ready at its first frame.
   - `film.ts`: the browser's encoder, and the file by `clipkit`. A frame is taken from the canvas in the same turn as it is drawn.
@@ -72,6 +76,7 @@ pinned to a version whose browser is on this machine.
     first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+  - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
   - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
@@ -93,6 +98,8 @@ pinned to a version whose browser is on this machine.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
   Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `inspector.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+- **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
+  kept once given out, as is the name of each line.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
@@ -103,6 +110,7 @@ pinned to a version whose browser is on this machine.
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
 with the clock and the mix, `editor`, `keeping`, whose `flush` waits until all is kept, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
+`smoke/fonts/blocks.ttf` is a font of our own, a block for each letter, made by the script beside it.
 
 `test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
 Its `same.json` holds what imgsvg2 made of the clips beside it, at its commit 82a09bf. It is never written from this code, and a change meant to
@@ -142,7 +150,9 @@ wrote it, and is never written again.
   a file taken away and undone; one from a newer version, which is never written over; a copy whose first is deleted.
 - **A project as a file:** cut short; damaged in one of its files; packed again by something else; two names for one part; over 4 GB; a name no
   system takes.
-- **Titles:** no letters; 500 of them, ending in half an emoji.
+- **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
+  here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
 
@@ -179,7 +189,9 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 ## What is not held
 
 - What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
-- Titles and effects are in a project and not drawn yet: parts 11 and 8.
+- Effects are in a project and not drawn yet. The colours of cards can be changed by the core alone, and not on the page yet.
+- A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
+- That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.

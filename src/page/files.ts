@@ -71,6 +71,9 @@ async function drawn(file: Blob): Promise<ImageBitmap> {
   }
 }
 
+/** By its name as well, as few systems know what kind of file a font is. */
+const isFont = ({ name, type }: File) => type.startsWith('font/') || /\.(ttf|otf|woff2?)$/i.test(name);
+
 /** What there is to know of a file for a project, or `Unreadable`. `hears` finds out if there is sound in it. */
 export async function look(file: File, hears: (lasts: number) => Promise<Hears>): Promise<Omit<Media, 'id'>> {
   const { name } = file;
@@ -81,6 +84,12 @@ export async function look(file: File, hears: (lasts: number) => Promise<Hears>)
     const { width, height } = picture;
     picture.close();
     return { kind: 'image', name, lasts: 0, width, height, heard: false };
+  }
+  if (isFont(file)) {
+    // The browser refuses one that is damaged, and has it only as long as that takes.
+    const face = await file.arrayBuffer().then((bytes) => new FontFace('tried', bytes).load()).catch(() => undefined); // prettier-ignore
+    if (!face) throw new Unreadable(`${name} is not a font this browser can read.`);
+    return { kind: 'font', name, lasts: 0, width: 0, height: 0, heard: false };
   }
   const player = document.createElement('video');
   player.muted = true;
