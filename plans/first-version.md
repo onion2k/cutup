@@ -134,7 +134,7 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 
 **Stage B**
 - [ ] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
-- [ ] **9. Projects.** `store.ts` and `bundle.ts`. _Check: criteria 8 to 10, and every saved shape kept as a test file from the first on._ **Stop: you try Stage B.**
+- [x] **9. Projects.** `store.ts` and `bundle.ts`. _Check: criteria 8 to 10, and every saved shape kept as a test file from the first on._ **Stop: you try Stage B.**
 
 **Stage C**
 - [ ] **10. Points over time.** _Check: criterion 11._
@@ -194,4 +194,12 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **The shape of the video is chosen under the picture now,** to make room for Save on a phone.
   - **The file is always named Cutup.mp4,** as a project has no name until part 9.
   - **Playing was not measured cleanly.** Another app was at work on the graphics card all the while, and the test of four layers passed at its third try. Side by side with the commit before, both went up and down from 12 or 19 to 30 frames a second. It is to be run again when the card is free.
+- **Part 9, built 2026-12-30** before part 8, at the user's word: on trying Stage A, a reload that lost the project was the one thing found. It is `store.ts`, `keeping.ts`, `kept.ts`, `bundle.ts` and `projects.ts` in `src/page/`. Criteria 8 to 10 hold in Chromium. Twelve bugs were planted, and each fails a test; one of them did only once the sound after a reload was tested.
+  - **A tab that is loaded again goes on with what it had open.** One that is new shows the list, where there is any.
+  - **To open another project the page is loaded again.** Files go by ids that two projects share, all over the page.
+  - **What is changed is kept within 0.4 s,** and at once as the page goes. The page now asks before it is closed only where something would be lost.
+  - **The project file is `.cutup`,** a plain ZIP. One that was unpacked and packed again smaller is refused by name.
+  - **A saved video goes by the project's name,** where it was given one, and is Cutup.mp4 where not.
+  - **The page had every shader in it, which only the worker needs.** It has their names and settings alone now, or the download would have gone to 73 KB of the 70 it may be. It is 65.
+  - **Not tried:** the speed on a graphics card, as this was built where there is none; a large project out and in; Safari and Firefox.
 - **`clipkit` moved in, 2026-12-30,** at the user's word: it is `src/clipkit/` now and not a package of its own, with its tests in `test/clipkit/`, from commit b4bbd86 of `~/projects/clipkit`. Its code is the same to the byte. What is said above of its folder, tag and release no longer holds. Were imgsvg2 to take it in, it would have to come out again.

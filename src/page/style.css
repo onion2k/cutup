@@ -79,6 +79,7 @@ a.button {
 button,
 .button,
 select,
+input[type='text'],
 input[type='number'],
 input[type='color'] {
   display: inline-flex;
@@ -142,6 +143,10 @@ input[type='number'] {
   width: 76px;
   padding: 0 6px;
   text-align: right;
+  cursor: text;
+}
+input[type='text'] {
+  min-width: 0;
   cursor: text;
 }
 input[type='color'] {
@@ -231,7 +236,9 @@ main {
 #time {
   font-variant-numeric: tabular-nums;
 }
-#status:empty {
+#status:empty,
+#trouble:empty,
+#kept-said:empty {
   display: none;
 }
 .tabs {
@@ -323,6 +330,59 @@ main {
 }
 #picks button:disabled {
   color: var(--soft);
+}
+
+/* The projects that are kept. */
+#kept {
+  width: min(640px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--ground);
+  color: var(--ink);
+}
+#kept[open] {
+  display: grid;
+  gap: 12px;
+}
+#kept::backdrop {
+  background: var(--ground);
+  opacity: 0.8;
+}
+#kept .top {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding: 16px 0 8px;
+  margin: -16px 0 -8px;
+  background: var(--ground);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#all {
+  list-style: none;
+  padding: 0;
+}
+#all:empty {
+  display: none;
+}
+#all li {
+  display: grid;
+  gap: 6px;
+  /* The ring of what has the keyboard lies outside of it. */
+  padding: 12px 5px;
+  border-top: 1px solid var(--rule);
+}
+#all .name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#all label {
+  display: grid;
+  gap: 4px;
 }
 
 /* Details. */
@@ -630,8 +690,12 @@ button.head[aria-pressed='true'] {
   h1 {
     margin-right: auto;
   }
+  /* Two lines: what goes in, and what is done with it. */
   header .space {
-    display: none;
+    flex-basis: 100%;
+  }
+  #save {
+    margin-left: auto;
   }
   header {
     flex-wrap: wrap;
@@ -657,7 +721,8 @@ button.head[aria-pressed='true'] {
     width: min(100cqw, 56vh * var(--ratio, 1.7778));
     margin: 0 auto;
   }
-  #status {
+  #status,
+  #trouble {
     padding: 0 12px;
   }
   #timeline {
@@ -697,6 +762,7 @@ button.head[aria-pressed='true'] {
     align-items: center;
     min-height: 44px;
   }
+  input[type='text'],
   .row input[type='number'] {
     font-size: 1rem;
   }

@@ -1,0 +1,152 @@
+/**
+ * Where projects are kept: what each is made of in a database, and a copy of its files in the browser's own file system.
+ * One project is open in one tab at a time, or each tab would undo what the other did. A file belongs to every project
+ * that names it, and goes with the last of them.
+ */
+import { keysOf, listedOf, readKept, type Kept, type KeptFile, type Listed } from './kept';
+
+const [DATABASE, PROJECTS, FILES] = ['cutup', 'projects', 'files'];
+/** Held by each tab for as long as it is there, so that files nobody names are only let go of when there is no other. */
+const HERE = 'cutup here';
+/** How long a project is waited for that another tab has, in milliseconds. One that is loaded again lets go of it late. */
+const PATIENCE = 1000;
+
+export interface Store {
+  /** The newest first. */
+  list(): Promise<Listed[]>;
+  /** What is kept under this id, with what could not be read of it. */
+  read(id: string): Promise<ReturnType<typeof readKept>>;
+  write(kept: Kept): Promise<void>;
+  /** Makes another of it by this id, and gives what `by` makes of it. */
+  copy(id: string, by: (kept: Kept) => Kept): Promise<void>;
+  /** Takes it away, with the files that no other has. */
+  remove(id: string): Promise<void>;
+  /** Copies a file in. */
+  keep(file: Blob): Promise<KeptFile>;
+  /** The file, or nothing where it is gone or is not as long as it was. */
+  file(kept: KeptFile, name: string): Promise<File | undefined>;
+  drop(files: readonly KeptFile[]): Promise<void>;
+  /** Has a project be this tab's own, up to the call of what it gives, or gives nothing where another has it. */
+  hold(id: string): Promise<(() => void) | undefined>;
+  /** In bytes, as near as the browser says. */
+  room(): Promise<{ readonly used: number; readonly left: number }>;
+}
+
+const answer = <T>(asked: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    asked.onsuccess = () => resolve(asked.result);
+    asked.onerror = () => reject(asked.error ?? new Error('Nothing was kept.'));
+  });
+const finished = (work: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    work.oncomplete = () => resolve();
+    // What is wrong with one that ran out of room is only said here.
+    work.onabort = work.onerror = () => reject(work.error ?? new Error('Nothing was kept.'));
+  });
+
+function hold(name: string, how: LockOptions): Promise<(() => void) | undefined> {
+  return new Promise((resolve) => {
+    const work = navigator.locks.request(name, how, (lock) =>
+      lock ? new Promise<void>((free) => resolve(free)) : resolve(undefined),
+    );
+    // It was waited for long enough.
+    work.catch(() => resolve(undefined));
+  });
+}
+
+/** Comes to nothing but an error where the browser keeps nothing for this page. */
+export async function openStore(): Promise<Store> {
+  const asked = indexedDB.open(DATABASE, 1);
+  asked.onupgradeneeded = () => asked.result.createObjectStore(PROJECTS, { keyPath: 'id' });
+  const database = await answer(asked);
+  const files = await (await navigator.storage.getDirectory()).getDirectoryHandle(FILES, { create: true });
+  const begin = (mode: IDBTransactionMode) => {
+    const work = database.transaction(PROJECTS, mode);
+    return { all: work.objectStore(PROJECTS), done: finished(work) };
+  };
+  const everything = () => answer<unknown[]>(begin('readonly').all.getAll());
+  const away = async (keys: Iterable<string>) => {
+    // One that is not there, or is being read, is no worse than before.
+    for (const key of keys) await files.removeEntry(key).catch(() => {});
+  };
+
+  // What was copied in and then never named, or not any more. Undoing may want it, so it waits until nobody is here.
+  const alone = await hold(HERE, { ifAvailable: true });
+  if (alone) {
+    try {
+      const named = new Set((await everything()).flatMap(keysOf));
+      const there: string[] = [];
+      for await (const key of (files as unknown as { keys(): AsyncIterable<string> }).keys()) there.push(key);
+      await away(there.filter((key) => !named.has(key)));
+    } finally {
+      alone();
+    }
+  }
+  await hold(HERE, { mode: 'shared' });
+  let lasting = false;
+
+  return {
+    async list() {
+      return (await everything()).map(listedOf).sort((a, b) => b.changed - a.changed);
+    },
+    async read(id) {
+      return readKept(await answer<unknown>(begin('readonly').all.get(id)));
+    },
+    async write(kept) {
+      const { all, done } = begin('readwrite');
+      all.put(kept);
+      // Said outright, as a page that is going has no time to be asked if there is more.
+      all.transaction.commit();
+      await done;
+      // Or a browser that is short of room may let go of all of it by itself. It may say no, and then it may.
+      if (!lasting) void navigator.storage.persist().catch(() => {});
+      lasting = true;
+    },
+    async copy(id, by) {
+      const { all, done } = begin('readwrite');
+      const read = readKept(await answer<unknown>(all.get(id)));
+      if ('kept' in read) all.put(by(read.kept));
+      await done;
+    },
+    async remove(id) {
+      const { all, done } = begin('readwrite');
+      const [own, others] = [new Set<string>(), new Set<string>()];
+      for (const one of await answer<unknown[]>(all.getAll()))
+        for (const key of keysOf(one)) ((one as { id: unknown }).id === id ? own : others).add(key);
+      all.delete(id);
+      await done;
+      await away([...own].filter((key) => !others.has(key)));
+    },
+    async keep(file) {
+      const key = crypto.randomUUID();
+      try {
+        const into = await (await files.getFileHandle(key, { create: true })).createWritable();
+        try {
+          await into.write(file);
+          await into.close();
+        } catch (error) {
+          await into.abort().catch(() => {});
+          throw error;
+        }
+      } catch (error) {
+        await away([key]);
+        throw error;
+      }
+      return { key, type: file.type, size: file.size };
+    },
+    async file({ key, type, size }, name) {
+      try {
+        const file = await (await files.getFileHandle(key)).getFile();
+        return file.size === size ? new File([file], name, { type }) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    drop: (kept) => away(kept.map(({ key }) => key)),
+    hold: (id) => hold(`cutup ${id}`, { signal: AbortSignal.timeout(PATIENCE) }),
+    async room() {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      return { used: usage, left: Math.max(0, quota - usage) };
+    },
+  };
+}

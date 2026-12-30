@@ -1,0 +1,176 @@
+/**
+ * A project as one file, to be kept elsewhere or sent: a plain ZIP, with nothing in it made smaller, of `project.json` and
+ * the files it is made of. It is read as if anyone had written it. What is in it is found by its name and never written
+ * anywhere by it, so a name can lead nowhere else. Neither end has more than a piece of it in memory at once.
+ */
+import type { Project } from '../core/project';
+import { readProject } from '../core/reading';
+import { nameOf, typeOf } from './kept';
+
+export const FORMAT = 1;
+/** What a ZIP of this kind can count up to, in bytes. */
+const MOST = 0xffffffff;
+const MOST_ENTRIES = 1000;
+/** Longer than any project is as text. */
+const LONGEST_TEXT = 64e6;
+/** How much is gone through at once. */
+const PIECE = 1 << 20;
+const [LOCAL, CENTRAL, END] = [0x04034b50, 0x02014b50, 0x06054b50];
+const [LOCAL_LONG, CENTRAL_LONG, END_LONG] = [30, 46, 22];
+/** That names are in UTF-8, and the first day there is in a ZIP. A date of its own would only make two of one differ. */
+const [UTF8, FIRST_DAY] = [0x800, 0x21];
+
+/** What a file is told to be wrong with, in words for whoever opened it. */
+export class NotABundle extends Error {}
+
+const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c;
+});
+/** The sum that a ZIP has of each of its files, by which one that is damaged is known. */
+export async function sumOf(file: Blob): Promise<number> {
+  let c = 0xffffffff;
+  for (let at = 0; at < file.size; at += PIECE) {
+    const bytes = new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer());
+    for (let i = 0; i < bytes.length; i++) c = TABLE[(c ^ bytes[i]!) & 255]! ^ (c >>> 8);
+  }
+  return ~c >>> 0;
+}
+
+/** So many bytes, with these numbers in them: where, how long, and what. */
+function record(length: number, ...parts: readonly (readonly [number, 2 | 4, number])[]): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(length);
+  const view = new DataView(bytes.buffer);
+  for (const [at, size, value] of parts) {
+    if (size === 2) view.setUint16(at, value, true);
+    else view.setUint32(at, value, true);
+  }
+  return bytes;
+}
+
+/** `fileOf` gives the files there are. Those that are not here are left out, and are missing where it is opened. */
+export async function writeBundle(
+  name: string,
+  project: Project,
+  fileOf: (media: string) => Blob | undefined,
+): Promise<Blob> {
+  const files: Record<string, { path: string; type: string }> = {};
+  const entries: { path: string; file: Blob }[] = [];
+  for (const { id, name } of project.media) {
+    const file = fileOf(id);
+    if (!file) continue;
+    // For whoever unpacks it by hand. It begins with the id, so that no two are the same.
+    const path = `media/${id}-${name.replace(/[^\p{L}\p{N}. _-]/gu, '-')}`;
+    files[id] = { path, type: file.type };
+    entries.push({ path, file });
+  }
+  const text = JSON.stringify({ format: FORMAT, name, project, files });
+  entries.unshift({ path: 'project.json', file: new Blob([text]) });
+
+  const [body, central]: BlobPart[][] = [[], []];
+  let [at, long] = [0, 0];
+  for (const { path, file } of entries) {
+    const letters = new TextEncoder().encode(path);
+    // Known before any of it is read, which can take a while.
+    if (at + file.size > MOST)
+      throw new NotABundle('It is over 4 GB, which is more than one file of this kind can hold.');
+    const sum = await sumOf(file);
+    const both = (from: number) => [[from, 2, UTF8], [from + 6, 2, FIRST_DAY], [from + 8, 4, sum], [from + 12, 4, file.size], [from + 16, 4, file.size], [from + 20, 2, letters.length]] as const; // prettier-ignore
+    body!.push(record(LOCAL_LONG, [0, 4, LOCAL], [4, 2, 20], ...both(6)), letters, file);
+    central!.push(record(CENTRAL_LONG, [0, 4, CENTRAL], [4, 2, 20], [6, 2, 20], ...both(8), [42, 4, at]), letters);
+    at += LOCAL_LONG + letters.length + file.size;
+    long += CENTRAL_LONG + letters.length;
+  }
+  if (at + long > MOST) throw new NotABundle('It is over 4 GB, which is more than one file of this kind can hold.');
+  const end = record(END_LONG, [0, 4, END], [8, 2, entries.length], [10, 2, entries.length], [12, 4, long], [16, 4, at]); // prettier-ignore
+  return new Blob([...body!, ...central!, end], { type: 'application/zip' });
+}
+
+const viewOf = async (file: Blob, from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer());
+
+interface Entry {
+  readonly at: number;
+  readonly size: number;
+  readonly sum: number;
+  /** Whether it is in there as it is. */
+  readonly plain: boolean;
+}
+async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
+  const wrong = () => new NotABundle('It is not a Cutup project, or part of it is missing.');
+  // The end can have words after it, of up to 64 KB.
+  const from = Math.max(0, file.size - END_LONG - 0xffff);
+  const tail = await viewOf(file, from, file.size);
+  let end = tail.byteLength - END_LONG;
+  while (end >= 0 && tail.getUint32(end, true) !== END) end--;
+  if (end < 0) throw wrong();
+  const [count, long, start] = [tail.getUint16(end + 10, true), tail.getUint32(end + 12, true), tail.getUint32(end + 16, true)]; // prettier-ignore
+  if (count > MOST_ENTRIES || start + long > from + end) throw wrong();
+  const list = await viewOf(file, start, start + long);
+  const entries = new Map<string, Entry>();
+  for (let i = 0, at = 0; i < count; i++) {
+    if (at + CENTRAL_LONG > long || list.getUint32(at, true) !== CENTRAL) throw wrong();
+    const [name, extra, words] = [28, 30, 32].map((by) => list.getUint16(at + by, true)) as [number, number, number];
+    const next = at + CENTRAL_LONG + name + extra + words;
+    if (next > long) throw wrong();
+    const path = new TextDecoder().decode(new Uint8Array(list.buffer, at + CENTRAL_LONG, name));
+    // Neither made smaller nor locked.
+    const plain = list.getUint16(at + 10, true) === 0 && !(list.getUint16(at + 8, true) & 1);
+    const entry = { at: list.getUint32(at + 42, true), size: list.getUint32(at + 24, true), sum: list.getUint32(at + 16, true), plain }; // prettier-ignore
+    if (!entries.has(path)) entries.set(path, entry);
+    at = next;
+  }
+  return entries;
+}
+/** What is in there under this name, or nothing where it is damaged, cut short or not there. */
+async function contentOf(file: Blob, entry: Entry | undefined): Promise<Blob | undefined> {
+  if (!entry?.plain || entry.at + LOCAL_LONG > file.size) return undefined;
+  const head = await viewOf(file, entry.at, entry.at + LOCAL_LONG);
+  if (head.getUint32(0, true) !== LOCAL) return undefined;
+  const from = entry.at + LOCAL_LONG + head.getUint16(26, true) + head.getUint16(28, true);
+  const content = file.slice(from, from + entry.size);
+  return content.size === entry.size && (await sumOf(content)) === entry.sum ? content : undefined;
+}
+
+export interface Bundle {
+  readonly name: string;
+  readonly project: Project;
+  /** Those that are there and whole, by their ids in the project. */
+  readonly files: ReadonlyMap<string, File>;
+  /** What could not be read, for whoever opened it. A file that is missing is known by its not being in `files`. */
+  readonly problems: readonly string[];
+}
+type Loose = Readonly<Record<string, unknown>>;
+const loose = (value: unknown): Loose => (typeof value === 'object' && value !== null ? (value as Loose) : {});
+
+/** What is in it, or `NotABundle`. */
+export async function readBundle(file: Blob): Promise<Bundle> {
+  const entries = await entriesOf(file);
+  const its = entries.get('project.json');
+  const compressed = its && !its.plain;
+  if (compressed) throw new NotABundle('It was packed again by something else, which made it smaller. Only a file that Cutup made can be read.'); // prettier-ignore
+  const text = its && its.size <= LONGEST_TEXT ? await contentOf(file, its) : undefined;
+  let given: Loose = {};
+  try {
+    given = loose(JSON.parse((await text?.text()) ?? ''));
+  } catch {
+    throw new NotABundle('It is not a Cutup project, or it is damaged.');
+  }
+  const read = readProject(given.project);
+  const newer = typeof given.format === 'number' && given.format > FORMAT;
+  if (newer || ('refused' in read && read.refused === 'newer'))
+    throw new NotABundle('It was made by a newer version of Cutup than this.');
+  if ('refused' in read) throw new NotABundle('It is not a Cutup project.');
+  const files = new Map<string, File>();
+  const paths = loose(given.files);
+  // All of them together are no larger than the file, unless many names are for one part of it, to keep a browser busy.
+  let left = file.size;
+  for (const { id, name } of read.project.media) {
+    const { path, type } = loose(Object.hasOwn(paths, id) ? paths[id] : undefined);
+    const entry = typeof path === 'string' ? entries.get(path) : undefined;
+    left -= entry?.size ?? 0;
+    const content = left >= 0 ? await contentOf(file, entry) : undefined;
+    if (content) files.set(id, new File([content], name, { type: typeOf(type) }));
+  }
+  return { name: nameOf(given.name), project: read.project, files, problems: read.problems };
+}

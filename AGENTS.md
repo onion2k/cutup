@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions, play, and are saved as an MP4. The project itself is not kept yet.
+together on a timeline with transitions, play, and are saved as an MP4. Projects are kept in the browser, and go out and in as one file.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -71,6 +71,12 @@ pinned to a version whose browser is on this machine.
     first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+  - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
+    project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
+  - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
+    persisted as `project.ts` is, and read as if anyone had written it.
+  - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP. `projects.ts`: the list. **To open another project the page is loaded again,** as
+    everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
     button, and the line that says how far it is.
@@ -94,7 +100,7 @@ pinned to a version whose browser is on this machine.
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `editor`, `keeping`, whose `flush` waits until all is kept, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 
 `test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
@@ -129,6 +135,10 @@ wrote it, and is never written again.
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
   over 256 MB. Frames asked for before the first, after the last, far back, or closed while one is waited for. One, two or six channels, at other rates.
+- **Keeping:** no room, for a file or for the project; a browser that keeps nothing; two tabs on one project; the page gone in the middle of a drag;
+  a file taken away and undone; one from a newer version, which is never written over; a copy whose first is deleted.
+- **A project as a file:** cut short; damaged in one of its files; packed again by something else; two names for one part; over 4 GB; a name no
+  system takes.
 - **Titles:** no letters; 500 of them, ending in half an emoji.
 
 ## Gates
@@ -136,6 +146,7 @@ wrote it, and is never written again.
 | Figure                        | Budget      | Baseline kept in | Tolerance | Held by                |
 | ----------------------------- | ----------- | ---------------- | --------- | ---------------------- |
 | what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts` |
+| what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`    |
 | what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`        |
 | rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`   |
@@ -173,7 +184,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
 - How long an edit takes with 300 items on a layer has no gate.
 - No screen reader has been tried, only that everything has a name of its own. Fingers are only a browser's idea of them.
-- The page asks before it is closed with work on it, which no test holds.
+- A project over some megabytes has not been exported or opened in a test, nor has one near 4 GB. Safari and Firefox may keep less, or ask first.
+- Undo does not go back past a reload.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

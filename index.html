@@ -28,6 +28,7 @@
         <label id="add" class="button strong"
           >Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple
         /></label>
+        <button id="projects" type="button" aria-haspopup="dialog">Projects</button>
         <span class="space"></span>
         <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
           <svg><use href="#i-undo" /></svg>
@@ -67,6 +68,7 @@
             >
           </div>
           <p id="status" role="status"></p>
+          <p id="trouble" role="status"></p>
         </section>
 
         <section id="timeline" aria-label="Timeline">
@@ -138,6 +140,19 @@
         </div>
       </main>
     </div>
+    <dialog id="kept" aria-labelledby="kept-title">
+      <div class="top">
+        <h2 id="kept-title">Projects</h2>
+        <button id="kept-close" type="button">Close</button>
+      </div>
+      <div class="choices">
+        <button id="new" type="button">New project</button>
+        <label class="button">Open a file<input id="bundle" type="file" accept=".cutup,.zip" /></label>
+      </div>
+      <p id="kept-said" role="status"></p>
+      <ul id="all"></ul>
+      <p id="kept-room"></p>
+    </dialog>
     <p id="said" class="unseen" aria-live="polite"></p>
     <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
   </body>

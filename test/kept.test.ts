@@ -1,0 +1,274 @@
+/** What is kept of a project, and the file it goes out as, read as if anyone had made them. */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { add, removeMedia } from '../src/core/edits';
+import { newProject, type Project } from '../src/core/project';
+import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
+import { createKeeping } from '../src/page/keeping';
+import { fileNameOf, keysOf, listedOf, nameOf, readKept, titleOf, type Kept } from '../src/page/kept';
+import type { Store } from '../src/page/store';
+import { between, randomFrom } from './random';
+import { broken } from './rules';
+import { files, PICTURES } from './scene';
+
+function scene() {
+  const { project, long, image, song } = files();
+  const all = add(add(project, PICTURES, { media: long }), PICTURES, { media: image });
+  const its = new Map([
+    [long, new File(['a video, or so it says'], 'video', { type: 'video/mp4' })],
+    [image, new File([], 'image', { type: 'image/svg+xml' })],
+    [song, new File([new Uint8Array(3000).map((_, i) => i * 7)], 'sound', { type: 'audio/mpeg' })],
+  ]);
+  return { project: all, its, long, image, song };
+}
+const bundle = async () => {
+  const { project, its } = scene();
+  return new Uint8Array(await (await writeBundle('A walk', project, (id) => its.get(id))).arrayBuffer());
+};
+const read = async (bytes: Uint8Array) => readBundle(new Blob([new Uint8Array(bytes)]));
+
+describe('a project as one file', () => {
+  it('sums as every ZIP does', async () => {
+    expect(await sumOf(new Blob(['123456789']))).toBe(0xcbf43926);
+    // Over more than one piece.
+    const long = new Uint8Array(2_500_000).fill(97);
+    expect(await sumOf(new Blob([long]))).toBe(0xe1b937d9);
+  });
+  it('is the same once it is written and read, and lacks only what was not there', async () => {
+    const { project, its, long, image, song } = scene();
+    const got = await read(await bundle());
+    expect({ ...got, files: [...got.files.keys()] }).toEqual({ name: 'A walk', project, files: [long, image, song], problems: [] }); // prettier-ignore
+    for (const [id, file] of got.files) {
+      expect(file.type).toBe(its.get(id)!.type);
+      expect(await file.text()).toBe(await its.get(id)!.text());
+    }
+  });
+  it('is a ZIP to others too', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'cutup-'));
+    try {
+      writeFileSync(join(folder, 'a.zip'), await bundle());
+      // It fails where any sum is wrong.
+      execFileSync('unzip', ['-tq', join(folder, 'a.zip')]);
+      const names = execFileSync('unzip', ['-Z1', join(folder, 'a.zip')], { encoding: 'utf8' })
+        .trim()
+        .split('\n');
+      expect(names).toEqual(['project.json', 'media/n3-video', 'media/n5-image', 'media/n6-sound']);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+  it.each([
+    ['not at all', new Uint8Array(0), 'part of it is missing'],
+    ['something else', new Uint8Array(5000).fill(80), 'part of it is missing'],
+  ])('is refused by name: %s', async (_, bytes, words) => {
+    await expect(read(bytes)).rejects.toThrow(words);
+  });
+  it('is refused where it is newer, by its own account or by that of the project in it', async () => {
+    const swap = async (from: string, to: string) => {
+      const { project, its } = scene();
+      const text = JSON.stringify(project);
+      const parsed = JSON.parse(text.replace(from, to)) as Project;
+      return new Uint8Array(await (await writeBundle('', parsed, (id) => its.get(id))).arrayBuffer());
+    };
+    await expect(read(await swap('"version":1', '"version":2'))).rejects.toThrow('newer version');
+    await expect(read(await swap('"version":1', '"version":0'))).rejects.toThrow('not a Cutup project');
+  });
+  it('is refused by name where something else packed it again', async () => {
+    const bytes = Buffer.from(await bundle());
+    // How the first of its list is packed.
+    bytes[bytes.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 10] = 8;
+    await expect(read(bytes)).rejects.toThrow('packed again by something else');
+  });
+  it('opens without a part that is damaged', async () => {
+    const bytes = await bundle();
+    const at = Buffer.from(bytes).indexOf('a video, or');
+    bytes[at]! ^= 1;
+    const { image, song } = scene();
+    const got = await read(bytes);
+    expect([...got.files.keys()]).toEqual([image, song]);
+    expect(got.project.media.map(({ id }) => id)).toEqual(['n3', 'n4', 'n5', 'n6']);
+  });
+  it('is not kept busy by many names for one part of it', async () => {
+    const bytes = Buffer.from(await bundle());
+    // The video is said to be the sound as well, and the sum put right.
+    const [from, to] = [bytes.indexOf('{"format"'), bytes.indexOf('media/n3-video', bytes.indexOf('PK', 4))];
+    const text = bytes.subarray(from, to - 30);
+    const was = await sumOf(new Blob([new Uint8Array(text)]));
+    bytes.write('media/n6-sound', bytes.indexOf('media/n3-video'));
+    const sums = Buffer.alloc(8);
+    sums.writeUInt32LE(was, 0);
+    sums.writeUInt32LE(await sumOf(new Blob([new Uint8Array(text)])), 4);
+    for (let at = 0; (at = bytes.indexOf(sums.subarray(0, 4), at)) >= 0;) sums.copy(bytes, at, 4);
+    expect([...(await read(bytes)).files.keys()]).toEqual(['n3', 'n5']);
+  });
+  it('gives a project that keeps every rule, or is refused in words, whatever is done to it', async () => {
+    const good = await bundle();
+    let [opened, refused] = [0, 0];
+    for (let seed = 1; seed <= 1500; seed++) {
+      const random = randomFrom(seed);
+      const bytes = good.slice(0, random() < 0.2 ? between(random, 0, good.length) : good.length);
+      // Mostly where its lists are, as nearly all of the rest is content.
+      const from = random() < 0.6 ? Math.max(0, bytes.length - 420) : 0;
+      for (let i = between(random, 1, 4); i && bytes.length; i--) bytes[between(random, from, bytes.length - 1)] = between(random, 0, 255); // prettier-ignore
+      try {
+        const { project } = await read(bytes);
+        expect(
+          broken(project).filter((one) => !one.endsWith('past its file')),
+          `seed ${seed}`,
+        ).toEqual([]);
+        opened++;
+      } catch (error) {
+        expect(error, `seed ${seed}: ${String(error)}`).toBeInstanceOf(NotABundle);
+        refused++;
+      }
+    }
+    expect(opened).toBeGreaterThan(200);
+    expect(refused).toBeGreaterThan(200);
+  });
+  it('is still read from every one that was ever written', async () => {
+    const all = readdirSync('test/kept').filter((name) => name.endsWith('.cutup'));
+    expect(all).toContain('1.cutup');
+    for (const name of all) {
+      const got = await read(readFileSync(`test/kept/${name}`));
+      expect([got.name, got.problems, got.files.size, got.project.layers[1]!.items.length]).toEqual(['A walk', [], 3, 2]); // prettier-ignore
+    }
+  });
+});
+
+describe('what is kept', () => {
+  const kept = (): Kept => {
+    const { project, long } = scene();
+    return {
+      id: 'a',
+      name: 'A walk',
+      changed: 5,
+      project,
+      files: { [long]: { key: 'k', type: 'video/mp4', size: 22 } },
+    };
+  };
+  it('is the same once it is read, from every one that was ever kept', () => {
+    expect(readKept(kept())).toEqual({ kept: kept(), problems: [] });
+    const all = readdirSync('test/kept').filter((name) => name.endsWith('.json'));
+    expect(all).toContain('1.json');
+    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: kept(), problems: [] }); // prettier-ignore
+  });
+  it('is listed even where it cannot be read, and its files can be let go of', () => {
+    const newer = { ...kept(), project: { version: 2 } };
+    expect(listedOf(newer)).toEqual({ id: 'a', title: 'A walk', changed: 5, lasts: 0, refused: 'newer' });
+    expect(keysOf(newer)).toEqual(['k']);
+    expect([keysOf(null), keysOf({ files: [1, null, { key: 4 }] })]).toEqual([[], []]);
+    expect(readKept(undefined)).toEqual({ refused: 'not a project' });
+  });
+  it('takes no kind of file for a page, and none by a name that everything has', () => {
+    const { long } = scene();
+    const odd = { ...kept(), files: { [long]: { key: 'k', type: 'text/html', size: 2 }, n99: { key: 'z', size: 1 } } };
+    const got = readKept(odd);
+    expect('kept' in got && got.kept.files).toEqual({ [long]: { key: 'k', type: '', size: 2 } });
+  });
+  it('is called by its name, or by its first file', () => {
+    const { project } = scene();
+    const [first, ...rest] = project.media;
+    const walk = { ...project, media: [{ ...first!, name: 'The walk.v2.mp4' }, ...rest] };
+    expect([titleOf('Mine', walk), titleOf('', walk), titleOf('', newProject())]).toEqual(['Mine', 'The walk.v2', 'Untitled']); // prettier-ignore
+    expect([nameOf('  My \n film '), nameOf(4), nameOf(`${'a'.repeat(79)}🌞`)]).toEqual([
+      'My film',
+      '',
+      'a'.repeat(79),
+    ]);
+  });
+  it('is written by a name that every system takes', () => {
+    expect(fileNameOf('a/b\\c:d*?"<>|\n', 'mp4')).toBe('a-b-c-d-------.mp4');
+    expect(fileNameOf('../..', 'cutup')).toBe('-.cutup');
+    expect(fileNameOf('...', 'cutup')).toBe('Cutup.cutup');
+    expect(fileNameOf('Été 🌞', 'mp4')).toBe('Été 🌞.mp4');
+  });
+});
+
+describe('keeping it as it is worked on', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  function setUp(more: Partial<Store> = {}) {
+    let { project } = scene();
+    const written: Kept[] = [];
+    const said: string[] = [];
+    let keys = 0;
+    const store = {
+      write: (kept: Kept) => Promise.resolve(void written.push(kept)),
+      keep: (file: Blob) => Promise.resolve({ key: `k${++keys}`, type: file.type, size: file.size }),
+      ...more,
+    } as Store;
+    const keeping = createKeeping({ store, from: { id: 'a' }, project: () => project, trouble: (words) => said.push(words) }); // prettier-ignore
+    const set = (next: Project) => {
+      project = next;
+      keeping.changed();
+    };
+    return { keeping, written, said, set, now: () => project };
+  }
+  it('is kept while it goes on being changed, not after', async () => {
+    const { written, set, now } = setUp();
+    for (let i = 0; i < 100; i++) {
+      set({ ...now(), made: 100 + i });
+      await vi.advanceTimersByTimeAsync(20);
+    }
+    expect(written.length).toBeGreaterThanOrEqual(4);
+    expect(written.length).toBeLessThan(7);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written.at(-1)!.project).toBe(now());
+    const { length } = written;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(written.length).toBe(length);
+  });
+  it('names a file once it is copied, and is risky until then', async () => {
+    let done = () => {};
+    const { long } = scene();
+    const { keeping, written } = setUp({
+      keep: () => new Promise((resolve) => (done = () => resolve({ key: 'k', type: '', size: 1 }))),
+    });
+    keeping.add(long, new File(['a'], 'a'));
+    keeping.changed();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([keeping.risky, written.at(-1)!.files]).toEqual([true, {}]);
+    done();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([keeping.risky, Object.keys(written.at(-1)!.files)]).toEqual([false, [long]]);
+  });
+  it('says what there was no room for, until that is taken away', async () => {
+    const { long } = scene();
+    const { keeping, said, set, now } = setUp({ keep: () => Promise.reject(new Error('full')) });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    keeping.add(long, new File(['a'], 'walk.mp4'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([keeping.risky, said.at(-1)]).toEqual([true, expect.stringMatching(/^video could not be kept/)]);
+    set(removeMedia(now(), long));
+    expect([keeping.risky, said.at(-1)]).toEqual([false, '']);
+  });
+  it('tries again with the next change where it could not be written', async () => {
+    let full = true;
+    const { keeping, said, set, now } = setUp({ write: () => (full ? Promise.reject(new Error('full')) : Promise.resolve()) }); // prettier-ignore
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    keeping.changed();
+    expect(await keeping.flush()).toBe(false);
+    expect(said.at(-1)).toMatch(/^The project could not be kept/);
+    full = false;
+    set({ ...now(), made: 500 });
+    expect(await keeping.flush()).toBe(true);
+    expect(said.at(-1)).toBe('');
+  });
+  it('has no place in the list for one that nothing was done in, nor keeps one it was told to stop', async () => {
+    const { keeping, written, set, now } = setUp();
+    const { project } = scene();
+    set(newProject());
+    await keeping.flush();
+    expect(written).toEqual([]);
+    set(project);
+    await keeping.flush();
+    expect(written.length).toBe(1);
+    keeping.stop();
+    set({ ...now(), made: 700 });
+    await keeping.flush();
+    expect([written.length, keeping.risky]).toEqual([1, false]);
+  });
+});
