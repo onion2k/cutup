@@ -44,6 +44,8 @@ pinned to a version whose browser is on this machine.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
     the words that were said and where in it each part of them ends.
+  - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
+    all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -98,6 +100,7 @@ pinned to a version whose browser is on this machine.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone.
+    `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -204,6 +207,8 @@ wrote it, and is never written again.
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Voices:** a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing.
+- **Clips by the script:** none; a shot filmed twice, never, or gone since; pieces of one clip; a clip of no shot, before the first or after another; a voice longer than its
+  picture, or with none; music on the layer of the voices; past five minutes; a card taken out; a hook before the title; pressed twice; a shot that goes as its file opens.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
@@ -261,6 +266,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A project over some megabytes has not been exported or opened in a test, nor has one near 4 GB. Safari and Firefox may keep less, or ask first.
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
+- Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.
 - Undo does not go back past a reload.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.

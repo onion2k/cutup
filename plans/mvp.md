@@ -40,7 +40,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
 - [ ] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
 - [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
-- [ ] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
+- [x] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
 
 **Round 3**
 - [ ] **9. The pass, and the stop.** The full check on a machine with a graphics card, the speed with captions on top. Then a real video is made and posted, and what was in the way is put right first.
@@ -160,7 +160,7 @@ Captions from speech with no script; movement by points and effects that come an
 - What is pasted, and what is joined, is refused where there is no room for all of it, so that no words are lost.
 - A split at the very start of a shot puts an empty one before it, so that the words go on being the shot they were. Joining takes the items of the second along.
 - A project with no name goes by how its script begins, before the name of its first file.
-- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet but part 7, for a voice. Part 8 does for clips.
+- An item's `shot` is read, kept and carried along by every edit, and is set by parts 7 and 8.
 - The teleprompter goes at one speed throughout, by how long the whole script takes. Its speed and size are kept until the page is loaded again.
 
 **4. Finding your way**
@@ -182,3 +182,10 @@ Captions from speech with no script; movement by points and effects that come an
 **7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
 - A shorter one leaves the shots after it where they are, as pictures may have been laid by them.
+
+**8. Script to timeline,** 2026-12-30
+- As designed. A still with no voice is there for about as long as its words take to say, and for 2 seconds at least.
+- A sound dropped on a shot is its voice, as if it had been recorded there.
+- A voice goes back to the beginning of its shot when lined up, unless it begins inside the first picture of it and was not only waiting for the voice before.
+- A hook put before the title card stays before it, as long as its shot is the first.
+- Not in it: a clip is not trimmed to what is said in it, and a gap where a clip is shorter than its voice is seen on the timeline alone.
