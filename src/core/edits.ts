@@ -43,8 +43,8 @@ import {
 import { shifted, stretched, type Varying } from './varying';
 
 /** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
-const STILL = 120;
-const JOIN = 30;
+export const STILL = 120;
+export const JOIN = 30;
 
 /** With 0 added there is no nought below nought, which is not kept as one when it is saved. */
 const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value)) + 0;

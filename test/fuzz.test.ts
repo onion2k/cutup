@@ -14,6 +14,7 @@ import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
 import { newProject, type Effect, type Item, type Project } from '../src/core/project';
 import * as scripts from '../src/core/script';
+import { film, lineUp, setShot } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
@@ -196,9 +197,46 @@ function shape(project: Project, any: Item, random: Random): Done {
   return { name: `placed ${id} ${JSON.stringify(changes)} ${alone ? 'alone' : ''}`, next, check };
 }
 
+/** Puts the shots on the timeline in the order of the script, with nothing lost, and nothing left to do after. */
+function shoot(project: Project, random: Random): Done {
+  const script = project.script!;
+  const { id } = oneOf(random, script);
+  const kind = random();
+  if (kind < 0.35) {
+    const item = oneOf(random, [...all(project), undefined]);
+    const next = setShot(project, item?.id ?? '', random() < 0.8 ? id : undefined);
+    const rest = (one: Project) => all(one).map((its) => ({ ...its, shot: its.id === item?.id ? '' : its.shot }));
+    return { name: `shotOf ${item?.id} ${id}`, next, check: () => isDeepStrictEqual(rest(project), rest(next)) ? undefined : 'something else was changed' }; // prettier-ignore
+  }
+  const pictures = project.media.filter((one) => one.kind === 'video' || one.kind === 'image');
+  const cards = random() < 0.5;
+  const films = kind < 0.7 && pictures.length > 0;
+  const next = films ? film(project, id, oneOf(random, pictures).id) : lineUp(project, { cards });
+  const check = () => {
+    const place = (one: Item) => script.findIndex((shot) => shot.id === one.shot);
+    // Where any were on more than one layer, it is the first of those that is put in order.
+    const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
+    const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
+    if (places.some((at, i) => i && at < places[i - 1]!)) return `the shots are in the order ${places.join()}`;
+    const [was, is] = [all(project), all(next)];
+    for (const one of was) {
+      const now = is.find((its) => its.id === one.id);
+      const lasts = one.what.kind === 'image' ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
+      const still = (its: Item) => ({ ...its, at: 0, lasts, transition: 0 });
+      if (!now || !isDeepStrictEqual(still(now), still(one)) || now.lasts < one.lasts) return `${one.id} was changed`;
+    }
+    const more = is.filter((one) => !was.some((its) => its.id === one.id));
+    if (more.filter((one) => one.what.kind !== 'title').length !== (films ? 1 : 0)) return 'not one more';
+    if (more.some((one) => one.what.kind === 'title') && (films ? project.layers.some((one) => one.kind === 'picture' && one.items.length) : !cards)) return 'cards came that nobody asked for'; // prettier-ignore
+    return lineUp(next, { cards: false }) === next ? undefined : 'it is not lined up yet';
+  };
+  return { name: `${films ? 'film' : 'lineUp'} ${id}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
   if (random() < 0.12) return write(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
+  if (project.script && random() < 0.06) return shoot(project, random);
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
   const layer = project.layers.length ? oneOf(random, project.layers) : undefined;
@@ -498,6 +536,9 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'pasteShots',
       'removeShot',
       'voice',
+      'film',
+      'shotOf',
+      'lineUp',
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);
