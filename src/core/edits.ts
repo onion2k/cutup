@@ -177,6 +177,12 @@ export function addMedia(project: Project, media: Omit<Media, 'id'>): Project {
   const made = project.made + 1;
   return { ...project, made, media: [...project.media, { ...media, id: `n${made}` }] };
 }
+/** The same by an id that was given out before, as a file is asked for by it in many places before the project has it. */
+export function addMediaAs(project: Project, media: Omit<Media, 'id'>, id: string): Project {
+  if (project.media.some((one) => one.id === id)) return project;
+  const next = addMedia({ ...project, made: Number(id.slice(1)) - 1 }, media);
+  return next.media.some((one) => one.id === id) ? { ...next, made: Math.max(project.made, next.made) } : project;
+}
 /** The id that was given last. */
 export const idOf = ({ made }: Project): string => `n${made}`;
 

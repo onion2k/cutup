@@ -18,12 +18,22 @@ export function layerFor({ project, chosen }: Pick<Editor, 'project' | 'chosen'>
   return (mine ?? all[0])?.id ?? '';
 }
 
+/** Draws a small picture so that it fills all of its canvas. */
+export function cover(context: CanvasRenderingContext2D, picture: ImageBitmap): void {
+  const { width, height } = context.canvas;
+  const scale = Math.max(width / picture.width, height / picture.height);
+  const [w, h] = [picture.width * scale, picture.height * scale];
+  context.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h);
+}
+
 export function createBin(
   editor: Editor,
   timeline: Timeline,
   thumbs: Thumbs,
   say: (words: string) => void,
   elsewhere: (media: string) => boolean,
+  /** Keeps a file in the library. */
+  keep: (media: Media) => void,
 ): Bin {
   const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
   const rows = new Map<string, HTMLElement>();
@@ -49,9 +59,12 @@ export function createBin(
       (list.querySelector('button') ?? document.getElementById('files')!).focus();
     });
     away.setAttribute('aria-label', `Remove ${media.name}`);
+    const library = button('Keep', () => keep(media));
+    library.setAttribute('aria-label', `Keep ${media.name} in the library`);
+    library.title = 'Keeps it in the library, for any other video';
     const held = document.createElement('span');
     held.className = 'choices';
-    held.append(...(font ? [] : [put]), away);
+    held.append(...(font ? [] : [put, library]), away);
     row.append(canvas, name, length, held);
 
     canvas.addEventListener('pointerdown', (event) => {
@@ -108,10 +121,7 @@ export function createBin(
           context.fillStyle = getComputedStyle(context.canvas).color;
           context.fillText('Aa', 96, 76);
         }
-        if (!picture) return;
-        const scale = Math.max(192 / picture.width, 108 / picture.height);
-        const [w, h] = [picture.width * scale, picture.height * scale];
-        context.drawImage(picture, (192 - w) / 2, (108 - h) / 2, w, h);
+        if (picture) cover(context, picture);
       });
     },
   };
