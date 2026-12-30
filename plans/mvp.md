@@ -40,7 +40,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
 - [x] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
 - [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
-- [ ] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
+- [x] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
 
 **Round 3**
 - [ ] **9. The pass, and the stop.** The full check on a machine with a graphics card, the speed with captions on top. Then a real video is made and posted, and what was in the way is put right first.
@@ -85,6 +85,26 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - **6.** See below.
 - **7.** See below.
 - **8.** `lineUp` as in `social-videos.md`, by the shots.
+
+- **7.** mesm-tts, from mesmer.tools, first: Apache-2.0, 0.8 MB for its main voice, and it runs in WebAssembly by itself. It is taken in as a dependency on purpose, in a commit of its own. Its UK voices call on eSpeak NG for rare words, which is GPL-3.0 and is not to be taken in. The page's policy has to allow `wasm-unsafe-eval`, and its files are served by the app. It has not been run or heard yet: a throwaway page with it is made first, and listened to. Speech is made a sentence at a time, which gives captions their times.
+- **8.** `lineUp` as in `social-videos.md`, by the shots. It is gone into below.
+
+## Design of 8, script to timeline
+
+A clip is dropped on the shot it was filmed for, and stands in the order of the script. The link is `shot` on an item and nothing else, on any item of any layer, and captions and voices go by it too.
+
+- `shots.ts` (new, core). `film` puts a file on the timeline for a shot, `setShot` says which shot something there already is of, and `lineUp` puts everything in the script's order. All of `film` is `lineUp` with one more in it, so there is one set of rules:
+  - The pictures of the script are on one layer, the first that has any. A shot filmed twice has both, in the order they came. What is of no shot stays right after what it came after, so what was put before the first stays there, and credits stay at the end.
+  - Two that were beside each other stay as they were to each other: a cut stays a cut, and a transition as long as it was. Two that were not come to be so by the pack's usual transition. Gaps are closed.
+  - A voice begins with the first picture of its shot, unless it was put further into it, and the next shot waits until it has ended. A still is held for as long. Where there is only a clip that is shorter, nothing is seen for the rest, which is what is true.
+  - What lies over a picture on another layer goes where that goes, as does a sound taken off a clip. Music and all else stays.
+  - Done twice it is as once.
+- **A title card and credits** come with the first clip where no picture layer has anything on it yet, and by the button, where there are none. The title says how the script begins. Somebody who takes them out does not get them back with the next clip.
+- `filming.ts` (new, page): for each shot, what was filmed for it, and ways to put more there: files dropped on it, picked from the device, or picked from those that the project has. Under the script is _Line up the video_, which can be pressed only where that would change something, and what is said there when the two are in another order. Moving a shot in the script does not move the video by itself.
+- The details of an item say its shot.
+- Out of scope: trimming a clip to what is said in it; dragging from the timeline or the files onto a shot, which are never in sight at once on a phone.
+
+_Edge cases:_ no script; no clips; one; a shot filmed twice, or never, or gone since; a clip shorter than its transitions; past five minutes, where the clip is cut short, and refused only where there is no room at all; a full layer; pressed twice; a title card in the middle; pieces of one clip; a pack with no cards; no picture layer; a file that cannot be read among those dropped; the shot taken out while its file opens; a file that was missing.
 
 ## Design of 7, voiceover
 
@@ -153,7 +173,7 @@ Captions from speech with no script; movement by points and effects that come an
 - What is pasted, and what is joined, is refused where there is no room for all of it, so that no words are lost.
 - A split at the very start of a shot puts an empty one before it, so that the words go on being the shot they were. Joining takes the items of the second along.
 - A project with no name goes by how its script begins, before the name of its first file.
-- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet but part 7, for a voice. Part 8 does for clips.
+- An item's `shot` is read, kept and carried along by every edit, and is set by parts 7 and 8.
 - The teleprompter goes at one speed throughout, by how long the whole script takes. Its speed and size are kept until the page is loaded again.
 
 **4. Finding your way**
@@ -182,3 +202,10 @@ Captions from speech with no script; movement by points and effects that come an
 - _Begin again_ puts new ones over what the script is said in, and so what was put right by hand there is lost, but for undo. Those elsewhere stay.
 - The next captions are drawn up to a second before they are seen, so that none is waited for. What captions cost on a graphics card has not been measured, and is part 9's.
 - The left column is wider by 36 dots for a sixth tab, and at 320 wide the tabs are two rows.
+
+**8. Script to timeline,** 2026-12-30
+- As designed. A still with no voice is there for about as long as its words take to say, and for 2 seconds at least.
+- A sound dropped on a shot is its voice, as if it had been recorded there.
+- A voice goes back to the beginning of its shot when lined up, unless it begins inside the first picture of it and was not only waiting for the voice before.
+- A hook put before the title card stays before it, as long as its shot is the first.
+- Not in it: a clip is not trimmed to what is said in it, and a gap where a clip is shorter than its voice is seen on the timeline alone.

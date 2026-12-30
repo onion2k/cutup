@@ -5,6 +5,7 @@
 import { COLOURS, type Pack } from '../core/pack';
 import { lengthOf, type Project } from '../core/project';
 import { readProject } from '../core/reading';
+import { beginning } from '../core/script';
 
 /** Where a copy of a file is, by a name that no other has, and what the browser does not keep with it. */
 export interface KeptFile {
@@ -60,9 +61,8 @@ export const nameOf = (name: unknown): string =>
 export function titleOf(name: string, project?: Project): string {
   const packed = Object.values(project?.pack?.from?.files ?? {});
   const first = project?.media.find(({ kind, id }) => kind !== 'font' && !packed.includes(id));
-  // The first sentence or line that is said, which stays as it is when files come.
-  const begins = project?.script?.map(({ says }) => /[^\n.!?…]*[^\s.!?…][^\n.!?…]*/.exec(says)?.[0]).find(Boolean);
-  return name || nameOf(begins) || nameOf(first?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
+  // What is said first stays as it is when files come.
+  return name || nameOf(beginning(project?.script)) || nameOf(first?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
 }
 export const wornBy = (pack: Pack | undefined): Worn | undefined =>
   pack?.from && { name: pack.from.name || 'A pack', colours: COLOURS.map((one) => pack.colours[one]) };

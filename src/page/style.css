@@ -486,16 +486,62 @@ main {
   field-sizing: content;
   resize: none;
 }
-#shots .voice {
+#shots .voice,
+#shots .film > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 /* In line with the boxes above it. */
-#shots .voice > :first-child {
+#shots .voice > :first-child,
+#shots .film > :first-child {
   width: 38px;
   color: var(--soft);
+}
+#shots .film .button {
+  display: inline-flex;
+  align-items: center;
+}
+#shots .film .button span {
+  color: inherit;
+}
+#shots .over {
+  background: var(--field);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+#shots .film {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 6px;
+}
+#shots .film > :first-child {
+  padding-top: 5px;
+}
+#shots .filmed {
+  display: contents;
+}
+/* Room at its edges for the ring of what has the keyboard, which would be cut off. */
+#shots .from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  max-height: 180px;
+  padding: 4px;
+  margin: -4px;
+  overflow: auto;
+}
+#shots .from[hidden] {
+  display: none;
+}
+#shots .filmed button,
+#shots .from button {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #script-said:empty {
   display: none;
@@ -1222,6 +1268,9 @@ button.head[aria-pressed='true'] {
 
 /* On a phone, or close up: one under another, and one panel at a time. */
 @media (max-width: 899px) {
+  #shots .film > :first-child {
+    padding-top: 12px;
+  }
   :root {
     --control: 44px;
   }
