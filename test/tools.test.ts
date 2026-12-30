@@ -1,11 +1,25 @@
 /** Fades, a sound taken off its picture and punching in, by numbers worked out by hand. */
 import { describe, expect, it } from 'vitest';
 import { heardIn } from '../src/core/at';
-import { add, addLayer, change, findItem, idOf, setJoin, setSpeed, split, trimEnd, trimStart } from '../src/core/edits';
+import {
+  add,
+  addLayer,
+  addMedia,
+  change,
+  findItem,
+  idOf,
+  setJoin,
+  setSpeed,
+  split,
+  trimEnd,
+  trimStart,
+} from '../src/core/edits';
 import { mixing, type Sound } from '../src/core/mix';
 import { lengthOf, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
-import { punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import { addSound, punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import { addShot } from '../src/core/script';
+import { voiced } from '../src/core/voice';
 import { files, line, PICTURES, SOUNDS } from './scene';
 
 const { project, song, long, short, image } = files();
@@ -202,5 +216,39 @@ describe('punching in', () => {
     const large = change(shot, id, { size: 10 });
     expect(punch(large, id, 40)).toBe(large);
     expect(trimStart(shot, id, 5)).not.toBe(shot);
+  });
+});
+
+describe('music', () => {
+  const pictures = add(project, PICTURES, { media: long });
+  it('ends with the picture, fading, and makes way for speech', () => {
+    const next = addSound(pictures, song);
+    // The song is of 1800 frames, and the video of 300.
+    expect(line(next, SOUNDS)).toBe('0-300');
+    expect(lengthOf(next)).toBe(300);
+    expect(its(next, idOf(next)).fades).toEqual({ in: 0, out: 60 });
+    expect(next.layers.find(({ id }) => id === SOUNDS)!.under).toBe(0.25);
+  });
+  it('that is shorter than the picture is left whole', () => {
+    const long = trimEnd(add(project, PICTURES, { media: image }), `n${project.made + 1}`, 3000);
+    const next = addSound(long, song);
+    expect(line(next, SOUNDS)).toBe('0-1800');
+    expect(its(next, idOf(next)).fades).toBeUndefined();
+  });
+  it('is on a layer of its own beside a voice, which goes on as loud', () => {
+    const file = addMedia(addShot(pictures, { says: 'a' }), { kind: 'sound', name: 'v', lasts: 3000, width: 0, height: 0, heard: true }); // prettier-ignore
+    const said = voiced(file, `n${pictures.made + 1}`, idOf(file), { by: 'me', parts: [{ says: 'a', ends: 3000 }] });
+    const next = addSound(said, song);
+    const sounds = next.layers.filter(({ kind }) => kind === 'sound');
+    expect(sounds.map(({ under }) => under)).toEqual([undefined, 0.25]);
+    expect(sounds.map(({ items }) => items.length)).toEqual([1, 1]);
+  });
+  it('is a sound like any other with nothing to see, or where there is some already', () => {
+    expect(addSound(project, song)).toEqual(add(project, SOUNDS, { media: song }));
+    const twice = addSound(addSound(pictures, song), song);
+    expect(line(twice, SOUNDS)).toBe('0-300 300-2100');
+    expect(addSound(pictures, 'n999')).toBe(pictures);
+    const none = { ...pictures, layers: pictures.layers.filter(({ kind }) => kind === 'picture') };
+    expect(line(addSound(none, song), `n${none.made + 1}`)).toBe('0-300');
   });
 });

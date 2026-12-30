@@ -274,3 +274,12 @@ describe('what an item is like', () => {
     expect(edits.setTitle(project, ids[0]!, { text: 'Two' })).toBe(project);
   });
 });
+
+it('a new video fills the frame, unless all the others of the project go in it whole', () => {
+  const { project, long, short, image } = files();
+  const fits = (from: Project) => from.layers.find(({ id }) => id === PICTURES)!.items.map(({ fit }) => fit);
+  const one = add(project, PICTURES, { media: long });
+  expect(fits(add(add(one, PICTURES, { media: image }), PICTURES, { media: short }))).toEqual(['fill', undefined, 'fill']); // prettier-ignore
+  const whole = edits.change(one, idOf(one), { fit: 'whole' });
+  expect(fits(add(whole, PICTURES, { media: short }))).toEqual([undefined, undefined]);
+});

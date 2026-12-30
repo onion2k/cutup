@@ -70,9 +70,15 @@ test('the pack of a project is said at the top and in the list, and is changed f
   await add(page, picture('leaves.svg', LEAVES));
   await expect(page.locator('#called')).toHaveText('leaves');
   await kept(page);
+  // The next begins with the same one, which is no step to go back on, and is taken off as ever.
   await another(page);
-  await expect(wearing(page)).toHaveAccessibleName('No pack');
+  await expect(wearing(page)).toHaveAccessibleName('Pack: Field guide');
   await expect(page.locator('#called')).toHaveText('Untitled');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await wearing(page).click();
+  await packs.getByRole('button', { name: 'Take off Field guide' }).click();
+  await packs.getByRole('button', { name: 'Close' }).click();
+  await expect(wearing(page)).toHaveAccessibleName('No pack');
   await add(page, picture('bricks.svg', BRICKS));
   await expect(bin(page)).toHaveCount(1);
   await list(page);

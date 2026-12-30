@@ -4,14 +4,25 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { add, removeMedia } from '../src/core/edits';
+import { add, change, idOf, removeMedia } from '../src/core/edits';
 import { USUAL_PACK } from '../src/core/pack';
 import { addShot, removeShot } from '../src/core/script';
 import { newProject, type Project } from '../src/core/project';
 import { addressed } from '../src/page/address';
 import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
 import { createKeeping } from '../src/page/keeping';
-import { fileNameOf, isBeside, type Kept, keysOf, listedOf, nameOf, readKept, titleOf, wornBy } from '../src/page/kept';
+import {
+  fileNameOf,
+  isBeside,
+  isBlank,
+  type Kept,
+  keysOf,
+  listedOf,
+  nameOf,
+  readKept,
+  titleOf,
+  wornBy,
+} from '../src/page/kept';
 import type { Store } from '../src/page/store';
 import { between, randomFrom } from './random';
 import { broken } from './rules';
@@ -19,7 +30,9 @@ import { files, PICTURES } from './scene';
 
 function scene() {
   const { project, long, image, song } = files();
-  const all = add(add(project, PICTURES, { media: long }), PICTURES, { media: image });
+  // As it was kept before a video filled the frame by itself.
+  const film = add(project, PICTURES, { media: long });
+  const all = add(change(film, idOf(film), { fit: 'whole' }), PICTURES, { media: image });
   const its = new Map([
     [long, new File(['a video, or so it says'], 'video', { type: 'video/mp4' })],
     [image, new File([], 'image', { type: 'image/svg+xml' })],
@@ -32,6 +45,18 @@ const bundle = async () => {
   return new Uint8Array(await (await writeBundle('A walk', project, (id) => its.get(id))).arrayBuffer());
 };
 const read = async (bytes: Uint8Array) => readBundle(new Blob([new Uint8Array(bytes)]));
+
+it('a project is blank until something is put in it, whatever pack and shape it begins with', () => {
+  const { project, long, image } = files();
+  expect(isBlank(newProject('tall'))).toBe(true);
+  expect(isBlank(project)).toBe(false);
+  expect(isBlank(addShot(newProject(), { says: '' }))).toBe(false);
+  const from = { id: 'x', name: 'x', made: 1 };
+  const of = (...ids: string[]) => ({ ...project, pack: { ...USUAL_PACK, from: { ...from, files: Object.fromEntries(ids.map((id) => [id, id])) } } }); // prettier-ignore
+  expect(isBlank(of(...project.media.map(({ id }) => id)))).toBe(true);
+  expect(isBlank(of(image))).toBe(false);
+  expect(isBlank(add(of(...project.media.map(({ id }) => id)), PICTURES, { media: long }))).toBe(false);
+});
 
 describe('a project as one file', () => {
   it('sums as every ZIP does', async () => {

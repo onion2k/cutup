@@ -1,11 +1,11 @@
 /** From the script to the timeline: where a clip that is dropped on its shot goes, and what lining up does to all the rest. */
 import { describe, expect, it } from 'vitest';
-import { add, addLayer, addMedia, findItem, idOf, move, remove, setJoin, setTransition, split } from '../src/core/edits'; // prettier-ignore
+import { add, addLayer, addMedia, change, findItem, idOf, move, remove, setJoin, setTransition, split } from '../src/core/edits'; // prettier-ignore
 import type { Item, Project } from '../src/core/project';
 import { addShot, beginning, changeShot, moveShot, removeShot } from '../src/core/script';
-import { film, itemsOf, lineUp, setShot } from '../src/core/shots';
+import { film, itemsOf, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { soundApart } from '../src/core/tools';
-import { ME, voiced } from '../src/core/voice';
+import { ME, unread, voiced } from '../src/core/voice';
 import { broken } from './rules';
 import { files, line, PICTURES, SOUNDS } from './scene';
 
@@ -40,13 +40,15 @@ describe('a clip dropped on its shot', () => {
   it('stands in the order of the script, between the title card and the credits', () => {
     const { project, long, short, image, one, two, three } = begun();
     const first = good(film(project, one, long));
-    expect(line(first)).toBe('0-120 90-390 360-480');
+    // The clip is heard, so it is brief to and from the cards: 12 frames.
+    expect(line(first)).toBe('0-120 108-408 396-516');
     expect(order(first)).toBe(`title ${one} credits`);
     const second = good(film(first, three, short));
-    expect(line(second)).toBe('0-120 90-390 360-420 390-510');
+    // Nothing is said over by the next shot, and what says nothing has the usual 30.
+    expect(line(second)).toBe('0-120 108-408 408-468 438-558');
     const third = good(film(second, two, image));
     expect(order(third)).toBe(`title ${one} ${two} ${three} credits`);
-    expect(line(third)).toBe('0-120 90-390 360-420 390-450 420-540');
+    expect(line(third)).toBe('0-120 108-408 408-468 438-498 468-588');
     // The same whichever came first.
     expect(line(film(film(film(project, two, image), three, short), one, long))).toBe(line(third));
   });
@@ -86,7 +88,7 @@ describe('a clip dropped on its shot', () => {
     const { project, one, two } = begun();
     const hour = addMedia(project, { kind: 'video', name: 'hour', lasts: 10_800_000, width: 9, height: 9, heard: true }); // prettier-ignore
     const next = good(film(hour, one, idOf(hour)));
-    expect(line(next)).toBe('0-120 90-8910 8880-9000');
+    expect(line(next)).toBe('0-120 108-8892 8880-9000');
     expect(film(next, two, idOf(hour))).toBe(next);
   });
   it('is nothing where there is no such shot or file, or it is a font, and has a layer made where there is none', () => {
@@ -101,9 +103,9 @@ describe('a clip dropped on its shot', () => {
   it('is what the shot says, if it is a sound', () => {
     const { project, song, long, one } = begun();
     const next = good(film(film(project, one, long), one, song));
-    expect(line(next, SOUNDS)).toBe('90-1890');
+    expect(line(next, SOUNDS)).toBe('108-1908');
     // Nothing is seen from the end of the clip on.
-    expect(line(next)).toBe('0-120 90-390 1902-2022');
+    expect(line(next)).toBe('0-120 108-408 1920-2040');
   });
 });
 
@@ -120,7 +122,7 @@ describe('lining up', () => {
     expect(line(moved)).toBe(line(project));
     const next = good(lineUp(moved));
     expect(order(next)).toBe(`title ${three} ${one} ${two} credits`);
-    expect(line(next)).toBe('0-120 90-150 120-420 390-450 420-540');
+    expect(line(next)).toBe('0-120 90-150 150-450 450-510 480-600');
   });
   it('changes nothing where all of it is in order, or nothing is of any shot', () => {
     const { project, long } = all();
@@ -151,8 +153,8 @@ describe('lining up', () => {
     const a = lastOf(project, one);
     const cut = split(split(project, a, 200), idOf(split(project, a, 200)), 250);
     const gone = remove(cut, [itemsOf(cut, one)[1]!.id]);
-    expect(line(gone)).toBe('0-120 90-200 250-390 360-420 390-450 420-540');
-    expect(line(good(lineUp(gone)))).toBe('0-120 90-200 200-340 310-370 340-400 370-490');
+    expect(line(gone)).toBe('0-120 108-200 250-408 408-468 438-498 468-588');
+    expect(line(good(lineUp(gone)))).toBe('0-120 108-200 200-358 358-418 388-448 418-538');
   });
   it('keeps what is of no shot by what it came after', () => {
     const { project, image, one, two, three } = all();
@@ -185,7 +187,7 @@ describe('lining up', () => {
     const { short, long, two, ...from } = begun();
     const clips = good(lineUp(say(film(film(from.project, one, short), two, long), one, 5)));
     expect(line(clips, SOUNDS)).toBe('90-240');
-    expect(line(clips)).toBe('0-120 90-150 252-552 522-642');
+    expect(line(clips)).toBe('0-120 90-150 252-552 540-660');
   });
   it('holds the last still until all is said, though nothing comes after it', () => {
     const { project, image, one } = begun();
@@ -197,21 +199,21 @@ describe('lining up', () => {
   it('keeps the pieces of a voice as far from each other where music has them come later', () => {
     const { project, long, one, two } = begun();
     const said = say(film(film(project, one, long), two, long), two, 2);
-    const cut = split(said, layer(said, SOUNDS)[0]!.id, 380);
-    const pieces = move(cut, idOf(cut), 470);
-    expect(line(pieces, SOUNDS)).toBe('360-380 470-510');
+    const cut = split(said, layer(said, SOUNDS)[0]!.id, 430);
+    const pieces = move(cut, idOf(cut), 520);
+    expect(line(pieces, SOUNDS)).toBe('408-430 520-558');
     const jingle = addMedia(pieces, { kind: 'sound', name: 'j', lasts: 10_000, width: 0, height: 0, heard: true });
     const music = add(jingle, SOUNDS, { media: idOf(jingle) }, 80);
-    // The clip goes to 90, where the music is until 180.
+    // The clip goes to 108, where the music is until 180.
     const next = good(lineUp(moveShot(music, two, 0)));
-    expect(line(next, SOUNDS)).toBe('80-180 180-200 290-330');
+    expect(line(next, SOUNDS)).toBe('80-180 180-202 292-330');
   });
   it('takes each voice along with its shot, though none of its pictures is there', () => {
     const { project, long, one, two, three } = begun();
     let said = [one, two, three].reduce((so, shot) => say(so, shot, 1), project);
     said = good(film(film(said, one, long), three, long));
-    // The second is heard over nothing: 90 + 300 to its end, and 12 more.
-    expect(line(said, SOUNDS)).toBe('90-120 390-420 432-462');
+    // The second is heard over nothing: 108 + 300 to its end, and 12 more.
+    expect(line(said, SOUNDS)).toBe('108-138 408-438 450-480');
     const next = good(lineUp(moveShot(said, two, 2)));
     expect(layer(next, SOUNDS).map(({ shot }) => shot)).toEqual([one, three, two]);
   });
@@ -222,7 +224,7 @@ describe('lining up', () => {
     const later = move(said, voice.id, voice.at + 50);
     expect(lineUp(later)).toBe(later);
     const next = lineUp(moveShot(later, two, 0));
-    expect(line(next, SOUNDS)).toBe('140-170');
+    expect(line(next, SOUNDS)).toBe('158-188');
   });
   it('takes what lies over a clip along, and its own sound, and leaves music', () => {
     const { project, song, long, one, three, two } = all();
@@ -237,7 +239,7 @@ describe('lining up', () => {
     const strip = idOf(more);
     const next = good(lineUp(moveShot(more, three, 0)));
     const at = (id: string) => findItem(next, id)!.item.at;
-    expect([at(clip!.id), at(sound), at(strip), at(music)]).toEqual([120, 120, 230, 0]);
+    expect([at(clip!.id), at(sound), at(strip), at(music)]).toEqual([150, 150, 242, 0]);
     // So does the sound of a clip that is of no shot, as the title card comes before both.
     const alone = add(begun().project, PICTURES, { media: long });
     const apart = soundApart(alone, idOf(alone));
@@ -254,6 +256,43 @@ describe('lining up', () => {
     expect(line(full)).toBe('0-9000');
     expect(lineUp(full)).toBe(full);
     expect(film(full, one, long)).toBe(full);
+  });
+});
+
+describe('a voice', () => {
+  const read = (project: Project, shot: string, seconds: number) => {
+    const file = addMedia(project, { kind: 'sound', name: 'v', lasts: seconds * 3000, width: 0, height: 0, heard: true }); // prettier-ignore
+    return voicedInLine(file, shot, idOf(file), { by: 'heart', parts: [{ says: 'x', ends: seconds * 3000 }] });
+  };
+  it('of a shot with nothing filmed comes after the shots before it, and what is after it waits', () => {
+    const { project, long, one, two, three } = begun();
+    // 0-120, 108-408 and the credits: the voice is not under the title, and is over before the credits.
+    const last = good(read(film(project, one, long), three, 2));
+    expect(line(last, SOUNDS)).toBe('408-468');
+    expect(line(last)).toBe('0-120 108-408 480-600');
+    // Between two clips, the second waits for it.
+    const between = good(read(film(film(project, one, long), three, long), two, 1));
+    expect(line(between, SOUNDS)).toBe('408-438');
+    expect(line(between)).toBe('0-120 108-408 450-750 738-858');
+  });
+  it('moves nothing about that somebody laid out by hand, but comes after what is shown before it all the same', () => {
+    const { project, long, one, two } = begun();
+    const filmed = film(project, one, long);
+    const apart = move(filmed, lastOf(filmed, one), 200);
+    expect(lineUp(apart, { cards: false })).not.toBe(apart);
+    const next = read(apart, two, 1);
+    expect(line(next)).toBe(line(apart));
+    expect(line(next, SOUNDS)).toBe('500-530');
+  });
+  it('is not to be read for a shot whose clip is heard, unless that was turned off or says nothing', () => {
+    const { project, long, short, image, one, two, three } = begun();
+    const all = film(film(film(project, one, long), two, short), three, image);
+    const left = (from: Project) => unread(from).map(({ id }) => id);
+    expect(left(all)).toEqual([two, three]);
+    const clip = lastOf(all, one);
+    expect(left(change(all, clip, { volume: 0 }))).toEqual([one, two, three]);
+    // Its sound is heard as well where that was taken off it.
+    expect(left(soundApart(all, clip))).toEqual([two, three]);
   });
 });
 

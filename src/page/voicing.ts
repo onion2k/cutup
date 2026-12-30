@@ -5,7 +5,8 @@
 import { writeWav } from '../clipkit/wav';
 import { MOMENTS } from '../core/mix';
 import { LONGEST, PARTS, RATE, type Media, type Project, type Shot } from '../core/project';
-import { isSaid, ME, speaks, unread, voiced, voiceOf } from '../core/voice';
+import { isSaid, ME, speaks, speaksItself, unread, voiceOf } from '../core/voice';
+import { voicedInLine } from '../core/shots';
 import type { Editor } from './editor';
 import { record, Unheard, type Take } from './recording';
 import { createReads, type Reading } from './reading';
@@ -85,12 +86,16 @@ export function createVoicing(
       // The file can be told to be a little shorter than it was made.
       const parts = reading.voice.parts.map((one) => ({ ...one, ends: Math.min(one.ends, media.lasts) }));
       parts.push({ ...parts.pop()!, ends: media.lasts });
-      const next = voiced(project, id, media.id, { ...reading.voice, parts });
+      const next = voicedInLine(project, id, media.id, { ...reading.voice, parts });
       return next === project ? undefined : next;
     });
     const first = there.map(({ id }) => voiceOf(editor.project, id)?.items[0]!.at ?? Infinity);
     if (Number.isFinite(Math.min(...first))) around.go(Math.min(...first));
     if (wrong) throw new Unheard(`${wrong} A voice needs a sound layer with nothing else on it, and the video can be ${LONGEST / RATE / 60} minutes at most.`); // prettier-ignore
+  };
+  /** Said of one that was asked for by itself, where the clip of its shot is heard as well. */
+  const both = (id: string) => {
+    if (speaksItself(editor.project, id)) tell(`The clip of shot ${place(id) + 1} has sound of its own, so both are heard. Turn one of them down in its details.`); // prettier-ignore
   };
   /** Does what makes a voice, one at a time, and says what went wrong. */
   const during = async (id: string, work: () => Promise<void>, wrong: string) => {
@@ -121,6 +126,7 @@ export function createVoicing(
       const says = editor.project.script?.[place(id)]?.says ?? '';
       const reading = { sound, rate: MOMENTS, voice: { by: ME, parts: [{ says, ends: 0 }] } };
       await keep([{ id, by: 'recorded', reading }]);
+      both(id);
       if (!sound.some((value) => Math.abs(value) > SILENT)) tell('Nothing can be heard in it. The browser may be listening to another microphone.'); // prettier-ignore
       say(`Shot ${place(id) + 1} is recorded, and on the timeline`);
     }, 'It could not be recorded.'); // prettier-ignore
@@ -144,6 +150,7 @@ export function createVoicing(
       }
       set({ id: shots[0]!.id });
       await keep(all);
+      if (shots.length === 1) both(shots[0]!.id);
       say(shots.length > 1 ? `${shots.length} shots are read, and on the timeline` : `Shot ${place(shots[0]!.id) + 1} is read, and on the timeline`); // prettier-ignore
     }, 'The voice could not be used. Reload the page to try again.'); // prettier-ignore
   every.addEventListener('click', () => {

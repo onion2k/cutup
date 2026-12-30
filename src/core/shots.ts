@@ -4,13 +4,26 @@
  * lining all of it up would have it, and doing that once more changes nothing.
  */
 import { startOf, cardsIn } from './cards';
-import { add, addLayer, findItem, JOIN, put, STILL } from './edits';
-import { endOf, overlapAt, RATE, type Item, type Layer, type Media, type Project, type Shot } from './project';
+import { add, addLayer, findItem, fitFor, JOIN, put, STILL, without } from './edits';
+import {
+  endOf,
+  overlapAt,
+  RATE,
+  type Item,
+  type Layer,
+  type Media,
+  type Project,
+  type Shot,
+  type Voice as Said,
+} from './project';
 import { beginning, runs } from './script';
-import { ME, QUIET, voiced } from './voice';
+import { canBeHeard } from './tools';
+import { ME, QUIET, speaksItself, voiced } from './voice';
 
 /** A title that is longer than this would be a paragraph. */
 const LONGEST_TITLE = 80;
+/** How long a card and a clip that is heard take to become each other, in frames: over before most people have begun to speak. */
+export const BRIEF = 12;
 /** Moving one thing out of the way of another can make way for a third, but never for long. */
 const TRIES = 6;
 
@@ -171,6 +184,15 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
   });
   const isPiece = (a: Item, b: Item) => a.shot === b.shot && a.shot !== undefined && 'media' in a.what && 'media' in b.what && a.what.media === b.what.media; // prettier-ignore
 
+  /** Also where its sound was taken off it, as that goes along with it. */
+  const isHeard = (one: Item) =>
+    (canBeHeard(project, one) && one.volume !== 0) || (one.shot !== undefined && speaksItself(project, one.shot));
+  /** How long one may take to become the next, where nobody has said: not at all where words would be lost in it. */
+  const joint = (before: Item, one: Item): number => {
+    if (![before, one].some(isHeard)) return JOIN;
+    return [before, one].some(({ what }) => what.kind === 'title') ? BRIEF : 0;
+  };
+
   const done: Item[] = [];
   const starts = new Map<number, number>();
   /** When what the shots before say has ended, and which of them said it last. */
@@ -183,7 +205,7 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
     if (was !== undefined) return was;
     if (isPiece(before, one)) return 0;
     const room = Math.min(before.lasts - overlapAt(done, i), one.lasts - ((next && had.get(next)) ?? 0));
-    return Math.max(0, Math.min(JOIN, Math.floor(Math.min(room, before.lasts / 2, one.lasts / 2))));
+    return Math.max(0, Math.min(joint(before, one), Math.floor(Math.min(room, before.lasts / 2, one.lasts / 2))));
   };
   /** Holds the last picture up to a frame, if it is a still of the shot that is heard until then. */
   const hold = (to: number) => {
@@ -198,7 +220,8 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
       const next = all[++k];
       at = done.length ? endOf(done.at(-1)!) - over(one, next) : 0;
       if (!i && at < quiet) {
-        hold(quiet + (had.get(one) ?? Math.min(JOIN, Math.floor(one.lasts / 2))));
+        const still = done.at(-1);
+        hold(quiet + (had.get(one) ?? Math.min(still ? joint(still, one) : 0, Math.floor(one.lasts / 2))));
         at = Math.max(quiet, done.length ? endOf(done.at(-1)!) - over(one, next) : 0);
       }
       if (!i && !starts.has(shot)) starts.set(shot, at);
@@ -270,6 +293,16 @@ export function lineUp(project: Project, { cards = true } = {}): Project {
 }
 
 /**
+ * Has a file be what is heard for a shot, as `voiced` does. A video that was lined up is so after it too, and what comes
+ * later waits until all is said. One that somebody has laid out otherwise is not moved about.
+ */
+export function voicedInLine(project: Project, shot: string, media: string, voice: Said): Project {
+  const next = voiced(project, shot, media, voice);
+  if (next === project || lineUp(project, { cards: false }) !== project) return next;
+  return lineUp(next, { cards: false });
+}
+
+/**
  * Puts a file on the timeline as what was filmed for a shot, after what there is of it already, and lines everything up. The
  * first there is brings the title card and the credits. One that is too long for the video is cut short. A sound is what the
  * shot says, in place of what it said before.
@@ -286,7 +319,12 @@ export function film(project: Project, shot: string, media: string): Project {
   const main = mainOf(there)!;
   const [made, given] = loose(there, { media });
   if (!given) return project;
-  const item: Item = { ...given, shot, lasts: given.what.kind === 'image' ? stillFor(project, its) : given.lasts };
+  const item: Item = {
+    ...without(given, 'fit'),
+    ...fitFor(project, given.what),
+    shot,
+    lasts: given.what.kind === 'image' ? stillFor(project, its) : given.lasts,
+  };
   const first = !project.layers.some((layer) => isPicture(layer) && layer.items.length);
 
   const put = (lasts: number): Project | undefined => {

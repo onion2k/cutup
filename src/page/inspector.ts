@@ -195,10 +195,20 @@ export function createInspector(
   };
 
   /** Several at once have only what can be done with all of them. */
-  const showSeveral = (ids: readonly string[]) => {
+  const showSeveral = (project: Project, ids: readonly string[]) => {
     add(heading(`${ids.length} items`, 'Dragging one of them moves them all.'));
     const look = button('Paste the look on all of them', () => clipboard.pasteLook());
     refresh.push(() => (look.disabled = !clipboard.full));
+    // Of those that have a picture of their own. A card fills the frame as it is.
+    const seen = (from: Project) => ids.map((id) => findItem(from, id)!.item).filter(({ what }) => what.kind === 'video' || what.kind === 'image'); // prettier-ignore
+    if (seen(project).length) {
+      const lay = (fit: 'whole' | 'fill') =>
+        void editor.edit((from) => seen(from).reduce((so, { id }) => shaping.place(so, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }), from)); // prettier-ignore
+      row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => {
+        const all = new Set(seen(from).map((one) => placeIn(one, from.frame).fit ?? 'whole'));
+        return all.size === 1 ? [...all][0] : undefined;
+      }); // prettier-ignore
+    }
     add(look, group(button('Delete', () => editor.edit((from) => remove(from, ids))), button('Delete and close the gaps', () => editor.edit((from) => remove(from, ids, true))))); // prettier-ignore
   };
 
@@ -349,7 +359,7 @@ export function createInspector(
         if (!chosen) showNothing();
         else if (chosen.kind === 'layer') showLayer(project, chosen.id);
         else if (chosen.kind === 'join') showJoin(project, chosen.id);
-        else if (chosen.also) showSeveral(idsOf(chosen));
+        else if (chosen.also) showSeveral(project, idsOf(chosen));
         else showItem(project, found!.item);
         // One that was just put on is not to be out of sight, with all there is to set above it.
         if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore

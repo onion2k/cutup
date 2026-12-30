@@ -15,7 +15,7 @@ import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
 import { newProject, type Effect, type Item, type Project } from '../src/core/project';
 import * as scripts from '../src/core/script';
-import { film, lineUp, setShot } from '../src/core/shots';
+import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
@@ -140,7 +140,9 @@ function speak(project: Project, random: Random): Done {
   const file = edits.addMedia(project, { kind: 'sound', name: 'voice', lasts, width: 0, height: 0, heard: true });
   if (file === project) return { name: `voice of ${id}`, next: project };
   const by = oneOf(random, ['me', 'heart']);
-  const next = voiced(file, id, edits.idOf(file), { by, parts: [{ says: 'x', ends: lasts }] });
+  const inLine = random() < 0.5;
+  const lined = lineUp(file, { cards: false }) === file;
+  const next = (inLine ? voicedInLine : voiced)(file, id, edits.idOf(file), { by, parts: [{ says: 'x', ends: lasts }] }); // prettier-ignore
   if (next === file) return { name: `voice of ${id}`, next: project };
   const check = () => {
     const there = voiceOf(next, id);
@@ -151,8 +153,11 @@ function speak(project: Project, random: Random): Done {
     );
     if (beside.length) return 'something is heard over it';
     const was = new Set(voiceOf(project, id)?.items.map((one) => one.id));
-    const rest = (from: Project) => all(from).filter((other) => other.id !== one!.id && !was.has(other.id)).map(({ id, lasts, what }) => [id, lasts, what]); // prettier-ignore
+    const rest = (from: Project) => all(from).filter((other) => other.id !== one!.id && !was.has(other.id)).sort((a, b) => (inLine ? Number(a.id.slice(1)) - Number(b.id.slice(1)) : 0)).map(({ id, lasts, what }) => [id, inLine && what.kind === 'image' ? 0 : lasts, what]); // prettier-ignore
+    if (inLine && lined && lineUp(next, { cards: false }) !== next) return 'it is not lined up any more';
     if (!same(rest(project), rest(next))) return 'something else was changed';
+    // What waited for the voice before this one waits no longer.
+    if (inLine && lined && was.size) return undefined;
     return all(project).some(({ id, at }) => (edits.findItem(next, id)?.item.at ?? at) < at) ? 'something came sooner' : undefined; // prettier-ignore
   };
   return { name: `voice of ${id} for ${lasts}`, next, check };

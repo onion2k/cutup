@@ -48,11 +48,23 @@ export const isSaid = ({ says }: Shot, { parts }: Voice): boolean =>
 export const speaks = ({ says }: Shot): boolean => HEARD.test(says);
 const HEARD = /[\p{L}\p{N}]/u;
 
-/** The shots that a voice is still to read. What somebody recorded is left as it is, even where the words changed since. */
+/** Whether what was filmed for a shot is heard itself, so that a voice would talk over it. */
+export const speaksItself = ({ layers, media }: Project, shot: string): boolean =>
+  layers.some(({ items }) =>
+    items.some((one) => {
+      if (one.shot !== shot || one.volume === 0 || !('speed' in one.what)) return false;
+      const { media: its } = one.what;
+      return media.some(({ id, kind, heard }) => id === its && kind === 'video' && heard);
+    }),
+  );
+/**
+ * The shots that a voice is still to read. What somebody recorded is left as it is, even where the words changed since, and
+ * so is a shot whose clip is heard, or two would talk at once.
+ */
 export const unread = (project: Project): readonly Shot[] =>
   (project.script ?? []).filter((shot) => {
     const voice = voiceOf(project, shot.id)?.media.voice;
-    return speaks(shot) && (!voice || (voice.by !== ME && !isSaid(shot, voice)));
+    return speaks(shot) && (voice ? voice.by !== ME && !isSaid(shot, voice) : !speaksItself(project, shot.id));
   });
 
 /** What has a full stop after it and does not end a sentence. */
@@ -77,7 +89,8 @@ export function sentencesOf(text: string): string[] {
 
 /**
  * Has a file that is in the project already be what is heard for a shot. It begins where the one it takes the place of did, or
- * after the shots before it and no sooner than what is shown of its own. What is after it makes way only as far as it must.
+ * after the shots before it and no sooner than what is shown of its own, or, where nothing is, than what is shown of them has
+ * ended. What is after it makes way only as far as it must.
  */
 export function voiced(project: Project, shot: string, media: string, voice: Voice): Project {
   const script = project.script ?? [];
@@ -92,13 +105,16 @@ export function voiced(project: Project, shot: string, media: string, voice: Voi
   const left = layer.items.filter((one) => !was?.items.includes(one));
   const earlier = new Set(script.slice(0, i).map(({ id }) => id));
   const mine = (one: Item) => isVoice(from, one);
-  const shown = from.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.filter((one) => one.shot === shot) : [])); // prettier-ignore
+  const pictures = from.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : []));
+  const shown = pictures.filter((one) => one.shot === shot);
   let at =
     was?.items[0]!.at ??
     Math.max(
       0,
       ...left.filter((one) => mine(one) && earlier.has(one.shot!)).map((one) => endOf(one) + QUIET),
-      ...(shown.length ? [Math.min(...shown.map((one) => one.at))] : []),
+      ...(shown.length
+        ? [Math.min(...shown.map((one) => one.at))]
+        : pictures.filter((one) => earlier.has(one.shot!)).map(endOf)),
     );
   // Past whatever is there already as it begins.
   const before = left.filter((one) => one.at < at);

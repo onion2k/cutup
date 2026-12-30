@@ -12,7 +12,8 @@ async function saved(page: Page, meanwhile: () => Promise<unknown> = async () =>
   await save(page).click();
   await meanwhile();
   const down = await coming;
-  expect(down.suggestedFilename()).toBe('Cutup.mp4');
+  // As the project is called at the top.
+  expect(down.suggestedFilename()).toBe(`${await page.locator('#called').textContent()}.mp4`);
   return readFileSync(await down.path());
 }
 /** Opens a file that was saved beside those it was made of, and gives its id. */
@@ -144,11 +145,11 @@ test('it is called off at once, by the keyboard, and can be begun again', async 
 
   await lay(page, [item('n101', 0, 3, { kind: 'image', media: leaves })]);
   await saved(page);
-  await expect(line(page)).toHaveText(/^Saved as Cutup\.mp4, \d+ KB\.$/);
+  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\.$/);
   // For whoever's browser asked, and was told no.
   const again = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download again' }).click();
-  expect((await again).suggestedFilename()).toBe('Cutup.mp4');
+  expect((await again).suggestedFilename()).toBe('picture.mp4');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#saving')).toBeHidden();
   await expect(save(page)).toBeFocused();
@@ -189,8 +190,10 @@ test('it is saved in several shapes, each a file of its own, and the project sta
   for (const shape of ['Tall', 'Portrait']) await dialog.getByRole('checkbox', { name: shape }).check();
   await dialog.getByRole('button', { name: 'Save 2 videos' }).click();
   await expect(dialog).toBeHidden();
-  await expect(line(page)).toHaveText(/^Saved as Cutup portrait\.mp4, \d+ KB\. Saved as Cutup tall\.mp4, \d+ KB\.$/);
-  await expect.poll(() => got).toEqual(['Cutup portrait.mp4', 'Cutup tall.mp4']);
+  await expect(line(page)).toHaveText(
+    /^Saved as picture portrait\.mp4, \d+ KB\. Saved as picture tall\.mp4, \d+ KB\.$/,
+  );
+  await expect.poll(() => got).toEqual(['picture portrait.mp4', 'picture tall.mp4']);
   expect(await project(page)).toEqual(before);
   for (const [shape, width, height] of [
     ['portrait', 1080, 1350],
@@ -216,7 +219,7 @@ test('a clip is on its own frames in a file of each shape', async ({ page }) => 
   const dialog = page.getByRole('dialog', { name: 'Save in several shapes' });
   for (const box of await dialog.getByRole('checkbox').all()) await box.check();
   await dialog.getByRole('button', { name: 'Save 4 videos' }).click();
-  await expect(line(page)).toHaveText(/^Saved as Cutup wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
+  await expect(line(page)).toHaveText(/^Saved as thirty wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
     timeout: 25_000,
   });
   const shapes = [['wide', 16 / 9], ['square', 1], ['portrait', 4 / 5], ['tall', 9 / 16]] as const; // prettier-ignore
@@ -244,9 +247,9 @@ test('calling it off in the second of two keeps the first', async ({ page }) => 
   await page.getByRole('button', { name: 'Save 2 videos' }).click();
   await expect(line(page)).toHaveText(/^Saving 2 of 2, [5-9]\d%/, { timeout: 25_000 });
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(line(page)).toHaveText(/^Saved as Cutup wide\.mp4, \d+ KB\. Saving was cancelled\.$/);
+  await expect(line(page)).toHaveText(/^Saved as picture wide\.mp4, \d+ KB\. Saving was cancelled\.$/);
   await expect(page.getByRole('link', { name: /^Download/ })).toHaveText(['Download wide again']);
-  expect(got).toEqual(['Cutup wide.mp4']);
+  expect(got).toEqual(['picture wide.mp4']);
   await expect(save(page)).toBeEnabled();
 });
 
@@ -278,7 +281,7 @@ test('it goes on after the graphics card was taken away', async ({ page }) => {
 
 for (const [what, file, words] of [
   ['VideoEncoder', 'draw', 'The video could not be saved. This browser cannot make a video of this size.'],
-  ['AudioEncoder', 'sound', /^Saved as Cutup\.mp4, \d+ KB\. This browser cannot write sound, so it has none\.$/],
+  ['AudioEncoder', 'sound', /^Saved as heard\.mp4, \d+ KB\. This browser cannot write sound, so it has none\.$/],
 ] as const)
   test(`a browser without ${what} is told so`, async ({ page }) => {
     await page.route(`**/assets/${file}.worker-*.js`, async (route) => {

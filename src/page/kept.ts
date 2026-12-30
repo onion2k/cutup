@@ -64,6 +64,11 @@ export function titleOf(name: string, project?: Project): string {
   // What is said first stays as it is when files come.
   return name || nameOf(beginning(project?.script)) || nameOf(first?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
 }
+/** Whether nobody has done anything in it yet. That it has a pack on, or another shape, is only how it begins. */
+export function isBlank(project: Project): boolean {
+  const packed = Object.values(project.pack?.from?.files ?? {});
+  return !lengthOf(project) && !project.script && project.media.every(({ id }) => packed.includes(id));
+}
 export const wornBy = (pack: Pack | undefined): Worn | undefined =>
   pack?.from && { name: pack.from.name || 'A pack', colours: COLOURS.map((one) => pack.colours[one]) };
 /** A name that any system takes for a file. */

@@ -11,6 +11,7 @@ import {
   type Media,
   type Project,
 } from '../core/project';
+import { addSound } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
@@ -27,7 +28,7 @@ import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
 import type { Keeping } from './keeping';
-import { fileNameOf } from './kept';
+import { fileNameOf, isBlank } from './kept';
 import type { Packs } from './packs';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
@@ -39,6 +40,7 @@ import { createSaver } from './saver';
 import { createShaping } from './shaping';
 import { createSound } from './sound';
 import { createStage } from './stage';
+import { beginsAs, remember } from './starting';
 import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
@@ -125,7 +127,9 @@ const inspector = createInspector(editor, {
 const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say },
-  name: (shape) => fileNameOf([keeping?.name || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
+  // As it is called at the top. One that has no name by anything in it goes by that of the app.
+  name: (shape) =>
+    fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
 });
 const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media));
@@ -260,7 +264,7 @@ function show(): void {
   worn.show(project);
   saver.show();
   guide.show();
-  find('add').classList.toggle('strong', !project.media.length);
+  find('add').classList.toggle('strong', isBlank(project));
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
     ['add-picture', 'picture', MOST_LAYERS.picture],
@@ -291,6 +295,7 @@ function later(): void {
 function changed(): void {
   void playing.set(editor.project, editor.busy);
   keeping?.changed();
+  if (keeping) remember(editor.project);
   faces.changed();
   show();
 }
@@ -407,10 +412,12 @@ function bring(all: readonly File[]): void {
   opening = opening.then(async () => {
     tell('Opening…');
     const first = !lengthOf(editor.project);
-    const { wrong } = await open(all, (project, media) => {
+    // Sounds come last, as music is as long as the picture.
+    const sounds = all.filter(({ type }) => type.startsWith('audio/'));
+    const { wrong } = await open([...all.filter((one) => !sounds.includes(one)), ...sounds], (project, media) => {
       if (media.kind === 'font') return project;
-      const kind = media.kind === 'sound' ? 'sound' : 'picture';
-      return add(project, project.layers.find((layer) => layer.kind === kind)!.id, { media: media.id });
+      if (media.kind === 'sound') return addSound(project, media.id);
+      return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
     tell(wrong);
     if (first) timeline.fit();
@@ -484,6 +491,19 @@ document.addEventListener('visibilitychange', () => void keeping?.flush());
 window.addEventListener('pagehide', () => void keeping?.flush());
 new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
 
+/** Has a new project begin in the shape and with the pack of the last one, or as it is where those are not to be had. */
+async function begin(): Promise<void> {
+  const { frame, pack } = beginsAs();
+  let next = setFrame(editor.project, frame);
+  try {
+    if (pack) next = (await (await withPacks()).worn(next, pack)) ?? next;
+  } catch (error) {
+    noPacks(error);
+  }
+  // Something may have been dropped on the page meanwhile.
+  if (next !== editor.project && isBlank(editor.project)) editor.load(next);
+}
+
 /** Goes on with what this tab had open, or has whoever comes choose. */
 async function start(): Promise<void> {
   const app = find('app');
@@ -495,11 +515,13 @@ async function start(): Promise<void> {
   projects = createProjects({
     ...{ store, say, fileOf, takeUp, project: () => editor.project, pictured: () => faces.now() },
     saving: () => saver.on,
-    blank: () => !files.size && !lengthOf(editor.project) && !editor.project.script,
+    blank: () => isBlank(editor.project),
     trouble: (words) => (find('trouble').textContent = words),
   });
   try {
-    keeping = await projects.begin();
+    const its = await projects.begin();
+    if (its.fresh) await begin();
+    keeping = its;
   } finally {
     app.inert = false;
   }

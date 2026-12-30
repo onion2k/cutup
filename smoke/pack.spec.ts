@@ -143,9 +143,8 @@ test('it is there once the page is loaded again, its files with it, though no pr
   await projects.getByRole('button', { name: /^Delete/ }).click();
   await Promise.all([page.waitForEvent('load'), projects.getByRole('button', { name: /for good$/ }).click()]);
   await page.waitForFunction(() => 'cutup' in window);
-  await page.getByRole('button', { name: 'Packs' }).click();
-  await page.getByRole('button', { name: 'Use Field guide' }).click();
-  await expect(status(page)).toHaveText('Field guide is on.');
+  // What comes next begins with it.
+  await expect(worn(page)).toHaveText('Field guide is on. Only what is in it is on show.');
   await cards(page).filter({ hasText: 'Title' }).click();
   expect(await picture(page)).toBe(before);
 });
