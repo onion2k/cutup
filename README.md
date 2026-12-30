@@ -7,4 +7,4 @@ transitions between them and six effects on them, by mouse or by keyboard. A tit
 all of that in one file, with clips and the transitions and effects to use, and with one on only what is in it is on show. It plays,
 and is saved as an MP4.
 Projects are kept in the browser by themselves, and go out and in as one file. To run it: `npm install`, then
-`npm run dev`. `plans/social-videos.md` says what comes next, and `AGENTS.md` how it is changed.
+`npm run dev`. `plans/mvp.md` says what comes next, and `AGENTS.md` how it is changed.

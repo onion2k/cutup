@@ -1,0 +1,113 @@
+# Cutup: a usable editor
+
+State: building, part 1 of 9.
+
+Agreed 2026-12-30. Facts hold on `0a3366e`. It takes over from `social-videos.md`, whose design, facts and edge cases still hold where this says nothing else. _Where the old parts went_ is at the end.
+
+## What it is for
+
+It is done when a video can be written, filmed or voiced, cut, captioned and saved in every size, in a pack of one's own, without a script or an assistant having to make any part of it. The last part is a real one, posted.
+
+## Acceptance criteria
+
+1. A pack is made from nothing on the page, exported, and opened in a fresh browser with the same cards, colours, fonts, transitions, effects and clips.
+2. A pack is made from a description in words by copying a text out and an answer in. An answer that is wrong anywhere is read as anyone's file is: what cannot be read is left out and named.
+3. Which pack a project goes by is seen wherever in the editor one is, and in the list of projects.
+4. A script is written, kept, undone and exported with its project, and read in large type while filming.
+5. Clips dropped on their shots stand in the order of the script, between the title card and the credits, by the pack's usual transition.
+6. All the shapes are seen at once. What is moved in one of them alone is as it was in all others.
+7. A caption is there from the frame its first word begins to the frame its last one ends, give or take one, after any trim, split, move or change of speed.
+8. Speech is made on the device. Nothing is sent anywhere.
+9. Everything saved before this reads as it did, and the gates in `AGENTS.md` hold.
+
+## How it is built side by side
+
+- **A branch and a worktree to a part, landed on main by itself** once its checks are green, with a merge commit. There are no pull requests.
+- **Main is fetched and merged into the branch before the last run of the checks,** as `AGENTS.md`, `index.html`, `main.ts`, `inspector.ts` and `test/fuzz.test.ts` are touched by every part. Add lines there; do not rearrange them.
+- **New logic goes in a file of its own** in `src/core/`, and what shows it in one of its own in `src/page/`, fetched when it is wanted where it can be.
+- **A part ticks its own box here,** moves the state line to the first open one, and adds its lines under _As built_.
+- **All of `VERSION` 1.** Each new key has a default in `reading.ts`, and is written only where it says something, so that `test/shapes/` and `test/kept/` stay as they are.
+
+## Parts, in order
+
+**Round 1,** all four at once
+- [ ] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
+- [ ] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
+- [ ] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
+- [ ] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
+
+**Round 2,** each once what it leans on is on main
+- [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
+- [ ] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
+- [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
+- [ ] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
+
+**Round 3**
+- [ ] **9. The pass, and the stop.** The full check on a machine with a graphics card, the speed with captions on top. Then a real video is made and posted, and what was in the way is put right first.
+
+## Design of round 1
+
+**1. Pack and card editor**
+- `CardStart` in `pack.ts` gets `look`, which may not be there: a `Card` as `cards.ts` has it, which is data already. `cardOf` takes the pack too, and gives its `look`, or else the built-in card of that name. A pack can have cards of names of its own, 20 at most. Everything that asks `CARDS` by `style` goes by that one function.
+- `reading.ts` reads a `look` as if anyone had written it: boxes inside the frame of their shape, sizes from 12 to 400 with `least` no more than `most`, colours and fonts by the names there are, 12 marks and 12 lines at most. A card that cannot be read is the built-in one, and is named.
+- `packing.ts` (new, core): every change to a `Packed`, from one to a new one, as `edits.ts` is of a project. `made` goes up once, as it is kept.
+- `packmaker.ts` (new, page, fetched when opened): name, colours, fonts and words; which transitions and effects, in which order, the first being usual, and their settings; clips added, renamed and taken out; and the cards, each seen in all four shapes by `stage.see`. On a card a line, a mark or the picture is chosen, dragged and drawn larger, and its font, colour, size and words are set. It has a way back of its own. Projects change only by Update, as now.
+- `brief.ts` (new, core): the text to copy, which says the shape of a pack, the names of the fonts and pictures at hand and what was asked for; and the reading of an answer, which finds the pack in whatever words are round it. No request is made by the page.
+- Out of scope: captions' style, which part 6 adds, and how long each card is there.
+
+**2. Script**
+- `Project` gets `script`, a list of shots, none by default: `{ id, says, sees }`, 100 shots and 2,000 letters in each at most. `Item` gets `shot`, which may not be there and names one; a shot that is gone leaves the item as it is. Ids come from `made`, as all do.
+- `script.ts` (new, core): add, change, move, take out, split one in two and join two; and how long it runs, by 150 words a minute, with a pause for each full stop. It is a guess, and is said to be one.
+- `scripting.ts` (new, page): a tab beside Files. Enter in what is said begins the next shot; a shot is dragged, or moved by keys. A script pasted in whole becomes shots at its empty lines.
+- Reading while filming: the whole window, large words, light on dark, going by itself at a speed that is set, held by the space bar, and turned about for a mirror.
+- A project can be a script and nothing else yet, and is kept, listed and exported so.
+- Out of scope: dropping clips on shots, which is part 8.
+
+**3. Editing tools,** each landed as it is done, in this order
+- **Speed:** a row in the details over `setSpeed`, which is there already.
+- **Duplicate, copy and paste:** `copied` and `pasted` in `edits.ts`, with a paste of the look alone: place, fit, opacity, volume, effects. Not over the browser's own copy in a field of text.
+- **Fades of sound:** `fades` on an item, `{ in, out }` in frames, read in `heardIn`. They multiply the volume, and beside a crossfade the longer of the two holds.
+- **Sound apart from picture:** a video's sound becomes an item on a sound layer, at the same place in its file, and the video is silent.
+- **Punch in:** splits at the line, and what follows is 1.2 times as large about the same middle.
+- **Cut the silences:** `silences.ts` (new, core): from how loud a file is at each frame, which `sound.ts` knows already, the stretches under a level for longer than a time, with a little left at each end. They are shown on the clip before they are cut, and all of it is one undo.
+- **Music under speech:** `under` on a sound layer: it dips by a set amount wherever anything on another layer is heard over a level, going down and up over a set time, in `mix.ts`.
+- **Several at once,** last, as it changes what `Chosen` is for everything on the page: shift and a press, or a box drawn; then move, delete, copy and paste the look.
+
+**4. Finding your way**
+- The name of the project and of its pack stand in the bar at the top, with the pack's colours beside it. Pressing the pack opens the list of them.
+- The list of projects says the pack of each, and shows a picture of its first frame that is not a card, or of its card, 160 wide, kept with it as a file that is counted like all others.
+- `#project=<id>` in the address opens that project, and stands there while it is open. One that is not here says so and shows the list. A copy of the address in a second tab is told that it is open elsewhere, as now.
+- It stays small, as part 1 works on packs at the same time.
+
+## Design of round 2, to be gone into before it begins
+
+- **5.** An item may say another `place` and `fit` by shape, and only what differs is written. All shapes are drawn side by side, small, by one stage.
+- **6.** `Media` gets `words` with times in the file, as `social-videos.md` has it, so a cut takes its captions with it. The style is a card of the pack.
+- **7.** mesm-tts, from mesmer.tools, first: Apache-2.0, 0.8 MB for its main voice, and it runs in WebAssembly by itself. It is taken in as a dependency on purpose, in a commit of its own. Its UK voices call on eSpeak NG for rare words, which is GPL-3.0 and is not to be taken in. The page's policy has to allow `wasm-unsafe-eval`, and its files are served by the app. It has not been run or heard yet: a throwaway page with it is made first, and listened to. Speech is made a sentence at a time, which gives captions their times.
+- **8.** `lineUp` as in `social-videos.md`, by the shots.
+
+## After it
+
+Captions from speech with no script; movement by points and effects that come and go; more effects and transitions, which are one file each and can be added at any time; a library of clips; one pack, set of cuts and set of transitions put on many videos.
+
+## Not known
+
+- How near captions from a script come to what was said.
+- How playing holds up with captions on top. It wants a graphics card.
+- How good the packs are that an assistant designs from the text of `brief.ts`. It is tried with three descriptions before part 1 lands.
+
+## Where the old parts went
+
+| In `social-videos.md` | Now |
+| --- | --- |
+| 5. Only the pack: what was left, `packmaker.ts` | part 1 |
+| 6. A video by itself | part 8 |
+| 7. The pass, and a pack made together | parts 1 and 9 |
+| 8. Scripts | parts 2 and 8 |
+| 9. Captions | part 6 |
+| 10. Prove speech to words | after it |
+| 11. Even sound | part 3 |
+| 13. Effects | built, and in packs |
+| 14 to 17 | after it |
+
+## As built

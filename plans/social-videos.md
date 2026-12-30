@@ -1,6 +1,6 @@
 # Cutup: social videos from a pack
 
-State: building, part 5 of 17.
+State: parked, as the parts of it that were left are in mvp.md now.
 
 Agreed 2026-12-30. Facts hold on `ce88869`, which is part 9 of `first-version.md` and is not on GitHub yet. This plan takes the place of that one's parts 8 and 10 to 13. _Where the old parts went_ says where each is now.
 
@@ -138,25 +138,25 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 - [x] **2. Shapes.** `portrait`, `fit`, `clear.ts`, the guide over the picture, and saving in several shapes. _Check: criterion 7, and each shape by clips whose frames say their number._
 - [x] **3. Cards.** `words`, `lines.ts`, `card.ts`, fonts as files, and their rows in the details. _Check: criteria 2 and 4, preview against file, and the fuzzer adding and changing cards._
 - [x] **4. Packs.** `pack.ts`, `wear`, the store and `.cutuppack`. _Check: criteria 5 to 8, and a pack of version 1 kept in `test/packs/`._
-- [ ] **5. Only the pack.** `offered`, the panels, `packs.ts` and `packmaker.ts`. _Check: criterion 3, and each action by mouse and by keyboard._
-- [ ] **6. A video by itself.** `lineUp`, and what an empty project shows once a pack is loaded. _Check: criterion 1, and the fuzzer lining up at random._
-- [ ] **7. The pass, and your own pack made with you.** **Stop: you make a LinkedIn video with it and post it.**
+- [-] **5. Only the pack.** `offered`, the panels, `packs.ts` and `packmaker.ts`. _Check: criterion 3, and each action by mouse and by keyboard._
+- [-] **6. A video by itself.** `lineUp`, and what an empty project shows once a pack is loaded. _Check: criterion 1, and the fuzzer lining up at random._
+- [-] **7. The pass, and your own pack made with you.** **Stop: you make a LinkedIn video with it and post it.**
 
 **Stage B**
-- [ ] **8. Scripts.** Writing one, how long it will take, reading from it, an outline in the pack, and clips dropped on their shots. How long goes by 150 words a minute, which is a guess, until your own pace is known from a filmed one. _Check: each action by mouse and by keyboard, a script kept and exported with its project, and the fuzzer writing and moving shots._
-- [ ] **9. Captions.** `words` on a file, taken from the script or from a subtitle file, and a subtitle file out. Their style is in the pack. A script has no times in it, so its words are first spread over where a clip is heard, and moved by hand. _Check: criteria 4 and 9, and how far off the first times are on your own clips._
-- [ ] **10. Prove speech to words.** A throwaway page with Whisper on your own clips: how right it is, how long a minute takes, and what it adds to the download. Where there is a script it need only find the times. It asks for a dependency, for 77 MB served by the app itself, and for two loosenings of the page's security policy: reading from its own site and running WebAssembly. _Check: the figures are put to you, and it is built only on your yes._
-- [ ] **11. Even sound.** A level for speech, and music that dips under it, in `mix.ts`. _Check: by numbers, and by your ears, as nobody has listened to the mix._
-- [ ] **12. The pass.** **Stop: you write, film and post one.**
+- [-] **8. Scripts.** Writing one, how long it will take, reading from it, an outline in the pack, and clips dropped on their shots. How long goes by 150 words a minute, which is a guess, until your own pace is known from a filmed one. _Check: each action by mouse and by keyboard, a script kept and exported with its project, and the fuzzer writing and moving shots._
+- [-] **9. Captions.** `words` on a file, taken from the script or from a subtitle file, and a subtitle file out. Their style is in the pack. A script has no times in it, so its words are first spread over where a clip is heard, and moved by hand. _Check: criteria 4 and 9, and how far off the first times are on your own clips._
+- [-] **10. Prove speech to words.** A throwaway page with Whisper on your own clips: how right it is, how long a minute takes, and what it adds to the download. Where there is a script it need only find the times. It asks for a dependency, for 77 MB served by the app itself, and for two loosenings of the page's security policy: reading from its own site and running WebAssembly. _Check: the figures are put to you, and it is built only on your yes._
+- [-] **11. Even sound.** A level for speech, and music that dips under it, in `mix.ts`. _Check: by numbers, and by your ears, as nobody has listened to the mix._
+- [-] **12. The pass.** **Stop: you write, film and post one.**
 
 **Stage C**
-- [ ] **13. Effects.** The six are built and drawn, from part 8 of `first-version.md`. What is left is having them in packs. _Check: each drawn at 0, 0.5 and 1 and looked at, with 0 the shot untouched._
-- [ ] **14. Movement.** Points over time, with a push in as one press, and as something a pack can put on every still. _Check: criterion 11 of `first-version.md`._
-- [ ] **15. Speed, and more transitions.** Twenty more are built already, from part 8 of `first-version.md`; which of them stay is still to be picked for the packs. _Check: criteria 1 and 5 of `first-version.md` at 0.25×, 1.5× and 4×._
-- [ ] **16. The pass.** **Stop: you try it.**
+- [-] **13. Effects.** The six are built and drawn, from part 8 of `first-version.md`. What is left is having them in packs. _Check: each drawn at 0, 0.5 and 1 and looked at, with 0 the shot untouched._
+- [-] **14. Movement.** Points over time, with a push in as one press, and as something a pack can put on every still. _Check: criterion 11 of `first-version.md`._
+- [-] **15. Speed, and more transitions.** Twenty more are built already, from part 8 of `first-version.md`; which of them stay is still to be picked for the packs. _Check: criteria 1 and 5 of `first-version.md` at 0.25×, 1.5× and 4×._
+- [-] **16. The pass.** **Stop: you try it.**
 
 **Stage D,** planned in a file of its own when it is reached, as by then you will have made videos with this
-- [ ] **17. Plan the clip library and collections.**
+- [-] **17. Plan the clip library and collections.**
 
 ## Where the old parts went
 
