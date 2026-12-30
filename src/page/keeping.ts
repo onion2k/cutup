@@ -56,19 +56,21 @@ export function createKeeping({
 
   const tell = () => {
     const lost = project().media.filter((one) => without.has(one.id)).map((one) => one.name); // prettier-ignore
-    const some = there || project().media.length > 0;
+    const some = there || begun();
     if (!store && some) trouble('This browser keeps nothing for this page, so the project is gone once it is closed.');
     else if (failed) trouble('The project could not be kept. It is gone once the page is closed.');
     else if (lost.length)
       trouble(`${lost.join(', ')} could not be kept, and will be missing once the page is closed. There may be no room.`); // prettier-ignore
     else trouble('');
   };
+  /** Whether there is anything in it that somebody put there. */
+  const begun = () => project().media.length > 0 || project().script !== undefined;
   const same = () => was.project === project() && was.name === name && was.came === came;
   const write = async () => {
     if (!store || stopped || same()) return;
     const now = project();
     // One with nothing in it is not worth a place in the list, unless it was there.
-    if (!there && !now.media.length && !name) return;
+    if (!there && !begun() && !name) return;
     const next = { project: now, name, came };
     const its = Object.fromEntries(now.media.flatMap((one) => (files.has(one.id) ? [[one.id, files.get(one.id)!]] : []))); // prettier-ignore
     try {
@@ -143,7 +145,7 @@ export function createKeeping({
     get risky() {
       const { media } = project();
       const lost = media.some((one) => without.has(one.id));
-      return !stopped && (copying > 0 || failed || lost || (!store && media.length > 0));
+      return !stopped && (copying > 0 || failed || lost || (!store && begun()));
     },
   };
 }

@@ -38,9 +38,15 @@ export function broken(project: Project): string[] {
   const say = (is: boolean, what: string) => {
     if (!is) wrong.push(what);
   };
-  const ids = [project.media, project.layers, ...project.layers.map(({ items }) => items)].flat().map(({ id }) => id);
+  const { script } = project;
+  const ids = [project.media, project.layers, script ?? [], ...project.layers.map(({ items }) => items)].flat().map(({ id }) => id); // prettier-ignore
   say(new Set(ids).size === ids.length, 'an id is there twice');
   say(ids.every((id) => Number(id.slice(1)) <= project.made), 'an id was never given out'); // prettier-ignore
+  say(!('script' in project) || (script!.length > 0 && script!.length <= 100), 'a script has no shots, or too many');
+  for (const { id, says, sees } of script ?? [])
+    say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
+  for (const { id, shot } of project.layers.flatMap(({ items }) => items))
+    say(shot === undefined || Number(shot.slice(1)) <= project.made, `${id} is of a shot that is yet to be`);
   const varies = (varying: Varying, of: string) => {
     const [least, most] = RANGES[of]!;
     const points = typeof varying === 'number' ? [{ at: 0, value: varying }] : varying;

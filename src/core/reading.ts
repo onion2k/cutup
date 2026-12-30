@@ -24,10 +24,12 @@ import {
   fits,
   FRAMES,
   LONGEST,
+  LONGEST_SAID,
   MOST_EFFECTS,
   MOST_ITEMS,
   MOST_LAYERS,
   MOST_MEDIA,
+  MOST_SHOTS,
   overlapAt,
   PARTS,
   SPEEDS,
@@ -43,6 +45,7 @@ import {
   type Look,
   type Media,
   type Project,
+  type Shot,
   type What,
 } from './project';
 import { EASES, type Point, type Varying } from './varying';
@@ -225,11 +228,32 @@ export function readProject(value: unknown): Read {
     layers.push({ id, kind: known, items: all });
   });
 
+  const script: Shot[] = [];
+  listOf(given.script).forEach((one, i) => {
+    const words = script.length < MOST_SHOTS ? wordsOf(one) : undefined;
+    const id = words && idOf(one);
+    if (id) script.push({ id, ...words });
+    else problems.push(`Shot ${i + 1} of the script could not be read.`);
+  });
+  // One that is gone since was given out all the same, or another could come to be taken for it.
+  for (const { items } of layers) for (const { shot } of items) made = Math.max(made, Number(shot?.slice(1) ?? 0));
+
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
-  const project = { version: VERSION, frame: frame ?? 'wide', made, media, layers, ...(pack ? { pack } : {}) } as const;
+  const project = {
+    ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
+    ...(pack ? { pack } : {}),
+    ...(script.length ? { script } : {}),
+  };
   return { project, problems };
+}
+
+function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
+  const { says, sees } = loose(value) ?? {};
+  if (typeof says !== 'string' && typeof sees !== 'string') return undefined;
+  const text = (one: unknown) => (typeof one === 'string' ? cutShort(one.replace(/\r\n?/g, '\n'), LONGEST_SAID) : '');
+  return { says: text(says), sees: text(sees) };
 }
 
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {
@@ -255,6 +279,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...{ at, lasts, what, place: { x, y, size, turn }, opacity, volume, effects },
     ...(given.fit === 'fill' ? { fit: given.fit } : {}),
     ...(transition ? { transition } : {}),
+    ...(isId(given.shot) ? { shot: given.shot } : {}),
   };
 }
 
