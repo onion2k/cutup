@@ -16,6 +16,7 @@ import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
 import { createCardButtons } from './carding';
+import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
@@ -95,9 +96,11 @@ const tabs = createTabs(() => {
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
 const dresser = createDresser(around);
+const clipboard = createClipboard(editor, { frame, go, say, changed: () => later() });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
+  clipboard,
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
 const handles = createHandles(editor, { frame, plays });
@@ -146,6 +149,7 @@ function show(): void {
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
+  clipboard.show();
   saver.show();
   guide.show();
   find('add').classList.toggle('strong', !project.media.length);
@@ -344,7 +348,8 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (shiftKey || key.toLowerCase() === 'y') editor.redo();
     else editor.undo();
-  } else if (key === ' ' && target === document.body && !event.defaultPrevented) {
+  } else if ((ctrlKey || metaKey) && !types && clipboard.key(key, shiftKey)) event.preventDefault();
+  else if (key === ' ' && target === document.body && !event.defaultPrevented) {
     event.preventDefault();
     playPause();
   }

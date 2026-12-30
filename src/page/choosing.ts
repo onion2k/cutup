@@ -10,6 +10,9 @@ export interface Chosen {
 }
 export const same = (a: Chosen | undefined, b: Chosen | undefined) => a?.kind === b?.kind && a?.id === b?.id;
 
+/** The items that are chosen, of which there are none where that is a layer, or how one becomes another. */
+export const idsOf = (chosen: Chosen | undefined): readonly string[] => (chosen?.kind === 'item' ? [chosen.id] : []);
+
 /** Whether it is still there. */
 export function isThere(project: Project, { kind, id }: Chosen): boolean {
   if (kind === 'layer') return project.layers.some((layer) => layer.id === id);

@@ -14,6 +14,7 @@ import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
 import { broken, frozen, onAt, sourceAt } from './rules';
+import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
 const STEPS = 60;
@@ -31,13 +32,6 @@ function varying(random: Random, least: number, most: number): Varying {
     value: value(),
     ease: oneOf(random, ['straight', 'soft', 'hold'] as const),
   }));
-}
-
-interface Done {
-  readonly name: string;
-  readonly next: Project;
-  /** What ought to be true of this edit alone, or what is wrong. */
-  readonly check?: () => string | undefined;
 }
 
 /** Whether one item shows at each frame that it still has what it did there before. */
@@ -76,6 +70,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
+  if (item && random() < 0.15) return useTool(project, items, random);
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
@@ -200,7 +195,7 @@ function edit(project: Project, random: Random): Done {
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.95) {
+  if (kind < 0.94) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
@@ -345,6 +340,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'addLayer',
       'moveLayer',
       'removeLayer',
+      ...TOOLS,
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);

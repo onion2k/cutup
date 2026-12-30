@@ -5,7 +5,7 @@
  */
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
-import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
+import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import {
   endOf,
   LIMITS,
@@ -13,6 +13,7 @@ import {
   LONGEST_TRANSITION,
   overlapAt,
   RATE,
+  SPEEDS,
   type Effect,
   type Item,
   type Look,
@@ -24,8 +25,9 @@ import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import { valuesOf, type Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
+import type { Clipboard } from './clipboard';
 import { dressed } from './dresser';
-import type { Editor } from './editor';
+import type { Drag, Editor } from './editor';
 import { withSetting } from './picker';
 import { button, choiceRow, colourRow, group, heading, numberRow, switchRow, type Row } from './rows';
 
@@ -54,6 +56,9 @@ const KEYS = [
   ['Shift and arrows', 'Move an item'],
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
+  ['Ctrl or Cmd, and D', 'Duplicate'],
+  ['And C, or V', 'Copy, or paste at the line'],
+  ['And Shift and V', 'Paste only the look'],
   ['Delete', 'Delete'],
   ['Shift and Delete', 'Delete and close the gap'],
 ] as const;
@@ -65,6 +70,7 @@ export function createInspector(
     say,
     small,
     more,
+    clipboard,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -72,6 +78,7 @@ export function createInspector(
     small: (id: string) => boolean;
     /** What the pack has for cards. */
     more: Parameters<typeof cardRows>[5];
+    clipboard: Clipboard;
   },
 ): Inspector {
   // prettier-ignore
@@ -111,6 +118,22 @@ export function createInspector(
     row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
       row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => change(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : now(from).place[key], 0)); // prettier-ignore
+    if ('speed' in what) {
+      // Each from how it was as it was taken hold of, or what is rounded for one would be rounded again for the next.
+      let [drag, asked]: [Drag | undefined, number] = [undefined, what.speed];
+      const speed = (from: Project) => (now(from).what as typeof what).speed;
+      const set = (to: number) => {
+        asked = Math.round(to);
+        (drag ??= editor.drag()).to((from) => setSpeed(from, id, asked));
+      };
+      const settle = () => {
+        if (drag && speed(editor.project) !== asked)
+          say('It cannot go so fast or so slowly here, by how long it would be.');
+        drag?.end();
+        drag = undefined;
+      };
+      row(numberRow('Speed', { least: SPEEDS.least, most: SPEEDS.most, step: 1, unit: '%', set, settle }), speed);
+    }
     const parts = { step: 0.01, unit: '%', shown: 100 };
     const file = 'media' in what ? project.media.find((one) => one.id === what.media) : undefined;
     if (!sound) {
@@ -137,6 +160,10 @@ export function createInspector(
         editor.choose({ kind: 'join', id });
         open('transitions');
       })); // prettier-ignore
+    const look = button('Paste the look', () => clipboard.pasteLook());
+    look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
+    refresh.push(() => (look.disabled = !clipboard.full));
+    add(look);
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
   };
 
