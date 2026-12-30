@@ -9,6 +9,7 @@ import * as core from '../core/script';
 import type { Editor } from './editor';
 import { createFilming } from './filming';
 import { createPrompter } from './prompter';
+import { ownUndo, write } from './rows';
 import { spoken } from './scale';
 import { createVoicing, type Around } from './voicing';
 
@@ -24,15 +25,6 @@ interface Row {
   show(shot: Shot, i: number): void;
 }
 
-/** Writes what a box holds, where that is something else, and leaves the keyboard where the change was. */
-function write(box: HTMLTextAreaElement, text: string): void {
-  const was = box.value;
-  if (was === text) return;
-  let same = 0;
-  while (same < Math.min(was.length, text.length) && was.at(-1 - same) === text.at(-1 - same)) same++;
-  box.value = text;
-  if (document.activeElement === box) box.setSelectionRange(text.length - same, text.length - same);
-}
 const icon = (name: string) => {
   const [held, use] = ['svg', 'use'].map((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
   use!.setAttribute('href', `#i-${name}`);
@@ -230,14 +222,7 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     }
   };
 
-  find('script-panel').addEventListener('keydown', (event) => {
-    // The way back is the project's, as the browser has forgotten its own each time a shot was cut or joined.
-    if (!(event.ctrlKey || event.metaKey) || !/^[zy]$/i.test(event.key)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.shiftKey || event.key.toLowerCase() === 'y') editor.redo();
-    else editor.undo();
-  });
+  ownUndo(find('script-panel'), editor);
   adds.addEventListener('click', () => begin());
   reads.addEventListener('click', () => prompter.open(script()));
 

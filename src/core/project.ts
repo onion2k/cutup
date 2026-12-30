@@ -25,6 +25,9 @@ export const LONGEST_TEXT = 500;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
 export const LONGEST_SAID = 2000;
+/** In one file, and in one of them. */
+export const MOST_CAPTIONS = 1000;
+export const LONGEST_CAPTION = 200;
 
 export const FRAMES = {
   wide: { width: 1920, height: 1080 },
@@ -64,6 +67,14 @@ export interface Media {
   readonly heard: boolean;
   /** Of a sound that is what a shot says. */
   readonly voice?: Voice;
+  /** What is put on the picture as it is said, in order and none over another, where there is any. */
+  readonly captions?: readonly Caption[];
+}
+/** From where in its file it is seen, and up to where, in hundredths of a frame. */
+export interface Caption {
+  readonly says: string;
+  readonly from: number;
+  readonly to: number;
 }
 /** Who says it, by the name of a voice or `me`, and what, in the parts it was said in. */
 export interface Voice {

@@ -2,6 +2,8 @@
  * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
  * tests all go by these two, so that they cannot differ.
  */
+import { captionAt } from './captions';
+import { captionCard } from './cards';
 import { fadeAt } from './fades';
 import {
   endOf,
@@ -9,6 +11,7 @@ import {
   PARTS,
   RATE,
   SPEEDS,
+  USUAL_PLACE,
   type Item,
   type Look,
   type Media,
@@ -71,8 +74,23 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project): Sho
   };
 }
 
-/** From the back to the front. A layer with nothing on it then is not among them. */
+/** The caption of what is said at a frame, as a card, where there is one. */
+export function captionShown(project: Project, frame: number): Shown | undefined {
+  const caption = captionAt(project, frame);
+  if (!caption) return undefined;
+  // By a name of its own, so that the next can be drawn before it is seen.
+  const item = `caption ${caption.media} ${caption.i}`;
+  const what = captionCard(caption.says, project.pack);
+  const place = USUAL_PLACE as Shown['place'];
+  return { item, what, seconds: 0, clock: frame / RATE, place, opacity: 1, effects: [] };
+}
+/** All there is to see at a frame, from the back to the front: what the layers have, and over it the caption. */
 export function seenAt(project: Project, frame: number): Seen[] {
+  const one = captionShown(project, frame);
+  return [...layersAt(project, frame), ...(one ? [{ layer: 'captions', one }] : [])];
+}
+/** What is on the layers alone. One with nothing on it then is not among them. */
+export function layersAt(project: Project, frame: number): Seen[] {
   return project.layers.flatMap(({ id: layer, kind, items }): Seen[] => {
     if (kind !== 'picture') return [];
     const i = items.findIndex((item) => item.at <= frame && frame < endOf(item));

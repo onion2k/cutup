@@ -70,7 +70,7 @@ describe('an answer', () => {
     });
     expect(problems).toEqual([]);
     expect([next.fonts, next.always]).toEqual([{ heading: 'n1001' }, { series: 'Daily' }]);
-    expect(Object.keys(next.cards!)).toEqual(['title', 'credits', 'strip', 'quote']);
+    expect(Object.keys(next.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'quote']);
     expect(next.cards!.quote).toEqual({ text: 'So', picture: 'n1002', look });
     expect(next.cards!.title).toEqual({ text: 'New' });
     expect(next.transitions).toEqual([{ id: 'WhipPan', settings: { blur: 0.1 } }, { id: 'Fade', settings: {} }]); // prettier-ignore

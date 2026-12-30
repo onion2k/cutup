@@ -2,7 +2,7 @@
  * The small picture by which a project is known in the list. It is drawn by a stage of its own, as the preview draws it, once
  * the project has been left alone for a moment, and only where it would not be the same as the one there is.
  */
-import { seenAt } from '../core/at';
+import { layersAt } from '../core/at';
 import { filesOfCards } from '../core/cards';
 import { faceOf, lookOf, type Face } from '../core/face';
 import type { Project } from '../core/project';
@@ -40,7 +40,7 @@ async function draw({ project, frame }: Face, fileOf: (media: string) => Blob | 
     await stage.set(project);
     // A video that turns out to need a player is only there from the second time on.
     await stage.still(frame);
-    const { width, height, data } = await stage.see(seenAt(project, frame));
+    const { width, height, data } = await stage.see(layersAt(project, frame));
     if (!data.length) throw new Error('It could not be drawn.');
     const canvas = new OffscreenCanvas(width, height);
     canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
