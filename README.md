@@ -7,7 +7,7 @@ placed and layered, one or several at a time, with 32 transitions between them a
 and is taken off its picture, and music goes quieter under speech. A title card, credits and a name strip are made from what you type, with fonts of your own. A pack has
 all of that in one file, with clips and the transitions and effects to use, and with one on only what is in it is on show. It is made and changed on a page of its own, by hand or from an assistant's
 answer. All of it plays,
-and is saved as an MP4, or as one for each of four shapes, which are seen side by side and in each of which a thing can be placed by itself. A script can be written before any of it, shot by shot, and read from in large type while filming, or recorded shot by shot as a voiceover.
+and is saved as an MP4, or as one for each of four shapes, which are seen side by side and in each of which a thing can be placed by itself. A script can be written before any of it, shot by shot, and read from in large type while filming, recorded shot by shot as a voiceover, or read aloud by a voice that runs in the browser.
 Clips dropped on their shots line up in its order, between a title card and credits. What is said becomes captions, which are put right by typing and stay on their words however a clip is cut.
 Projects are kept in the browser by themselves, each listed with its picture and its pack and with an address of its own, and go out and in as one file. To run it: `npm install`, then
 `npm run dev`. `plans/mvp.md` says what comes next, and `AGENTS.md` how it is changed.

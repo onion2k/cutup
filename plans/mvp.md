@@ -1,6 +1,6 @@
 # Cutup: a usable editor
 
-State: building, part 7 of 9.
+State: building, part 9 of 9.
 
 Agreed 2026-12-30. Facts hold on `0a3366e`. It takes over from `social-videos.md`, whose design, facts and edge cases still hold where this says nothing else. _Where the old parts went_ is at the end.
 
@@ -39,7 +39,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 **Round 2,** each once what it leans on is on main
 - [x] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
 - [x] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
-- [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
+- [x] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
 - [x] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
 
 **Round 3**
@@ -205,9 +205,12 @@ Captions from speech with no script; movement by points and effects that come an
 - `Chosen` has `also`, the other items, so that whatever is for one item goes by the first of them as it did. "Choose several" is for a finger, which has no Shift.
 - Captions, in part 6, are to be cut with their words, as `cutAway` goes by the frames of the item.
 
-**7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
+**7. Voiceover,** 2026-12-30
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
 - A shorter one leaves the shots after it where they are, as pictures may have been laid by them.
+- The voice was listened to and chosen before it landed. A minute of speech takes 0.3 s in Node on one core, and the voice 0.15 s to open. It is 868 KB gzipped, fetched only to read.
+- Of the two engines there are the slower is used, as the faster rounds by the machine it is on. So what it says is held to its makers' own checksum.
+- The model leaves 0.8 s between sentences and speaks at -25 LUFS. `tidy.ts` makes that 0.35 s and -20.
 
 **5. Every size**
 - All of a place is written for a shape, and not only the number that differs. By numbers, one that was moved down in tall alone would still have gone sideways there with the others.

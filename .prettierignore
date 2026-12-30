@@ -8,3 +8,4 @@ test/shapes
 dist
 test-results
 src/draw/transitions
+src/voices/mesm

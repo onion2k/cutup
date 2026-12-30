@@ -58,3 +58,12 @@ SOFTWARE.
 Note: Individual transitions in the transitions/ directory may have their own
 license specified in their file header comments. When no license is specified,
 the transition is covered by this MIT license.
+
+The voice that reads a script is Heart 5.9 of mesm-tts, copyright 2026 mesmer.tools, https://huggingface.co/mesmertech/mesm-tts, at its
+commit ddaed5a. It is under the Apache License 2.0, which is in apache-2.0.txt beside this file, as are all it was made from:
+
+Kokoro-82M, by hexgrad, which taught it: https://huggingface.co/hexgrad/Kokoro-82M
+Paradee-8M v1.1, by Sahil Mahendrakar, which it began from: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.1
+misaki, by hexgrad, which says how words are said: https://github.com/hexgrad/misaki
+
+It is a made voice. It is not to be used to pass for a real person, or to mislead whoever listens about who is speaking.

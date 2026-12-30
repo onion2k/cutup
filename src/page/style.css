@@ -579,7 +579,7 @@ main {
   display: none;
 }
 #script-panel > .choices {
-  margin-top: 12px;
+  margin: 12px 0;
 }
 
 /* The captions: when each is there, and its words. */
@@ -1412,6 +1412,7 @@ button.head[aria-pressed='true'] {
   #panels:not([data-tab='details']) #details-panel {
     display: none;
   }
+  #script-panel a,
   #transitions-panel a {
     display: inline-flex;
     align-items: center;

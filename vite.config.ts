@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -37,13 +38,33 @@ const shaders: Plugin = {
   },
 };
 
+/** A file as a script that has its bytes, squeezed, as text. `bytesOf` in `src/voices/bytes.ts` makes them bytes again. */
+const bytes: Plugin = {
+  name: 'bytes',
+  enforce: 'pre',
+  load(id) {
+    if (!id.endsWith('?bytes')) return undefined;
+    const text = deflateRawSync(readFileSync(id.slice(0, -'?bytes'.length)), { level: 9 }).toString('base64');
+    return { code: `export default ${JSON.stringify(text)}`, map: null };
+  },
+};
+
+/** What a voice reads its files by outside of a browser, which it never comes to here. */
+const noFiles: Plugin = {
+  name: 'no-files',
+  apply: 'build',
+  enforce: 'pre',
+  resolveId: (id) => (id === 'node:fs' ? '\0no-files' : undefined),
+  load: (id) => (id === '\0no-files' ? 'export {}' : undefined),
+};
+
 export default defineConfig({
-  plugins: [shaders],
+  plugins: [shaders, bytes, noFiles],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
-  build: { modulePreload: { polyfill: false } },
-  worker: { format: 'es' },
+  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 1300 }, // A voice is one, fetched as it is wanted.
+  worker: { format: 'es', plugins: () => [bytes, noFiles] },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {
