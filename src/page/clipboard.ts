@@ -4,7 +4,7 @@
  */
 import { copied, duplicated, lookLike, pasted, type Copied } from '../core/blocks';
 import { endOf, type Project } from '../core/project';
-import { idsOf } from './choosing';
+import { allOf, idsOf } from './choosing';
 import type { Editor } from './editor';
 
 export interface Clipboard {
@@ -37,7 +37,7 @@ export function createClipboard(
     const { made } = editor.project;
     const had = new Set(editor.project.layers.flatMap(({ items }) => items.map(({ id }) => id)));
     const fresh = (project: Project) => project.layers.flatMap(({ items }) => items.filter(({ id }) => !had.has(id)));
-    const done = editor.edit(change, { choose: (next) => ({ kind: 'item', id: fresh(next)[0]!.id }) });
+    const done = editor.edit(change, { choose: (next) => allOf(fresh(next).map(({ id }) => id)) });
     if (!done || editor.project.made === made) return undefined;
     return Math.max(...fresh(editor.project).map(endOf));
   };

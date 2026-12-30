@@ -770,6 +770,7 @@ dd {
   overscroll-behavior-x: contain;
 }
 #rows {
+  user-select: none;
   position: relative;
   display: grid;
   grid-template-columns: var(--head) var(--long, 100%);
@@ -921,6 +922,13 @@ button.head[aria-pressed='true'] {
 }
 .join svg {
   flex: none;
+}
+/* What a box is drawn over is chosen. */
+#rows .drawn {
+  position: absolute;
+  z-index: 4;
+  border: 2px dashed var(--ink);
+  pointer-events: none;
 }
 #line {
   position: absolute;
