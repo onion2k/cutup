@@ -1,4 +1,5 @@
 /** Every transition there is, between the two shots it would join. Each stands half way, and goes through as it moves. */
+import { offered } from '../core/pack';
 import { findItem, setTransition } from '../core/edits';
 import { endOf, USUAL_TRANSITION, type Look } from '../core/project';
 import { TRANSITIONS } from '../draw/transitions';
@@ -32,7 +33,10 @@ export function createPicker({ editor, thumbs, previews, frame, go, plays, say }
   };
   const lookOf = (id: string): Look => {
     const its = target()?.item.transition;
-    return its?.id === id ? its : { id, settings: {} };
+    // By the settings that the pack has for it, where there are any.
+    return its?.id === id
+      ? its
+      : (editor.project.pack?.transitions?.find((one) => one.id === id) ?? { id, settings: {} });
   };
   const grid = createGrid({
     box: document.getElementById('picks')!,
@@ -52,7 +56,7 @@ export function createPicker({ editor, thumbs, previews, frame, go, plays, say }
     const its = target();
     if (!its) return;
     const same = its.item.transition?.id === id;
-    if (!same) editor.edit((project) => joinBy(project, its.id, { id, settings: {} }), { choose: () => ({ kind: 'join', id: its.id }) }); // prettier-ignore
+    if (!same) editor.edit((project) => joinBy(project, its.id, lookOf(id)), { choose: () => ({ kind: 'join', id: its.id }) }); // prettier-ignore
     editor.choose({ kind: 'join', id: its.id });
     const now = target()!;
     if (!plays()) go(Math.floor((now.item.at + endOf(now.before)) / 2));
@@ -68,7 +72,11 @@ export function createPicker({ editor, thumbs, previews, frame, go, plays, say }
       words.textContent = its
         ? `${itemName(editor.project, its.before)} into ${itemName(editor.project, its.item)}`
         : 'Put two images or videos on one layer, and one can become the other by any of these.';
-      grid.show(!!its, new Set(its?.item.transition ? [its.item.transition.id] : []));
+      grid.show(
+        !!its,
+        new Set(its?.item.transition ? [its.item.transition.id] : []),
+        offered(editor.project).transitions,
+      );
       if (!grid.inSight) return;
       const next = [thumbOf(thumbs, its?.before, its?.before.lasts ?? 0), thumbOf(thumbs, its?.item, 0)];
       const looks = JSON.stringify(its?.item.transition) ?? 'none';

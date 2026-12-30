@@ -70,8 +70,8 @@ export const thumbOf = (thumbs: Thumbs, item: Item | undefined, into: number): I
     : undefined;
 
 export interface Grid {
-  /** Whether there is anything to press them for, and which are chosen. */
-  show(able: boolean, chosen: ReadonlySet<string>): void;
+  /** Whether there is anything to press them for, which are chosen, and which are on offer, where not all are. */
+  show(able: boolean, chosen: ReadonlySet<string>, offered?: ReadonlySet<string>): void;
   /** Draws all of them again but one that moves. False while they are out of sight, where nothing is drawn. */
   draw(): void;
   readonly inSight: boolean;
@@ -133,8 +133,9 @@ export function createGrid({
     else requestAnimationFrame(tick);
   };
   return {
-    show(able, chosen) {
+    show(able, chosen, offered) {
       for (const [id, button] of buttons) {
+        button.hidden = !!offered && !offered.has(id);
         button.disabled = !able;
         button.setAttribute('aria-pressed', String(able && chosen.has(id)));
       }

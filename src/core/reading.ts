@@ -4,7 +4,18 @@
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
 import { limited } from './edits';
-import { COLOURS, FONTS, isColour, isName, USUAL_PACK, wordsFrom, type Pack } from './pack';
+import {
+  COLOURS,
+  FONTS,
+  isColour,
+  isName,
+  USUAL_PACK,
+  wordsFrom,
+  type CardStart,
+  type From,
+  type Pack,
+  type Packed,
+} from './pack';
 import {
   cutShort,
   fits,
@@ -46,6 +57,7 @@ const wholeIn = (value: unknown, least: number, most: number): value is number =
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value.slice(0, 200) : undefined);
 /** The name of a shader, a style or a setting. */
 const nameOf = (value: unknown): string | undefined => (isName(value) ? value : undefined);
+const isId = (value: unknown): value is string => typeof value === 'string' && /^n[1-9]\d{0,14}$/.test(value);
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
 
@@ -103,18 +115,62 @@ function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   return { kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still };
 }
 
-/** How the cards look. What it does not say, or says wrongly, is as usual. */
+/** The name of a pack, as the letters and numbers that browsers make up. */
+const packId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,60}$/.test(value);
+/** More than anyone would look through. */
+const MOST_LOOKS = 50;
+
+function fromOf(value: unknown, media: readonly Media[]): From | undefined {
+  const { id, name, made, files } = loose(value) ?? {};
+  if (!packId(id) || !wholeIn(made, 1, Number.MAX_SAFE_INTEGER / 2)) return undefined;
+  const there = Object.entries(loose(files) ?? {}).filter(([key, its]) => isId(key) && media.some((one) => one.id === its)); // prettier-ignore
+  return { id, name: textOf(name) ?? '', made, files: Object.fromEntries(there) as Record<string, string> };
+}
+/** How the cards look, and what is offered. What it does not say, or says wrongly, is as usual. */
 function packOf(value: unknown, media: readonly Media[]): Pack | undefined {
   const given = loose(value);
   if (!given) return undefined;
-  const [colours, fonts] = [loose(given.colours) ?? {}, loose(given.fonts) ?? {}];
-  const isFont = (id: unknown): id is string => media.some((one) => one.id === id && one.kind === 'font');
+  const [colours, fonts, cards] = [loose(given.colours) ?? {}, loose(given.fonts) ?? {}, loose(given.cards)];
+  const has = (id: unknown, kind: Media['kind']): id is string => media.some((one) => one.id === id && one.kind === kind); // prettier-ignore
+  const starts = Object.entries(cards ?? {}).flatMap(([style, one]): [string, CardStart][] => {
+    const { text, picture } = loose(one) ?? {};
+    if (!nameOf(style) || typeof text !== 'string') return [];
+    return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}) }]];
+  });
+  const from = fromOf(given.from, media);
+  const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
     colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
-    fonts: Object.fromEntries(FONTS.flatMap((name) => (isFont(fonts[name]) ? [[name, fonts[name]]] : []))),
+    fonts: Object.fromEntries(FONTS.flatMap((name) => (has(fonts[name], 'font') ? [[name, fonts[name]]] : []))),
     always: wordsFrom(loose(given.always) ?? {}),
+    ...(from ? { from } : {}),
+    ...(cards ? { cards: Object.fromEntries(starts.slice(0, MOST_LOOKS)) } : {}),
+    ...looks('transitions'),
+    ...looks('effects'),
   };
 }
+
+/** A pack from text that anyone could have written, as `readProject` reads a project. */
+export function readPack(
+  value: unknown,
+): { readonly pack: Packed; readonly problems: readonly string[] } | { readonly refused: 'newer' | 'not a pack' } {
+  const given = loose(value);
+  if (!given || !wholeIn(given.version, 1, Number.MAX_SAFE_INTEGER)) return { refused: 'not a pack' };
+  if (given.version > VERSION) return { refused: 'newer' };
+  const problems: string[] = [];
+  const media: Media[] = [];
+  listOf(given.media).forEach((one, i) => {
+    const its = media.length < MOST_MEDIA ? mediaOf(one) : undefined;
+    const id = loose(one)?.id;
+    if (its && isId(id) && !media.some((other) => other.id === id)) media.push({ id, ...its });
+    else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
+  });
+  const look = packOf(given, media);
+  if (!look?.from) return { refused: 'not a pack' };
+  return { pack: { ...look, from: { ...look.from, files: {} }, media }, problems };
+}
+/** A pack as it is written down. */
+export const writePack = (pack: Packed): string => JSON.stringify({ version: VERSION, ...pack });
 
 export function readProject(value: unknown): Read {
   const given = loose(value);
@@ -127,7 +183,7 @@ export function readProject(value: unknown): Read {
   /** An id of ours, that nothing else has. */
   const idOf = (one: unknown): string | undefined => {
     const id = loose(one)?.id;
-    if (typeof id !== 'string' || !/^n[1-9]\d{0,14}$/.test(id) || ids.has(id)) return undefined;
+    if (!isId(id) || ids.has(id)) return undefined;
     ids.add(id);
     made = Math.max(made, Number(id.slice(1)));
     return id;
@@ -141,6 +197,8 @@ export function readProject(value: unknown): Read {
     else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
   });
 
+  const pack = packOf(given.pack, media);
+  const usual = pack?.transitions?.[0] ?? USUAL_TRANSITION;
   const layers: Layer[] = [];
   listOf(given.layers).forEach((one, l) => {
     const { kind, items } = loose(one) ?? {};
@@ -162,7 +220,7 @@ export function readProject(value: unknown): Read {
       }
       const { transition, ...rest } = next;
       const beside = overlapAt([...all.slice(-1), next], all.length ? 1 : 0);
-      all.push({ ...rest, id: its, ...(beside ? { transition: transition ?? USUAL_TRANSITION } : {}) });
+      all.push({ ...rest, id: its, ...(beside ? { transition: transition ?? usual } : {}) });
     });
     layers.push({ id, kind: known, items: all });
   });
@@ -170,7 +228,6 @@ export function readProject(value: unknown): Read {
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
-  const pack = packOf(given.pack, media);
   const project = { version: VERSION, frame: frame ?? 'wide', made, media, layers, ...(pack ? { pack } : {}) } as const;
   return { project, problems };
 }
