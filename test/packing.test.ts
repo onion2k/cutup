@@ -75,6 +75,8 @@ describe('a look as anyone could have written it', () => {
     expect(problems).toEqual([]);
     expect(card!.lines[0]).toMatchObject({ most: 400, least: 400 });
     expect(card!.lines[0]!.at.wide).toEqual([0, 1078, 1920, 2]);
+    expect(read({ ...OWN, lines: [{ ...far, most: 50, least: 90 }] }).card!.lines[0]).toMatchObject({ most: 50, least: 50 }); // prettier-ignore
+    expect(read({ ...OWN, picture: { ...box(0, 0, 9, 9), tall: [1000, 1900, 500, 500] } }).card!.picture!.tall).toEqual([1000, 1900, 80, 20]); // prettier-ignore
     expect(read({ ...OWN, lines: [{ ...far, most: 1, least: undefined }] }).card!.lines[0]).toMatchObject({ most: 12, least: 12 }); // prettier-ignore
   });
   it('is read without what is no good, which is named', () => {

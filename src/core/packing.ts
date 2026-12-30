@@ -3,7 +3,7 @@
  * the very pack it was given. A card is only ever made one that `look.ts` would read again, so that nothing is made here that
  * could not be opened. No project is changed by any of it: one that has the pack on goes by a copy, until it is updated.
  */
-import { ALWAYS, asked, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
+import { ALWAYS, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES } from './look';
 import {
   isColour,
@@ -150,7 +150,7 @@ export function setCard(pack: Packed, id: string, change: (card: Card) => Card):
   const was = cardOf({ style: id }, pack);
   const wanted = change(was);
   const problems: string[] = [];
-  const look = lookFrom({ ...wanted, asks: asked(wanted.lines, wanted.asks) }, id, problems);
+  const look = lookFrom(wanted, id, problems);
   if (!look || problems.length || sameAs(look, lookFrom(was, id, []))) return pack;
   return { ...pack, cards: { ...all, [id]: { ...all[id]!, look } } };
 }

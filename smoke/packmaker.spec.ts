@@ -51,6 +51,14 @@ test('a pack is made from nothing, and is the same in another browser', async ({
   await expect(status(page)).toHaveText('odd.png is not a picture this browser can read.');
   await page.getByLabel('Name of thirty.mp4').fill('sting.mp4');
   await press(page, 'Look');
+  // It is seen on the cards beside it, in the font that was only just added.
+  const drawn = () => maker(page).locator('.seen canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()); // prettier-ignore
+  const plain = await drawn();
+  await page.getByLabel('Title font').selectOption('blocks.ttf');
+  const once = await drawn();
+  expect(once).not.toBe(plain);
+  await page.getByLabel('Title font').selectOption('This device’s own');
+  expect(await drawn()).toBe(plain);
   await page.getByLabel('Title font').selectOption('blocks.ttf');
 
   await press(page, 'Cards');
@@ -242,11 +250,15 @@ test('one that is changed changes no video until it is updated, and nothing is l
   await expect(status(page)).toHaveText('It has changes that are not kept.');
   await press(page, 'Go on with it');
   await expect(page.getByLabel('Paper, behind words')).toHaveValue('#ffcc00');
+  await press(page, 'Cards');
+  await press(page, 'Add words');
   await press(page, 'Keep');
   await expect(page.locator('#packs-said')).toHaveText('My pack is kept. This video is as it was until you press Update, beside the pack.'); // prettier-ignore
   await page.locator('#packs-close').click();
   expect(await picture(page)).toBe(before);
   await page.getByRole('button', { name: 'Update to what the pack is now' }).click();
+  // The card is still chosen, and what is new on it is asked for at once.
+  await expect(page.locator('#details-panel').getByLabel('What you do')).toHaveCount(1);
   expect((await project(page)).pack!.colours.paper).toBe('#ffcc00');
   expect(await picture(page)).not.toBe(before);
 

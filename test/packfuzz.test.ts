@@ -83,15 +83,17 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
 const wide = (text: string) => [...text].length * 0.6;
 /** What is wrong with a pack, worked out by the rules of a project that has it on. */
 function wrongWith(pack: Packed, random: Random): string | undefined {
-  const text = writePack(pack);
-  const read = readPack(JSON.parse(text));
-  if (!('pack' in read) || read.problems.length || !isDeepStrictEqual(read.pack, pack)) return 'it is not read as it was written'; // prettier-ignore
   const looks = Object.values(pack.cards ?? {}).flatMap(({ look }) => (look ? brokenLook(look) : []));
   if (looks.length) return looks[0];
   if (new Set(pack.media.map(({ id }) => id)).size < pack.media.length) return 'two files go by one id';
+  // The rest takes long, and what is wrong once is mostly still so a few changes on.
+  if (random() < 0.7) return undefined;
+  const text = writePack(pack);
+  const read = readPack(JSON.parse(text));
+  if (!('pack' in read) || read.problems.length || !isDeepStrictEqual(read.pack, pack)) return 'it is not read as it was written'; // prettier-ignore
   const styles = Object.keys(packing.cardsOf(pack));
   if (styles.length > 20) return 'there are too many cards';
-  if (!styles.length || random() < 0.7) return undefined;
+  if (!styles.length || random() < 0.5) return undefined;
   const style = oneOf(random, styles);
   const worn = wear(newProject('tall'), pack, Object.fromEntries(pack.media.map(({ id }, i) => [id, `n${50 + i}`])));
   const project = addCard(worn, style, 0);
