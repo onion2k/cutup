@@ -1,6 +1,7 @@
 /** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
+import { cutAway, cuttable, withPair } from '../src/core/silences';
 import { punch, setFades, soundApart } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
@@ -29,7 +30,7 @@ function together(before: Project, after: Project, mine: readonly Item[], now: r
 }
 
 /** The names of all of them, which are to have been done often. */
-export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch'];
+export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences'];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   const some = items.filter(() => random() < 0.4);
@@ -83,6 +84,26 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         return undefined;
       };
       return { name: `punch ${ids[0]} at ${at}`, next, check };
+    }
+    case 'silences': {
+      const [{ lasts, at }] = mine as [Item];
+      const spans = [1, 2, 3].map((k) => between(random, 0, Math.floor(lasts / 4)) + Math.floor((lasts * k) / 5)).map((from) => ({ from, to: from + between(random, 0, Math.ceil(lasts / 9)) })); // prettier-ignore
+      const pair = withPair(project, ids[0]!);
+      const next = cutAway(project, pair, spans);
+      const check = () => {
+        const cuts = cuttable(project, pair, spans);
+        // Each frame that is left is the one that was there, on both layers.
+        for (let on = 0, to = at; on < lasts; on++) {
+          if (cuts.some(({ from, to }) => from <= on && on < to)) continue;
+          for (const id of pair) {
+            const l = project.layers.findIndex(({ items }) => items.some((one) => one.id === id));
+            if (onAt(project, at + on)[l] !== onAt(next, to)[l]) return `${id} shows another at ${to}`;
+          }
+          to++;
+        }
+        return undefined;
+      };
+      return { name: `silences ${pair.join()} ${JSON.stringify(spans)}`, next, check };
     }
     default: {
       const next = lookLike(project, ids, oneOf(random, items));

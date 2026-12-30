@@ -28,6 +28,7 @@ import { valuesOf, type Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
+import type { Hushing } from './hushing';
 import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
@@ -61,6 +62,7 @@ const KEYS = [
   ['[ and ]', 'Begin or end at the line'],
   ['P', 'Punch in at the line, and with Shift out again'],
   ['A', 'Take the sound off a video'],
+  ['Q', 'Find the silences, and again to cut them'],
   ['Ctrl or Cmd, and D', 'Duplicate'],
   ['And C, or V', 'Copy, or paste at the line'],
   ['And Shift and V', 'Paste only the look'],
@@ -77,6 +79,7 @@ export function createInspector(
     more,
     clipboard,
     tools,
+    hushing,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -86,6 +89,7 @@ export function createInspector(
     more: Parameters<typeof cardRows>[5];
     clipboard: Clipboard;
     tools: Tools;
+    hushing: Hushing;
   },
 ): Inspector {
   // prettier-ignore
@@ -158,6 +162,7 @@ export function createInspector(
       part('Volume', 'volume', ...LIMITS.volume, parts);
       for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
         row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
+      hushing.rows(id, add, row);
       if (!sound) add(button('Take the sound off', () => tools.soundApart()));
     }
     if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
@@ -334,7 +339,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];
@@ -348,6 +353,7 @@ export function createInspector(
         else showItem(project, found!.item);
         // One that was just put on is not to be out of sight, with all there is to set above it.
         if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
+        if (hushing.on) box.querySelector('[aria-label="Silences"]')?.scrollIntoView({ block: 'nearest' });
         // What the keyboard was at is gone, and it is not to be sent back to the top of the page.
         if (held) {
           box.tabIndex = -1;

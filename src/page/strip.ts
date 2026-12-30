@@ -1,12 +1,15 @@
 /** What is drawn on an item in the timeline: small pictures of it side by side, or how loud it is, for the part in sight. */
 import { fadeAt } from '../core/fades';
 import { PARTS, RATE, type Item } from '../core/project';
+import type { Span } from '../core/silences';
 import type { Thumbs } from './thumbs';
 
 export interface Drawn {
   readonly thumbs: Thumbs;
   /** How loud a file is at each of its frames, from 0 to 1, as far as is known. */
   readonly loud: (media: string) => Float32Array | undefined;
+  /** What of an item is about to be cut out of it. */
+  readonly marks: (item: Item) => readonly Span[];
 }
 
 /** From `left` to `right` are the pixels of the item in sight. */
@@ -16,7 +19,7 @@ export function drawStrip(
   scale: number,
   left: number,
   right: number,
-  { thumbs, loud }: Drawn,
+  around: Drawn,
 ): void {
   // prettier-ignore
   const { what } = item;
@@ -31,12 +34,36 @@ export function drawStrip(
   const context = canvas.getContext('2d')!;
   context.setTransform(dots, 0, 0, dots, 0, 0);
   context.clearRect(0, 0, width, high);
+  drawWhat(context, item, scale, left, right, high, around);
+  const { color } = getComputedStyle(canvas);
+  const ground = getComputedStyle(canvas).getPropertyValue('--ground');
+  for (const { from, to } of around.marks(item)) {
+    const [x, wide] = [from * scale - left, (to - from) * scale];
+    // As good as gone, with a line through it.
+    [context.fillStyle, context.globalAlpha] = [ground, 0.85];
+    context.fillRect(x, 0, wide, high);
+    [context.fillStyle, context.globalAlpha] = [color, 1];
+    context.fillRect(x, high / 2 - 1, wide, 2);
+  }
+}
+
+function drawWhat(
+  context: CanvasRenderingContext2D,
+  item: Item,
+  scale: number,
+  left: number,
+  right: number,
+  high: number,
+  { thumbs, loud }: Drawn,
+): void {
+  const { what } = item;
+  const width = context.canvas.width / devicePixelRatio;
   /** How far into its file it is at so many pixels into the item, in frames. */
   const into = (x: number) => ('speed' in what ? (what.from + (x / scale) * what.speed) / PARTS : 0);
   if (what.kind === 'sound') {
     const all = loud(what.media);
     if (!all) return;
-    context.fillStyle = getComputedStyle(canvas).color;
+    context.fillStyle = getComputedStyle(context.canvas).color;
     context.globalAlpha = 0.6;
     for (let x = 0; x < width; x += 3) {
       const [from, to] = [Math.floor(into(left + x)), Math.ceil(into(left + x + 3))];
@@ -47,6 +74,7 @@ export function drawStrip(
     }
     return;
   }
+  if (!('media' in what)) return;
   const first = thumbs.at(what.media, into(0) / RATE);
   if (!first) return;
   const each = Math.max(8, Math.round((first.width * high) / first.height));

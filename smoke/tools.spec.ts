@@ -175,3 +175,74 @@ test('a sound comes in and goes, is taken off its picture, and the picture is pu
   await undo(page).click();
   expect(await sizes()).toEqual([[0, 1]]);
 });
+
+/** A sound of so many tenths of a second, each as loud as is said, from 0 to 9. */
+function talk(loud: string): ReturnType<typeof picture> {
+  const each = 4800;
+  const bytes = Buffer.alloc(44 + loud.length * each * 2);
+  bytes.write('RIFF', 0);
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write('WAVEfmt ', 8);
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(48000, 24);
+  bytes.writeUInt32LE(96000, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36);
+  bytes.writeUInt32LE(bytes.length - 44, 40);
+  for (let i = 0; i < loud.length * each; i++)
+    bytes.writeInt16LE(Math.round(Number(loud[Math.floor(i / each)]) * 3000 * Math.sin(i / 20)), 44 + i * 2);
+  return { name: 'Talk.wav', mimeType: 'audio/wav', buffer: bytes };
+}
+
+test('silences are shown on a sound, and cut out by the button and by the key', async ({ page }) => {
+  // Two seconds of talk, one of none, one of talk, half a second of none and one of talk.
+  await put(page, talk('88888888889999999999000000000088888888880000088888888889'));
+  await at(page, 'Talk').click();
+  const was = await laid(page);
+  expect(was.at(-1)).toBe('Talk 0+168');
+  /** How much of the middle of the item is a line right across, which is there only through what is to be cut. */
+  const struck = () =>
+    at(page, 'Talk').locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas;
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+      const solid = (x: number, y: number) => data[(y * width + x) * 4 + 3]! > 250;
+      let many = 0;
+      for (let x = 0; x < width; x++) if (solid(x, height / 2) && !solid(x, height / 2 - 6)) many++;
+      return many / width;
+    }); // prettier-ignore
+  expect(await struck()).toBe(0);
+  await details(page).getByRole('button', { name: 'Find the silences' }).click();
+  const part = details(page).getByRole('group', { name: 'Silences' });
+  await expect(part.getByRole('status')).toHaveText('2 silences, 1.0 s in all');
+  await expect.poll(struck).toBeCloseTo((22 + 7) / 168, 1);
+  await part.getByRole('spinbutton', { name: 'Longer than' }).fill('0.8');
+  await press(page, 'Tab');
+  await expect(part.getByRole('status')).toHaveText('1 silence, 0.7 s in all');
+  expect(await laid(page)).toEqual(was);
+  await part.getByRole('button', { name: 'Leave them' }).click();
+  await expect(part).toHaveCount(0);
+  await expect.poll(struck).toBe(0);
+  await at(page, 'Talk').focus();
+  await press(page, 'q');
+  await part.getByRole('spinbutton', { name: 'Longer than' }).fill('0.5');
+  await press(page, 'Tab');
+  await part.getByRole('spinbutton', { name: 'Left at each end' }).fill('0');
+  await press(page, 'Tab');
+  await expect(part.getByRole('status')).toHaveText('2 silences, 1.5 s in all');
+  await at(page, 'Talk').focus();
+  await press(page, 'q');
+  expect((await laid(page)).at(-1)).toBe('Talk 0+60, Talk 60+30, Talk 90+33');
+  await expect(page.locator('#said')).toHaveText('2 silences, 1.5 s in all, cut');
+  await undo(page).click();
+  expect(await laid(page)).toEqual(was);
+  await at(page, 'Talk').click();
+  await press(page, 'q');
+  await part.getByRole('button', { name: 'Cut them out' }).click();
+  expect((await laid(page)).at(-1)).toMatch(/^Talk 0\+60, Talk 60/);
+  await details(page).getByRole('button', { name: 'Find the silences' }).click();
+  await expect(part.getByRole('status')).toHaveText('There are none like this.');
+  await expect(part.getByRole('button', { name: 'Cut them out' })).toBeDisabled();
+});

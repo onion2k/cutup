@@ -14,7 +14,7 @@ export interface Tools {
 
 export function createTools(
   editor: Editor,
-  { frame, say, tell }: { frame: () => number; say: (words: string) => void; tell: (words: string) => void },
+  { frame, say, tell, silences }: { frame: () => number; say: (words: string) => void; tell: (words: string) => void; silences: () => void }, // prettier-ignore
 ): Tools {
   /** The item that is chosen, or the picture in front under the line. */
   const target = (project: Project) => {
@@ -54,7 +54,9 @@ export function createTools(
       use(soundApart, idOf, 'Its sound is on a layer of its own', 'There is no sound to take off, or no sound layer with room for it.'); // prettier-ignore
     },
     key(key, shift) {
-      const by = { p: () => tools.punch(shift ? 'out' : 'in'), a: () => tools.soundApart() }[key.toLowerCase()];
+      const by = { p: () => tools.punch(shift ? 'out' : 'in'), a: () => tools.soundApart(), q: silences }[
+        key.toLowerCase()
+      ];
       by?.();
       return !!by;
     },

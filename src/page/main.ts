@@ -22,6 +22,7 @@ import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createGuide } from './guide';
 import { createHandles } from './handles';
+import { createHushing } from './hushing';
 import { createInspector } from './inspector';
 import type { Keeping } from './keeping';
 import { fileNameOf } from './kept';
@@ -83,13 +84,20 @@ const playPause = () => {
   else playing.play();
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
-const tools = createTools(editor, { frame, say, tell });
+const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
+const framesOf = (media: string) =>
+  Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
+const hushing = createHushing(editor, {
+  ...{ say, tell, changed: () => later() },
+  loud: (media) => sound.allLoud(media, framesOf(media)),
+});
 const timeline = createTimeline({
   tool: (key, shift) => tools.key(key, shift),
+  marks: (item) => hushing.marks(item),
   ...{ editor, frame, go, playPause, say, thumbs },
   loud(media) {
-    const its = editor.project.media.find(({ id }) => id === media);
-    return its && sound.loud(media, Math.ceil(its.lasts / 100));
+    const frames = framesOf(media);
+    return frames ? sound.loud(media, frames) : undefined;
   },
 });
 const tabs = createTabs(() => {
@@ -103,7 +111,7 @@ const clipboard = createClipboard(editor, { frame, go, say, changed: () => later
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools },
+  ...{ clipboard, tools, hushing },
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
 const handles = createHandles(editor, { frame, plays });
