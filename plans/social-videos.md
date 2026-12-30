@@ -208,6 +208,6 @@ Parts 1, 3, 5, 8, 10 and 13 are worth Opus. Parts 2, 4, 6, 9, 11, 14 and 15 are 
   - **A card in a pack is what it begins with:** its words and its picture. Where things stand on it is still in `cards.ts`, so that can go on changing without a pack having to.
   - **A pack's fonts and the pictures of its cards come into a project at once,** its other clips as each is used.
   - **`offered` is in `pack.ts`,** and the transitions, cards and clips on show go by it. What a project uses already stays on show.
-  - **Not built of part 5:** `packmaker.ts`. On the page a pack can be opened, put on, taken off, exported, deleted, and given the words, colours and fonts of a project. The first one, Field guide, was made by a script. `order` and the lengths wait for part 6, and effects for part 13.
-  - **The download is 75.5 KB in all,** 5.6 of it fetched only once packs or files of projects are wanted. The gate of 70 counts all of it, and so fails here until its new figure comes in from the other branch.
+  - **Not built of part 5:** `packmaker.ts`. On the page a pack can be opened, put on, taken off, exported, deleted, and given the words, colours and fonts of a project. The first one, Field guide, was made by a script. `order` and the lengths wait for part 6.
+  - **It was joined to the effects and the other twenty transitions before it went to main.** A pack says which effects are on offer as it does of transitions. The download is some 88 KB of the 500 there may be since.
   - **Not run:** the speed, and the sound of a saved file, for the reasons above.

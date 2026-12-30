@@ -170,7 +170,8 @@ async function read<T>(file: Blob, what: What, readIt: (given: unknown) => T | {
     throw new NotABundle('It was made by a newer version of Cutup than this.');
   if (refused) throw new NotABundle(`It is not a Cutup ${what}.`);
   const files = new Map<string, File>();
-  const paths = loose(given.files);
+  // Another version of this wrote them as a list, and the name of the project in that itself.
+  const paths = loose(Array.isArray(given.files) ? Object.fromEntries(given.files.map((one) => [loose(one).id, one])) : given.files); // prettier-ignore
   // All of them together are no larger than the file, unless many names are for one part of it, to keep a browser busy.
   let left = file.size;
   for (const { id, name } of mediaIn(got as T)) {
@@ -187,7 +188,7 @@ async function read<T>(file: Blob, what: What, readIt: (given: unknown) => T | {
 export async function readBundle(file: Blob): Promise<Bundle> {
   type Good = { readonly project: Project; readonly problems: readonly string[] };
   const { given, got, files } = await read<Good>(file, 'project', readProject, ({ project }) => project.media);
-  return { name: nameOf(given.name), project: got.project, files, problems: got.problems };
+  return { name: nameOf(given.name ?? loose(given.project).name), project: got.project, files, problems: got.problems };
 }
 export async function readPackFile(file: Blob): Promise<{ readonly pack: Packed; readonly files: ReadonlyMap<string, File>; readonly problems: readonly string[] }> {
   type Good = { readonly pack: Packed; readonly problems: readonly string[] };

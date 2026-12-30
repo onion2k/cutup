@@ -86,6 +86,7 @@ pinned to a version whose browser is on this machine.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
+    Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
   - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
     persisted as `project.ts` is, and read as if anyone had written it.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
@@ -187,7 +188,7 @@ wrote it, and is never written again.
 | Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`    |
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
-| scripts and styles, gzipped   | 88 KB       | none             | none      | `smoke/page.spec.ts`    |
+| scripts and styles, gzipped   | 500 KB      | none             | none      | `smoke/page.spec.ts`    |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.

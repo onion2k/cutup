@@ -4,7 +4,7 @@
  * that names it, and goes with the last of them.
  */
 import { openPackStore, type PackStore } from './packstore';
-import { keysOf, listedOf, readKept, type Kept, type KeptFile, type Listed } from './kept';
+import { isBeside, keysOf, listedOf, readKept, type Kept, type KeptFile, type Listed } from './kept';
 
 const [DATABASE, PROJECTS, FILES] = ['cutup', 'projects', 'files'];
 /** Held by each tab for as long as it is there, so that files nobody names are only let go of when there is no other. */
@@ -16,7 +16,7 @@ export interface Store {
   readonly packs: PackStore;
   /** The newest first. */
   list(): Promise<Listed[]>;
-  /** What is kept under this id, with what could not be read of it. */
+  /** What is kept under this id, with what could not be read of it. It fails where there is no room to make one of now of it. */
   read(id: string): Promise<ReturnType<typeof readKept>>;
   write(kept: Kept): Promise<void>;
   /** Makes another of it by this id, and gives what `by` makes of it. */
@@ -58,7 +58,8 @@ function hold(name: string, how: LockOptions): Promise<(() => void) | undefined>
 
 /** Comes to nothing but an error where the browser keeps nothing for this page. */
 export async function openStore(): Promise<Store> {
-  const asked = indexedDB.open(DATABASE, 1);
+  // Whichever version it is of. Others had files in it as well, in a store of that name, and one of them gave it a higher number.
+  const asked = indexedDB.open(DATABASE);
   asked.onupgradeneeded = () => asked.result.createObjectStore(PROJECTS, { keyPath: 'id' });
   const database = await answer(asked);
   // Before any file is let go of, as those of packs lie among them.
@@ -72,6 +73,57 @@ export async function openStore(): Promise<Store> {
   const away = async (keys: Iterable<string>) => {
     // One that is not there, or is being read, is no worse than before.
     for (const key of keys) await files.removeEntry(key).catch(() => {});
+  };
+
+  const beside = database.objectStoreNames.contains(FILES);
+  /** All that another version had under a project: an empty list comes after any text. */
+  const besideOf = (id: string) => IDBKeyRange.bound([id], [id, []]);
+  const keep = async (file: Blob): Promise<KeptFile> => {
+    const key = crypto.randomUUID();
+    try {
+      const into = await (await files.getFileHandle(key, { create: true })).createWritable();
+      try {
+        await into.write(file);
+        await into.close();
+      } catch (error) {
+        await into.abort().catch(() => {});
+        throw error;
+      }
+    } catch (error) {
+      await away([key]);
+      throw error;
+    }
+    return { key, type: file.type, size: file.size };
+  };
+  /** Has one that another version kept be as all others are, with its files where theirs are. All of it is moved, or nothing. */
+  const settle = async (id: string) => {
+    const read = readKept(await answer<unknown>(begin('readonly').all.get(id)));
+    if (!beside || 'refused' in read) return;
+    if (!isBeside(await answer<unknown>(begin('readonly').all.get(id)))) return;
+    const its: Record<string, KeptFile> = {};
+    let moved = false;
+    try {
+      for (const { id: media } of read.kept.project.media) {
+        const file = await answer<unknown>(database.transaction(FILES).objectStore(FILES).get([id, media]));
+        // One can be in there and yet have been cleared away.
+        const whole = file instanceof Blob && (await file.slice(0, 1).arrayBuffer().then(() => true, () => false)); // prettier-ignore
+        if (whole) its[media] = await keep(file);
+      }
+      const work = database.transaction([PROJECTS, FILES], 'readwrite');
+      const [all, done] = [work.objectStore(PROJECTS), finished(work)];
+      // Unless another tab was sooner, which may have gone on with it since.
+      moved = isBeside(await answer<unknown>(all.get(id)));
+      if (moved) {
+        all.put({ ...read.kept, files: its });
+        work.objectStore(FILES).delete(besideOf(id));
+      }
+      await done;
+    } catch (error) {
+      moved = false;
+      throw error;
+    } finally {
+      if (!moved) await away(Object.values(its).map(({ key }) => key));
+    }
   };
 
   // What was copied in and then never named, or not any more. Undoing may want it, so it waits until nobody is here.
@@ -95,6 +147,7 @@ export async function openStore(): Promise<Store> {
       return (await everything()).map(listedOf).sort((a, b) => b.changed - a.changed);
     },
     async read(id) {
+      await settle(id);
       return readKept(await answer<unknown>(begin('readonly').all.get(id)));
     },
     async write(kept) {
@@ -108,6 +161,7 @@ export async function openStore(): Promise<Store> {
       lasting = true;
     },
     async copy(id, by) {
+      await settle(id);
       const { all, done } = begin('readwrite');
       const read = readKept(await answer<unknown>(all.get(id)));
       if ('kept' in read) all.put(by(read.kept));
@@ -121,25 +175,14 @@ export async function openStore(): Promise<Store> {
         for (const key of keysOf(one)) ((one as { id: unknown }).id === id ? own : others).add(key);
       all.delete(id);
       await done;
+      if (beside) {
+        const work = database.transaction(FILES, 'readwrite');
+        work.objectStore(FILES).delete(besideOf(id));
+        await finished(work);
+      }
       await away([...own].filter((key) => !others.has(key)));
     },
-    async keep(file) {
-      const key = crypto.randomUUID();
-      try {
-        const into = await (await files.getFileHandle(key, { create: true })).createWritable();
-        try {
-          await into.write(file);
-          await into.close();
-        } catch (error) {
-          await into.abort().catch(() => {});
-          throw error;
-        }
-      } catch (error) {
-        await away([key]);
-        throw error;
-      }
-      return { key, type: file.type, size: file.size };
-    },
+    keep,
     async file({ key, type, size }, name) {
       try {
         const file = await (await files.getFileHandle(key)).getFile();

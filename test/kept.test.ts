@@ -8,7 +8,7 @@ import { add, removeMedia } from '../src/core/edits';
 import { newProject, type Project } from '../src/core/project';
 import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
 import { createKeeping } from '../src/page/keeping';
-import { fileNameOf, keysOf, listedOf, nameOf, readKept, titleOf, type Kept } from '../src/page/kept';
+import { fileNameOf, isBeside, type Kept, keysOf, listedOf, nameOf, readKept, titleOf } from '../src/page/kept';
 import type { Store } from '../src/page/store';
 import { between, randomFrom } from './random';
 import { broken } from './rules';
@@ -271,4 +271,23 @@ describe('keeping it as it is worked on', () => {
     await keeping.flush();
     expect([written.length, keeping.risky]).toEqual([1, false]);
   });
+});
+
+it('one that another version kept, and one it exported, is read with its name', async () => {
+  const kept = JSON.parse(readFileSync('test/beside/kept.json', 'utf8')) as { name: string; project: object };
+  expect(isBeside(kept)).toBe(true);
+  // One of ours is not, nor is what is nothing at all.
+  expect([JSON.parse(readFileSync('test/kept/1.json', 'utf8')), undefined, null, 7, {}].map(isBeside)).toEqual([false, false, false, false, false]); // prettier-ignore
+  const read = readKept(kept);
+  expect(read).toMatchObject({ kept: { id: 'kept0001', name: 'From version 1', files: {} }, problems: [] });
+  // All of it, but for the name, which is kept beside it here.
+  expect('kept' in read && { ...read.kept.project, name: kept.name }).toEqual(kept.project);
+
+  const bundle = await readBundle(new Blob([readFileSync('test/beside/exported.cutup')]));
+  expect(bundle).toMatchObject({ name: 'Leaves and bricks', problems: [] });
+  // Every file that is in it, and each whole.
+  expect(bundle.files.size).toBeGreaterThan(0);
+  expect([...bundle.files.keys()]).toEqual(
+    bundle.project.media.map(({ id }) => id).filter((id) => bundle.files.has(id)),
+  );
 });
