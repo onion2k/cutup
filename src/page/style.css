@@ -239,16 +239,22 @@ main {
   align-self: start;
   padding: 12px 12px 0;
 }
+/* All three beside each other over the files. */
+.tabs button {
+  padding: 0 8px;
+}
 #tab-details {
   display: none;
 }
 #files-panel,
-#transitions-panel {
+#transitions-panel,
+#effects-panel {
   grid-area: 1 / 1;
   margin-top: calc(var(--control) + 20px);
 }
 #files-panel,
 #transitions-panel,
+#effects-panel,
 #details-panel {
   min-height: 0;
   overflow: auto;
@@ -259,12 +265,13 @@ main {
   padding-top: 12px;
   border-left: 1px solid var(--rule);
 }
-#panels[data-tab='transitions'] #files-panel,
-#panels:not([data-tab='transitions']) #transitions-panel {
+#panels:is([data-tab='transitions'], [data-tab='effects']) #files-panel,
+#panels:not([data-tab='transitions']) #transitions-panel,
+#panels:not([data-tab='effects']) #effects-panel {
   display: none;
 }
 
-/* Files, and transitions. */
+/* Files, transitions and effects. */
 #bin {
   list-style: none;
   padding: 0;
@@ -289,13 +296,13 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#picks {
+.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 12px var(--gap);
   margin: 8px 0 12px;
 }
-#picks button {
+.grid button {
   display: block;
   min-height: 0;
   padding: 0;
@@ -304,28 +311,40 @@ main {
   color: var(--ink);
   text-align: left;
 }
-#picks canvas {
+.grid canvas {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   background: var(--item);
 }
-#picks [aria-pressed='true'] canvas {
+.grid [aria-pressed='true'] canvas {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
-#picks [aria-pressed='true'] span {
+.grid [aria-pressed='true'] span {
   font-weight: 700;
 }
-#picks span {
+.grid span {
+  white-space: normal;
   display: block;
   padding-top: 5px;
 }
-#picks button:disabled {
+.grid button:disabled {
   color: var(--soft);
 }
 
 /* Details. */
+h3 {
+  font-size: inherit;
+  font-weight: 700;
+}
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
 #details-panel {
   display: flex;
   flex-direction: column;
@@ -677,11 +696,12 @@ button.head[aria-pressed='true'] {
     display: inline-flex;
   }
   .tabs button {
-    flex: 1;
+    flex: auto;
     padding: 0 4px;
   }
   #files-panel,
   #transitions-panel,
+  #effects-panel,
   #details-panel {
     margin: 0;
     padding: 12px;
@@ -689,6 +709,7 @@ button.head[aria-pressed='true'] {
   }
   #panels:not([data-tab='files']) #files-panel,
   #panels:not([data-tab='transitions']) #transitions-panel,
+  #panels:not([data-tab='effects']) #effects-panel,
   #panels:not([data-tab='details']) #details-panel {
     display: none;
   }

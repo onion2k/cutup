@@ -63,7 +63,7 @@ for (const [width, height, scheme] of [
     await page.keyboard.press('Space');
 
     // Each panel, with something chosen, and where a finger can reach it on a phone.
-    const tabs = width < 900 ? ['Files', 'Transitions', 'Details'] : ['Files', 'Transitions'];
+    const tabs = width < 900 ? ['Files', 'Transitions', 'Effects', 'Details'] : ['Files', 'Transitions', 'Effects'];
     for (const tab of tabs) {
       await page.locator('.join').click();
       await page.getByRole('tab', { name: tab }).click();

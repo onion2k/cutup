@@ -192,7 +192,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await page.getByRole('tab', { name: 'Transitions' }).click();
   await join(page, 0).click();
   await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
-  await expect(page.locator('#picks').getByRole('button')).toHaveCount(12);
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(32);
   await page.getByRole('button', { name: 'Soft wipe', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Soft wipe', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');
@@ -216,6 +216,57 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await press(page, 'Enter');
   await expect(page.locator('.join')).toHaveCount(2);
   expect((await looks()).map((look) => look?.id)).toEqual([undefined, expect.stringMatching(/pan/i), 'Fade']);
+});
+
+test('effects are put on, set, put in another order and taken off, by mouse and by keyboard', async ({ page }) => {
+  await three(page);
+  const effects = async () => (await project(page)).layers[1]!.items[0]!.effects.map(({ id }) => id).join();
+  await page.getByRole('tab', { name: 'Effects' }).click();
+  await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+  await expect(page.locator('#on')).toHaveText('On Leaves');
+  await go(page, 10);
+  const colour = async () => {
+    const seen = await page.evaluate(() => window.cutup.pixels());
+    return colourAt({ ...seen, data: Buffer.from(Object.values(seen.data)) }, 0.1, 0.9);
+  };
+  const before = await colour();
+  const pick = (name: string) => page.locator('#effects').getByRole('button', { name, exact: true });
+  await pick('Duotone').click();
+  await expect(pick('Duotone')).toHaveAttribute('aria-pressed', 'true');
+  await pick('Blur').focus();
+  await press(page, 'Enter');
+  expect(await effects()).toBe('Duotone,Blur');
+  await expect(details(page).getByRole('button', { name: 'Remove Blur' })).toBeInViewport();
+  const after = await colour();
+  expect(Math.max(...after.map((value, i) => Math.abs(value - before[i]!)))).toBeGreaterThan(30);
+
+  const part = details(page).getByRole('group', { name: 'Duotone' });
+  const strength = part.getByRole('spinbutton', { name: 'Strength' });
+  await strength.fill('0');
+  await press(page, 'Tab');
+  await details(page).getByRole('button', { name: 'Remove Blur' }).click();
+  expect(await colour()).toEqual(before);
+  await undo(page).click();
+  await undo(page).click();
+  await expect(strength).toHaveValue('100');
+  await details(page).getByRole('button', { name: 'Blur earlier' }).focus();
+  await press(page, 'Enter');
+  expect(await effects()).toBe('Blur,Duotone');
+  await expect(details(page).getByRole('group')).toHaveCount(2);
+  await part.getByLabel('Highlights').fill('#00ff00');
+  const { settings } = (await project(page)).layers[1]!.items[0]!.effects[1]!;
+  expect(settings).toEqual({ highlights_r: 0, highlights_g: 1, highlights_b: 0 });
+  // With three, only the two beside each other change places.
+  await pick('Grain').click();
+  await details(page).getByRole('button', { name: 'Grain earlier' }).click();
+  expect(await effects()).toBe('Blur,Grain,Duotone');
+  await undo(page).click();
+  await undo(page).click();
+  // A press on one that is on takes it off, and all of it can be had back.
+  await pick('Blur').click();
+  expect(await effects()).toBe('Duotone');
+  await undo(page).click();
+  expect(await effects()).toBe('Blur,Duotone');
 });
 
 test('dragging a slider is one step back, and shows as it goes', async ({ page }) => {
@@ -442,8 +493,7 @@ test('a transition moves while it is pointed at, and for nobody who asked for le
   };
   // Until it has been drawn at all.
   const first = (await wipe.screenshot()).toString('base64');
-  await page.waitForTimeout(1500);
-  expect((await wipe.screenshot()).toString('base64')).not.toBe(first);
+  await expect.poll(async () => (await wipe.screenshot()).toString('base64'), { timeout: 15_000 }).not.toBe(first); // prettier-ignore
   expect(await looks(3)).toBe(1);
   await wipe.hover();
   expect(await looks(4)).toBe(1);
@@ -463,7 +513,7 @@ test('a transition from elsewhere that is not known is named', async ({ page }) 
 
 test('all of it is named, and nothing but the timeline scrolls sideways', async ({ page }) => {
   await three(page);
-  for (const tab of ['Files', 'Transitions']) {
+  for (const tab of ['Files', 'Transitions', 'Effects']) {
     await page.getByRole('tab', { name: tab }).click();
     await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
     const unnamed = await page.evaluate(() =>

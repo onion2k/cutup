@@ -23,6 +23,8 @@ export interface Shown {
   readonly what: What;
   /** How far into its file, in seconds. Of an image and a title it is how long that has been there. */
   readonly seconds: number;
+  /** How far into the video it is, in seconds, by which an effect moves. It goes on through a cut. */
+  readonly clock: number;
   readonly place: { readonly [key in keyof Place]: number };
   readonly opacity: number;
   readonly effects: readonly (Look & { readonly strength: number })[];
@@ -57,6 +59,7 @@ function shown(item: Item, frame: number, media: readonly Media[]): Shown {
     item: item.id,
     what: item.what,
     seconds: secondsInto(item.what, into, media),
+    clock: frame / RATE,
     place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
     opacity: now(item.opacity),
     effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),

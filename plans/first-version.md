@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: building, part 8 of 13.
+State: building, part 9 of 13.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 
@@ -133,7 +133,7 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 - [x] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
 
 **Stage B**
-- [ ] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
+- [x] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
 - [ ] **9. Projects.** `store.ts` and `bundle.ts`. _Check: criteria 8 to 10, and every saved shape kept as a test file from the first on._ **Stop: you try Stage B.**
 
 **Stage C**
@@ -195,3 +195,10 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **The file is always named Cutup.mp4,** as a project has no name until part 9.
   - **Playing was not measured cleanly.** Another app was at work on the graphics card all the while, and the test of four layers passed at its third try. Side by side with the commit before, both went up and down from 12 or 19 to 30 frames a second. It is to be run again when the card is free.
 - **`clipkit` moved in, 2026-12-30,** at the user's word: it is `src/clipkit/` now and not a package of its own, with its tests in `test/clipkit/`, from commit b4bbd86 of `~/projects/clipkit`. Its code is the same to the byte. What is said above of its folder, tag and release no longer holds. Were imgsvg2 to take it in, it would have to come out again.
+- **Part 8, built 2026-12-30** in `src/draw/effects/`, `src/draw/transitions/` and `src/page/dresser.ts`: Blur, Colour, Duotone, Grain, Glitch and Bend, and twenty more transitions, 32 in all. Each was looked at on its way, and criteria 3, 4 and 11 hold for them, but for strength over time, which is part 10. 16 bugs were planted, and each fails a test; three of them did only once the tests were made sharper.
+  - **The twenty,** from gl-transitions at 938f483, all MIT: Page turn, Lens flare, Warp, Instant photo, Liquid, Slit scan, Swirl, Out of focus, Stretch, Burn, Current, Shake, Water drop, Lens push, Light streaks, Pixel stretch, Colour jitter, Heat haze, Push and Fade through colour. The first 18 are the rest of those on the page of part 2. Push had a line of the wrong edge at its very end, which was put right here.
+  - **Effects work on an item's own picture, before it is placed,** in the order they are listed. **There is no `seed`:** what looks like chance comes from the time and the place. The time is the video's and not the item's, so that a pattern goes on through a cut.
+  - **An effect is pressed to put it on, and pressed again to take it off.** The same one can be on an item twice in a project, but not by that button.
+  - **The page hands the shaders to the workers,** and the build takes their comments out. So with 26 more of them it is 68.6 KB, under the gate of 70 as it was. Part 9 has little room left in it.
+  - **Measured** on the graphics card of an M4 Pro, with criterion 4's layers and a different effect on each: 30 frames a second, 0.3 ms of the worker's time at the 95th, 14.6 ms at worst, no stall, and nothing made while playing. A minute saves in 8.5 s, with no effects on it. The figures owed since part 7 are these.
+  - **The test that sound and picture keep together failed when run by itself.** A browser that draws in software stands still for a third of a second at first. On the graphics card it does not. The test plays without sound first now, and passed ten times of ten.

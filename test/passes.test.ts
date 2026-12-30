@@ -1,11 +1,11 @@
 /** What there is to draw for a frame, without anything that draws. */
 import { expect, it } from 'vitest';
 import type { Seen, Shown } from '../src/core/at';
-import { passesFor } from '../src/draw/passes';
+import { passesFor, SHOT } from '../src/draw/passes';
 
 const FRAME = { width: 1920, height: 1080 };
 const shown = (item: string, more: Partial<Shown> = {}): Shown => ({
-  ...{ item, what: { kind: 'video', media: 'm', from: 0, speed: 100 }, seconds: 0 },
+  ...{ item, what: { kind: 'video', media: 'm', from: 0, speed: 100 }, seconds: 0, clock: 0 },
   ...{ place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, opacity: 1, effects: [], ...more },
 });
 const sizes = new Map([
@@ -38,6 +38,39 @@ it('lays the two of a transition aside, the one before in from and the other in 
   const passes = passesFor([{ layer: 'n1', one: shown('a') }, join('a', 'b')], sizes, FRAME);
   expect(passes.map((pass) => [pass.kind, 'to' in pass && pass.to, 'source' in pass && pass.source])).toEqual([['place', 'screen', 'a'], ['place', 'from', 'a'], ['place', 'to', 'b'], ['join', false, false]]); // prettier-ignore
   expect(passes.at(-1)).toMatchObject({ progress: 0.25, transition: { id: 'Fade' } });
+});
+
+it('makes a shot of what has effects, as large as it is laid, runs them in their order, and lays that', () => {
+  const effects: Shown['effects'] = [
+    { id: 'Blur', settings: { size: 0.1 }, strength: 0.5 },
+    { id: 'Grain', settings: {}, strength: 0 },
+    { id: 'Bend', settings: {}, strength: 1 },
+  ];
+  const place = { x: 0.5, y: 0.5, size: 0.5, turn: 90 };
+  const passes = passesFor(
+    [{ layer: 'n1', one: shown('b', { effects, place, opacity: 0.5, clock: 3 }) }],
+    sizes,
+    FRAME,
+  );
+  expect(passes).toEqual([
+    { kind: 'take', source: 'b', width: 960, height: 240 },
+    { kind: 'effect', look: { id: 'Blur', settings: { size: 0.1 } }, strength: 0.5, seconds: 3 },
+    { kind: 'effect', look: { id: 'Bend', settings: {} }, strength: 1, seconds: 3 },
+    {
+      kind: 'place',
+      source: SHOT,
+      to: 'screen',
+      middle: [960, 540],
+      half: [480, 120],
+      turn: Math.PI / 2,
+      opacity: 0.5,
+    },
+  ]);
+  // At no strength it is the picture itself, and one in a transition is made before it is laid aside.
+  const none = [{ id: 'Blur', settings: {}, strength: 0 }];
+  expect(passesFor([{ layer: 'n1', one: shown('b', { effects: none }) }], sizes, FRAME)).toMatchObject([{ kind: 'place', source: 'b' }]); // prettier-ignore
+  const both = passesFor([{ ...(join('a', 'b') as object), to: shown('b', { effects }) } as Seen], sizes, FRAME);
+  expect(both.map(({ kind }) => kind)).toEqual(['place', 'take', 'effect', 'effect', 'place', 'join']);
 });
 
 it('leaves out what is not at hand, but clears its side of a transition, or the last one there would show', () => {

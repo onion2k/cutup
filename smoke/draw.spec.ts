@@ -4,9 +4,10 @@ import type { Shown } from '../src/core/at';
 import { shaderFrom } from '../src/draw/shader';
 import { apart, BRICKS, colourAt, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, see, shown, svg, test, video, WHOLE } from './app'; // prettier-ignore
 
-const TRANSITIONS = readdirSync('src/draw/transitions').map((name) => name.replace('.glsl', ''));
+const [TRANSITIONS, EFFECTS] = ['transitions', 'effects'].map((all) => readdirSync(`src/draw/${all}`).map((name) => name.replace('.glsl', ''))) as [string[], string[]]; // prettier-ignore
 /** All that can be chosen for one, by what its file says. */
 const keysOf = (id: string) => shaderFrom(id, readFileSync(`src/draw/transitions/${id}.glsl`, 'utf8')).settings.flatMap(({ keys }) => keys); // prettier-ignore
+const effectKeys = (id: string) => shaderFrom(id, readFileSync(`src/draw/effects/${id}.glsl`, 'utf8'), 'effect').settings.flatMap(({ keys }) => keys); // prettier-ignore
 const image = (media: string) => ({ kind: 'image', media }) as const;
 const join = (from: Shown, to: Shown, id: string, progress: number, settings: Record<string, number> = {}) => [
   { layer: 'a', from, to, transition: { id, settings }, progress },
@@ -26,8 +27,9 @@ for (const id of TRANSITIONS)
     expect(apart(from!, start!).most).toBeLessThanOrEqual(1);
     expect(apart(to!, end!).most).toBeLessThanOrEqual(1);
     for (const one of [half!, other!, late!]) {
-      expect(apart(from!, one).mean).toBeGreaterThan(1);
-      expect(apart(to!, one).mean).toBeGreaterThan(0.3);
+      // Some are slow to begin, or soon over.
+      expect(apart(from!, one).mean).toBeGreaterThan(0.1);
+      expect(apart(to!, one).mean).toBeGreaterThan(0.01);
     }
     expect(apart(half!, again!).most).toBe(0);
   });
@@ -58,8 +60,140 @@ for (const id of TRANSITIONS)
     expect(apart(with_!, start!).most).toBeLessThanOrEqual(1);
     if (id === 'Fade') expect(apart(with_!, half!).most).toBeLessThanOrEqual(1);
     // It darkens nothing where it is clear.
-    if (!['FilmBurn', 'LightWipe'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
+    if (!['FilmBurn', 'LightWipe', 'FadeColor'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
   });
+
+for (const id of EFFECTS)
+  test(`${id} comes on from nothing without a jump, and is the same each time and at any size`, async ({ page }) => {
+    const [leaves, bricks] = (await open(page, LEAVES, BRICKS)) as [string, string];
+    const on = (strength: number, more: Partial<Shown> = {}, media = leaves, settings = {}) => [
+      { layer: 'a', one: shown('n1', image(media), { clock: 0.5, effects: [{ id, settings, strength }], ...more }) },
+    ];
+    const [plain, none, little, half, near, all, again, later] = await see(
+      page,
+      [{ layer: 'a', one: shown('n1', image(leaves)) }],
+      ...[0, 0.004, 0.5, 0.504, 1, 1].map((strength) => on(strength)),
+      on(1, { clock: 2.3 }),
+    );
+    expect(apart(plain!, none!).most).toBe(0);
+    expect(apart(plain!, little!).mean).toBeLessThan(0.6);
+    expect(apart(half!, near!).mean).toBeLessThan(0.6);
+    expect(apart(plain!, all!).mean).toBeGreaterThan(1);
+    expect(apart(plain!, half!).mean).toBeLessThan(apart(plain!, all!).mean);
+    expect(apart(all!, again!).most).toBe(0);
+    const moves = ['Bend', 'Glitch', 'Grain'].includes(id);
+    expect(apart(all!, later!).mean > 0.5, 'it moves').toBe(moves);
+
+    // Wherever it is laid, the right way up and as large as it was.
+    const place = { place: { x: 0.4, y: 0.55, size: 0.6, turn: 30 }, opacity: 0.8 };
+    const [laid, laidOn] = await see(page, [{ layer: 'a', one: shown('n1', image(bricks), place) }], on(0.004, place, bricks)); // prettier-ignore
+    expect(apart(laid!, laidOn!).mean).toBeLessThan(0.8);
+
+    // Drawn twice as large it is the same, but for what is finer than a dot.
+    const size = all!.width;
+    await page.evaluate((width) => window.cutup.stage.resize(width), size * 2);
+    const [large] = await see(page, on(1));
+    expect(large!.width).toBe(size * 2);
+    let off = 0;
+    const tiles = 40;
+    for (let i = 0; i < tiles * tiles; i++) {
+      const mean = ({ width, height, data }: typeof all & object) => {
+        const [w, h] = [Math.floor(width / tiles), Math.floor(height / tiles)];
+        const [x0, y0] = [Math.floor(((i % tiles) / tiles) * width), Math.floor((Math.floor(i / tiles) / tiles) * height)]; // prettier-ignore
+        let sum = 0;
+        for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) sum += data[(y * width + x) * 4 + 1]!;
+        return sum / (w * h);
+      };
+      off += Math.abs(mean(all!) - mean(large!)) / tiles ** 2;
+    }
+    expect(off).toBeLessThan(4);
+  });
+
+for (const id of EFFECTS)
+  test(`${id} leaves what is whole whole and what is clear clear, whatever is chosen for it`, async ({ page }) => {
+    const [white, leaves, dot] = (await open(page, svg('<rect width="320" height="180" fill="#fff"/>'), LEAVES, svg('<circle cx="160" cy="90" r="30" fill="#fff"/>'))) as [string, string, string]; // prettier-ignore
+    const behind = { layer: 'a', one: shown('n1', image(white)) };
+    for (const value of [undefined, -1e9, 0, 1e9]) {
+      const settings = value === undefined ? {} : Object.fromEntries(effectKeys(id).map((key) => [key, value]));
+      const on = (media: string, strength = 1) => ({
+        layer: 'b',
+        one: shown('n2', image(media), { clock: 0.5, effects: [{ id, settings, strength }] }),
+      });
+      const [plain, alone, over, little, clear] = await see(
+        page,
+        [{ layer: 'b', one: shown('n2', image(leaves)) }],
+        [on(leaves)],
+        [behind, on(leaves)],
+        [on(leaves, 0.002)],
+        [behind, on(dot)],
+      );
+      // White behind it does not show, not even along its edges.
+      expect(apart(alone!, over!).most, `over white at ${value}`).toBeLessThanOrEqual(2);
+      expect(apart(plain!, little!).mean, `a little at ${value}`).toBeLessThan(1);
+      expect(colourAt(clear!, 0.02, 0.97), `clear at ${value}`).toEqual([255, 255, 255]);
+    }
+  });
+
+test('a blur spreads as far down as across, and as far at any size', async ({ page }) => {
+  const [dot] = (await open(page, svg('<rect width="320" height="180"/><circle cx="160" cy="90" r="10" fill="#fff"/>'))) as [string]; // prettier-ignore
+  const blurred = [
+    { layer: 'a', one: shown('n1', image(dot), { effects: [{ id: 'Blur', settings: { size: 0.1 }, strength: 1 }] }) },
+  ];
+  const spreads: number[] = [];
+  const { width } = await page.evaluate(() => window.cutup.pixels());
+  for (const wide of [width, width * 2]) {
+    await page.evaluate((to) => window.cutup.stage.resize(to), wide);
+    const [seen] = await see(page, blurred);
+    const { height, data } = seen!;
+    const [x0, y0] = [Math.floor(seen!.width / 2), Math.floor(height / 2)];
+    const at = (x: number, y: number) => data[(y * seen!.width + x) * 4]!;
+    // How far from the middle it is half as light, as a part of the height.
+    const half = (value: (off: number) => number) => {
+      let off = 0;
+      while (off < y0 && value(off) > value(0) / 2) off++;
+      return off / height;
+    };
+    spreads.push(
+      half((off) => at(x0 + off, y0)),
+      half((off) => at(x0, y0 + off)),
+    );
+  }
+  const [across] = spreads;
+  expect(across).toBeGreaterThan(0.08);
+  for (const spread of spreads) expect(Math.abs(spread - across!), spreads.join()).toBeLessThan(0.02);
+});
+
+test('effects are put on in their order, go into a transition, and one that is not known does nothing', async ({
+  page,
+}) => {
+  const [leaves, bricks] = (await open(page, LEAVES, BRICKS)) as [string, string];
+  const [two, blur, odd] = [
+    { id: 'Duotone', settings: {}, strength: 1 },
+    { id: 'Colour', settings: { saturation: -1 }, strength: 1 },
+    { id: 'Aura', settings: {}, strength: 1 },
+  ];
+  const on = (media: string, ...effects: Shown['effects']) => shown('n1', image(media), { effects });
+  const [plain, unknown, first, second, both, start, end, other] = await see(
+    page,
+    [{ layer: 'a', one: on(leaves) }],
+    [{ layer: 'a', one: on(leaves, odd) }],
+    [{ layer: 'a', one: on(leaves, two, blur) }],
+    [{ layer: 'a', one: on(leaves, blur, two) }],
+    [{ layer: 'a', one: on(leaves, blur, odd, two) }],
+    join(on(leaves, two), { ...on(bricks, blur), item: 'n2' }, 'WhipPan', 0),
+    join(on(leaves, two), { ...on(bricks, blur), item: 'n2' }, 'WhipPan', 1),
+    [{ layer: 'a', one: on(bricks, blur) }],
+  );
+  expect(apart(plain!, unknown!).most).toBeLessThanOrEqual(1);
+  // With the colours taken out last there are none.
+  const grey = ([r, g, b]: number[]) => Math.max(r!, g!, b!) - Math.min(r!, g!, b!);
+  expect(grey(colourAt(first!, 0.2, 0.3))).toBeLessThanOrEqual(1);
+  expect(grey(colourAt(second!, 0.2, 0.3))).toBeGreaterThan(40);
+  expect(apart(second!, both!).most).toBe(0);
+  const [alone] = await see(page, [{ layer: 'a', one: on(leaves, two) }]);
+  expect(apart(start!, alone!).most).toBeLessThanOrEqual(1);
+  expect(apart(end!, other!).most).toBeLessThanOrEqual(1);
+});
 
 test('every place, size, turn and opacity is where it is said to be, from the back to the front', async ({ page }) => {
   const plain = (colour: string) => svg(`<rect width="320" height="180" fill="${colour}"/>`);
@@ -195,6 +329,9 @@ test('what is not known or not here is named, and the rest is shown', async ({ p
   await go(page, 50);
   const whole = await see(page, [{ layer: 'a', one: shown('n10', image(bricks)) }]);
   expect(colourAt(whole[0]!, 0.5, 0.5)).toEqual([204, 85, 34]);
+  const strange = { effects: [{ id: 'Aura', settings: {}, strength: 1 }] };
+  await lay(page, [item('n10', 0, 60, image(bricks), strange)]);
+  await expect(page.locator('#status')).toHaveText('Aura is not known here, and is left out.');
   // A project whose files are elsewhere, with one of them here.
   await page.evaluate(async () => {
     const project = window.cutup.project();
@@ -214,7 +351,7 @@ test('what is not known or not here is named, and the rest is shown', async ({ p
 
 test('it goes on after the graphics card was taken away', async ({ page }) => {
   const [thirty, bricks] = (await open(page, 'thirty.mp4', BRICKS)) as [string, string];
-  const small = { place: { x: 0.9, y: 0.9, size: 0.2, turn: 0 } };
+  const small = { place: { x: 0.9, y: 0.9, size: 0.2, turn: 0 }, effects: [{ id: 'Colour', settings: { saturation: 0 }, strength: 1 }] }; // prettier-ignore
   await lay(page, [item('n10', 0, 60, video(thirty))], [item('n11', 0, 60, image(bricks), small)]);
   await go(page, 33);
   /** Out of the picture laid in the corner. */

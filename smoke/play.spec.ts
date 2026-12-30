@@ -54,6 +54,15 @@ test('each video keeps to its place through cuts and transitions, at any speed, 
 test('the sound leads, and the picture is within 50 ms of it', async ({ page }) => {
   const [thirty] = (await open(page, 'thirty.mp4')) as [string];
   const heard = item('n20', 0, 90, { kind: 'sound', media: thirty, from: 0, speed: 100 });
+  // A browser that has drawn nothing yet stands still for a third of a second as it begins to, where that is done in software. So it
+  // plays with no sound first, and the sound is still heard from its own first moment.
+  await lay(page, [item('n22', 0, 90, video(thirty))]);
+  await page.evaluate(() => window.cutup.playing.play());
+  await page.waitForTimeout(1000);
+  await page.evaluate(async () => {
+    await window.cutup.playing.pause();
+    await window.cutup.playing.go(0);
+  });
   await page.evaluate(
     async ([sound, picture]) => {
       const { media } = window.cutup.project();
@@ -66,10 +75,15 @@ test('the sound leads, and the picture is within 50 ms of it', async ({ page }) 
     [heard, item('n21', 0, 90, video(thirty))],
   );
   await expect.poll(() => page.evaluate(() => window.cutup.playing.heard)).toBe(true);
-  await page.evaluate(() => window.cutup.playing.play());
+  const before = await page.evaluate(() => {
+    const { length } = window.cutup.stage.state.late;
+    window.cutup.playing.play();
+    return length;
+  });
   await page.waitForTimeout(2000);
   // Each frame drawn is exactly the one for its moment, so it is only late by as long as it takes.
-  const late = await page.evaluate(() => [...window.cutup.stage.state.late]);
+  const late = await page.evaluate((before) => window.cutup.stage.state.late.slice(before), before);
+  expect(late.length).toBeGreaterThan(40);
   expect(late.sort((a, b) => a - b)[Math.floor(late.length * 0.95)]).toBeLessThan(0.05 * 1000);
   const steps = await page.evaluate(() => [...window.cutup.playing.steps]);
   // From the very first, so that it never leaps to where the sound was wrongly begun.

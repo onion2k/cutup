@@ -10,15 +10,18 @@ import {
   type Media,
   type Project,
 } from '../core/project';
-import { transitionsIn } from '../draw/transitions';
+import { unknownEffects } from '../draw/effects';
+import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
+import { createDresser } from './dresser';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
+import { createPreviews } from './previews';
 import { clock } from './scale';
 import { createSaver } from './saver';
 import { createSound } from './sound';
@@ -69,9 +72,14 @@ const timeline = createTimeline({
     return its && sound.loud(media, Math.ceil(its.lasts / 100));
   },
 });
-const tabs = createTabs(() => picker.show());
-const picker = createPicker({ editor, thumbs, frame, go, plays, say });
-const inspector = createInspector(editor, { fresh: () => tabs.go('transitions'), say });
+const tabs = createTabs(() => {
+  picker.show();
+  dresser.show();
+});
+const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
+const picker = createPicker(around);
+const dresser = createDresser(around);
+const inspector = createInspector(editor, { open: (tab) => tabs.go(tab), say });
 const handles = createHandles(editor, { frame, plays });
 const saver = createSaver({ project: () => editor.project, fileOf, sound, say });
 const bin = createBin(editor, timeline, thumbs, say);
@@ -100,6 +108,7 @@ function show(): void {
   timeline.show();
   bin.show();
   picker.show();
+  dresser.show();
   inspector.show();
   moved();
 }
@@ -133,10 +142,11 @@ function moved(): void {
 
 /** Goes on with a project from elsewhere, and says what of it is not here. */
 async function use(next: Project): Promise<void> {
-  const { unknown } = transitionsIn(next);
+  const [unknown, odd] = [unknownTransitions(next), unknownEffects(next)];
   const lost = next.media.filter(({ id }) => !files.has(id)).map(({ name }) => name);
   const words = [
     unknown.length ? `${unknown.join(', ')} is not known here, so there is a fade in its place.` : '',
+    odd.length ? `${odd.join(', ')} is not known here, and is left out.` : '',
     lost.length ? `${lost.join(', ')} is not here, and is left out.` : '',
   ];
   tell(words.filter(Boolean).join(' '));

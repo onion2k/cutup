@@ -11,9 +11,12 @@ export interface Size {
   readonly height: number;
 }
 export type Target = 'screen' | 'from' | 'to';
+/** The picture that effects are at work on, one on what the last has made. */
+export const SHOT = '(shot)';
 export type Pass =
   | {
       readonly kind: 'place';
+      /** By its name in `sourceOf`, or `SHOT`. */
       readonly source: string;
       readonly to: Target;
       /** In pixels of the whole frame, however small it is drawn, from the top left: where its middle is, and how far from there its sides are. */
@@ -23,6 +26,9 @@ export type Pass =
       readonly turn: number;
       readonly opacity: number;
     }
+  /** A picture made the shot, upright and by itself, as large as it is laid, in pixels of the whole frame. */
+  | { readonly kind: 'take'; readonly source: string; readonly width: number; readonly height: number }
+  | { readonly kind: 'effect'; readonly look: Look; readonly strength: number; readonly seconds: number }
   /** Nothing at all in one of the two, as its item is not there to be drawn. */
   | { readonly kind: 'clear'; readonly to: Exclude<Target, 'screen'> }
   /** What is in `from` becoming what is in `to`, laid on the screen. */
@@ -32,22 +38,29 @@ export type Pass =
 export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string | undefined =>
   what.kind === 'image' ? what.media : what.kind === 'video' ? item : undefined;
 
-function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass | undefined {
+function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
-  if (source === undefined || !size || !size.width || !size.height) return undefined;
+  if (source === undefined || !size || !size.width || !size.height) return [];
   const { place, opacity } = shown;
   // At 1 it is as large as goes in the frame whole.
   const scale = Math.min(frame.width / size.width, frame.height / size.height) * place.size;
-  return {
-    kind: 'place',
-    source,
-    to,
-    middle: [place.x * frame.width, place.y * frame.height],
-    half: [(size.width * scale) / 2, (size.height * scale) / 2],
-    turn: (place.turn * Math.PI) / 180,
-    opacity,
-  };
+  const [width, height] = [size.width * scale, size.height * scale];
+  // At no strength at all it is not run, and what is left is the picture itself to the last dot.
+  const effects = shown.effects.filter(({ strength }) => strength > 0);
+  return [
+    ...(effects.length ? [{ kind: 'take', source, width, height } as const] : []),
+    ...effects.map(({ strength, ...look }) => ({ kind: 'effect', look, strength, seconds: shown.clock }) as const),
+    {
+      kind: 'place',
+      source: effects.length ? SHOT : source,
+      to,
+      middle: [place.x * frame.width, place.y * frame.height],
+      half: [width / 2, height / 2],
+      turn: (place.turn * Math.PI) / 180,
+      opacity,
+    },
+  ];
 }
 
 /**
@@ -56,15 +69,12 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
  */
 export function passesFor(seen: readonly Seen[], sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   return seen.flatMap((one): Pass[] => {
-    if ('one' in one) {
-      const pass = placed(one.one, 'screen', sizes, frame);
-      return pass ? [pass] : [];
-    }
+    if ('one' in one) return placed(one.one, 'screen', sizes, frame);
     const { transition, progress } = one;
-    return [
-      placed(one.from, 'from', sizes, frame) ?? { kind: 'clear', to: 'from' },
-      placed(one.to, 'to', sizes, frame) ?? { kind: 'clear', to: 'to' },
-      { kind: 'join', transition, progress },
-    ];
+    const side = (shown: Shown, to: 'from' | 'to'): Pass[] => {
+      const passes = placed(shown, to, sizes, frame);
+      return passes.length ? passes : [{ kind: 'clear', to }];
+    };
+    return [...side(one.from, 'from'), ...side(one.to, 'to'), { kind: 'join', transition, progress }];
   });
 }

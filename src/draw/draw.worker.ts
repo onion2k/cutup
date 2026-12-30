@@ -5,6 +5,7 @@ import { createFilm, type Film } from './film';
 import { passesFor } from './passes';
 import { pick, type ToPicker } from './picks';
 import { createReels } from './reels';
+import type { Shader } from './shader';
 
 // The types here are the page's, which know nothing of a worker's own scope.
 const scope = self as unknown as {
@@ -13,7 +14,8 @@ const scope = self as unknown as {
 };
 let canvas: OffscreenCanvas | undefined;
 let compositor: Compositor | undefined;
-let wanted: readonly string[] = [];
+/** All that was ever asked to be ready, to be made again where the graphics card was away. */
+const wanted: Shader[] = [];
 let film: Film | undefined;
 const reels = createReels();
 /** The videos whose last frame the graphics card has. */
@@ -46,8 +48,8 @@ async function handle(message: ToDraw): Promise<void> {
       scope.postMessage({ type: 'opened', id: message.id, reads: await reels.open(message.media, message.file) });
       return;
     case 'ready':
-      wanted = message.transitions;
-      scope.postMessage({ type: 'ready', id: message.id, refused: compositor?.ready(wanted) ?? [] });
+      wanted.push(...message.shaders);
+      scope.postMessage({ type: 'ready', id: message.id, refused: compositor?.ready(message.shaders) ?? [] });
       return;
     case 'draw': {
       const { id, size, frame, seen, films, soon, given, gone, read, keep } = message;

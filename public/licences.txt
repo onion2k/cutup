@@ -1,15 +1,35 @@
 Cutup uses transitions from gl-transitions, https://github.com/gl-transitions/gl-transitions, at its commit 938f483.
 
+Bar of light: LightWipe, by gre
 Bokeh: BokehDissolve, by gre
+Burn: BurnThrough, by liubailin2020
 Circle: CircleOpen, by gre
+Colour jitter: GlitchMemories, by Gunnar Roth
 Cross zoom: CrossZoom, by rectalogic
-Soft wipe: DirectionalWipe, by gre
+Current: FlowDissolve, by gre
+Fade through colour: FadeColor, by gre
 Fade: Fade, by gre
 Film burn: FilmBurn, by Anastasia Dunbar
+Heat haze: HeatHaze, by gre
 Ink: InkBleed, by gre
-Bar of light: LightWipe, by gre
+Instant photo: PhotoDevelop, by gre
+Lens flare: LensFlare, by gre
+Lens push: LensPush, by gre
+Light streaks: LightStreaks, by gre
+Liquid: LiquidFill, by gre
+Out of focus: DefocusBlur, by Sergey Kosarevsky
+Page turn: BookFlip, by hong
 Paper tear: PaperTear, by gre
+Pixel stretch: PixelStretch, by gre
+Push: Directional, by Gaëtan Renaudeau
+Shake: CameraShake, by gre
+Slit scan: SlitScan, by gre
+Soft wipe: DirectionalWipe, by gre
+Stretch: StretchSlide, by gre
+Swirl: Swirl, by Sergey Kosarevsky
 Video tape: VhsTracking, by gre
+Warp: CrossWarp, by Eke Péter
+Water drop: WaterDrop, by Paweł Płóciennik
 Whip pan: WhipPan, by gre
 Whip spin: WhipSpin, by gre
 

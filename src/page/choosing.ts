@@ -78,6 +78,15 @@ export function meant(project: Project, chosen: Chosen | undefined, frame: numbe
   return [...all].sort((a, b) => off(a) - off(b))[0]?.id;
 }
 
+/** The image or video that an effect would be put on: the one chosen, that a chosen transition comes to, or the one in front. */
+export function bearing(project: Project, chosen: Chosen | undefined, frame: number): Item | undefined {
+  const pictures = project.layers.filter(({ kind }) => kind === 'picture');
+  const own = pictures.flatMap(({ items }) => items).find(({ id }) => id === chosen?.id);
+  if (own) return own;
+  const there = pictures.flatMap(({ items }) => items.filter((item) => item.at <= frame && frame < endOf(item)));
+  return there.at(-1);
+}
+
 /** How long a transition is that is put where there was none, in frames. */
 const JOIN = 30;
 /** Has the one before become this one by a transition, which is made where there was only a cut, or a gap. */

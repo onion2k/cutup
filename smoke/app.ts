@@ -77,7 +77,7 @@ export const mediaOf = async (page: Page): Promise<readonly Media[]> => (await p
 export const go = (page: Page, frame: number) => page.evaluate((frame) => window.cutup.go(frame), frame);
 
 export const shown = (item: string, what: What, more: Partial<Shown> = {}): Shown => ({
-  ...{ item, what, seconds: 0, place: PLACE, opacity: 1, effects: [] },
+  ...{ item, what, seconds: 0, clock: 0, place: PLACE, opacity: 1, effects: [] },
   ...more,
 });
 export interface Drawn {

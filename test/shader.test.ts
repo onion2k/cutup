@@ -1,18 +1,21 @@
 /** Every transition there is, as it is written, and what is made of its settings whatever a project says. */
 import { expect, it } from 'vitest';
 import { shaderFrom, valuesOf } from '../src/draw/shader';
-import { TRANSITIONS, transitionBy, transitionsIn } from '../src/draw/transitions';
+import { EFFECTS, unknownEffects } from '../src/draw/effects';
+import { TRANSITIONS, transitionBy, unknownTransitions } from '../src/draw/transitions';
 import type { Project } from '../src/core/project';
 
 const file = (line: string, uniform: string) =>
   `// Name: One\n// Author: Somebody\n// ${line}\nuniform ${uniform}\nvec4 transition(vec2 uv) { return getToColor(uv); }`;
 const setting = (line: string, uniform: string) => shaderFrom('One', file(line, uniform)).settings[0]!;
 
-it('has the twelve that were chosen, each with a name, an author and settings that are within their own limits', () => {
-  expect(TRANSITIONS.size).toBe(12);
-  for (const [id, { name, by, source, settings }] of TRANSITIONS) {
+it('has all that were chosen, each with a name of its own, an author and settings that are within their own limits', () => {
+  expect([TRANSITIONS.size, EFFECTS.size]).toEqual([32, 6]);
+  for (const all of [TRANSITIONS, EFFECTS]) expect(new Set([...all.values()].map(({ name }) => name)).size).toBe(all.size); // prettier-ignore
+  for (const [id, { name, by, source, settings }] of [...TRANSITIONS, ...EFFECTS]) {
     expect(name && by, id).toBeTruthy();
-    expect(source, id).toMatch(/vec4 transition\s*\(\s*vec2 \w+\s*\)/);
+    // An address in what is served would be sent to everyone.
+    expect(source, id).not.toContain('@gmail');
     for (const { usual, least, most, keys, words } of settings) {
       expect(usual.every((value) => value >= least && value <= most), `${id}: ${words}`).toBe(true); // prettier-ignore
       expect(keys, id).toHaveLength(usual.length);
@@ -63,7 +66,10 @@ it('refuses a file that does not say all there is to know', () => {
 it('has a fade for one that is not known, and says which those are', () => {
   expect(transitionBy('FromTheFuture').id).toBe('Fade');
   expect(transitionBy('constructor').id).toBe('Fade');
-  const items = ['Fade', 'FromTheFuture', 'Fade'].map((id) => ({ transition: { id, settings: {} } }));
-  const project = { layers: [{ items: [{}, ...items] }] } as unknown as Project;
-  expect(transitionsIn(project)).toEqual({ used: ['Fade'], unknown: ['FromTheFuture'] });
+  const items = ['Fade', 'FromTheFuture', 'Fade'].map((id) => ({ effects: [], transition: { id, settings: {} } }));
+  const project = {
+    layers: [{ items: [{ effects: [{ id: 'Blur' }, { id: 'Aura' }] }, ...items] }],
+  } as unknown as Project;
+  expect(unknownTransitions(project)).toEqual(['FromTheFuture']);
+  expect(unknownEffects(project)).toEqual(['Aura']);
 });

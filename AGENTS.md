@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions, play, and are saved as an MP4. The project itself is not kept yet.
+together on a timeline with transitions and effects, play, and are saved as an MP4. The project itself is not kept yet.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -42,6 +42,12 @@ pinned to a version whose browser is on this machine.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
     settings and their limits out of its comments. `transitions.ts` is all there are, and has a fade for one that is not known.
+  - `effects/`: one file each: `vec4 effect(vec2 uv)`, with `getColor`, `getFirst` (before the first of its passes), `getSoft(uv, across)` (the average
+    over so many dots, for one that says `Levels: on`), `strength`, `seconds` into the video, `ratio`, `dots` and `pass`. `effects.ts` is all there
+    are, and one that is not known does nothing. They work on the item's own picture before it is laid, so one that is turned has its effect turned too.
+    One at no strength is not run at all. What needs chance makes it from `seconds` and the place, so that a frame is always the same.
+  - The page hands the shaders over, in `ready`, and the workers have none of their own, or each would be downloaded twice. The build takes the
+    comments out of them, in `vite.config.ts`, but for those that `shader.ts` reads.
   - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
   - `reels.ts`: the frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. One reel for each item in sight and
@@ -67,8 +73,8 @@ pinned to a version whose browser is on this machine.
   - `choosing.ts`: what can be chosen (an item, a join, a layer), what it is called, and what is beside it. A join goes by the item it leads to.
   - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
-  - `picker.ts`: the transitions, each drawn between the two shots it is for by `draw/picks.ts`. That is a second worker from the same file as the
-    first, so that it is not downloaded twice.
+  - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
+    grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -86,6 +92,9 @@ pinned to a version whose browser is on this machine.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
   Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `inspector.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+- **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
+  usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
+  dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
@@ -119,6 +128,8 @@ wrote it, and is never written again.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
 - **Transitions:** its first and last frame; every setting at its limits, past them, and no number; one unknown; clear edges, half-clear PNGs;
   one of the two not at hand; one with both from the same file.
+- **Effects:** strength of 0 and nearly 0; every setting at its limits and past them; clear edges, which must not darken; one item turned, small, or half out of
+  the frame; the same at any size it is drawn; several, in either order; in a transition; eight, the most there can be; one unknown; as the graphics card is lost.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
   player can read; one that ends early; the graphics card lost, held or playing; the page resized; something else using the card.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
@@ -148,7 +159,7 @@ wrote it, and is never written again.
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
 | scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`   |
 
-The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with two heavy transitions at once. It has three tries, as
+The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
 
 - **Audit threshold:** high and critical fail; moderate is reported; an exception is written with why, and looked at again within
@@ -164,7 +175,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 
 ## What is not held
 
-- Titles and effects are in a project and not drawn yet: parts 11 and 8.
+- Titles are in a project and not drawn yet: part 11. The strength of an effect can go up and down in a project, but not by any control: part 10.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.

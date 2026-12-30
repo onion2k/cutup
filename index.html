@@ -115,6 +115,16 @@
               Transitions
             </button>
             <button
+              id="tab-effects"
+              type="button"
+              role="tab"
+              aria-controls="effects-panel"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Effects
+            </button>
+            <button
               id="tab-details"
               type="button"
               role="tab"
@@ -131,8 +141,12 @@
           </section>
           <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">
             <p id="for"></p>
-            <div id="picks"></div>
+            <div id="picks" class="grid"></div>
             <a href="./licences.txt">Who made the transitions</a>
+          </section>
+          <section id="effects-panel" role="tabpanel" aria-labelledby="tab-effects">
+            <p id="on"></p>
+            <div id="effects" class="grid"></div>
           </section>
           <section id="details-panel" aria-label="Details"></section>
         </div>
