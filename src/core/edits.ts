@@ -7,6 +7,7 @@
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
 import { startOf } from './cards';
+import { fadesWithin } from './fades';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
@@ -65,7 +66,7 @@ export function findItem({ layers }: Project, id: string): Found | undefined {
 }
 
 /** The items of some layers put in place of what they were, or nothing changed where they would break a rule. */
-function put(project: Project, changed: Readonly<Record<string, readonly Item[]>>): Project {
+export function put(project: Project, changed: Readonly<Record<string, readonly Item[]>>): Project {
   const layers = project.layers.map((layer) => {
     const items = changed[layer.id];
     if (!items) return layer;
@@ -99,6 +100,16 @@ function begunLater(item: Item, by: number): Item {
     ...varied(item, place, go),
   };
 }
+/** An item that no longer says these things of itself. */
+export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit')[]): Item {
+  const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
+  for (const key of keys) delete next[key];
+  return next;
+}
+/** The part of an item from one of its frames up to another, which looks and sounds as it did in the whole. */
+export function pieceOf(item: Item, from: number, to: number): Item {
+  return { ...without(begunLater(item, from), 'fades'), lasts: to - from, ...fadesWithin(item, from, to) };
+}
 const varied = (item: Item, { x, y, size, turn }: Place, go: (varying: Varying) => Varying) => ({
   place: { x: go(x), y: go(y), size: go(size), turn: go(turn) },
   opacity: go(item.opacity),
@@ -107,36 +118,41 @@ const varied = (item: Item, { x, y, size, turn }: Place, go: (varying: Varying) 
 });
 
 /**
- * A layer with one more item, as near as can be to where it is wanted. It goes before or after each of the others by where
- * their middles are. Over a neighbour by no more than half of the shorter of them it overlaps it, and farther over it is laid
- * beside it, or one dropped on another would be spent whole in becoming it. Those after it make way
- * only as far as they must, and stay together as they were.
+ * A layer with a run of items put among the others, as they are to each other. With `drop` they come as near as can be to
+ * where they are wanted: before or after each of the others by where their middles are. Over a neighbour by no more than half
+ * of the shorter of them the run overlaps it, and farther over it is laid beside it, or one dropped on another would be spent
+ * whole in becoming it. Without, it goes in at its start, and what became the next then has the run become it. Those after it
+ * make way only as far as they must, and stay together as they were.
  */
-function withItem(others: readonly Item[], item: Item): readonly Item[] {
+export function among(others: readonly Item[], run: readonly Item[], drop: boolean): readonly Item[] {
   const middle = (one: Item) => 2 * one.at + one.lasts;
   const half = ({ lasts }: Item) => Math.min(LONGEST_TRANSITION, Math.floor(lasts / 2));
-  const wanted = { ...item, at: Math.max(0, item.at) };
-  const i = others.filter((one) => middle(one) <= middle(wanted)).length;
+  const [first, end] = [run[0]!, endOf(run.at(-1)!)];
+  const i = others.filter((one) => middle(one) <= first.at + (drop ? end : first.at)).length;
   const [before, after] = [others.slice(0, i), others.slice(i)];
   const last = before.at(-1);
+  let by = 0;
   if (last) {
-    const room = Math.min(half(last), half(item), last.lasts - overlapAt(before, i - 1));
-    if (endOf(last) - wanted.at > room) wanted.at = endOf(last);
+    const room = drop ? Math.min(half(last), half(first), last.lasts - overlapAt(before, i - 1), first.lasts - overlapAt(run, 1)) : 0; // prettier-ignore
+    const over = endOf(last) - first.at;
+    if (over > room) by = over;
   }
-  const all = [...before, wanted];
+  const all = [...before, ...later(run, by)];
   after.forEach((one, k) => {
-    const end = endOf(all.at(-1)!);
+    const [was, i] = [all.at(-1)!, all.length - 1];
     let beside = overlapAt(after, k);
     if (!k) {
-      const room = Math.min(half(item), half(one), item.lasts - overlapAt(all, i), one.lasts - overlapAt(after, 1));
+      const left = Math.min(was.lasts - overlapAt(all, i), one.lasts - overlapAt(after, 1));
+      const room = Math.min(half(was), half(one), left);
       // By where it was wanted, and not where it had to go.
-      const over = Math.max(0, item.at) + item.lasts - one.at;
-      beside = over > room ? 0 : Math.max(0, over);
+      const over = Math.max(0, end - one.at);
+      beside = drop ? (over > room ? 0 : over) : Math.min(overlapAt([...before.slice(-1), one], 1), left);
     }
-    all.push({ ...one, at: Math.max(one.at, end - beside) });
+    all.push({ ...one, at: Math.max(one.at, endOf(was) - beside) });
   });
   return all;
 }
+const withItem = (others: readonly Item[], item: Item) => among(others, [{ ...item, at: Math.max(0, item.at) }], true);
 
 // The project.
 
@@ -381,8 +397,8 @@ export function split(project: Project, id: string, at: number): Project {
   const { items, i, item, layer } = found;
   if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
   const made = project.made + 1;
-  const first = { ...item, lasts: at - item.at };
-  const second = { ...begunLater(item, at - item.at), id: `n${made}` };
+  const first = pieceOf(item, 0, at - item.at);
+  const second = { ...pieceOf(item, at - item.at, item.lasts), id: `n${made}` };
   const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
   if (!fits(all)) return project;
   const next = put({ ...project, made }, { [layer.id]: all });

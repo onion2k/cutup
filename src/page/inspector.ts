@@ -5,14 +5,17 @@
  */
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
-import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
+import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
+import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
   endOf,
   LIMITS,
   LONGEST,
+  LONGEST_FADE,
   LONGEST_TRANSITION,
   overlapAt,
   RATE,
+  SPEEDS,
   type Effect,
   type Item,
   type Look,
@@ -24,10 +27,13 @@ import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
+import type { Clipboard } from './clipboard';
+import type { Hushing } from './hushing';
+import type { Tools } from './tools';
 import { dressed } from './dresser';
-import type { Editor } from './editor';
+import type { Drag, Editor } from './editor';
 import { withSetting } from './picker';
-import { button, choiceRow, group, heading, numberRow, type Row } from './rows';
+import { button, choiceRow, group, heading, numberRow, switchRow, type Row } from './rows';
 import { settingRows } from './settings';
 
 export interface Inspector {
@@ -41,6 +47,13 @@ const KEYS = [
   ['Shift and arrows', 'Move an item'],
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
+  ['P', 'Punch in at the line, and with Shift out again'],
+  ['A', 'Take the sound off a video'],
+  ['U', 'Have a sound layer go quieter under speech'],
+  ['Q', 'Find the silences, and again to cut them'],
+  ['Ctrl or Cmd, and D', 'Duplicate'],
+  ['And C, or V', 'Copy, or paste at the line'],
+  ['And Shift and V', 'Paste only the look'],
   ['Delete', 'Delete'],
   ['Shift and Delete', 'Delete and close the gap'],
 ] as const;
@@ -52,6 +65,9 @@ export function createInspector(
     say,
     small,
     more,
+    clipboard,
+    tools,
+    hushing,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -59,6 +75,9 @@ export function createInspector(
     small: (id: string) => boolean;
     /** What the pack has for cards. */
     more: Parameters<typeof cardRows>[5];
+    clipboard: Clipboard;
+    tools: Tools;
+    hushing: Hushing;
   },
 ): Inspector {
   // prettier-ignore
@@ -98,8 +117,23 @@ export function createInspector(
     row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
       row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => change(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : now(from).place[key], 0)); // prettier-ignore
+    if ('speed' in what) {
+      // Each from how it was as it was taken hold of, or what is rounded for one would be rounded again for the next.
+      let [drag, asked]: [Drag | undefined, number] = [undefined, what.speed];
+      const speed = (from: Project) => (now(from).what as typeof what).speed;
+      const set = (to: number) => {
+        asked = Math.round(to);
+        (drag ??= editor.drag()).to((from) => setSpeed(from, id, asked));
+      };
+      const settle = () => {
+        if (drag && speed(editor.project) !== asked)
+          say('It cannot go so fast or so slowly here, by how long it would be.');
+        drag?.end();
+        drag = undefined;
+      };
+      row(numberRow('Speed', { least: SPEEDS.least, most: SPEEDS.most, step: 1, unit: '%', set, settle }), speed);
+    }
     const parts = { step: 0.01, unit: '%', shown: 100 };
-    const file = 'media' in what ? project.media.find((one) => one.id === what.media) : undefined;
     if (!sound) {
       part('Opacity', 'opacity', ...LIMITS.opacity, parts);
       part('Size', 'size', 0.05, 3, parts);
@@ -112,7 +146,15 @@ export function createInspector(
       };
       if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
     }
-    if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
+    if (canBeHeard(project, now(project))) {
+      part('Volume', 'volume', ...LIMITS.volume, parts);
+      for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
+        row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
+      hushing.rows(id, add, row);
+      if (sound) showUnder(findItem(project, id)!.layer.id);
+      if (!sound) add(button('Take the sound off', () => tools.soundApart()));
+    }
+    if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
     if (!sound) {
       now(project).effects.forEach((_, at) => showEffect(project, id, at));
       add(button('Add an effect', () => open('effects')));
@@ -124,6 +166,10 @@ export function createInspector(
         editor.choose({ kind: 'join', id });
         open('transitions');
       })); // prettier-ignore
+    const look = button('Paste the look', () => clipboard.pasteLook());
+    look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
+    refresh.push(() => (look.disabled = !clipboard.full));
+    add(look);
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
   };
 
@@ -219,6 +265,14 @@ export function createInspector(
       ),
     );
   };
+  /** Whether a sound layer makes way for speech, and how far. */
+  const showUnder = (id: string) => {
+    const under = (from: Project) => from.layers.find((one) => one.id === id)?.under;
+    row(switchRow('Quieter under speech', (is) => editor.edit((from) => setUnder(from, id, is ? USUAL_UNDER : undefined)), 'All of this layer goes down wherever something is heard on another'), (from) => under(from) !== undefined); // prettier-ignore
+    const left = numberRow('Goes down to', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => editor.edit((from) => setUnder(from, id, to), { doing: `${id} under` }) }); // prettier-ignore
+    row(left, (from) => under(from) ?? USUAL_UNDER);
+    refresh.push((from) => (left.element.hidden = under(from) === undefined));
+  };
   const showLayer = (project: Project, id: string) => {
     const layer = project.layers.find((one) => one.id === id)!;
     const count = layer.items.length;
@@ -235,6 +289,7 @@ export function createInspector(
     const last = listed(project).filter(({ kind }) => kind === layer.kind).length === 1;
     const away = button('Delete the layer', () => editor.edit((from) => removeLayer(from, id)));
     away.disabled = last;
+    if (layer.kind === 'sound') showUnder(id);
     add(group(go('Move up', -1), go('Move down', 1)), away);
   };
   const showNothing = () => {
@@ -254,7 +309,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];
@@ -268,6 +323,7 @@ export function createInspector(
         else showItem(project, found!.item);
         // One that was just put on is not to be out of sight, with all there is to set above it.
         if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
+        if (hushing.on) box.querySelector('[aria-label="Silences"]')?.scrollIntoView({ block: 'nearest' });
         // What the keyboard was at is gone, and it is not to be sent back to the top of the page.
         if (held) {
           box.tabIndex = -1;

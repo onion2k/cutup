@@ -1,0 +1,103 @@
+/** The tools that are each a few edits in one: a fade, the sound taken off its picture, and closer in from the line on. */
+import { heardIn, type Heard } from './at';
+import { addLayer, change, findItem, idOf, limited, put, split, without } from './edits';
+import { fading } from './fades';
+import { endOf, LONGEST_FADE, type Item, type Project } from './project';
+import type { Varying } from './varying';
+
+/** Whether there is any sound in what an item shows. */
+export const canBeHeard = ({ media }: Project, { what }: Item): boolean =>
+  'speed' in what && media.some((one) => one.id === what.media && one.heard);
+
+/** Has a sound take so many frames to come in, or to go. What is not said stays. */
+export function setFades(project: Project, id: string, to: { readonly in?: number; readonly out?: number }): Project {
+  const found = findItem(project, id);
+  if (!found || !canBeHeard(project, found.item)) return project;
+  const { fades: was = { in: 0, out: 0 }, ...item } = found.item;
+  const next = { ...was };
+  for (const [key, begun] of [
+    ['in', 'gone'],
+    ['out', 'left'],
+  ] as const) {
+    const frames = to[key];
+    if (frames === undefined) continue;
+    if (!Number.isFinite(frames)) return project;
+    next[key] = Math.max(0, Math.min(LONGEST_FADE, Math.round(frames)));
+    delete next[begun];
+  }
+  const { fades } = fading(next);
+  if (JSON.stringify(fades) === JSON.stringify(found.item.fades)) return project;
+  const changed: Item = { ...item, ...(fades ? { fades } : {}) };
+  return put(project, { [found.layer.id]: found.items.map((one) => (one === found.item ? changed : one)) });
+}
+
+/**
+ * Puts the sound of a video on a layer of its own, at the same place in its file, and has the video say nothing. All of it
+ * sounds as it did: what faded as one shot became another does so by itself. It is `idOf` the project that comes of it.
+ */
+export function soundApart(project: Project, id: string): Project {
+  const found = findItem(project, id);
+  const heard = heardIn(project).find(({ item }) => item === id);
+  if (!found || !heard || found.item.what.kind !== 'video' || found.item.volume === 0) return project;
+  const { items, item, layer: own } = found;
+  const { comes, goes, gone, left } = heard;
+  const more = addLayer(project, 'sound');
+  for (const { id: to } of more.layers.filter(({ kind }) => kind === 'sound')) {
+    const from = project.layers.some((layer) => layer.id === to) ? project : more;
+    const next = { ...from, made: from.made + 1 };
+    const sound: Item = {
+      ...without(item, 'fades', 'transition', 'fit'),
+      ...{ id: idOf(next), what: { ...found.item.what, kind: 'sound' }, effects: [] },
+      ...fading({ in: comes, out: goes, gone, left }),
+    };
+    const there = from.layers.find((layer) => layer.id === to)!.items;
+    const at = there.filter((one) => one.at <= item.at && endOf(one) <= endOf(item)).length;
+    const done = put(next, {
+      [own.id]: items.map((one) => (one === item ? { ...without(item, 'fades'), volume: 0 } : one)),
+      [to]: [...there.slice(0, at), sound, ...there.slice(at)],
+    });
+    // The sound of the shot beside it may overlap it, as those two do. Anything else there would fade as it comes.
+    if (done !== next && sameFades(heardIn(from), heardIn(done), id, sound.id)) return done;
+  }
+  return project;
+}
+/** Whether each that is heard comes in and goes as it did, by its id or by the one it now has. */
+function sameFades(before: readonly Heard[], after: readonly Heard[], was: string, is: string): boolean {
+  const said = (all: readonly Heard[], but: string, as: string) =>
+    all.filter(({ item }) => item !== but).map(({ item, comes, goes, gone, left }) => [item === as ? '' : item, comes, goes, gone, left].join()).sort().join(' '); // prettier-ignore
+  return said(before, '', was) === said(after, was, is);
+}
+
+/** How much is left of a sound that makes way for speech, before anyone says. */
+export const USUAL_UNDER = 0.25;
+/** Has a sound layer make way for whatever is said on the others, with so much of it left meanwhile, or no longer. */
+export function setUnder(project: Project, layerId: string, to: number | undefined): Project {
+  const layer = project.layers.find(({ id }) => id === layerId);
+  if (layer?.kind !== 'sound' || (to !== undefined && !Number.isFinite(to))) return project;
+  const under = to === undefined ? undefined : Math.max(0, Math.min(1, to)) + 0;
+  if (under === layer.under) return project;
+  const { id, kind, items } = layer;
+  const next = { id, kind, items, ...(under === undefined ? {} : { under }) };
+  return { ...project, layers: project.layers.map((one) => (one === layer ? next : one)) };
+}
+
+/** How much larger a picture is once it is gone in to. */
+export const CLOSER = 1.2;
+/**
+ * Has an image or a video be so many times as large from a frame on, about its own middle, which is a cut that looks meant
+ * where one is needed. At its first frame it is all of it, with nothing to cut.
+ */
+export function punch(project: Project, id: string, at: number, by = CLOSER): Project {
+  const found = findItem(project, id);
+  if (!found || found.layer.kind !== 'picture' || found.item.what.kind === 'title') return project;
+  const whole = at === found.item.at;
+  const cut = whole ? project : split(project, id, at);
+  if (!whole && cut === project) return project;
+  const its = whole ? id : idOf(cut);
+  const { size } = findItem(cut, its)!.item.place;
+  // Without what is lost in the sum, or in and out again would not be as it was.
+  const larger = (value: number) => Math.round(value * by * 1e6) / 1e6;
+  const next: Varying = typeof size === 'number' ? larger(size) : size.map((one) => ({ ...one, value: larger(one.value) })); // prettier-ignore
+  if (JSON.stringify(limited(next, 'size')) === JSON.stringify(size)) return project;
+  return change(cut, its, { size: next });
+}
