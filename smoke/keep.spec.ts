@@ -203,7 +203,11 @@ test('files that nobody names are let go of, and no other', async ({ page }) => 
     page.evaluate(async () => {
       const all = await (await navigator.storage.getDirectory()).getDirectoryHandle('files');
       let count = 0;
-      for await (const _ of (all as unknown as { keys(): AsyncIterable<string> }).keys()) count += _ ? 1 : 0;
+      for await (const one of (all as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
+        // But for the pictures of projects, which come in their own time and are JPEGs, as none of these is.
+        const [first] = new Uint8Array(await (await one.getFile()).slice(0, 1).arrayBuffer());
+        if (first !== 0xff) count++;
+      }
       return count;
     });
   await add(page, picture('a.svg', LEAVES), picture('b.svg', BRICKS));
@@ -344,6 +348,10 @@ test('one from a newer version is listed, and is neither opened nor written over
   await change(2);
   await page.getByRole('button', { name: 'Projects' }).click();
   await expect(dialog(page).getByRole('listitem')).toHaveCount(2);
+  // Nobody has it open, this tab least of all, so it can be deleted.
+  await dialog(page).getByRole('button', { name: 'Delete Later' }).click();
+  await dialog(page).getByRole('button', { name: 'Delete Later for good' }).click();
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
 });
 
 for (const [width, height, scheme] of [

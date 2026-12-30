@@ -206,6 +206,44 @@ header {
 #doing {
   font-variant-numeric: tabular-nums;
 }
+/* Only the names give way where there is little room. */
+header > :not(#open-now, .space) {
+  flex: none;
+}
+/* What is open, and the pack it goes by. */
+#open-now {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 4px;
+}
+#called {
+  font-weight: 700;
+}
+#called,
+.pack {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#wearing {
+  flex: 0 1 auto;
+}
+.colours {
+  flex: none;
+  display: inline-flex;
+}
+.colours i {
+  width: 12px;
+  height: 16px;
+  border: 1px solid var(--edge);
+}
+.colours i + i {
+  border-left: 0;
+}
 main {
   flex: 1;
   min-height: 0;
@@ -601,6 +639,35 @@ dialog .top {
   gap: 4px;
 }
 
+/* A project has its picture beside all that is said of it. */
+#all li {
+  grid-template-columns: 80px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+#all li > * {
+  grid-column: 2;
+}
+#all .face {
+  grid-area: 1 / 1 / span 4;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  background: var(--field);
+}
+#all .face img {
+  max-width: 100%;
+  max-height: 80px;
+}
+.worn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 #which .row {
   min-height: var(--control);
 }
@@ -942,6 +1009,16 @@ button.head[aria-pressed='true'] {
   }
   #save-shapes {
     margin-left: auto;
+  }
+  /* And a third, of what is open. */
+  #open-now {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding: 0;
+  }
+  #all .choices {
+    grid-column: 1 / -1;
   }
   header {
     flex-wrap: wrap;

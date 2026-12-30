@@ -43,6 +43,7 @@ pinned to a version whose browser is on this machine.
   - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
+  - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
@@ -92,6 +93,9 @@ pinned to a version whose browser is on this machine.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
   - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
     persisted as `project.ts` is, and read as if anyone had written it.
+  - `face.ts`: draws that picture by a `stage.ts` of its own, 160 wide, 1.5 s after the last change, and only where `lookOf` says it would be another. It is a
+    file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
+  - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
     their own, with their files among those of the projects. **Whatever lets go of files has to count those of packs too.**
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
@@ -172,6 +176,10 @@ wrote it, and is never written again.
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **The address:** of a project that is gone, newer, or open in another tab; no address at all; one with nothing done in it yet; back, and on again before the
+  page is ready; a browser that keeps nothing.
+- **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
+  same one; the first shot only a player can read; it plays, or is being saved, meanwhile.
 - **Scripts:** none; one shot; a shot that says nothing; 100 of them; pasted in whole, or with no room for all of it, which is refused; cut in the middle of an
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
@@ -229,6 +237,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Undo does not go back past a reload.
+- What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands
