@@ -32,7 +32,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 
 **Round 1,** all four at once
 - [ ] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
-- [ ] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
+- [x] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
 - [ ] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
 - [ ] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
 
@@ -111,3 +111,10 @@ Captions from speech with no script; movement by points and effects that come an
 | 14 to 17 | after it |
 
 ## As built
+
+**2. Script**
+- What is pasted, and what is joined, is refused where there is no room for all of it, so that no words are lost.
+- A split at the very start of a shot puts an empty one before it, so that the words go on being the shot they were. Joining takes the items of the second along.
+- A project with no name goes by how its script begins, before the name of its first file.
+- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet. Part 8 does.
+- The teleprompter goes at one speed throughout, by how long the whole script takes. Its speed and size are kept until the page is loaded again.

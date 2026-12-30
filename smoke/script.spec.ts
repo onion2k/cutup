@@ -1,0 +1,254 @@
+/** The script: written, put in order, undone, kept and exported, and read from in large type, as somebody does it. */
+import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, project, test } from './app';
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const says = async (page: Page) => ((await project(page)).script ?? []).map((one) => one.says);
+const sees = async (page: Page) => ((await project(page)).script ?? []).map((one) => one.sees);
+const box = (page: Page, what: 'Said' | 'Seen', shot: number) => page.getByRole('textbox', { name: `${what} in shot ${shot}`, exact: true }); // prettier-ignore
+const tab = (page: Page) => page.getByRole('tab', { name: 'Script' }).click();
+const type = (page: Page, words: string) => page.keyboard.type(words);
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
+/** Pastes as the keyboard does, by the browser's own clipboard. */
+async function paste(page: Page, text: string): Promise<void> {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), text);
+  await page.keyboard.press('ControlOrMeta+v');
+}
+async function three(page: Page): Promise<void> {
+  await tab(page);
+  await page.getByRole('button', { name: 'Add a shot' }).click();
+  await paste(page, 'One.\n\nTwo.\n\nThree.');
+  await expect(box(page, 'Said', 3)).toHaveValue('Three.');
+}
+
+test('it is typed from the first shot to the last without the mouse', async ({ page }) => {
+  await tab(page);
+  await page.getByRole('button', { name: 'Add a shot' }).press('Enter');
+  await expect(box(page, 'Said', 1)).toBeFocused();
+  await type(page, 'Hello there.');
+  await page.keyboard.press('Shift+Enter');
+  await type(page, 'I am here.');
+  await page.keyboard.press('Tab');
+  await type(page, 'Me at a desk');
+  await page.keyboard.press('Enter');
+  await expect(box(page, 'Said', 2)).toBeFocused();
+  await type(page, 'Three things');
+  await page.keyboard.press('Enter');
+  await type(page, 'Bye');
+  expect(await says(page)).toEqual(['Hello there.\nI am here.', 'Three things', 'Bye']);
+  expect(await sees(page)).toEqual(['Me at a desk', '', '']);
+  // Eight words, and two stops of 0.4 s.
+  await expect(page.locator('#script-about')).toContainText('About 4 seconds to say. That is a guess');
+  await expect(page.locator('#shots li').first()).toContainText('about 3 seconds');
+
+  // Cut in the middle and joined again, with the keyboard where it was.
+  await box(page, 'Said', 2).focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press(i ? 'ArrowRight' : 'Home');
+  await page.keyboard.press('Enter');
+  expect(await says(page)).toEqual(['Hello there.\nI am here.', 'Three', 'things', 'Bye']);
+  await expect(box(page, 'Said', 3)).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(box(page, 'Said', 2)).toBeFocused();
+  await type(page, 'odd ');
+  expect((await says(page))[1]).toBe('Three odd things');
+});
+
+test('it goes back a rest at a time, by the keyboard and by the button', async ({ page }) => {
+  await three(page);
+  await box(page, 'Said', 2).focus();
+  await page.keyboard.press('End');
+  await type(page, ' First');
+  await page.waitForFunction(() => !window.cutup.editor.busy);
+  await type(page, ' second');
+  await page.keyboard.press('Enter');
+  expect(await says(page)).toEqual(['One.', 'Two. First second', '', 'Three.']);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await says(page)).toEqual(['One.', 'Two. First second', 'Three.']);
+  await box(page, 'Said', 2).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(box(page, 'Said', 2)).toHaveValue('Two. First');
+  // It goes on from where the change was.
+  await type(page, '!');
+  expect((await says(page))[1]).toBe('Two. First!');
+  await undo(page).click();
+  await undo(page).click();
+  await undo(page).click();
+  expect(await says(page)).toEqual(['']);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(box(page, 'Said', 3)).toHaveValue('Three.');
+});
+
+test('a shot is moved by its handle and by keys, called off, and taken out', async ({ page }) => {
+  await three(page);
+  const handle = (shot: number) => page.getByRole('button', { name: `Move shot ${shot}` });
+  await handle(1).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(handle(2)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
+  await expect(page.locator('#said')).toHaveText('Shot 2 is now shot 3');
+
+  const middle = async (shot: number) => {
+    const { x, y, width, height } = (await handle(shot).boundingBox())!;
+    return [x + width / 2, y + height / 2] as const;
+  };
+  const [from, to] = [await middle(3), await middle(1)];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to[0], (from[1] + to[1]) / 2 - 20, { steps: 4 });
+  await page.mouse.move(to[0], to[1] - 5, { steps: 4 });
+  expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
+  await expect(page.locator('#shots textarea').first()).toHaveValue('One.');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1] - 5, { steps: 8 });
+  await page.mouse.up();
+  expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
+  await undo(page).click();
+  expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
+
+  await page.getByRole('button', { name: 'Take out shot 2' }).click();
+  expect(await says(page)).toEqual(['Two.', 'One.']);
+  await expect(box(page, 'Said', 2)).toBeFocused();
+  await page.getByRole('button', { name: 'Take out shot 2' }).click();
+  await page.getByRole('button', { name: 'Take out shot 1' }).click();
+  await expect(page.getByRole('button', { name: 'Add a shot' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Teleprompter' })).toBeDisabled();
+  expect(await project(page)).not.toHaveProperty('script');
+});
+
+test('it says what there is no room for, and changes nothing', async ({ page }) => {
+  await three(page);
+  await paste(page, 'word\n\n'.repeat(99));
+  await expect(page.locator('#script-said')).toContainText('There is no room for all of that');
+  expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
+  await paste(page, `${'word\n\n'.repeat(97)}last`);
+  await expect(page.locator('#script-said')).toBeEmpty();
+  await expect(box(page, 'Said', 100)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#script-said')).toHaveText('A script can have 100 shots at most.');
+  expect(await says(page)).toHaveLength(100);
+});
+
+test('a script and nothing else is kept, listed, and goes out and in as a file', async ({ page, browser }) => {
+  await three(page);
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
+  await tab(page);
+  await expect(box(page, 'Said', 2)).toHaveValue('Two.');
+  await page.getByRole('button', { name: 'Projects' }).click();
+  const coming = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export One' }).click();
+  const down = await coming;
+  expect(down.suggestedFilename()).toBe('One.cutup');
+  const buffer = readFileSync(await down.path());
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(page.url());
+  await other.waitForFunction(() => 'cutup' in window);
+  await other.getByLabel('Add files').setInputFiles({ name: 'One.cutup', mimeType: '', buffer });
+  await expect.poll(() => says(other).catch(() => [])).toEqual(['One.', 'Two.', 'Three.']);
+  await other.close();
+});
+
+test('it is read in large type that goes by itself, as fast as is said, and is held by the space bar', async ({
+  page,
+}) => {
+  await tab(page);
+  await page.getByRole('button', { name: 'Add a shot' }).click();
+  // Three shots of twenty seconds each.
+  await paste(page, [1, 2, 3].map((i) => `shot${i} ${'word '.repeat(49)}`).join('\n\n'));
+  await box(page, 'Seen', 2).fill('The desk');
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Teleprompter' }).click();
+  const view = page.getByRole('region', { name: 'The script' });
+  await expect(view).toBeFocused();
+  await expect(view).toContainText('Shot 2: The desk');
+  const where = () => view.evaluate((one) => one.scrollTop / (one.firstElementChild as HTMLElement).offsetHeight);
+  expect(await where()).toBe(0);
+  await page.keyboard.press('Space');
+  await page.clock.runFor(30_000);
+  expect(await where()).toBeGreaterThan(0.48);
+  expect(await where()).toBeLessThan(0.52);
+  await page.keyboard.press('Space');
+  const held = await where();
+  await page.clock.runFor(5000);
+  expect(await where()).toBe(held);
+
+  // The keyboard is on what was pressed last, and the space bar holds it all the same.
+  const mirror = page.getByRole('button', { name: 'Mirror' });
+  await mirror.click();
+  await expect(mirror).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('#lines').evaluate((one) => new DOMMatrix(getComputedStyle(one).transform).a)).toBe(-1);
+  await page.getByRole('slider', { name: 'Speed' }).fill('260');
+  await page.keyboard.press('Space');
+  await expect(mirror).toHaveAttribute('aria-pressed', 'true');
+  await page.clock.runFor(6000);
+  expect((await where()) - held).toBeGreaterThan((6 / 60) * (260 / 150) * 0.95);
+  // At the end it stops, and begins again.
+  await page.clock.runFor(30_000);
+  expect(await where()).toBeCloseTo(1, 2);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.clock.runFor(500);
+  expect(await where()).toBeLessThan(0.05);
+  await page.keyboard.press('Space');
+
+  // From shot to shot, and in another size at the same words.
+  await page.getByRole('button', { name: 'Next shot' }).click();
+  const second = await where();
+  expect(second).toBeGreaterThan(0.25);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  expect(await where()).toBeCloseTo(second, 3);
+  await page.getByRole('slider', { name: 'Size' }).fill('120');
+  await page.clock.runFor(100);
+  await expect.poll(async () => Math.abs((await where()) - second)).toBeLessThan(0.02);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Teleprompter' })).toBeFocused();
+});
+
+for (const [width, height, scheme] of [
+  [1280, 800, 'light'],
+  [375, 667, 'dark'],
+  [320, 568, 'light'],
+] as const)
+  test(`it fits, and is worked by a finger, at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    await tab(page);
+    await page.getByRole('button', { name: 'Add a shot' }).click();
+    await paste(page, 'Most videos lose people in three seconds. Here is why.\n\nThe first thing I do is cut the hello.\n\nTry it on your next one.'); // prettier-ignore
+    await box(page, 'Seen', 1).fill('Me at the desk, close up, looking straight into the lens');
+    const least = width < 900 ? 44 : 24;
+    const check = async (name: string) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      const wrong = await page.evaluate((least) =>
+        [...document.querySelectorAll<HTMLElement>('#script-panel button, #script-panel textarea, [role="tab"], #prompt-bar button, #prompt-bar input')]
+          .filter((one) => one.checkVisibility() && (one.offsetHeight < least || one.offsetWidth < least || one.scrollWidth > one.clientWidth + 1 || one.getBoundingClientRect().right > innerWidth))
+          .map((one) => `${one.outerHTML.slice(0, 90)} ${one.offsetWidth} by ${one.offsetHeight}`), least); // prettier-ignore
+      expect(wrong).toEqual([]);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/script-${name}-${width}.png` });
+    };
+    await page.locator('#script-about').evaluate((one) => one.scrollIntoView());
+    await check('panel');
+    await page.getByRole('button', { name: 'Teleprompter' }).click();
+    await check('prompter');
+    // The keyboard is on a slider that a phone puts away, and the space bar works all the same.
+    await page.getByRole('slider', { name: 'Speed' }).focus();
+    await page.keyboard.press('Space');
+    await check('going');
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    // A press on the words does it too.
+    await page.getByRole('region', { name: 'The script' }).click();
+    await expect(page.getByRole('button', { name: 'Hold' })).toBeVisible();
+  });
