@@ -1,4 +1,5 @@
 /** What passes between the page and the worker that draws. */
+import type { SoundTrack } from 'clipkit/mp4';
 import type { Seen } from '../core/at';
 import type { Upright } from './compositor';
 import type { Size } from './passes';
@@ -31,7 +32,12 @@ export type ToDraw =
       readonly gone: readonly string[];
       /** Whether what was drawn is to be given back. */
       readonly read: boolean;
+      /** Whether it is the next frame of the video that is being saved. */
+      readonly keep: boolean;
     }
+  /** Begins a video of this size, of each frame that is drawn to be kept, and ends it. */
+  | { readonly type: 'film'; readonly id: number; readonly size: Size }
+  | { readonly type: 'finish'; readonly id: number; readonly sound: SoundTrack | undefined }
   /** For the tests, to be without its context for so long. */
   | { readonly type: 'lose'; readonly ms: number };
 
@@ -49,7 +55,12 @@ export type FromDraw =
       /** Files whose frames cannot be had here after all. */
       readonly failed: readonly string[];
       readonly pixels?: Uint8ClampedArray<ArrayBuffer>;
+      /** Whether it is in the video now. It is not where a file failed or the graphics card is gone, and is to be drawn again. */
+      readonly kept: boolean;
     }
+  /** Whether a video can be made here. */
+  | { readonly type: 'filming'; readonly id: number; readonly able: boolean }
+  | { readonly type: 'finished'; readonly id: number; readonly file: Blob }
   /** The graphics card was taken away, or given back, and then every picture has to be handed over again. */
   | { readonly type: 'lost' | 'back' }
   | { readonly type: 'broken'; readonly why: string };

@@ -1,4 +1,5 @@
 /** The sound of a project, on the page: which files there is something to hear in, and what a worker makes of them. */
+import type { SoundTrack } from 'clipkit/mp4';
 import { heardIn } from '../core/at';
 import { MOMENTS, type Stereo } from '../core/mix';
 import { lengthOf, type Project } from '../core/project';
@@ -20,6 +21,11 @@ export interface Sound {
   loud(media: string, frames: number): Float32Array | undefined;
   /** All that is heard of a project, or nothing where that is nothing, or another was asked for since. */
   mix(project: Project): Promise<Stereo | undefined>;
+  /** The same as a file is to hold it, if there is any, with the files that could not be read, and whether it can be written here. */
+  track(
+    project: Project,
+    signal: AbortSignal,
+  ): Promise<{ readonly track?: SoundTrack; readonly failed: readonly string[]; readonly able: boolean }>;
 }
 
 /** `failed` is told of the files whose sound could not be read after all, and `louder` when more is known of how loud one is. */
@@ -95,6 +101,15 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
       if (answer.type !== 'mixed') return undefined;
       if (answer.failed.length) failed(answer.failed);
       return answer.mix;
+    },
+    async track(project, signal) {
+      const heard = heardIn(project);
+      if (!heard.length) return { failed: [], able: true };
+      const id = ++ids;
+      signal.addEventListener('abort', () => post({ type: 'stop', id }), { once: true });
+      const answer = await ask({ type: 'track', id, frames: lengthOf(project), heard });
+      if (answer.type !== 'tracked') throw new Error('The sound could not be made.');
+      return answer;
     },
   };
 }

@@ -1,6 +1,7 @@
 /** Draws, away from the page, so that a shader being made or a heavy frame never holds up a press. */
 import { createCompositor, type Compositor } from './compositor';
 import type { FromDraw, ToDraw } from './messages';
+import { createFilm, type Film } from './film';
 import { passesFor } from './passes';
 import { pick, type ToPicker } from './picks';
 import { createReels } from './reels';
@@ -13,6 +14,7 @@ const scope = self as unknown as {
 let canvas: OffscreenCanvas | undefined;
 let compositor: Compositor | undefined;
 let wanted: readonly string[] = [];
+let film: Film | undefined;
 const reels = createReels();
 /** The videos whose last frame the graphics card has. */
 const there = new Set<string>();
@@ -48,10 +50,11 @@ async function handle(message: ToDraw): Promise<void> {
       scope.postMessage({ type: 'ready', id: message.id, refused: compositor?.ready(wanted) ?? [] });
       return;
     case 'draw': {
-      const { id, size, frame, seen, films, soon, given, gone, read } = message;
+      const { id, size, frame, seen, films, soon, given, gone, read, keep } = message;
       const start = performance.now();
       const left = reels.keep(new Set([...films, ...soon].map(({ key }) => key)));
-      await compositor?.free();
+      // Frames for a file wait for the encoder instead, which takes no more than a few at once.
+      if (!keep) await compositor?.free();
       // Before what is new is taken in, as one can have gone and come again.
       for (const key of [...gone, ...left]) {
         compositor?.forget(key);
@@ -71,11 +74,14 @@ async function handle(message: ToDraw): Promise<void> {
       const waited = performance.now() - before;
       const is = compositor;
       if (!is) {
-        scope.postMessage({ type: 'drawn', id, waited, work: 0, made: 0, failed });
+        scope.postMessage({ type: 'drawn', id, waited, work: 0, made: 0, failed, kept: false });
         return;
       }
       is.resize(size);
       is.draw(passesFor(seen, is.sizes, frame), frame);
+      const pixels = read ? is.read() : undefined;
+      const kept = keep && !failed.length && !canvas!.getContext('webgl2')!.isContextLost();
+      if (kept) await film!.add(canvas!);
       const drawn = {
         type: 'drawn',
         id,
@@ -83,12 +89,19 @@ async function handle(message: ToDraw): Promise<void> {
         work: performance.now() - start - waited,
         made: is.made,
         failed,
+        kept,
       } as const;
-      const pixels = read ? is.read() : undefined;
       if (pixels) scope.postMessage({ ...drawn, pixels }, [pixels.buffer]);
       else scope.postMessage(drawn);
       return;
     }
+    case 'film':
+      film = await createFilm(message.size);
+      scope.postMessage({ type: 'filming', id: message.id, able: film !== undefined });
+      return;
+    case 'finish':
+      scope.postMessage({ type: 'finished', id: message.id, file: await film!.finish(message.sound) });
+      return;
     case 'lose': {
       const its = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
       its?.loseContext();

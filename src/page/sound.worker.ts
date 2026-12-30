@@ -1,5 +1,6 @@
 /** Reads the sound of files and mixes that of a project, so that nothing else waits for it. */
-import { decodedSound, reelOf } from 'clipkit/sound';
+import type { SoundTrack } from 'clipkit/mp4';
+import { canEncode, decodedSound, reelOf, soundTrack } from 'clipkit/sound';
 import type { SoundReel } from 'clipkit/mp4read';
 import type { Heard } from '../core/at';
 import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
@@ -21,7 +22,10 @@ export type ToSound =
   /** How loud a file is all through, said piece by piece. */
   | { readonly type: 'loud'; readonly media: string; readonly frames: number }
   /** Only the newest is gone on with. */
-  | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] };
+  | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
+  /** The same as its file is to hold it, which nothing but a `stop` by its id calls off. */
+  | { readonly type: 'track'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
+  | { readonly type: 'stop'; readonly id: number };
 export type FromSound =
   | { readonly type: 'opened'; readonly id: number; readonly hears: 'some' | 'none' | 'unsure' }
   /** At each of its frames from `at`, from 0 to 1. */
@@ -32,7 +36,16 @@ export type FromSound =
       readonly values: Float32Array<ArrayBuffer>;
     }
   /** Nothing where there is nothing to hear or another took its place, and the files that could not be read after all. */
-  | { readonly type: 'mixed'; readonly id: number; readonly mix?: Stereo; readonly failed: readonly string[] };
+  | { readonly type: 'mixed'; readonly id: number; readonly mix?: Stereo; readonly failed: readonly string[] }
+  | {
+      readonly type: 'tracked';
+      readonly id: number;
+      readonly track?: SoundTrack;
+      readonly failed: readonly string[];
+      /** Whether this browser can write sound at all. */
+      readonly able: boolean;
+    }
+  | { readonly type: 'untracked'; readonly id: number };
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<ToSound>) => void;
@@ -53,8 +66,8 @@ async function soundFor(span: Span): Promise<Sound | undefined> {
   return had?.sound ?? decodedSound(its.file, its.reel, span.from, span.to);
 }
 
-async function mix(id: number, frames: number, all: readonly Heard[]): Promise<void> {
-  newest = id;
+/** All that is heard as one piece, or none where there is nothing or it is `stale`, and the files that could not be read. */
+async function made(frames: number, all: readonly Heard[], stale: () => boolean) {
   const { spans, heard } = spansOf(all);
   const sounds = new Map<string, Sound>();
   const kept: typeof decoded = [];
@@ -70,19 +83,33 @@ async function mix(id: number, frames: number, all: readonly Heard[]): Promise<v
       console.warn(error);
       failed.push(span.media);
     }
-    if (newest !== id) break;
+    if (stale()) break;
   }
-  if (newest === id) decoded = kept;
   const work = sounds.size ? mixing(frames, heard, sounds) : undefined;
-  while (work && newest === id) {
+  while (work && !stale()) {
     const { done, value } = work.next();
-    if (done) {
-      scope.postMessage({ type: 'mixed', id, mix: value, failed }, [value.left.buffer, value.right.buffer]);
-      return;
-    }
+    if (done) return { mix: value, failed, kept };
     await pause();
   }
-  scope.postMessage({ type: 'mixed', id, failed });
+  return { failed, kept };
+}
+async function mix(id: number, frames: number, all: readonly Heard[]): Promise<void> {
+  newest = id;
+  const { mix, failed, kept } = await made(frames, all, () => newest !== id);
+  if (newest === id) decoded = kept;
+  if (mix) scope.postMessage({ type: 'mixed', id, mix, failed }, [mix.left.buffer, mix.right.buffer]);
+  else scope.postMessage({ type: 'mixed', id, failed });
+}
+
+const stopped = new Set<number>();
+async function track(id: number, frames: number, all: readonly Heard[]): Promise<void> {
+  const stale = () => stopped.has(id);
+  const able = await canEncode();
+  const { mix, failed } = able ? await made(frames, all, stale) : { failed: [] };
+  const track = mix && (await soundTrack(mix, stale));
+  if (track) scope.postMessage({ type: 'tracked', id, track, failed, able }, [track.samples[0]!.buffer]);
+  else scope.postMessage({ type: 'tracked', id, failed, able });
+  stopped.delete(id);
 }
 
 /** How much of a file is gone through at once to find how loud it is, in frames. */
@@ -132,6 +159,12 @@ async function handle(message: ToSound): Promise<void> {
       return;
     case 'mix':
       await mix(message.id, message.frames, message.heard);
+      return;
+    case 'track':
+      await track(message.id, message.frames, message.heard);
+      return;
+    case 'stop':
+      stopped.add(message.id);
   }
 }
 
@@ -140,5 +173,7 @@ scope.onmessage = ({ data }) => {
     console.error(error);
     if (data.type === 'open') scope.postMessage({ type: 'opened', id: data.id, hears: 'none' });
     if (data.type === 'mix') scope.postMessage({ type: 'mixed', id: data.id, failed: [] });
+    // Said as a refusal, as a file without the sound it ought to have is not to pass for a whole one.
+    if (data.type === 'track') scope.postMessage({ type: 'untracked', id: data.id });
   });
 };

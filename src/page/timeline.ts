@@ -384,6 +384,8 @@ export function createTimeline(around: Around): Timeline {
     const chosen = chosenOf(event.target);
     if (!chosen || chosen.kind === 'layer' || event.ctrlKey || event.metaKey || event.altKey) return;
     const { key, shiftKey } = event;
+    // Come to by some other way than a press or the Tab key, it may not be chosen yet.
+    editor.choose(chosen);
     const { project } = editor;
     const { item, layer } = findItem(project, chosen.id)!;
     const way = ({ ArrowLeft: 'before', ArrowRight: 'after', ArrowUp: 'up', ArrowDown: 'down' } as const)[key];

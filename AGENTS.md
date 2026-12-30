@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
 built and what is not, and this file says how it is changed. So far files go in, are put
-together on a timeline with transitions, and play. Nothing is saved yet, neither the project nor a video of it.
+together on a timeline with transitions, play, and are saved as an MP4. The project itself is not kept yet.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -10,9 +10,9 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
 
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
-    npm run smoke          a build, and the browser tests against it, WebGL done in software (~30 s)
-    npm run speed          a build, and how fast it plays and is edited on the real graphics card (~30 s; `ffmpeg` makes its clips the first time)
-    npm run check          the quick check, the smoke tests, 8,000 seeds of the fuzzer, and the speed (~90 s)
+    npm run smoke          a build, and the browser tests against it, WebGL done in software (~45 s)
+    npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
+    npm run check          the quick check, the smoke tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
     npm run format         the formatter, writing: by hand, never by the hook
     mutate                 no mutation tool: bugs are planted by hand
@@ -45,7 +45,9 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
   - `reels.ts`: the frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. One reel for each item in sight and
     each that will be within two seconds, which stands ready at its first frame.
-  - `draw.worker.ts` and `messages.ts`: the worker's end, one message after another. No more than one frame is on its way on the graphics card.
+  - `film.ts`: the browser's encoder, and the file by `clipkit`. A frame is taken from the canvas in the same turn as it is drawn.
+  - `draw.worker.ts` and `messages.ts`: the worker's end, one message after another. No more than one frame is on its way on the graphics card,
+    but in saving, where the encoder's queue is what holds it back.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -62,6 +64,9 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
     first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+  - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
+    It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
+    button, and the line that says how far it is.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -82,7 +87,7 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, `editor`, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `editor`, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 
 The core is called directly. `test/scene.ts` sets up layers from spans and writes them down in a line. `test/rules.ts` is what
@@ -109,6 +114,8 @@ wrote it, and is never written again.
 - **The timeline:** a chosen item between two transitions, whose ends are taken hold of above them; an item a pixel wide; a drag past the edge of what is in
   sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
+- **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
+  the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice.
 - **Titles:** no letters; 500 of them, ending in half an emoji.
 
 ## Gates
@@ -121,12 +128,14 @@ wrote it, and is never written again.
 | a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`   |
 | the longest stall as it plays | 50 ms       | none             | none      | `speed/play.spec.ts`   |
 | the longest stall in editing  | 50 ms       | none             | none      | `speed/edit.spec.ts`   |
+| a minute saved, of two layers | 20 s        | none             | none      | `speed/save.spec.ts`   |
+| Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`   |
+| a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`   |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
 | scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`   |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
-Saving time has a gate from part 7 on.
 
 - **Audit threshold:** high and critical fail; moderate is reported; an exception is written with why, and looked at again within
   90 days.
@@ -141,7 +150,9 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 
 ## What is not held
 
-- That the frame drawn is the one saved is for part 7. Titles and effects are in a project and not drawn yet: parts 11 and 8.
+- Titles and effects are in a project and not drawn yet: parts 11 and 8.
+- A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
+  colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
@@ -159,7 +170,7 @@ The rules are guardrails/GUARDRAILS.md's _Landing a change_. This project's answ
 - **What an agent may do without asking:** nothing
 - **Stale after:** 30 days
 
-There is no remote yet, and no release.
+It is at https://github.com/onion2k/cutup, which is public. There is no release, and it is not live anywhere.
 
 ## Who uses it
 

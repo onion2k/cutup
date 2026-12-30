@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: building, part 7 of 13.
+State: building, part 8 of 13.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 
@@ -130,7 +130,7 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 - [x] **4. The project and its edits.** `src/core/`. _Check: criteria 1 and 7, and a seeded fuzzer making thousands of random edits with the rules checked after each._
 - [x] **5. Drawing and playing.** `src/draw/` with the twelve transitions, `players.ts` and sound. _Check: criteria 2 to 5, by videos whose frames say their number._
 - [x] **6. Timeline, picker and inspector.** _Check: criterion 12, each action by mouse and by keyboard._
-- [ ] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
+- [x] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
 
 **Stage B**
 - [ ] **8. Effects and more transitions.** _Check: each drawn at 0, 0.5 and 1 and looked at, and the ends hold exactly._
@@ -187,3 +187,10 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **The download gate went from 60 to 70 KB.** It is 62 KB, of which the timeline, picker and details are most of what is new. The picker is drawn by the same worker file as the video, which saved 14.
   - **Measured** on the graphics card, with 1080p and 4K videos open: dragging, trimming, zooming, picking and sliding at 60 frames a second, with nothing over 50 ms. Playing is as in part 5. With another app at work on the card, playing fell to 28 now and to 27 with the commit before, side by side.
   - **The typeface is the system's.** That of the mock, Schibsted Grotesk, is under the OFL, which is not on the list of allowed licences, and has not been asked about.
+- **Part 7, built 2026-12-30** in `src/draw/film.ts`, `src/page/save.ts` and `src/page/saver.ts`. Criterion 6 holds, and criteria 1 and 5 for the file. Nine bugs were planted, and each fails a test; one of them did only once a test for sharpness was added.
+  - **A video is drawn by a second stage,** the same code as the preview with a worker of its own, so it can be gone on with, or changed, meanwhile.
+  - **Measured** on the graphics card of an M4 Pro: a minute of two 1080p layers with a heavy transition every nine seconds, and sound, in 8.8 s. It took 11 to 20 s before frames for a file stopped waiting for the graphics card. Five minutes take 47 s, are 456 MB, and take some 2 GB of memory. Cancel takes 1 ms.
+  - **The frames** are off the preview's by 0.4 to 0.8 of 255 on average by the software encoder. Six colours saved by the graphics card's are within one of what they should be, by `ffmpeg`.
+  - **The shape of the video is chosen under the picture now,** to make room for Save on a phone.
+  - **The file is always named Cutup.mp4,** as a project has no name until part 9.
+  - **Playing was not measured cleanly.** Another app was at work on the graphics card all the while, and the test of four layers passed at its third try. Side by side with the commit before, both went up and down from 12 or 19 to 30 frames a second. It is to be run again when the card is free.

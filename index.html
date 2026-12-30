@@ -25,7 +25,7 @@
     <div id="app">
       <header>
         <h1>Cutup</h1>
-        <label class="button strong"
+        <label id="add" class="button strong"
           >Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple
         /></label>
         <span class="space"></span>
@@ -35,15 +35,14 @@
         <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
           <svg><use href="#i-redo" /></svg>
         </button>
-        <label class="pair"
-          ><span class="wide-only">Shape</span>
-          <select id="frame" aria-label="Shape of the video">
-            <option value="wide">Wide</option>
-            <option value="tall">Tall</option>
-            <option value="square">Square</option>
-          </select></label
-        >
+        <button id="save" type="button" class="strong" disabled>Save</button>
       </header>
+      <section id="saving" aria-label="Saving" hidden>
+        <label for="made" id="doing"></label>
+        <progress id="made" max="1" value="0"></progress>
+        <a id="file" class="button" hidden>Download again</a>
+        <button id="cancel" type="button">Cancel</button>
+      </section>
 
       <main>
         <section id="view" aria-label="Preview">
@@ -58,6 +57,14 @@
               <svg><use href="#i-play" /></svg>
             </button>
             <span id="time"></span>
+            <label class="pair"
+              ><span class="wide-only">Shape</span>
+              <select id="frame" aria-label="Shape of the video">
+                <option value="wide">Wide</option>
+                <option value="tall">Tall</option>
+                <option value="square">Square</option>
+              </select></label
+            >
           </div>
           <p id="status" role="status"></p>
         </section>

@@ -282,6 +282,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
         else if (pass.kind === 'clear') onto(pass.to);
         else join(pass);
       }
+      if (sent) gl.deleteSync(sent);
       sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined;
       gl.flush();
     },

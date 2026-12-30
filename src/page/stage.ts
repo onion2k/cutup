@@ -3,6 +3,7 @@
  * worker that draws show it. That finds the frames of videos for itself, but for those that only a player can read, which
  * come from here, as pictures do. One frame is drawn at a time, and of those that wait only the newest is.
  */
+import type { SoundTrack } from 'clipkit/mp4';
 import { seenAt, type Seen, type Shown } from '../core/at';
 import { FRAMES, lengthOf, RATE, SPEEDS, type Project } from '../core/project';
 import type { FromDraw, Given, ToDraw } from '../draw/messages';
@@ -24,6 +25,9 @@ const SLOW = 28;
 const SMALLEST = 0.35;
 /** How much of the last many frames is thought of, so that one that is slow by chance changes nothing. */
 const SMOOTH = 0.1;
+/** How often a frame of a video that is being saved is tried, and how long the graphics card is waited for, in milliseconds. */
+const TRIES = 3;
+const PATIENCE = 10_000;
 
 export interface Stage {
   /** Has a video ready to be shown. To be waited for before a project has it. */
@@ -38,6 +42,13 @@ export interface Stage {
   pixels(): Promise<Size & { readonly data: Uint8ClampedArray; readonly frame: number }>;
   /** Shows just this, whatever the project is, and gives what was drawn. For the tests. */
   see(seen: readonly Seen[]): Promise<Size & { readonly data: Uint8ClampedArray }>;
+  /**
+   * Makes a video of the whole project, each frame in its turn and as large as the frame is, with the sound that `sound`
+   * comes to. `done` is told how many frames there are so far.
+   */
+  film(sound: () => Promise<SoundTrack | undefined>, done: (frames: number) => void): Promise<Blob>;
+  /** Lets go of all of it at once, whatever is under way. Who waits for something waits for ever. */
+  close(): void;
   /** How large it is shown on the page, in pixels of the screen. */
   resize(width: number): void;
   /** How it is getting on, for the tests and for finding out what is slow. */
@@ -182,7 +193,12 @@ export function createStage(
   };
 
   let drawing = false;
-  const draw = async (seen: readonly Seen[], soon: readonly Shown[], given: Given[], read = false) => {
+  const draw = async (
+    seen: readonly Seen[],
+    soon: readonly Shown[],
+    given: Given[],
+    how: 'show' | 'read' | 'keep' = 'show',
+  ) => {
     drawing = true;
     const start = performance.now();
     const message = {
@@ -195,7 +211,8 @@ export function createStage(
       given,
       frame: FRAMES[project?.frame ?? 'wide'],
       gone: gone.splice(0),
-      read,
+      read: how === 'read',
+      keep: how === 'keep',
     } as const;
     const answer = await ask(message, given.map(({ picture }) => picture)); // prettier-ignore
     drawing = false;
@@ -208,9 +225,9 @@ export function createStage(
     for (const all of [waits, works, late]) if (all.length > 600) all.shift();
     // From now on they are had from a player.
     for (const media of answer.failed) films.delete(media);
-    if (answer.failed.length && !playing) void still(last);
+    if (answer.failed.length && !playing && how !== 'keep') void still(last);
     slowness += (answer.work - slowness) * SMOOTH;
-    return answer.pixels;
+    return answer;
   };
 
   /** One after another, or each would let go of what the other has made ready. */
@@ -221,7 +238,7 @@ export function createStage(
     return work;
   };
   /** Shows exactly this, once all that is in it has come to its place. */
-  const showNow = async (seen: readonly Seen[], soon: readonly Shown[], read = false) => {
+  const showNow = async (seen: readonly Seen[], soon: readonly Shown[], how?: 'read' | 'keep') => {
     lately = undefined;
     const shown = shownIn(seen);
     tidy([...shown, ...soon]);
@@ -234,13 +251,15 @@ export function createStage(
     });
     const failed = (await Promise.allSettled(work)).some(({ status }) => status === 'rejected');
     if (failed) said('A video could not be shown at this place.');
+    // The preview does without it, and a file that lacks it would only be found out later.
+    if (failed && how === 'keep') throw new Error('A video could not be shown.');
     for (const one of soon) {
       if (one.what.kind === 'image') void fetch(one.what.media);
       const wanted = wantedOf(one);
       if (wanted) wait(wanted);
     }
     scale = 1;
-    return draw(seen, soon, taken(shown, true), read);
+    return draw(seen, soon, taken(shown, true), how);
   };
 
   // Held still, one after another. Of those that wait only the newest is shown, and all who asked are told of that.
@@ -269,6 +288,10 @@ export function createStage(
       void goThrough();
     });
 
+  /** Whether the graphics card is away, and who waits for it. */
+  let lost = false;
+  let found = () => {};
+
   let reading: ((pixels: Uint8ClampedArray) => void)[] = [];
   let playing = false;
   /** What was last drawn as it played. */
@@ -288,10 +311,13 @@ export function createStage(
       for (const [id, done] of waiting) done({ type: 'ready', id, refused: [] });
       waiting.clear();
     }
+    if (data.type === 'lost') lost = true;
     if (data.type === 'lost') said('The graphics card was taken away. It goes on when that is given back.');
     if (data.type === 'back') {
       said('');
       again = true;
+      lost = false;
+      found();
       if (!playing) void still(last);
     }
   };
@@ -352,8 +378,8 @@ export function createStage(
       again = false;
       const readers = reading;
       reading = [];
-      void draw(seen, soon, given, readers.length > 0).then((pixels) => {
-        if (pixels) for (const one of readers) one(pixels);
+      void draw(seen, soon, given, readers.length ? 'read' : 'show').then((answer) => {
+        if (answer?.pixels) for (const one of readers) one(answer.pixels);
       });
     },
     async pixels() {
@@ -361,13 +387,43 @@ export function createStage(
         const data = await new Promise<Uint8ClampedArray>((resolve) => reading.push(resolve));
         return { ...sizeFor(), data, frame: last };
       }
-      const data = await show(project ? seenAt(project, last) : [], project ? soonFrom(last) : [], true);
-      return { ...sizeFor(), data: data ?? new Uint8ClampedArray(), frame: last };
+      const answer = await show(project ? seenAt(project, last) : [], project ? soonFrom(last) : [], 'read');
+      return { ...sizeFor(), data: answer?.pixels ?? new Uint8ClampedArray(), frame: last };
     },
     async see(seen) {
       playing = false;
-      const data = await show(seen, [], true);
-      return { ...sizeFor(), data: data ?? new Uint8ClampedArray() };
+      const answer = await show(seen, [], 'read');
+      return { ...sizeFor(), data: answer?.pixels ?? new Uint8ClampedArray() };
+    },
+    async film(sound, done) {
+      const its = project!;
+      const size = FRAMES[its.frame];
+      shownAt = size.width;
+      const begun = await ask({ type: 'film', id: ++ids, size });
+      if (begun.type !== 'filming' || !begun.able) {
+        said('This browser cannot make a video of this size.');
+        throw new Error('There is no encoder.');
+      }
+      for (let frame = 0; frame < lengthOf(its); frame++) {
+        last = frame;
+        for (let tries = 1; ; tries++) {
+          const answer = await show(seenAt(its, frame), soonFrom(frame), 'keep');
+          if (answer?.kept) break;
+          if (!answer || tries === TRIES) throw new Error(`Frame ${frame} could not be drawn.`);
+          if (lost) await Promise.race([new Promise<void>((resolve) => (found = resolve)), new Promise((resolve) => setTimeout(resolve, PATIENCE))]); // prettier-ignore
+        }
+        done(frame + 1);
+      }
+      const track = await sound();
+      const end = await ask({ type: 'finish', id: ++ids, sound: track }, track ? [track.samples[0]!.buffer] : []); // prettier-ignore
+      if (end.type !== 'finished') throw new Error('The file could not be made.');
+      return end.file;
+    },
+    close() {
+      worker.terminate();
+      players.keep(new Set());
+      for (const { picture } of arrived.splice(0)) picture.close();
+      pictures.clear();
     },
     resize(width) {
       if (width === shownAt || !width) return;

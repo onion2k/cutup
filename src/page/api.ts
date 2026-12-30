@@ -3,6 +3,7 @@ import type { Project } from '../core/project';
 import { readProject } from '../core/reading';
 import type { Editor } from './editor';
 import type { Playing } from './playing';
+import type { Saver } from './saver';
 import type { Stage } from './stage';
 
 export interface Api {
@@ -18,6 +19,7 @@ export interface Api {
   readonly playing: Playing;
   readonly stage: Stage;
   readonly editor: Editor;
+  readonly saver: Saver;
 }
 declare global {
   interface Window {
@@ -26,7 +28,7 @@ declare global {
 }
 
 export function giveApi(
-  rest: Pick<Api, 'open' | 'project' | 'playing' | 'stage' | 'editor'>,
+  rest: Pick<Api, 'open' | 'project' | 'playing' | 'stage' | 'editor' | 'saver'>,
   use: (project: Project) => Promise<void>,
 ): void {
   window.cutup = {

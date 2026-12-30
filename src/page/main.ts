@@ -20,6 +20,7 @@ import { createInspector } from './inspector';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
 import { clock } from './scale';
+import { createSaver } from './saver';
 import { createSound } from './sound';
 import { createStage } from './stage';
 import { createTabs } from './tabs';
@@ -72,6 +73,7 @@ const tabs = createTabs(() => picker.show());
 const picker = createPicker({ editor, thumbs, frame, go, plays, say });
 const inspector = createInspector(editor, { fresh: () => tabs.go('transitions'), say });
 const handles = createHandles(editor, { frame, plays });
+const saver = createSaver({ project: () => editor.project, fileOf, sound, say });
 const bin = createBin(editor, timeline, thumbs, say);
 
 /** All that shows the project, once for however much was changed. */
@@ -86,6 +88,8 @@ function show(): void {
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
+  saver.show();
+  find('add').classList.toggle('strong', !project.media.length);
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
     ['add-picture', 'picture', MOST_LAYERS.picture],
@@ -231,9 +235,12 @@ window.addEventListener('keydown', (event) => {
 });
 // Nothing is kept yet when the page is closed, so it is not to be closed by mistake.
 window.addEventListener('beforeunload', (event) => {
-  if (editor.canUndo && lengthOf(editor.project)) event.preventDefault();
+  if (saver.on || (editor.canUndo && lengthOf(editor.project))) event.preventDefault();
 });
 new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
 
-giveApi({ open: async (all) => (await open(all)).ids, project: () => editor.project, playing, stage, editor }, use);
+giveApi(
+  { open: async (all) => (await open(all)).ids, project: () => editor.project, playing, stage, editor, saver },
+  use,
+);
 changed();
