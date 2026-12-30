@@ -1,4 +1,5 @@
 /** Playing: the picture, its videos and the sound, all kept in step. */
+import type { Page } from '@playwright/test';
 import { expect, go, item, lay, mediaOf, numbers, open, test, video, WHOLE } from './app';
 
 const PLAYS = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }; // prettier-ignore
@@ -51,18 +52,9 @@ test('each video keeps to its place through cuts and transitions, at any speed, 
   }
 });
 
-test('the sound leads, and the picture is within 50 ms of it', async ({ page }) => {
-  const [thirty] = (await open(page, 'thirty.mp4')) as [string];
-  const heard = item('n20', 0, 90, { kind: 'sound', media: thirty, from: 0, speed: 100 });
-  // A browser that has drawn nothing yet stands still for a third of a second as it begins to, where that is done in software. So it
-  // plays with no sound first, and the sound is still heard from its own first moment.
-  await lay(page, [item('n22', 0, 90, video(thirty))]);
-  await page.evaluate(() => window.cutup.playing.play());
-  await page.waitForTimeout(1000);
-  await page.evaluate(async () => {
-    await window.cutup.playing.pause();
-    await window.cutup.playing.go(0);
-  });
+/** Three seconds of a clip that is seen and heard, ready to be played. */
+async function both(page: Page, media: string) {
+  const heard = item('n20', 0, 90, { kind: 'sound', media, from: 0, speed: 100 });
   await page.evaluate(
     async ([sound, picture]) => {
       const { media } = window.cutup.project();
@@ -72,9 +64,23 @@ test('the sound leads, and the picture is within 50 ms of it', async ({ page }) 
       ];
       await window.cutup.load({ version: 1, frame: 'wide', made: 99, media, layers });
     },
-    [heard, item('n21', 0, 90, video(thirty))],
+    [heard, item('n21', 0, 90, video(media))],
   );
   await expect.poll(() => page.evaluate(() => window.cutup.playing.heard)).toBe(true);
+}
+
+test('the sound leads, and the picture is within 50 ms of it', async ({ page }) => {
+  const [thirty] = (await open(page, 'thirty.mp4')) as [string];
+  // A browser that has drawn nothing yet stands still for a third of a second as it begins to, where that is done in software. So it
+  // plays with no sound first, and the sound is still heard from its own first moment.
+  await lay(page, [item('n22', 0, 90, video(thirty))]);
+  await page.evaluate(() => window.cutup.playing.play());
+  await page.waitForTimeout(1000);
+  await page.evaluate(async () => {
+    await window.cutup.playing.pause();
+    await window.cutup.playing.go(0);
+  });
+  await both(page, thirty);
   const before = await page.evaluate(() => {
     const { length } = window.cutup.stage.state.late;
     window.cutup.playing.play();
@@ -94,6 +100,23 @@ test('the sound leads, and the picture is within 50 ms of it', async ({ page }) 
   // The sound is there, or nothing would ever be made up.
   expect(steps.some(Boolean)).toBe(true);
   expect(apart.sort((a, b) => a - b)[Math.floor(apart.length * 0.95)]).toBeLessThan(0.05);
+});
+
+test('played again after a pause it goes on from there, and never leaps after the sound', async ({ page }) => {
+  const [thirty] = (await open(page, 'thirty.mp4')) as [string];
+  await both(page, thirty);
+  await page.evaluate(() => window.cutup.playing.play());
+  await page.waitForTimeout(800);
+  await page.evaluate(() => window.cutup.playing.pause());
+  // Long enough for the sound to be put to rest, and for Chrome to forget how late it is heard.
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.cutup.playing.play());
+  await page.waitForTimeout(800);
+  const steps = await page.evaluate(() => [...window.cutup.playing.steps]);
+  expect(steps.length).toBeGreaterThan(20);
+  // The sound is gone by, or it could not leap at all.
+  expect(steps.some(Boolean)).toBe(true);
+  expect(Math.max(...steps.map(Math.abs))).toBeLessThan(0.1);
 });
 
 test('a video that only the browser can read keeps to its place as well, through a cut', async ({ page }) => {
