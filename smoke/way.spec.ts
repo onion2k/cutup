@@ -68,12 +68,12 @@ test('the pack of a project is said at the top and in the list, and is changed f
   await expect(wearing(page).locator('i').first()).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   await expect(wearing(page).locator('i')).toHaveCount(5);
   await add(page, picture('leaves.svg', LEAVES));
-  await expect(page.locator('#called')).toHaveText('leaves');
+  await expect(page.locator('#called')).toHaveAttribute('placeholder', 'leaves');
   await kept(page);
   // The next begins with the same one, which is no step to go back on, and is taken off as ever.
   await another(page);
   await expect(wearing(page)).toHaveAccessibleName('Pack: Field guide');
-  await expect(page.locator('#called')).toHaveText('Untitled');
+  await expect(page.locator('#called')).toHaveAttribute('placeholder', 'Untitled');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
   await wearing(page).click();
   await packs.getByRole('button', { name: 'Take off Field guide' }).click();
@@ -83,7 +83,7 @@ test('the pack of a project is said at the top and in the list, and is changed f
   await expect(bin(page)).toHaveCount(1);
   await list(page);
   await dialog(page).getByLabel('Name').fill('Walls');
-  await expect(page.locator('#called')).toHaveText('Walls');
+  await expect(page.locator('#called')).toHaveAttribute('placeholder', 'Walls');
   await expect(row(page, 0).locator('.worn')).toHaveText('No pack');
   await expect(row(page, 1).locator('.worn')).toHaveText('Pack: Field guide');
   await shut(page);

@@ -206,6 +206,19 @@ export function endCaption(project: Project, { media, i }: Which, frame: number)
     next[i + 1] = { ...after, from: to };
   return within(project, media, madeWay(next, i + 1));
 }
+/** Has a caption be there so many frames of the video later, or sooner, for as long as it was, and over no other. */
+export function shiftCaption(project: Project, { media, i }: Which, by: number): Project {
+  const all = captionsOf(project, media);
+  const was = all[i];
+  const its = was && playing(project).find(({ file, item, what }) => file.id === media && what.from < was.to && what.from + item.lasts * what.speed > was.from); // prettier-ignore
+  if (!was || !its || !Number.isFinite(by)) return project;
+  // In sight of its item, or there would be nothing left to take hold of.
+  const { what, item } = its;
+  const least = Math.max(all[i - 1]?.to ?? 0, Math.min(was.from, what.from));
+  const most = Math.min(all[i + 1]?.from ?? Infinity, mediaBy(project, media)!.lasts, Math.max(was.to, what.from + item.lasts * what.speed)); // prettier-ignore
+  const go = Math.max(least - was.from, Math.min(most - was.to, Math.round(by) * what.speed));
+  return go ? putCaptions(project, media, all.with(i, { ...was, from: was.from + go, to: was.to + go })) : project;
+}
 /** Puts an empty one in at a frame of the video, up to the next. It gives which that is. */
 export function addCaption(
   project: Project,

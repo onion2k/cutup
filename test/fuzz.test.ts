@@ -395,8 +395,8 @@ function edit(project: Project, random: Random): Done {
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.932) {
-    const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
+  if (kind < 0.938) {
+    const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
   }

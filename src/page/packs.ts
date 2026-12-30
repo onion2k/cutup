@@ -262,6 +262,9 @@ export function createPacks({
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
     clips.replaceChildren();
+    find('from-pack').hidden = true;
+    const many = (held?.pack.media ?? []).filter(({ kind }) => kind !== 'font').length;
+    find('from-pack').firstElementChild!.textContent = `In the pack (${many})`;
     for (const media of held?.pack.media ?? []) {
       if (media.kind === 'font') continue;
       const [line, name] = [document.createElement('li'), document.createElement('span')];
@@ -271,6 +274,7 @@ export function createPacks({
       press.append(name);
       line.append(press);
       clips.append(line);
+      find('from-pack').hidden = false;
       const its = media.kind === 'image' ? await file(held!, media.id) : undefined;
       // Another was put on meanwhile.
       if (held !== shown) return;

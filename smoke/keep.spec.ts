@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
 import {
+  save,
   apart,
   BRICKS,
   expect,
@@ -140,11 +141,11 @@ test('projects are listed, opened, named, copied and deleted, by the keyboard as
   await expect(page).toHaveTitle('One - Cutup');
   // Its video goes by its name too.
   const video = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   expect((await video).suggestedFilename()).toBe('One.mp4');
   await page.getByRole('button', { name: 'Projects' }).click();
   await dialog(page).getByRole('button', { name: 'New project' }).click();
-  await expect(page.getByText('Add images, videos or sounds, or drop them here')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make a video' })).toBeVisible();
   await ready(page);
   await expect(dialog(page)).toBeHidden();
   // The same ids, and other files.

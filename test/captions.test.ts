@@ -128,6 +128,16 @@ describe('a caption that is changed', () => {
     expect(core.endCaption(start, one, 29)).toBe(start);
     expect(timed(core.endCaption(start, two, 99))).toBe('One 3000-6000, Two 6000-10000');
   });
+  it('is moved as long as it was, up to those beside it and no farther than its clip', () => {
+    expect(timed(core.shiftCaption(start, two, 10))).toBe('One 3000-6000, Two 7000-13000');
+    expect(timed(core.shiftCaption(start, one, -900))).toBe('One 0-3000, Two 6000-12000');
+    expect(timed(core.shiftCaption(start, two, 900))).toBe('One 3000-6000, Two 24000-30000');
+    // Right against each other, neither goes over the other.
+    expect(core.shiftCaption(start, one, 5)).toBe(start);
+    expect(core.shiftCaption(start, two, -5)).toBe(start);
+    // At twice the speed a frame of the video is two of the file.
+    expect(timed(core.shiftCaption(edits.setSpeed(start, id, 200), two, 10))).toBe('One 3000-6000, Two 8000-14000');
+  });
   it('is put in at the line, up to the next', () => {
     const made = core.addCaption(start, 10)!;
     expect([timed(made.project), made.which]).toEqual([' 1000-3000, One 3000-6000, Two 6000-12000', { media: long, i: 0 }]); // prettier-ignore
@@ -161,6 +171,11 @@ describe('words cut into captions', () => {
   });
   it('are not left to flash by', () => {
     expect(cut('Hi. I am Ada, and I build engines. Yes.')).toEqual(['Hi. I am Ada, and I build engines. Yes.|']);
+  });
+  it('do not leave one word by itself', () => {
+    expect(cut("Most teams buy an AI tool before they know what it's for.")).toEqual(['Most teams buy an AI tool', "before they know what it's for.|"]); // prettier-ignore
+    const [, last] = cut('aaaaaaaaaa bbbbbbbbbb cccccccccc ddddddd eeeeeeeeeeeeeeeeeeeeee');
+    expect(last).toBe('ddddddd eeeeeeeeeeeeeeeeeeeeee|');
   });
   it('have all their letters, whatever they are', () => {
     for (const text of ['x'.repeat(500), '\u{1F600}'.repeat(150), 'word '.repeat(300), 'a, '.repeat(200)]) {

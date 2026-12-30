@@ -1,8 +1,9 @@
 /** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
-import { cutAway, cuttable, withPair } from '../src/core/silences';
-import { addSound, punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import { trimEnd } from '../src/core/edits';
+import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silences';
+import { addSound, punch, setFades, setUnder, soundApart, withMusic, addCards, missing } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
 import { heardAt, onAt } from './rules';
@@ -30,7 +31,21 @@ function together(before: Project, after: Project, mine: readonly Item[], now: r
 }
 
 /** The names of all of them, which are to have been done often. */
-export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences', 'under', 'music'];
+export const TOOLS = [
+  'moveAll',
+  'paste',
+  'duplicate',
+  'look',
+  'fades',
+  'apart',
+  'punch',
+  'silences',
+  'under',
+  'music',
+  'follow',
+  'allSilences',
+  'bothCards',
+];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   const some = items.filter(() => random() < 0.4);
@@ -40,7 +55,7 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
-  switch (oneOf(random, [...TOOLS, 'look'])) {
+  switch (oneOf(random, [...TOOLS, 'look', 'look'])) {
     case 'moveAll': {
       const far = between(random, -200, 200);
       const next = moveAll(project, ids, far, layer);
@@ -115,6 +130,43 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         return ends && layer.items.length === 1 && !items.some(({ what }) => what.kind === 'sound') && one.at + one.lasts > ends ? 'it goes on after the picture' : undefined; // prettier-ignore
       };
       return { name: `music ${id}`, next, check };
+    }
+    case 'follow': {
+      const made = trimEnd(project, ids[0]!, mine[0]!.at + between(random, 1, mine[0]!.lasts + 200));
+      const next = withMusic(project, made);
+      const check = () => {
+        const other = all(made).filter(
+          (one) =>
+            !same(
+              one,
+              all(next).find(({ id }) => id === one.id),
+            ),
+        );
+        const ends = Math.max(0, ...made.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(-1).map((its) => its.at + its.lasts) : []))); // prettier-ignore
+        for (const { id, what, at, lasts } of other) {
+          const now = all(next).find((one) => one.id === id)!;
+          if (what.kind !== 'sound' || now.at !== at || !same({ ...now, lasts }, all(made).find((one) => one.id === id))) return `${id} was changed`; // prettier-ignore
+          if (at + now.lasts > ends) return 'it goes on after the picture';
+        }
+        return undefined;
+      };
+      return { name: `follow a trim of ${ids[0]}`, next, check };
+    }
+    case 'bothCards': {
+      const next = addCards(project);
+      const check = () =>
+        next === project || missing(next).length < missing(project).length ? undefined : 'a card did not come';
+      return { name: 'bothCards', next, check };
+    }
+    case 'allSilences': {
+      const spans = new Map(spokenIn(project).map(({ id, lasts }) => [id, [{ from: Math.floor(lasts / 5), to: Math.floor(lasts / 2) }]])); // prettier-ignore
+      const next = cutAll(project, spans);
+      const check = () => {
+        const left = (from: Project) => new Set(all(from).map(({ id }) => id));
+        if (items.some(({ id }) => !left(next).has(id))) return 'something is gone';
+        return all(next).length - items.length <= spans.size * 2 ? undefined : 'there are too many pieces';
+      };
+      return { name: 'allSilences', next, check };
     }
     case 'silences': {
       const [{ lasts, at }] = mine as [Item];

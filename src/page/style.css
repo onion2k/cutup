@@ -118,6 +118,11 @@ button:disabled {
   color: var(--soft);
   cursor: default;
 }
+/* Nothing that cannot be pressed is filled, however much it will matter. */
+.strong:disabled {
+  background: none;
+  border-color: var(--edge);
+}
 button svg {
   width: 20px;
   height: 20px;
@@ -219,10 +224,25 @@ header > :not(#open-now, .space) {
   min-width: 0;
   padding-left: 4px;
 }
-#called {
+/* It is words until somebody comes to it, and can be typed over then. */
+input[type='text']#called {
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-width: 80px;
+  max-width: 420px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
   font-weight: 700;
+  text-overflow: ellipsis;
 }
-#called,
+input[type='text']#called:is(:hover, :focus) {
+  border-color: var(--edge);
+}
+#called::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
 .pack {
   min-width: 0;
   overflow: hidden;
@@ -230,7 +250,8 @@ header > :not(#open-now, .space) {
   white-space: nowrap;
 }
 #wearing {
-  flex: 0 1 auto;
+  flex: none;
+  max-width: 240px;
 }
 .colours {
   flex: none;
@@ -276,6 +297,32 @@ main {
 #picture {
   position: relative;
   width: min(100cqw, 100cqh * var(--ratio, 1.7778));
+}
+/* In the place of a picture that is not there yet. */
+#start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  overflow: auto;
+  background: var(--ground);
+  text-align: center;
+}
+#start h2 {
+  font-size: 1.5rem;
+}
+#start p {
+  max-width: 44ch;
+}
+#start .choices {
+  justify-content: center;
+}
+#onward {
+  display: none;
 }
 #picture canvas {
   display: block;
@@ -372,6 +419,59 @@ main {
   display: none;
 }
 
+summary {
+  min-height: var(--control);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+summary::before {
+  content: '';
+  border: 5px solid transparent;
+  border-left-color: var(--ink);
+  margin-right: -3px;
+}
+details[open] > summary::before {
+  border-color: var(--ink) transparent transparent;
+  margin: 5px 0 0;
+}
+details[open] {
+  display: grid;
+  gap: 10px;
+}
+details[open]::details-content {
+  display: contents;
+}
+#details-panel > details {
+  border-top: 1px solid var(--rule);
+  padding-top: 4px;
+}
+
+/* The steps to a video. */
+.steps {
+  display: grid;
+  gap: 12px;
+}
+.steps ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.steps li {
+  display: grid;
+  gap: 2px;
+}
+.steps li button {
+  justify-content: flex-start;
+}
+.steps li.done button::after {
+  content: '\2713';
+  margin-left: auto;
+}
+
 /* Files, transitions and effects. */
 #bin,
 #library-clips {
@@ -446,10 +546,17 @@ main {
 #pack {
   display: grid;
   gap: 8px;
+  margin-top: 16px;
+}
+#bin:empty {
+  display: none;
+}
+#from-pack {
+  margin-top: 8px;
 }
 #clips {
   list-style: none;
-  margin: 16px 0;
+  margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
@@ -539,6 +646,12 @@ main {
 }
 #shots li:first-child {
   margin-top: 12px;
+}
+/* All that can be done with a shot is there on the one that is worked on. */
+#shots li:not(.on, .seen) .sees,
+#shots li:not(.on) .voice:not(.some),
+#shots li:not(.on) :is(.voice button:not(.strong), .film .own, .top .icon:not(.handle)) {
+  display: none;
 }
 #shots .held {
   background: var(--field);
@@ -946,6 +1059,18 @@ dd {
   flex: none;
   min-width: var(--control);
 }
+#more-tools {
+  display: contents;
+}
+#checks {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--field);
+}
+#checks p {
+  color: var(--ink);
+}
 #scroll {
   overflow: auto;
   max-height: 38vh;
@@ -957,7 +1082,7 @@ dd {
   position: relative;
   display: grid;
   grid-template-columns: var(--head) var(--long, 100%);
-  grid-auto-rows: var(--lane);
+  grid-auto-rows: auto;
   grid-template-rows: 32px;
   gap: 4px 0;
   width: max-content;
@@ -974,6 +1099,9 @@ dd {
 .corner {
   top: 0;
   z-index: 7;
+}
+button.head.captions {
+  padding-right: 0;
 }
 button.head {
   justify-content: flex-start;
@@ -1011,6 +1139,7 @@ button.head[aria-pressed='true'] {
   pointer-events: none;
 }
 .lane {
+  height: var(--lane);
   position: relative;
   background: var(--field);
 }
@@ -1083,6 +1212,42 @@ button.head[aria-pressed='true'] {
   right: 0;
 }
 #timeline .item[aria-pressed='true'] [data-edge] {
+  background: var(--ink);
+}
+#timeline .captions {
+  height: var(--control);
+}
+#timeline .caption {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  justify-content: flex-start;
+  min-width: 2px;
+  min-height: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  cursor: grab;
+}
+#timeline .caption > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+#timeline .caption [data-edge] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: min(8px, 30%);
+  cursor: ew-resize;
+}
+#timeline .caption [data-edge='start'] {
+  left: 0;
+}
+#timeline .caption [data-edge='end'] {
+  right: 0;
+}
+#timeline .caption:hover [data-edge] {
   background: var(--ink);
 }
 /* Under the names, so that the ends of what it joins can still be taken hold of above it. */
@@ -1377,8 +1542,42 @@ button.head[aria-pressed='true'] {
   header .space {
     flex-basis: 100%;
   }
-  #save-shapes {
+  #save {
     margin-left: auto;
+  }
+  /* The steps are out of sight there, so the next of them is always at hand, below all else. */
+  #onward:not([hidden]) {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    padding: 8px 12px;
+    border-top: 1px solid var(--rule);
+    background: var(--ground);
+  }
+  #next {
+    flex: 1;
+  }
+  html {
+    scroll-padding-bottom: 72px;
+  }
+  /* With nothing in it there is nothing to do there, and it is between the start and the script. */
+  .empty #timeline,
+  .empty :is(#play, #time, #every) {
+    display: none;
+  }
+  #start {
+    gap: 8px;
+    padding: 12px;
+  }
+  #start h2 {
+    font-size: 1.125rem;
+  }
+  input[type='text']#called {
+    flex: 1 1 0;
+  }
+  #wearing {
+    max-width: 50%;
   }
   /* And a third, of what is open. */
   #open-now {

@@ -12,6 +12,7 @@ export const CAPTIONING = [
   'joinCaption',
   'starts',
   'ends',
+  'shifts',
   'addCaption',
   'dropCaption',
   'clear',
@@ -40,7 +41,8 @@ export function captioned(project: Project, random: Random): Done {
     later.length && random() < 0.15
       ? 'joinCaption'
       : one
-        ? oneOf(random, CAPTIONING)
+        ? // One that has others on both sides can seldom be moved, so that is asked for more as well.
+          oneOf(random, [...CAPTIONING, 'shifts'])
         : random() < 0.8
           ? 'begin'
           : 'addCaption';
@@ -76,6 +78,13 @@ export function captioned(project: Project, random: Random): Done {
       const next = core.endCaption(project, one!, frame);
       const place = core.placeAt(project, frame, one!.media);
       return { name: `ends ${one!.i} of ${one!.media} at ${frame}`, next, check: told(next, (next) => (at(next, one!)!.to === place!.to ? undefined : 'it does not end there')) }; // prettier-ignore
+    }
+    case 'shifts': {
+      const by = between(random, -80, 80);
+      const next = core.shiftCaption(project, one!, by);
+      const long = ({ from, to }: { from: number; to: number }) => to - from;
+      const [was, now] = [at(project, one!)!, at(next, one!)!];
+      return { name: `shifts ${one!.i} of ${one!.media} by ${by}`, next, check: told(next, () => (long(was) === long(now) && (now.from - was.from) * by >= 0 ? undefined : 'it went wrong')) }; // prettier-ignore
     }
     case 'addCaption': {
       const made = core.addCaption(project, frame);

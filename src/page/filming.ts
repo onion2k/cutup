@@ -128,6 +128,7 @@ export function createFilming(
           }),
         );
       };
+      opens.classList.add('own');
       shut(true);
       const held = document.createElement('div');
       held.append(all, adds, opens, files);

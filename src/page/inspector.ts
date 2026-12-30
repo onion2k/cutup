@@ -36,6 +36,8 @@ import type { Shaping } from './shaping';
 import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
+import { fold } from './folds';
+import type { Guiding } from './guiding';
 import { withSetting } from './picker';
 import { button, choiceRow, group, heading, numberRow, selectRow, switchRow, type Row } from './rows';
 import { settingRows } from './settings';
@@ -46,7 +48,7 @@ export interface Inspector {
 type Refresh = (project: Project) => void;
 
 const KEYS = [
-  ['Space', 'Play or pause'],
+  ['Space', 'Play or pause, anywhere'],
   ['Arrows', 'Go between items'],
   ['Shift and a press', 'Choose one more, or one less'],
   ['Ctrl or Cmd, Shift and arrows', 'Choose what is beside it too'],
@@ -57,7 +59,7 @@ const KEYS = [
   ['P', 'Punch in at the line, and with Shift out again'],
   ['A', 'Take the sound off a video'],
   ['U', 'Have a sound layer go quieter under speech'],
-  ['Q', 'Find the silences, and again to cut them'],
+  ['Q', 'Find the silences in what is chosen, and again to cut them'],
   ['Ctrl or Cmd, and D', 'Duplicate'],
   ['And C, or V', 'Copy, or paste at the line'],
   ['And Shift and V', 'Paste only the look'],
@@ -76,6 +78,7 @@ export function createInspector(
     tools,
     hushing,
     shaping,
+    guiding,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -87,6 +90,7 @@ export function createInspector(
     tools: Tools;
     hushing: Hushing;
     shaping: Shaping;
+    guiding: Pick<Guiding, 'panel'>;
   },
 ): Inspector {
   // prettier-ignore
@@ -100,6 +104,14 @@ export function createInspector(
   /** Where rows are put as it is made. */
   let room: HTMLElement = box;
   const add = (...all: HTMLElement[]) => room.append(...all);
+  /** Puts what `rows` makes where it can be folded away: what is there for the few times that it is wanted. */
+  const folded = (name: string, key: string, rows: () => void) => {
+    const [held, was] = [fold(name, key), room];
+    add(held);
+    room = held;
+    rows();
+    room = was;
+  };
   /** A row, and how it finds what it is to show. */
   const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
     // prettier-ignore
@@ -122,64 +134,33 @@ export function createInspector(
       add(heading('In the video'));
     }
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
-    row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
-    row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
-    if (project.script) {
-      const named = ({ says, sees }: Shot, i: number) => `${i + 1}. ${(says || sees).replace(/\s+/g, ' ').trim().slice(0, 40)}`; // prettier-ignore
-      const set = (shot: string) => {
-        editor.edit((from) => setShot(from, id, shot || undefined));
-        if (shot && !inOrder(editor.project))
-          say('It stays where it is until the video is lined up, under the script.');
-      };
-      row(selectRow('Shot', set), ({ script = [], ...from }) => ({ now: script.find((one) => one.id === now(from).shot)?.id ?? '', all: [['', 'None'], ...script.map((one, i) => [one.id, named(one, i)] as [string, string])] as [string, string][] })); // prettier-ignore
-    }
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
       row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => shaping.place(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : placeIn(now(from), from.frame).place[key], 0)); // prettier-ignore
-    if ('speed' in what) {
-      // Each from how it was as it was taken hold of, or what is rounded for one would be rounded again for the next.
-      let [drag, asked]: [Drag | undefined, number] = [undefined, what.speed];
-      const speed = (from: Project) => (now(from).what as typeof what).speed;
-      const set = (to: number) => {
-        asked = Math.round(to);
-        (drag ??= editor.drag()).to((from) => setSpeed(from, id, asked));
-      };
-      const settle = () => {
-        if (drag && speed(editor.project) !== asked)
-          say('It cannot go so fast or so slowly here, by how long it would be.');
-        drag?.end();
-        drag = undefined;
-      };
-      row(numberRow('Speed', { least: SPEEDS.least, most: SPEEDS.most, step: 1, unit: '%', set, settle }), speed);
-    }
     const parts = { step: 0.01, unit: '%', shown: 100 };
+    const heard = canBeHeard(project, now(project));
+    const setsLength = () =>
+      row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
+    // What is not over by itself is there for as long as somebody says.
+    const still = what.kind === 'image' || !!title;
+    if (still) setsLength();
     if (!sound) {
-      part('Opacity', 'opacity', ...LIMITS.opacity, parts);
-      part('Size', 'size', 0.05, 3, parts);
-      part('Across', 'x', -0.5, 1.5, parts);
-      part('Down', 'y', -0.5, 1.5, parts);
-      part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
       // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
       const lay = (fit: 'whole' | 'fill') => {
         editor.edit((from) => shaping.place(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
       };
       if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => placeIn(now(from), from.frame).fit ?? 'whole'); // prettier-ignore
+    }
+    if (!sound) {
       const by = shaping.rows(id, now);
       add(...by.all);
       refresh.push(by.show);
     }
-    if (canBeHeard(project, now(project))) {
+    if (heard) {
       part('Volume', 'volume', ...LIMITS.volume, parts);
-      for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
-        row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
-      hushing.rows(id, add, row);
       if (sound) showUnder(findItem(project, id)!.layer.id);
-      if (!sound) add(button('Take the sound off', () => tools.soundApart()));
+      hushing.rows([id], add, row);
     }
     if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
-    if (!sound) {
-      now(project).effects.forEach((_, at) => showEffect(project, id, at));
-      add(button('Add an effect', () => open('effects')));
-    }
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
@@ -187,6 +168,53 @@ export function createInspector(
         editor.choose({ kind: 'join', id });
         open('transitions');
       })); // prettier-ignore
+    if (!sound) {
+      now(project).effects.forEach((_, at) => showEffect(project, id, at));
+      add(button('Add an effect', () => open('effects')));
+    }
+    folded('Time and speed', 'time', () => {
+      row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
+      if (!still) setsLength();
+      if ('speed' in what) {
+        // Each from how it was as it was taken hold of, or what is rounded for one would be rounded again for the next.
+        let [drag, asked]: [Drag | undefined, number] = [undefined, what.speed];
+        const speed = (from: Project) => (now(from).what as typeof what).speed;
+        const set = (to: number) => {
+          asked = Math.round(to);
+          (drag ??= editor.drag()).to((from) => setSpeed(from, id, asked));
+        };
+        const settle = () => {
+          if (drag && speed(editor.project) !== asked)
+            say('It cannot go so fast or so slowly here, by how long it would be.');
+          drag?.end();
+          drag = undefined;
+        };
+        row(numberRow('Speed', { least: SPEEDS.least, most: SPEEDS.most, step: 1, unit: '%', set, settle }), speed);
+      }
+      if (project.script) {
+        const named = ({ says, sees }: Shot, i: number) => `${i + 1}. ${(says || sees).replace(/\s+/g, ' ').trim().slice(0, 40)}`; // prettier-ignore
+        const set = (shot: string) => {
+          editor.edit((from) => setShot(from, id, shot || undefined));
+          if (shot && !inOrder(editor.project))
+            say('It stays where it is until the video is lined up, under the script.');
+        };
+        row(selectRow('Shot', set), ({ script = [], ...from }) => ({ now: script.find((one) => one.id === now(from).shot)?.id ?? '', all: [['', 'None'], ...script.map((one, i) => [one.id, named(one, i)] as [string, string])] as [string, string][] })); // prettier-ignore
+      }
+    });
+    if (heard)
+      folded('Fades and sound', 'sound', () => {
+        for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
+          row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
+        if (!sound) add(button('Take the sound off', () => tools.soundApart()));
+      });
+    if (!sound)
+      folded('Place and size', 'place', () => {
+        part('Opacity', 'opacity', ...LIMITS.opacity, parts);
+        part('Size', 'size', 0.05, 3, parts);
+        part('Across', 'x', -0.5, 1.5, parts);
+        part('Down', 'y', -0.5, 1.5, parts);
+        part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
+      });
     const look = button('Paste the look', () => clipboard.pasteLook());
     look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
     refresh.push(() => (look.disabled = !clipboard.full));
@@ -199,6 +227,7 @@ export function createInspector(
     add(heading(`${ids.length} items`, 'Dragging one of them moves them all.'));
     const look = button('Paste the look on all of them', () => clipboard.pasteLook());
     refresh.push(() => (look.disabled = !clipboard.full));
+    hushing.rows(ids, add, row);
     // Of those that have a picture of their own. A card fills the frame as it is.
     const seen = (from: Project) => ids.map((id) => findItem(from, id)!.item).filter(({ what }) => what.kind === 'video' || what.kind === 'image'); // prettier-ignore
     if (seen(project).length) {
@@ -332,13 +361,17 @@ export function createInspector(
     add(group(go('Move up', -1), go('Move down', 1)), away);
   };
   const showNothing = () => {
-    const length = document.createElement('dl');
+    if (hushing.on) hushing.rows([], add, row);
+    const steps = guiding.panel();
+    add(steps.element);
+    refresh.push(steps.show);
+    const keys = document.createElement('dl');
     for (const [key, words] of KEYS) {
       const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
       [dt.textContent, dd.textContent] = [key, words];
-      length.append(dt, dd);
+      keys.append(dt, dd);
     }
-    add(heading('Keys in the timeline'), length, heading('', 'Choose something in the timeline to see its details here.')); // prettier-ignore
+    folded('Keyboard shortcuts', 'keys', () => add(keys));
   };
 
   return {

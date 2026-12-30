@@ -6,7 +6,7 @@ import { BRICKS, expect, LEAVES, project, test } from './app';
 const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
 
 test('files are lined up with a transition between each, and what cannot be used is named', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
+  await expect(page.locator('#play')).toBeDisabled();
   await page.getByLabel('Add files').setInputFiles(['smoke/clips/thirty.mp4', 'smoke/clips/sixty.mov']);
   await expect(page.locator('#time')).toHaveText('0:00.00 of 0:04.00');
   const files = [picture('a.svg', LEAVES), { name: 'odd.mp4', mimeType: 'video/mp4', buffer: Buffer.from('no') }, picture('b.svg', BRICKS)]; // prettier-ignore

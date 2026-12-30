@@ -1,8 +1,9 @@
-/** Finding the silences in what is chosen, which are shown on it in the timeline before anything is cut. */
-import { cutAway, cuttable, silencesIn, USUAL_HUSH, withPair, type Hush, type Span } from '../core/silences';
+/** Finding the silences in what is chosen, or in all that is said where nothing is, which are shown on it in the timeline before anything is cut. */
+import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair, type Hush, type Span } from '../core/silences';
 import { findItem } from '../core/edits';
 import { RATE, type Item, type Project } from '../core/project';
 import { canBeHeard } from '../core/tools';
+import { idsOf } from './choosing';
 import type { Editor } from './editor';
 import { button, group, numberRow, type Row } from './rows';
 import { lasting } from './scale';
@@ -12,9 +13,12 @@ export interface Hushing {
   press(): void;
   /** What of an item would be cut, while that is on show. */
   marks(item: Item): readonly Span[];
-  /** Which item it is on for. */
+  /** Which items it is on for, if any. */
   readonly on: string | undefined;
-  rows(id: string, add: (...all: HTMLElement[]) => void, row: <T>(row: Row<T>, value: (project: Project) => T) => void): void; // prettier-ignore
+  /** Shows the silences of all that is said, whatever is chosen. */
+  all(): void;
+  /** The rows for these, or a button that has them shown. */
+  rows(ids: readonly string[], add: (...all: HTMLElement[]) => void, row: <T>(row: Row<T>, value: (project: Project) => T) => void): void; // prettier-ignore
 }
 
 export function createHushing(
@@ -32,60 +36,98 @@ export function createHushing(
     tell: (words: string) => void;
   },
 ): Hushing {
-  let on: string | undefined;
+  /** Which are searched, and what was chosen as that began. Whoever chooses something else is done with it. */
+  let on: { readonly ids: readonly string[]; readonly chosen: string } | undefined;
   let hush = USUAL_HUSH;
-  let found: { readonly by: string; readonly loud: Float32Array; readonly spans: readonly Span[] } | undefined;
+  const found = new Map<
+    string,
+    { readonly by: string; readonly loud: Float32Array; readonly spans: readonly Span[] }
+  >();
 
-  const open = () => (on !== undefined && editor.chosen?.kind === 'item' && editor.chosen.id === on ? on : undefined);
+  const chosen = () =>
+    editor.chosen && editor.chosen.kind !== 'item' ? editor.chosen.id : idsOf(editor.chosen).join();
+  const open = () => (on && on.chosen === chosen() ? on.ids.filter((id) => itemOf(id)) : []);
   /** Nothing where it is still being listened to. */
   const spansOf = (item: Item): readonly Span[] | undefined => {
     const its = 'media' in item.what ? loud(item.what.media) : undefined;
     if (!its) return undefined;
     const by = JSON.stringify([item.what, item.lasts, hush]);
     // It is asked for with each small picture that is drawn.
-    if (found?.by !== by || found.loud !== its) found = { by, loud: its, spans: silencesIn(item, its, hush) };
-    return cuttable(editor.project, withPair(editor.project, item.id), found.spans);
+    let had = found.get(item.id);
+    if (had?.by !== by || had.loud !== its) found.set(item.id, (had = { by, loud: its, spans: silencesIn(item, its, hush) })); // prettier-ignore
+    return cuttable(editor.project, withPair(editor.project, item.id), had.spans);
   };
   const itemOf = (id: string) => findItem(editor.project, id)?.item;
-  const many = (spans: readonly Span[]) => {
-    const frames = spans.reduce((sum, { from, to }) => sum + to - from, 0);
-    return `${spans.length === 1 ? '1 silence' : `${spans.length} silences`}, ${lasting(frames)} in all`;
+  /** Those of all of them, by item, or nothing while any is being listened to. */
+  const spansIn = (ids: readonly string[]): ReadonlyMap<string, readonly Span[]> | undefined => {
+    const all = new Map<string, readonly Span[]>();
+    for (const id of ids) {
+      const spans = spansOf(itemOf(id)!);
+      if (!spans) return undefined;
+      all.set(id, spans);
+    }
+    return all;
   };
-  const show = (id: string | undefined) => {
-    on = id;
+  const many = (all: ReadonlyMap<string, readonly Span[]>) => {
+    const spans = [...all.values()].flat();
+    const frames = spans.reduce((sum, { from, to }) => sum + to - from, 0);
+    const clips = [...all.values()].filter((one) => one.length).length;
+    return `${spans.length === 1 ? '1 silence' : `${spans.length} silences`}${all.size > 1 && clips ? ` in ${clips} of ${all.size} clips` : ''}, ${lasting(frames)} in all`; // prettier-ignore
+  };
+  const none = (all: ReadonlyMap<string, readonly Span[]>) => [...all.values()].every((one) => !one.length);
+  const show = (ids: readonly string[]) => {
+    found.clear();
+    on = ids.length ? { ids, chosen: chosen() } : undefined;
     changed();
   };
   const cut = () => {
-    const id = open();
-    const item = id && itemOf(id);
-    const spans = item && spansOf(item);
-    if (!item || !spans) return tell('It is still being listened to.');
-    if (!spans.length) return tell('There is no silence in it to cut.');
+    const spans = spansIn(open());
+    if (!spans) return tell('It is still being listened to.');
+    if (none(spans)) return tell('There is no silence in it to cut.');
     const words = many(spans);
-    if (!editor.edit((from) => cutAway(from, withPair(from, item.id), spans))) return tell('There is no room for so many pieces. A longer silence to look for finds fewer.'); // prettier-ignore
+    if (!editor.edit((from) => cutAll(from, spans))) return tell('There is no room for so many pieces. A longer silence to look for finds fewer.'); // prettier-ignore
     tell('');
     say(`${words}, cut`);
-    show(undefined);
+    show([]);
+  };
+  const begin = (ids: readonly string[]) => {
+    tell('');
+    show(ids);
+    const spans = spansIn(ids);
+    say(spans ? many(spans) : 'Listening');
   };
 
   return {
     press() {
-      if (open()) return cut();
-      const { chosen, project } = editor;
-      const item = chosen?.kind === 'item' ? itemOf(chosen.id) : undefined;
-      if (!item || !canBeHeard(project, item)) return tell('Choose something with sound in it to find its silences.');
-      tell('');
-      show(item.id);
-      const spans = spansOf(item);
-      say(spans ? many(spans) : 'Listening');
+      if (open().length) return cut();
+      const { project } = editor;
+      const ids = idsOf(editor.chosen);
+      if (!ids.length) return this.all();
+      // One and its sound, taken off it, are the same silences.
+      const pairs = new Set<string>();
+      const its = ids.filter((id) => {
+        if (pairs.has(id) || !canBeHeard(project, itemOf(id)!)) return false;
+        withPair(project, id).forEach((one) => pairs.add(one));
+        return true;
+      });
+      if (!its.length) return tell('Choose something with sound in it to find its silences.');
+      begin(its);
     },
-    marks: (item) => (item.id === open() ? (spansOf(item) ?? []) : []),
+    all() {
+      const ids = spokenIn(editor.project).map(({ id }) => id);
+      if (!ids.length) return tell('Nobody says anything in the video yet, so there is no silence to find.');
+      editor.choose(undefined);
+      begin(ids);
+    },
+    marks: (item) => (open().includes(item.id) ? (spansOf(item) ?? []) : []),
     get on() {
-      return open();
+      return open().join() || undefined;
     },
-    rows(id, add, row) {
-      if (open() !== id) {
-        add(button('Find the silences', () => this.press()));
+    rows(ids, add, row) {
+      if (!open().length) {
+        const heard = ids.filter((id) => canBeHeard(editor.project, itemOf(id)!)).length;
+        if (heard)
+          add(button(heard > 1 ? 'Find the silences in all of them' : 'Find the silences', () => this.press()));
         return;
       }
       const part = document.createElement('div');
@@ -98,6 +140,7 @@ export function createHushing(
       count.setAttribute('role', 'status');
       part.append(title, count);
       const cutting = button('Cut them out', cut);
+      cutting.classList.add('strong');
       const of = (
         name: string,
         key: keyof Hush,
@@ -119,15 +162,14 @@ export function createHushing(
       part.append(
         group(
           cutting,
-          button('Leave them', () => show(undefined)),
+          button('Leave them', () => show([])),
         ),
       );
       add(part);
       row({ element: count, show: (words: string) => (count.textContent = words) }, () => {
-        const item = itemOf(id);
-        const spans = item && spansOf(item);
-        cutting.disabled = !spans?.length;
-        return spans ? (spans.length ? many(spans) : 'There are none like this.') : 'Listening…';
+        const spans = spansIn(open());
+        cutting.disabled = !spans || none(spans);
+        return spans ? (none(spans) ? 'There are none like this.' : many(spans)) : 'Listening…';
       });
       part.prepend(title, count);
     },

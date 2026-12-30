@@ -2,6 +2,8 @@
 
 Takes images and videos and moves between them with shaders, in the browser. Nothing is uploaded.
 
+A new project says what to do next, step by step: write a script, add the clips, cut the silences, add captions, save.
+
 It is being built. So far images, videos and sounds can be put together on a timeline: moved, trimmed, split, copied, sped up,
 placed and layered, one or several at a time, with 32 transitions between them and six effects on them, by mouse or by keyboard. Silences are found and cut out, sound fades
 and is taken off its picture, and music goes quieter under speech. A title card, credits and a name strip are made from what you type, with fonts of your own. A pack has

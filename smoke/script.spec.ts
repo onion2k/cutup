@@ -135,13 +135,14 @@ test('a shot is moved by its handle and by keys, called off, and taken out', asy
   await undo(page).click();
   expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
 
+  await page.getByRole('textbox', { name: 'Said in shot 2' }).click();
   await page.getByRole('button', { name: 'Take out shot 2' }).click();
   expect(await says(page)).toEqual(['Two.', 'One.']);
   await expect(box(page, 'Said', 2)).toBeFocused();
   await page.getByRole('button', { name: 'Take out shot 2' }).click();
   await page.getByRole('button', { name: 'Take out shot 1' }).click();
   await expect(page.getByRole('button', { name: 'Add a shot' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Teleprompter' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Teleprompter', exact: true })).toBeDisabled();
   expect(await project(page)).not.toHaveProperty('script');
 });
 
@@ -188,9 +189,10 @@ test('it is read in large type that goes by itself, as fast as is said, and is h
   await page.getByRole('button', { name: 'Add a shot' }).click();
   // Three shots of twenty seconds each.
   await paste(page, [1, 2, 3].map((i) => `shot${i} ${'word '.repeat(49)}`).join('\n\n'));
+  await box(page, 'Said', 2).focus();
   await box(page, 'Seen', 2).fill('The desk');
   await page.clock.install();
-  await page.getByRole('button', { name: 'Teleprompter' }).click();
+  await page.getByRole('button', { name: 'Teleprompter', exact: true }).click();
   const view = page.getByRole('region', { name: 'The script' });
   await expect(view).toBeFocused();
   await expect(view).toContainText('Shot 2: The desk');
@@ -234,7 +236,7 @@ test('it is read in large type that goes by itself, as fast as is said, and is h
   await page.clock.runFor(100);
   await expect.poll(async () => Math.abs((await where()) - second)).toBeLessThan(0.02);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Teleprompter' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Teleprompter', exact: true })).toBeFocused();
 });
 
 for (const [width, height, scheme] of [
@@ -248,6 +250,7 @@ for (const [width, height, scheme] of [
     await tab(page);
     await page.getByRole('button', { name: 'Add a shot' }).click();
     await paste(page, 'Most videos lose people in three seconds. Here is why.\n\nThe first thing I do is cut the hello.\n\nTry it on your next one.'); // prettier-ignore
+    await box(page, 'Said', 1).focus();
     await box(page, 'Seen', 1).fill('Me at the desk, close up, looking straight into the lens');
     const least = width < 900 ? 44 : 24;
     const check = async (name: string) => {
@@ -261,7 +264,7 @@ for (const [width, height, scheme] of [
     };
     await page.locator('#script-about').evaluate((one) => one.scrollIntoView());
     await check('panel');
-    await page.getByRole('button', { name: 'Teleprompter' }).click();
+    await page.getByRole('button', { name: 'Teleprompter', exact: true }).click();
     await check('prompter');
     // The keyboard is on a slider that a phone puts away, and the space bar works all the same.
     await page.getByRole('slider', { name: 'Speed' }).focus();

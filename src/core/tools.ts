@@ -1,8 +1,9 @@
 /** The tools that are each a few edits in one: a fade, the sound taken off its picture, and closer in from the line on. */
 import { heardIn, type Heard } from './at';
-import { add, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
+import { cardsIn } from './cards';
+import { add, addCard, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
 import { fading } from './fades';
-import { endOf, LONGEST_FADE, RATE, type Item, type Place, type Project } from './project';
+import { endOf, LONGEST_FADE, overlapAt, RATE, type Item, type Place, type Project } from './project';
 import type { Varying } from './varying';
 
 /** Whether there is any sound in what an item shows. */
@@ -83,6 +84,11 @@ export function setUnder(project: Project, layerId: string, to: number | undefin
 
 /** How long music takes to go where it is cut off with the picture, in frames. */
 const GOES = 2 * RATE;
+/** Whether it is a sound that nobody says anything in, as far as is known. */
+export const isMusic = ({ media }: Project, { what }: Item): boolean => {
+  const file = 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
+  return file?.kind === 'sound' && !file.voice;
+};
 /**
  * Puts a sound file on the timeline. The first that comes to a video with something to see is taken for its music: it is on a
  * layer by itself from the start, ends with the picture, and makes way for speech. Any other goes after what there is.
@@ -91,14 +97,9 @@ export function addSound(project: Project, media: string): Project {
   const sounds = project.layers.filter(({ kind }) => kind === 'sound');
   const pictures = project.layers.filter(({ kind }) => kind === 'picture');
   const ends = Math.max(0, ...pictures.flatMap(({ items }) => items.slice(-1).map(endOf)));
-  const files = new Map(project.media.map((one) => [one.id, one]));
-  const isMusic = ({ what }: Item) => {
-    const file = 'media' in what ? files.get(what.media) : undefined;
-    return file?.kind === 'sound' && !file.voice;
-  };
   const from = sounds.some(({ items }) => !items.length) ? project : addLayer(project, 'sound');
   const layer = from.layers.find(({ kind, items }) => kind === 'sound' && !items.length);
-  if (!ends || !layer || sounds.some(({ items }) => items.some(isMusic)))
+  if (!ends || !layer || sounds.some(({ items }) => items.some((one) => isMusic(project, one))))
     return sounds[0] ? add(project, sounds[0].id, { media }) : project;
   const next = add(from, layer.id, { media }, 0);
   if (next === from) return project;
@@ -136,3 +137,39 @@ export function punch(project: Project, id: string, at: number, by = CLOSER): Pr
   if (JSON.stringify(next) === JSON.stringify(item)) return project;
   return put(cut, { [layer.id]: items.map((one) => (one === item ? next : one)) });
 }
+
+/** When the last picture is gone. */
+const picturesEnd = ({ layers }: Project): number =>
+  Math.max(0, ...layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(-1).map(endOf) : [])));
+/**
+ * Has music that ended with the picture before a change do so after it, or go on for as long as its file does. That which
+ * was changed itself, or that ended somewhere else, is left alone.
+ */
+export function withMusic(from: Project, next: Project): Project {
+  const [was, ends] = [picturesEnd(from), picturesEnd(next)];
+  if (!was || !ends || was === ends) return next;
+  const before = new Map(from.layers.flatMap(({ under, items }) => (under === undefined ? [] : items.slice(-1))).map((one) => [one.id, one])); // prettier-ignore
+  const changed: Record<string, readonly Item[]> = {};
+  for (const { id, items, under } of next.layers) {
+    const [item, file] = [items.at(-1), next.media.find((one) => one.id === (items.at(-1)?.what as { media?: string } | undefined)?.media)]; // prettier-ignore
+    if (!item || under === undefined || before.get(item.id) !== item || item.what.kind !== 'sound') continue;
+    if (file?.kind !== 'sound' || file.voice || item.at >= ends) continue;
+    const most = Math.floor((file.lasts - item.what.from) / item.what.speed);
+    const last = endOf(item);
+    if (last !== was && !(last < was && item.lasts === most)) continue;
+    const lasts = Math.min(most, ends - item.at);
+    if (lasts !== item.lasts && lasts > overlapAt(items, items.length - 1)) changed[id] = items.with(-1, { ...item, lasts }); // prettier-ignore
+  }
+  return Object.keys(changed).length ? put(next, changed) : next;
+}
+
+/** The cards a video begins and ends with that this one could have and does not. One with nothing in it has none to miss. */
+export const missing = (project: Project): readonly string[] => {
+  const items = project.layers.flatMap((layer) => layer.items);
+  return ['title', 'credits'].filter(
+    (style) => items.length && cardsIn(project).includes(style) && !items.some(({ what }) => what.kind === 'title' && what.style === style), // prettier-ignore
+  );
+};
+/** A title before all there is and credits after it, or whichever of the two is not there. */
+export const addCards = (project: Project): Project =>
+  missing(project).reduce((from, style) => addCard(from, style, 0), project);

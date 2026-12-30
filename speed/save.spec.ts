@@ -1,6 +1,6 @@
 /** Criterion 6: a minute of two layers is saved in under 20 seconds, on the real graphics card, and Cancel stops it at once. */
 import { execFileSync } from 'node:child_process';
-import { expect, item, open, svg, test, video } from '../smoke/app';
+import { expect, item, open, save, svg, test, video } from '../smoke/app';
 import { bring, load } from './bring';
 
 test.setTimeout(90_000);
@@ -20,10 +20,9 @@ test('a minute of two layers, with sound', async ({ page }, info) => {
     { kind: 'picture', items: all(700, a, {}) },
     { kind: 'picture', items: all(800, b, over) },
   ]);
-  const save = page.getByRole('button', { name: 'Save', exact: true });
 
   // Called off first, a good way in, when most is under way.
-  await save.click();
+  await save(page);
   await expect.poll(() => page.locator('#made').evaluate((made: HTMLProgressElement) => made.value)).toBeGreaterThan(0.05); // prettier-ignore
   const took = await page.evaluate(async () => {
     const start = performance.now();
@@ -40,7 +39,7 @@ test('a minute of two layers, with sound', async ({ page }, info) => {
   });
   const start = Date.now();
   const coming = page.waitForEvent('download', { timeout: 60_000 });
-  await save.click();
+  await save(page);
   const down = await coming;
   const seconds = (Date.now() - start) / 1000;
   const path = info.outputPath('saved.mp4');
@@ -64,7 +63,7 @@ test('its colours are right to a decoder that is not the browser', async ({ page
     await load(page, [{ kind: 'picture', items: [item('n600', 0, 10, { kind: 'image', media }, { place })] }]);
     await page.getByLabel('Shape of the video').selectOption(frame);
     const coming = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await save(page);
     const path = info.outputPath(`${frame}.mp4`);
     await (await coming).saveAs(path);
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-vf', 'select=eq(n\\,9),scale=in_color_matrix=bt709:sws_flags=accurate_rnd+full_chroma_int', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 }); // prettier-ignore

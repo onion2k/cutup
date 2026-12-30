@@ -235,4 +235,7 @@ Captions from speech with no script; movement by points and effects that come an
 **9. The pass,** begun 2026-12-30
 - A video was made from start to finish in the browser before a real one was. Seven defaults were in the way, and were put right: a voice read over clips that are heard; that of a shot with nothing filmed came at the start; fades of a second ran over what was said; music went on after the picture; a new project had neither the pack nor the shape of the last; clips had bars beside them in other shapes; and a file was not called what its project is.
 - So criterion 5 is changed: a shot that is heard is cut to the next, and the usual transition of the pack is for the cards, and for shots that say nothing. Beside a card a clip that is heard takes 12 frames.
+- Then ten more, and two rounds of making a video as somebody would who has never been here. A new project leads on by steps. What is used seldom is folded away. One button
+  saves, and says first what may be wrong. Videos that are added go on the shots that have none, in the order of their names. The silences of all clips are cut at once, music goes on ending with the picture,
+  and captions are dragged on a row of their own. A title is on for 2.5 to 4 seconds, by its words.
 - What was there before stays as it was: a transition as long, a clip whole in the frame, and new clips in a project of those go in whole as well.

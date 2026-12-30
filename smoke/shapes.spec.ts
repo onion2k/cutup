@@ -46,6 +46,9 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   await every(page).click();
   await expect.poll(() => redAt(page, 0.5, 0.5)).toEqual([true, true, true, true]);
   await shapeOf(page).selectOption('tall');
+  // It is there once something is chosen that it can be for.
+  await expect(only(page)).toBeHidden();
+  await page.locator('.item').click();
   await only(page).click();
   await expect(only(page)).toHaveAttribute('aria-pressed', 'true');
   await pull(page, [0.5, 0.5], [0.5, 0.85]);
@@ -70,7 +73,7 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   const files: { name: string; path: string }[] = [];
   page.on('download', async (down) => files.push({ name: down.suggestedFilename(), path: await down.path() }));
   await lay(page, [{ ...(await first(page)), lasts: 3 }]);
-  await page.getByRole('button', { name: 'Save shapes' }).click();
+  await page.getByRole('button', { name: 'Save video' }).click();
   await page.getByRole('checkbox', { name: 'Tall' }).check();
   await page.getByRole('button', { name: 'Save 2 videos' }).click();
   await expect.poll(() => files.length, { timeout: 25_000 }).toBe(2);

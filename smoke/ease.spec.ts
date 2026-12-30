@@ -1,0 +1,323 @@
+/** The way through it for somebody who has never been here: what there is to do is said, and each step of it is one press. */
+import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { BRICKS, expect, go, item, lay, LEAVES, mediaOf, open, project, talk, test, video } from './app';
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const file = (name: string, called = name) => ({ name: called, mimeType: name.endsWith('.mp4') ? 'video/mp4' : 'image/svg+xml', buffer: readFileSync(`smoke/clips/${name}`) }); // prettier-ignore
+const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
+const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
+const undo = (page: Page) => press(page, 'Undo');
+const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+const step = (page: Page, name: string) => details(page).getByRole('listitem').filter({ hasText: name });
+const start = (page: Page) => page.getByRole('group', { name: /Make a video|Now add your clips/ });
+const says = (page: Page, nth: number) => page.getByRole('textbox', { name: `Said in shot ${nth}` });
+/** What is in sight, in order, by the names of the files or what kind of card it is. */
+const pictures = async (page: Page) => (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items;
+const line = async (page: Page): Promise<string[]> => {
+  const media = await mediaOf(page);
+  return (await pictures(page)).map(({ what }) => (what.kind === 'title' ? what.style : media.find(({ id }) => id === what.media)!.name)); // prettier-ignore
+};
+const frame = (page: Page) => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30));
+const plays = (page: Page) => page.evaluate(() => window.cutup.playing.on);
+
+test('it leads from nothing to a script, and from there to its clips, each on its own shot', async ({ page }) => {
+  await expect(start(page)).toContainText('Make a video');
+  await expect(step(page, 'Save your video').getByRole('button')).toBeDisabled();
+  await start(page).getByRole('button', { name: 'Write a script' }).click();
+  // Whoever comes can type at once.
+  await expect(says(page, 1)).toBeFocused();
+  await page.keyboard.type('This is the first of them.');
+  await page.getByRole('button', { name: 'Add a shot' }).click();
+  await says(page, 2).fill('And this one comes after it.');
+  await expect(start(page)).toContainText('Now add your clips');
+  await expect(start(page)).toContainText('2 shots');
+  await expect(step(page, 'Write a script')).toContainText('Done. 2 shots');
+  await expect(step(page, 'Add your clips').getByRole('button')).toHaveClass(/strong/);
+
+  const chooser = page.waitForEvent('filechooser');
+  await start(page).getByRole('button', { name: 'Add clips' }).click();
+  // Ten comes after two, as a camera counts.
+  await (await chooser).setFiles([file('thirty.mp4', 'take 10.mp4'), file('heard.mp4', 'take 2.mp4')]);
+  await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'credits']);
+  await expect(page.locator('#status')).toHaveText('take 2.mp4 is shot 1, take 10.mp4 is shot 2. Undo takes them out again.'); // prettier-ignore
+  const { script } = await project(page);
+  expect((await pictures(page)).map(({ shot }) => shot)).toEqual([
+    undefined,
+    ...script!.map(({ id }) => id),
+    undefined,
+  ]);
+  await expect(start(page)).toBeHidden();
+  await expect(step(page, 'Add your clips')).toContainText('Done. 2 of 2 shots filmed');
+  await undo(page).click();
+  expect(await line(page)).toEqual([]);
+  await press(page, 'Redo').click();
+
+  // With no shot left to film, what comes goes before the credits.
+  await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
+  await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'leaves.svg', 'credits']);
+  await step(page, 'Add captions').getByRole('button').click();
+  await expect(step(page, 'Add captions')).toContainText(/Done\. \d captions/);
+  await step(page, 'Save your video').getByRole('button').click();
+  await expect(page.getByRole('dialog', { name: 'Save your video' })).toBeVisible();
+});
+
+test('what is used seldom is folded away until it is wanted, and stays as it was left', async ({ browser, wrong }) => {
+  void wrong;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.waitForFunction(() => 'cutup' in window);
+  await expect(details(page).getByText('Go between items')).toBeHidden();
+  await details(page).getByText('Keyboard shortcuts').click();
+  await expect(details(page).getByText('Go between items')).toBeVisible();
+  await expect(press(page, 'Snap')).toBeHidden();
+  await press(page, 'More').click();
+  await expect(press(page, 'Snap')).toBeVisible();
+  await open(page, 'heard.mp4');
+  await lay(page, [item('n101', 0, 60, video((await mediaOf(page))[0]!.id))]);
+  await page.locator('.item').click();
+  await expect(details(page).getByRole('slider', { name: 'Volume' })).toBeVisible();
+  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeHidden();
+  await details(page).getByText('Time and speed').click();
+  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await page.locator('.item').click();
+  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
+  await expect(details(page).getByRole('spinbutton', { name: 'Turned' })).toBeHidden();
+  await expect(press(page, 'Less')).toBeVisible();
+  await context.close();
+});
+
+test('the project is called something else where its name stands', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
+  const name = page.getByRole('textbox', { name: 'Name of the project' });
+  await expect(name).toHaveAttribute('placeholder', 'leaves');
+  await expect(name).toHaveValue('');
+  await name.click();
+  await page.keyboard.type('A walk');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('A walk - Cutup');
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await expect(name).toHaveValue('A walk');
+  // With none of its own it goes by what is in it again.
+  await name.fill('');
+  await name.press('Enter');
+  await expect(page).toHaveTitle('Cutup');
+  await expect(name).toHaveAttribute('placeholder', 'leaves');
+});
+
+test('what may be wrong is said before it is saved, and is gone to', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await page.getByRole('button', { name: 'Add a shot' }).click();
+  await says(page, 1).fill('Not in it.');
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  const { script } = await project(page);
+  const at = (id: string, at: number) => item(id, at, 30, { kind: 'image', media: leaves });
+  await lay(page, [at('n101', 0), at('n102', 90)]);
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  await press(page, 'Save video').click();
+  await expect(dialog.locator('#checks p')).toHaveText([/^The picture is black for 2\.0 s\./, 'There is no sound in it.']); // prettier-ignore
+  await dialog.getByRole('button', { name: 'Show me' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => frame(page)).toBe(30);
+  await page.evaluate((script) => window.cutup.load({ ...window.cutup.project(), script }), script);
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await press(page, 'Save video').click();
+  await expect(dialog.locator('#checks')).toContainText('Shot 1 of the script is not in it.');
+  await dialog.getByRole('button', { name: 'Go to the script' }).click();
+  await expect(says(page, 1)).toBeVisible();
+});
+
+test('the silences of all that is said are shown, and cut at once', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
+  await expect(page.locator('.item')).toHaveCount(1);
+  await expect(press(page, 'Cut the silences')).toBeHidden();
+  const sound = talk('88888888880000000000888888888888888888');
+  const media = await page.evaluate(async (text) => {
+    const bytes = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+    return window.cutup.open([new File([bytes], 'One.wav', { type: 'audio/wav' }), new File([bytes], 'Two.wav', { type: 'audio/wav' })]); // prettier-ignore
+  }, sound.buffer.toString('base64'));
+  await page.evaluate(([one, two]) => {
+    const its = window.cutup.project();
+    const at = (id: string, at: number, media: string) => ({ id, at, lasts: 110, what: { kind: 'sound' as const, media, from: 0, speed: 100 }, place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, opacity: 1, volume: 1, effects: [] }); // prettier-ignore
+    // As they are once one was recorded for a shot.
+    const spoken = its.media.map((file) => file.kind === 'sound' ? { ...file, voice: { by: 'me', parts: [{ says: 'Said.', ends: 11000 }] } } : file); // prettier-ignore
+    const layers = its.layers.map((layer) => layer.kind === 'sound' ? { ...layer, items: [at('n801', 0, one!), at('n802', 110, two!)] } : layer); // prettier-ignore
+    return window.cutup.load({ ...its, made: 900, media: spoken, layers });
+  }, media);
+  const sounds = async () => (await project(page)).layers.find(({ kind }) => kind === 'sound')!.items.map(({ at, lasts }) => [at, lasts]); // prettier-ignore
+  const before = await sounds();
+  await press(page, 'Cut the silences').click();
+  const part = details(page).getByRole('group', { name: 'Silences' });
+  await expect(part.getByRole('status')).toHaveText(/^2 silences in 2 of 2 clips, 1\.\d s in all$/);
+  // Nothing goes before it was seen.
+  expect(await sounds()).toEqual(before);
+  await part.getByRole('button', { name: 'Cut them out' }).click();
+  const after = await sounds();
+  expect(after).toHaveLength(4);
+  expect(after.reduce((sum, [, lasts]) => sum + lasts!, 0)).toBeLessThan(220 - 30);
+  await undo(page).click();
+  expect(await sounds()).toEqual(before);
+});
+
+test('the space bar plays it from anywhere, but where something is typed or a key has come to a control', async ({
+  page,
+}) => {
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  await lay(page, [item('n101', 0, 900, { kind: 'image', media: leaves })]);
+  const snap = press(page, 'Snap');
+  await snap.click();
+  await expect(snap).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press(' ');
+  await expect.poll(() => plays(page)).toBe(true);
+  await page.keyboard.press(' ');
+  await expect.poll(() => plays(page)).toBe(false);
+  // It did not press what the pointer had pressed.
+  await expect(snap).toHaveAttribute('aria-pressed', 'false');
+  // By the keyboard it is pressed as everywhere else.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(snap).toBeFocused();
+  await page.keyboard.press(' ');
+  await expect(snap).toHaveAttribute('aria-pressed', 'true');
+  expect(await plays(page)).toBe(false);
+  const name = page.getByRole('textbox', { name: 'Name of the project' });
+  await name.click();
+  await page.keyboard.type('a b');
+  await expect(name).toHaveValue('a b');
+  expect(await plays(page)).toBe(false);
+});
+
+test('captions are timed on the timeline by the mouse, and one that is pressed is gone on with', async ({ page }) => {
+  await expect(page.locator('.lane.captions')).toHaveCount(0);
+  const [heard] = (await open(page, 'heard.mp4')) as [string];
+  await lay(page, [item('n101', 0, 90, video(heard))]);
+  await page.evaluate(() => {
+    const its = window.cutup.project();
+    const captions = [{ from: 1000, to: 3000, says: 'The first one' }, { from: 5000, to: 7000, says: 'The other' }]; // prettier-ignore
+    return window.cutup.load({ ...its, media: its.media.map((one) => ({ ...one, captions })) });
+  });
+  const all = page.locator('.caption');
+  await expect(all).toHaveText(['The first one', 'The other']);
+  const times = async () => (await mediaOf(page))[0]!.captions!.map(({ from, to }) => [from / 100, to / 100]);
+  const scale = (await all.nth(0).boundingBox())!.width / 20;
+  const drag = async (x: number, by: number, then = async () => {}) => {
+    const { y, height } = (await all.nth(1).boundingBox())!;
+    await page.mouse.move(x, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + (by * scale) / 2, y + height / 2);
+    await page.mouse.move(x + by * scale, y + height / 2);
+    await then();
+    await page.mouse.up();
+  };
+  let { x, width } = (await all.nth(1).boundingBox())!;
+  await drag(x + width / 2, 10);
+  expect(await times()).toEqual([[10, 30], [60, 80]]); // prettier-ignore
+  await undo(page).click();
+  expect(await times()).toEqual([[10, 30], [50, 70]]); // prettier-ignore
+  await drag(x + width - 2, 10);
+  expect(await times()).toEqual([[10, 30], [50, 80]]); // prettier-ignore
+  ({ x, width } = (await all.nth(1).boundingBox())!);
+  await drag(x + 2, -10);
+  expect(await times()).toEqual([[10, 30], [40, 80]]); // prettier-ignore
+  await drag(x + width / 2, 5, () => page.keyboard.press('Escape'));
+  expect(await times()).toEqual([[10, 30], [40, 80]]); // prettier-ignore
+  await all.nth(1).click();
+  await expect.poll(() => frame(page)).toBe(40);
+  await expect(page.getByRole('textbox', { name: 'Caption 2', exact: true })).toBeVisible();
+  await expect(page.locator('#captions li').nth(1)).toHaveClass(/on/);
+});
+
+test('one shot of the script has all there is to do with it, and the others only what they say', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Script' }).click();
+  for (const nth of [1, 2]) {
+    await page.getByRole('button', { name: 'Add a shot' }).click();
+    await says(page, nth).fill('Something that is said.');
+  }
+  const seen = (nth: number) => page.getByRole('textbox', { name: `Seen in shot ${nth}` });
+  await expect(seen(2)).toBeVisible();
+  await expect(seen(1)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Record shot 1' })).toBeHidden();
+  await says(page, 1).click();
+  await expect(seen(1)).toBeVisible();
+  await expect(seen(2)).toBeHidden();
+  await seen(1).fill('A hand');
+  await says(page, 2).click();
+  // What is written there is never out of sight.
+  await expect(seen(1)).toBeVisible();
+});
+
+test('music that is added by its button ends with the video, also as that grows', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
+  await expect(page.locator('.item')).toHaveCount(1);
+  const chooser = page.waitForEvent('filechooser');
+  await press(page, 'Add music').click();
+  // Seven seconds of it, for a picture of four.
+  await (await chooser).setFiles([{ ...talk('8'.repeat(70)), name: 'song.wav' }]);
+  await expect(page.locator('.item')).toHaveCount(2);
+  await expect(press(page, 'Add music')).toBeHidden();
+  const ends = async () => (await project(page)).layers.map(({ items }) => Math.max(...items.map(({ at, lasts }) => at + lasts))); // prettier-ignore
+  expect(await ends()).toEqual([120, 120]);
+  await page.getByLabel('Add files').setInputFiles([picture('bricks.svg', BRICKS)]);
+  await expect.poll(ends).toEqual([210, 210]);
+  await undo(page).click();
+  expect(await ends()).toEqual([120, 120]);
+});
+
+test('an item that is pressed is gone to where it is not in sight, and is left where it is', async ({ page }) => {
+  const [leaves, bricks] = (await open(page, LEAVES, BRICKS)) as [string, string];
+  await lay(page, [item('n101', 0, 90, { kind: 'image', media: leaves }), item('n102', 90, 90, { kind: 'image', media: bricks })]); // prettier-ignore
+  const items = page.locator('.item');
+  await items.nth(1).click();
+  await expect.poll(() => frame(page)).toBe(90);
+  await go(page, 120);
+  await items.nth(1).click();
+  expect(await frame(page)).toBe(120);
+  await items.nth(0).click();
+  await expect.poll(() => frame(page)).toBe(0);
+});
+
+test('a title and credits are put around the clips by one press, and the title typed at once', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles([file('heard.mp4')]);
+  await press(page, 'Add title and credits').click();
+  expect(await line(page)).toEqual(['title', 'heard.mp4', 'credits']);
+  await page.keyboard.type('A walk');
+  expect((await pictures(page))[0]!.what).toMatchObject({ text: 'A walk' });
+  await page.keyboard.press('Tab');
+  for (let i = 0; i < 2; i++) await undo(page).click();
+  expect(await line(page)).toEqual(['heard.mp4']);
+});
+
+for (const width of [375, 320])
+  test(`on a phone the next step is always at hand, at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const next = page.locator('#next');
+    await expect(next).toBeHidden();
+    await expect(page.getByRole('toolbar', { name: 'Timeline' })).toBeHidden();
+    // It can be said what it is for before there is anything in it.
+    await page.getByLabel('Shape of the video').selectOption('tall');
+    await start(page).getByRole('button', { name: 'Write a script' }).click();
+    await page.keyboard.type('This is the first of them. And this one comes after it.');
+    await expect(next).toHaveText('Next: add your clips');
+    await expect(next).toBeInViewport({ ratio: 1 });
+    const chooser = page.waitForEvent('filechooser');
+    await next.click();
+    await (await chooser).setFiles([file('heard.mp4')]);
+    await expect(next).toHaveText('Next: add captions');
+    await next.click();
+    await expect(page.getByRole('textbox', { name: 'Caption 1', exact: true })).toBeVisible();
+    await expect(next).toHaveText('Next: save your video');
+    await expect(next).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const small = await page.locator('button, summary, input[type=text]').evaluateAll((all) => all.filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < 44).length); // prettier-ignore
+    expect(small).toBe(0);
+    await next.click();
+    await page.getByRole('dialog', { name: 'Save your video' }).getByRole('button', { name: 'Save 1 video' }).click();
+    await expect(page.locator('#doing')).toHaveText(/^Saved as /, { timeout: 25_000 });
+  });

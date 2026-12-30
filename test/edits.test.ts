@@ -5,7 +5,7 @@ import * as edits from '../src/core/edits';
 import { type Project } from '../src/core/project';
 import { files, laid, line, PICTURES, SOUNDS } from './scene';
 
-const { add, idOf, move, remove, setJoin, setLength, setSpeed, split, trimEnd, trimStart } = edits;
+const { add, addCard, idOf, move, remove, setJoin, setLength, setSpeed, split, trimEnd, trimStart } = edits;
 /** Which frame of a file made at 30 to a second is on show. */
 const frameAt = (project: Project, frame: number) => {
   const [seen] = seenAt(project, frame);
@@ -31,6 +31,19 @@ describe('files put on a layer', () => {
     expect(add(project, PICTURES, { media: 'n99' })).toBe(project);
   });
 
+  it('go before the credits, which make way, and stay last', () => {
+    const { project, image, long } = files();
+    const ended = addCard(add(project, PICTURES, { media: image }), 'credits', 0);
+    expect(line(ended)).toBe('0-120 90-210');
+    const more = add(ended, PICTURES, { media: long });
+    expect(line(more)).toBe('0-120 90-390 360-480');
+    const kinds = more.layers.find(({ id }) => id === PICTURES)!.items.map(({ what }) => what.kind);
+    expect(kinds).toEqual(['image', 'video', 'title']);
+    expect(idOf(more)).toBe(more.layers.find(({ id }) => id === PICTURES)!.items[1]!.id);
+    // Those that are the only thing there are are last too, and one put down by hand goes where it was put.
+    expect(line(add(addCard(project, 'credits', 0), PICTURES, { media: image }))).toBe('0-120 90-210');
+    expect(line(add(ended, PICTURES, { media: image }, 300))).toBe('0-120 90-210 300-420');
+  });
   it('are cut short at the longest a video can be', () => {
     const { project, long } = files();
     const late = add(project, PICTURES, { media: long }, 8900);

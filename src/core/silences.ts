@@ -4,6 +4,7 @@
  */
 import { findItem, pieceOf, put } from './edits';
 import { endOf, overlapAt, PARTS, type Item, type Project } from './project';
+import { lineUp } from './shots';
 
 /** Frames of an item, from the first to the one after the last. */
 export interface Span {
@@ -103,4 +104,57 @@ export function cutAway(project: Project, ids: readonly string[], spans: readonl
   const next = { ...project, made };
   const done = put(next, changed);
   return done === next ? project : done;
+}
+
+/** What somebody says something in: clips that are heard and voices, but no music. */
+export function spokenIn({ layers, media }: Project): readonly Item[] {
+  const files = new Map(media.map((one) => [one.id, one]));
+  return layers.flatMap(({ items, under }) =>
+    items.filter(({ what, volume }) => {
+      const file = 'speed' in what ? files.get(what.media) : undefined;
+      return under === undefined && volume !== 0 && !!file?.heard && (file.kind === 'video' || !!file.voice);
+    }),
+  );
+}
+/**
+ * Cuts what is silent out of as many items as there are. What lies on the other layers goes along with what it lay over, and
+ * what was lined up by the script is so after it. Music goes by its own rule, `withMusic`.
+ */
+export function cutAll(project: Project, all: ReadonlyMap<string, readonly Span[]>): Project {
+  const lined = lineUp(project, { cards: false }) === project;
+  let next = project;
+  const cuts: Span[] = [];
+  const touched = new Set<string>();
+  const pictures = new Set<string>();
+  for (const [id, spans] of all) {
+    const pair = withPair(project, id);
+    const item = findItem(project, id)?.item;
+    if (!item || touched.has(id)) continue;
+    const its = cuttable(project, pair, spans);
+    const done = cutAway(next, pair, its);
+    if (done === next) continue;
+    next = done;
+    for (const one of pair) touched.add(one);
+    const { layer } = findItem(project, id)!;
+    if (layer.kind !== 'picture') continue;
+    pictures.add(layer.id);
+    cuts.push(...its.map(({ from, to }) => ({ from: item.at + from, to: item.at + to })));
+  }
+  if (next === project) return project;
+  /** The layers that were cut have moved what is on them already. */
+  const own = new Set([...touched].map((id) => findItem(project, id)!.layer.id));
+  const gone = (at: number) => cuts.reduce((sum, { from, to }) => sum + Math.max(0, Math.min(at, to) - from), 0);
+  const changed: Record<string, readonly Item[]> = {};
+  if (pictures.size === 1)
+    for (const { id, items, under } of next.layers) {
+      if (own.has(id) || under !== undefined || !items.length) continue;
+      const moved: Item[] = [];
+      items.forEach((one, i) => {
+        const last = moved.at(-1);
+        moved.push({ ...one, at: Math.max(one.at - gone(one.at), last ? endOf(last) - overlapAt(items, i) : 0) });
+      });
+      changed[id] = moved;
+    }
+  const along = Object.keys(changed).length ? put(next, changed) : next;
+  return lined ? lineUp(along, { cards: false }) : along;
 }

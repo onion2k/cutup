@@ -22,10 +22,12 @@ import { ME, QUIET, speaksItself, voiced } from './voice';
 
 /** A title that is longer than this would be a paragraph. */
 const LONGEST_TITLE = 80;
+/** The least that a title is there, in frames. */
+const LEAST_TITLE = 75;
 /** How long a card and a clip that is heard take to become each other, in frames: over before most people have begun to speak. */
 export const BRIEF = 12;
 /** Moving one thing out of the way of another can make way for a third, but never for long. */
-const TRIES = 6;
+const TRIES = 40;
 
 const isPicture = ({ kind }: Layer) => kind === 'picture';
 const fileOf = ({ media }: Project, { what }: Item): Media | undefined =>
@@ -74,6 +76,11 @@ function loose(project: Project, given: Parameters<typeof add>[2]): [Project, It
   const next = add(empty, 'n0', given, 0);
   return [{ ...project, made: next.made }, next.layers[0]!.items[0]];
 }
+/** How long a title is there before anything happens: no longer than it takes to read, or whoever scrolls by is gone. */
+function opening({ what, lasts }: Item): number {
+  const words = what.kind === 'title' ? what.text.split(/\s+/).filter(Boolean).length : 0;
+  return Math.min(lasts, Math.max(LEAST_TITLE, 15 + 8 * words));
+}
 /** A project with its title card before all there is on a layer, and its credits after, where it has none of them. */
 function withCards(project: Project, items: readonly Item[]): [Project, readonly Item[]] {
   let [now, all] = [project, items];
@@ -89,7 +96,7 @@ function withCards(project: Project, items: readonly Item[]): [Project, readonly
       style,
     });
     if (!card) continue;
-    [now, all] = [next, style === 'title' ? [card, ...all] : [...all, card]];
+    [now, all] = [next, style === 'title' ? [{ ...card, lasts: opening(card) }, ...all] : [...all, card]];
   }
   return [now, all];
 }
@@ -356,4 +363,10 @@ function stillFor(project: Project, shot: Shot): number {
   const voice = voicesOf(project, []).get(numbers(project).get(shot.id)!);
   const guess = Math.round(runs([shot]) * RATE);
   return voice?.lasts ?? (guess ? Math.max(LEAST_STILL, guess) : STILL);
+}
+
+/** The first shot that nothing was filmed for, which is what a clip that comes with no word of where it goes is for. */
+export function nextToFilm(project: Project): Shot | undefined {
+  const filmed = new Set(project.layers.filter(isPicture).flatMap(({ items }) => items.map(({ shot }) => shot)));
+  return project.script?.find((shot) => !filmed.has(shot.id) && (shot.says.trim() || shot.sees.trim()));
 }

@@ -3,6 +3,7 @@
  * dragged by a pointer and worked by the keyboard, and all that comes of either goes through the editor.
  */
 import { moveAll } from '../core/blocks';
+import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { endOf, lengthOf, LONGEST, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
@@ -38,6 +39,10 @@ export interface Around extends Drawn {
   playPause(): void;
   /** Does what a key is for that is not known here, and says if there was anything. */
   readonly tool: (key: string, shift: boolean) => boolean;
+  /** Has an item that was pressed in sight. */
+  see(id: string): void;
+  /** Goes on with a caption where captions are worked on. */
+  caption(which: Which): void;
   /** Says what came of something to someone who does not see it. */
   readonly say: (words: string) => void;
 }
@@ -115,6 +120,93 @@ export function createTimeline(around: Around): Timeline {
     while (into.children.length > all.length) into.lastElementChild!.remove();
   };
 
+  // The captions, over all else as they are in the picture. They are worked on in their panel, and are here to be timed.
+  let words: { readonly of: Project; readonly all: readonly Captioned[] } | undefined;
+  const showCaptions = (project: Project): HTMLElement[] => {
+    if (words?.of !== project) words = { of: project, all: captionsIn(project) };
+    const { all } = words;
+    if (!all.length) return [];
+    const head = element('head captions', () => {
+      const made = button('head');
+      made.textContent = 'Captions';
+      made.addEventListener('click', (event) => {
+        event.stopPropagation();
+        around.caption(words!.all[0]!);
+      });
+      return made;
+    });
+    const lane = element('lane captions', () => {
+      const made = document.createElement('div');
+      made.className = 'lane captions';
+      made.setAttribute('role', 'group');
+      made.setAttribute('aria-label', 'Captions');
+      return made;
+    });
+    fill(lane, all.map((caption, k) => {
+      const one = element(`caption ${k}`, () => {
+        const made = button('caption');
+        // The panel has all of them for the keyboard.
+        made.tabIndex = -1;
+        made.append(document.createElement('span'));
+        for (const edge of ['start', 'end']) {
+          const grip = document.createElement('span');
+          grip.dataset.edge = edge;
+          made.append(grip);
+        }
+        made.addEventListener('pointerdown', (event) => holdCaption(event, k));
+        made.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const one = words!.all[k];
+          if (one && !dragged) around.caption(one);
+        });
+        return made;
+      });
+      const { says, at, ends } = caption;
+      one.firstElementChild!.textContent = says;
+      one.title = says;
+      one.setAttribute('aria-label', `Caption ${k + 1}, ${says}, from ${spoken(at)}, lasts ${lasting(ends - at)}`);
+      one.style.left = `${at * scale}px`;
+      one.style.width = `${(ends - at) * scale}px`;
+      return one;
+    })); // prettier-ignore
+    return [head, lane];
+  };
+  /** Has a caption begin or end somewhere else, or all of it be there sooner or later, as it is dragged. */
+  const holdCaption = (event: PointerEvent, k: number) => {
+    event.stopPropagation();
+    dragged = false;
+    const one = words?.all[k];
+    // A finger goes over the timeline to move it.
+    if (!one || event.button || event.pointerType !== 'mouse') return;
+    const edge = (event.target as HTMLElement).dataset.edge;
+    const [startX, grabbed] = [event.clientX, frameAt(event.clientX)];
+    let drag: Drag | undefined;
+    const { signal, abort } = ((one) => ({ signal: one.signal, abort: () => one.abort() }))(new AbortController());
+    const finish = (how: 'end' | 'cancel') => {
+      abort();
+      over = undefined;
+      drag?.[how]();
+      const now = words?.all[k];
+      if (drag && how === 'end' && now) say(`Caption ${k + 1}, from ${spoken(now.at)}, lasts ${lasting(now.ends - now.at)}`); // prettier-ignore
+    };
+    window.addEventListener('pointermove', (move) => {
+      if (!drag && Math.abs(move.clientX - startX) < STIRS) return;
+      dragged = true;
+      drag ??= editor.drag();
+      over = () => finish('cancel');
+      const by = Math.round(frameAt(move.clientX) - grabbed);
+      const to = (was: number) => was + by + (snaps ? caught([was + by], [frame], CATCHES / scale) : 0);
+      drag.to((from) => {
+        if (edge === 'start') return startCaption(from, one, to(one.at));
+        // Its last frame is the one before that at which it is gone.
+        if (edge === 'end') return endCaption(from, one, to(one.ends) - 1);
+        return shiftCaption(from, one, by);
+      });
+    }, { signal }); // prettier-ignore
+    window.addEventListener('pointerup', () => finish('end'), { signal });
+    window.addEventListener('pointercancel', () => finish('cancel'), { signal });
+  };
+
   const showItem = (project: Project, item: Item) => {
     const key = `item ${item.id}`;
     const one = element(key, makeItem);
@@ -183,7 +275,7 @@ export function createTimeline(around: Around): Timeline {
     rows.style.setProperty('--long', `${Math.max(wide(), Math.ceil((length + 5 * RATE) * scale))}px`);
     // What the keyboard is at may be moved to another row, which would let go of it.
     const held = document.activeElement;
-    const all: HTMLElement[] = [rows.querySelector<HTMLElement>('.corner')!, ruler];
+    const all: HTMLElement[] = [rows.querySelector<HTMLElement>('.corner')!, ruler, ...showCaptions(project)];
     for (const { id, items } of listed(project)) {
       const words = layerName(project, id);
       const head = element(`head ${id}`, () => button('head'));
@@ -233,7 +325,7 @@ export function createTimeline(around: Around): Timeline {
   const under = (x: number, y: number) => {
     const within = scroll.getBoundingClientRect();
     if (x < within.left + headWide() || x > within.right || y < within.top || y > within.bottom) return undefined;
-    for (const lane of rows.querySelectorAll<HTMLElement>('.lane')) {
+    for (const lane of rows.querySelectorAll<HTMLElement>('.lane[data-layer]')) {
       const { top, bottom } = lane.getBoundingClientRect();
       if (y >= top - 2 && y <= bottom + 2) return { layer: lane.dataset.layer!, frame: Math.round(frameAt(x)) };
     }
@@ -324,8 +416,10 @@ export function createTimeline(around: Around): Timeline {
     // The press that ended a drag may have come up over anything.
     if (dragged) return;
     const chosen = chosenOf(event.target);
-    if (!adds(event)) editor.choose(chosen);
-    else if (chosen?.kind === 'item') choose(toggled(editor.chosen, chosen.id));
+    if (!adds(event)) {
+      editor.choose(chosen);
+      if (chosen?.kind === 'item') around.see(chosen.id);
+    } else if (chosen?.kind === 'item') choose(toggled(editor.chosen, chosen.id));
   });
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !over) return;

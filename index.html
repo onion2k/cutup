@@ -33,9 +33,19 @@
             accept="image/*,video/*,audio/*,.ttf,.otf,.woff,.woff2,.cutuppack"
             multiple
         /></label>
+        <input id="music" type="file" accept="audio/*" aria-label="Music" tabindex="-1" hidden />
         <button id="projects" type="button" aria-haspopup="dialog">Projects</button>
         <div id="open-now">
-          <span class="unseen">Project: </span><span id="called"></span>
+          <input
+            id="called"
+            type="text"
+            maxlength="80"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="done"
+            aria-label="Name of the project"
+            title="Press to rename the project"
+          />
           <button id="wearing" type="button" aria-haspopup="dialog"></button>
         </div>
         <span class="space"></span>
@@ -45,8 +55,7 @@
         <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
           <svg><use href="#i-redo" /></svg>
         </button>
-        <button id="save-shapes" type="button" aria-haspopup="dialog" disabled>Save shapes</button>
-        <button id="save" type="button" class="strong" disabled>Save</button>
+        <button id="save" type="button" class="strong" aria-haspopup="dialog" disabled>Save video</button>
       </header>
       <section id="saving" aria-label="Saving" hidden>
         <label for="made" id="doing"></label>
@@ -61,6 +70,12 @@
             <div id="picture">
               <canvas id="stage" width="1920" height="1080" role="img" aria-label="Your video"></canvas>
               <div id="handles"></div>
+              <div id="start" role="group" aria-labelledby="start-title" hidden>
+                <h2 id="start-title"></h2>
+                <p id="start-about"></p>
+                <div class="choices" id="start-choices"></div>
+                <p id="start-more"></p>
+              </div>
             </div>
           </div>
           <div id="sizes" role="group" aria-label="All shapes" hidden></div>
@@ -105,14 +120,16 @@
             <button id="delete" type="button">
               <svg><use href="#i-delete" /></svg>Delete
             </button>
-            <button id="duplicate" type="button">Duplicate</button>
-            <button id="copy" type="button">Copy</button>
-            <button id="paste" type="button">Paste</button>
-            <button id="several" type="button" aria-pressed="false">Choose several</button>
-            <button id="snap" type="button" aria-pressed="true">Snap</button>
-            <span class="space"></span>
-            <button id="add-picture" type="button">Add picture layer</button>
-            <button id="add-sound" type="button">Add sound layer</button>
+            <button id="more" type="button" aria-expanded="false" aria-controls="more-tools">More</button>
+            <span id="more-tools" hidden>
+              <button id="duplicate" type="button">Duplicate</button>
+              <button id="copy" type="button">Copy</button>
+              <button id="paste" type="button">Paste</button>
+              <button id="several" type="button" aria-pressed="false">Choose several</button>
+              <button id="snap" type="button" aria-pressed="true">Snap</button>
+              <button id="add-picture" type="button">Add picture layer</button>
+              <button id="add-sound" type="button">Add sound layer</button>
+            </span>
             <span class="space"></span>
             <button id="out" type="button" class="icon" aria-label="Zoom out" title="Zoom out">
               <svg><use href="#i-minus" /></svg>
@@ -219,6 +236,16 @@
               <button id="library-more" type="button" hidden>Show more</button>
             </div>
             <div id="this-video">
+              <p id="no-files">
+                Your videos, pictures and music are listed here. Press Add files, or drop them anywhere on the page.
+                They stay on your device.
+              </p>
+              <ul id="bin" aria-label="Files of this video"></ul>
+              <div id="cards"><h2>Cards</h2></div>
+              <details id="from-pack" data-fold="clips" hidden>
+                <summary>In the pack</summary>
+                <ul id="clips" aria-label="Clips of the pack"></ul>
+              </details>
               <div id="pack">
                 <h2>Pack</h2>
                 <p id="worn" role="status">No pack, so all there is is on show.</p>
@@ -227,10 +254,6 @@
                   <button id="update" type="button" hidden>Update to what the pack is now</button>
                 </div>
               </div>
-              <div id="cards"><h2>Cards</h2></div>
-              <ul id="clips" aria-label="Clips of the pack"></ul>
-              <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
-              <ul id="bin"></ul>
             </div>
           </section>
           <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
@@ -272,6 +295,7 @@
           <section id="details-panel" aria-label="Details"></section>
         </div>
       </main>
+      <div id="onward" hidden><button id="next" type="button" class="strong"></button></div>
     </div>
     <dialog id="kept" aria-labelledby="kept-title">
       <div class="top">
@@ -304,10 +328,13 @@
     </dialog>
     <dialog id="shapes" aria-labelledby="shapes-title">
       <div class="top">
-        <h2 id="shapes-title">Save in several shapes</h2>
+        <h2 id="shapes-title">Save your video</h2>
         <button id="shapes-close" type="button">Close</button>
       </div>
-      <p>Each is a video of its own. Look at them first, by All shapes under the picture.</p>
+      <div id="checks" role="group" aria-label="Worth a look first" hidden></div>
+      <p>
+        Choose where it is for. Each shape is a video of its own, and All shapes, under the picture, shows them first.
+      </p>
       <div id="which"></div>
       <button id="save-all" type="button" class="strong">Save</button>
     </dialog>

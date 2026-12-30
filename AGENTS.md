@@ -36,8 +36,9 @@ pinned to a version whose browser is on this machine.
   - `edits.ts`: every change, from one project to a new one. What cannot be done gives back the very same project.
     A new video fills the frame, by `fitFor`, unless all others of its project go in it whole.
   - `blocks.ts`: several items moved, copied or pasted, on any layers, and as they are to each other after it. It puts them in by `among` in `edits.ts`.
-  - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture. `silences.ts`: finds what is quiet in an item
-    and cuts it out. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
+  - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture and goes on doing so
+    by `withMusic`, which the editor runs after every edit. `silences.ts`: finds what is quiet in an item
+    and cuts it out, or out of all that is spoken by `cutAll`, which takes along what lies over it. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
   - `shapes.ts`: where an item is in each shape. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
@@ -52,6 +53,8 @@ pinned to a version whose browser is on this machine.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
+  - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
+    before one is saved: black, silence, a shot that is not in it.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -104,17 +107,19 @@ pinned to a version whose browser is on this machine.
     while nothing plays.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
-  - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
+  - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, and on a phone the next of them
+    along the bottom. `folds.ts`: what is folded away, remembered by the browser. The tests in `smoke/` have all of it unfolded, but for one.
+  - `inspector.ts`: the details of what is chosen, with what is used most first and the rest folded away, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
   - `packmaker.ts`: the page a pack is made on, fetched as it is wanted, with an undo of its own. `cardmaker.ts`: the cards on it, drawn on the page by `createDrawer`
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
-    round it. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
+    round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
-  - `captioning.ts`: the captions' panel, made as the script's is. They are timed by the line in the timeline.
+  - `captioning.ts`: the captions' panel, made as the script's is. They are timed by the line in the timeline, or dragged on their own row there, which is no layer.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -133,7 +138,7 @@ pinned to a version whose browser is on this machine.
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
-    buttons, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
+    button, what it asks first, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -201,6 +206,7 @@ wrote it, and is never written again.
 - **Several items:** on more than one layer; with another between them; one that has no room, which sends all of them farther; to another layer; copied, and their
   file or picture taken away; pasted at the line in the middle of an item, or at the end; one of them gone by undoing.
 - **Fades:** longer than the item; cut in two inside one; beside a crossfade that is longer, or shorter; on an item that is trimmed or changed in speed.
+- **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
@@ -287,7 +293,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
 - Nobody has listened to a fade, to music that goes under speech, or to speech with its silences cut: how fast, how far and how quiet are guesses. What counts as
   speech is anything as loud as 0.02 of 1, so a noisy recording holds the music down all through.
-- Cutting silences moves what follows on the layers it cuts, and nothing on the others, such as a name strip.
+- Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
@@ -298,7 +304,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A project over some megabytes has not been exported or opened in a test, nor has one near 4 GB. Safari and Firefox may keep less, or ask first.
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
-- Music is cut to the picture as it is added. It does not grow with a video that grows after, nor is it known from a voiceover that was made elsewhere.
+- Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
+- Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - A shot with a voice and nothing filmed is heard over black.
 - Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.
