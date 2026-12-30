@@ -1,6 +1,6 @@
 # Cutup: a usable editor
 
-State: building, part 3 of 9.
+State: building, part 5 of 9.
 
 Agreed 2026-12-30. Facts hold on `0a3366e`. It takes over from `social-videos.md`, whose design, facts and edge cases still hold where this says nothing else. _Where the old parts went_ is at the end.
 
@@ -33,7 +33,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 **Round 1,** all four at once
 - [x] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
 - [x] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
-- [ ] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
+- [x] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
 - [x] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
 
 **Round 2,** each once what it leans on is on main
@@ -161,6 +161,16 @@ Captions from speech with no script; movement by points and effects that come an
 - A new picture does not make a project newer in the list. One is not made while a file of it is missing, so the one from before stays.
 - A project gets its address once it is first kept, as that of an empty one would lead nowhere. Going back and on in the browser goes between projects.
 - What it costs on a graphics card has not been measured.
+
+**3. Editing tools**
+- `copied` and `pasted` are in `src/core/blocks.ts`, with `moveAll`, as all of them keep items on several layers in step. Pasted in the middle of an item, it goes before or after that, whichever end is nearer.
+- An item that is cut in two inside a fade keeps to it in both halves, by `gone` and `left`, so that a cut is never heard.
+- The sound taken off a video has the fades that came of the shots beside it. It goes on a sound layer where it changes nothing that is there, or on a new one.
+- Punching out is there as well, by the same key with Shift, as there was no other way back at a later cut.
+- How quiet a silence is goes by how loud the item usually gets, and not by a level of its own. Where the sound of a video is on its own layer, its picture is cut with it.
+- `under` says how much is left of the layer, a quarter at first. Two layers that both have it take no notice of each other.
+- `Chosen` has `also`, the other items, so that whatever is for one item goes by the first of them as it did. "Choose several" is for a finger, which has no Shift.
+- Captions, in part 6, are to be cut with their words, as `cutAway` goes by the frames of the item.
 
 **7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.

@@ -420,6 +420,10 @@ press('snap', () => {
   timeline.snaps = !timeline.snaps;
   find('snap').setAttribute('aria-pressed', String(timeline.snaps));
 });
+press('several', () => {
+  timeline.several = !timeline.several;
+  find('several').setAttribute('aria-pressed', String(timeline.several));
+});
 for (const kind of ['picture', 'sound'] as const)
   press(`add-${kind}`, () => {
     editor.edit((from) => addLayer(from, kind), { choose: (next) => ({ kind: 'layer', id: `n${next.made}` }) });

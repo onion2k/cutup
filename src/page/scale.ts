@@ -33,9 +33,9 @@ const STEPS = [1, 5, 15, 30, 60, 150, 300, 600, 900, 1800, 3600] as const;
 export const stepFor = (scale: number, apart: number): number =>
   STEPS.find((step) => step * scale >= apart) ?? STEPS[STEPS.length - 1]!;
 
-/** Where the others begin and end, with the start, and the line where it stands. An item does not catch on itself. */
-export function edgesIn({ layers }: Project, but: string | undefined, line?: number): number[] {
-  const all = layers.flatMap(({ items }) => items.flatMap((one) => (one.id === but ? [] : [one.at, endOf(one)])));
+/** Where the others begin and end, with the start, and the line where it stands. An item does not catch on itself, nor on what is moved with it. */
+export function edgesIn({ layers }: Project, but: readonly string[] = [], line?: number): number[] {
+  const all = layers.flatMap(({ items }) => items.flatMap((one) => (but.includes(one.id) ? [] : [one.at, endOf(one)])));
   return [...new Set([0, ...all, ...(line === undefined ? [] : [line])])];
 }
 /**

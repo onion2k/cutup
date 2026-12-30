@@ -7,17 +7,40 @@ import { endOf, overlapAt, type Item, type Layer, type Look, type Project } from
 export interface Chosen {
   readonly kind: 'item' | 'join' | 'layer';
   readonly id: string;
+  /** The other items that are chosen with it, where there are any. What is for one alone is for the first. */
+  readonly also?: readonly string[];
 }
+/** Whether it is the same one, whatever is chosen with it. */
 export const same = (a: Chosen | undefined, b: Chosen | undefined) => a?.kind === b?.kind && a?.id === b?.id;
 
 /** The items that are chosen, of which there are none where that is a layer, or how one becomes another. */
-export const idsOf = (chosen: Chosen | undefined): readonly string[] => (chosen?.kind === 'item' ? [chosen.id] : []);
+export const idsOf = (chosen: Chosen | undefined): readonly string[] =>
+  chosen?.kind === 'item' ? [chosen.id, ...(chosen.also ?? [])] : [];
+/** All of these items, the first of them before the rest. */
+export const allOf = ([id, ...also]: readonly string[]): Chosen | undefined =>
+  id === undefined ? undefined : { kind: 'item', id, ...(also.length ? { also } : {}) };
+/** Whether one is chosen, alone or among others. */
+export const isAmong = (chosen: Chosen | undefined, one: Chosen): boolean =>
+  one.kind === 'item' ? idsOf(chosen).includes(one.id) : same(chosen, one);
+/** The same with one item more, or without it where it was chosen. */
+export function toggled(chosen: Chosen | undefined, id: string): Chosen | undefined {
+  const ids = idsOf(chosen);
+  return allOf(ids.includes(id) ? ids.filter((one) => one !== id) : [id, ...ids]);
+}
 
 /** Whether it is still there. */
 export function isThere(project: Project, { kind, id }: Chosen): boolean {
   if (kind === 'layer') return project.layers.some((layer) => layer.id === id);
   const found = findItem(project, id);
   return !!found && (kind === 'item' || overlapAt(found.items, found.i) > 0);
+}
+
+/** What of it is still there. */
+export function stillThere(project: Project, chosen: Chosen | undefined): Chosen | undefined {
+  if (!chosen?.also) return chosen && isThere(project, chosen) ? chosen : undefined;
+  const ids = idsOf(chosen);
+  const left = ids.filter((id) => findItem(project, id));
+  return left.length === ids.length ? chosen : allOf(left);
 }
 
 /** The layers from the top of the timeline down: what is in front first, and the sounds under all that is seen. */

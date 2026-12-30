@@ -2,10 +2,11 @@
  * The timeline: a row for each layer, with what is on it, the times along the top and the line where it stands. It is
  * dragged by a pointer and worked by the keyboard, and all that comes of either goes through the editor.
  */
+import { moveAll } from '../core/blocks';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { endOf, lengthOf, LONGEST, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
-import { along, beside, itemName, layerName, listed, same, type Chosen } from './choosing';
+import { allOf, along, beside, idsOf, isAmong, itemName, layerName, listed, toggled, type Chosen } from './choosing';
 import type { Drag, Editor } from './editor';
 import { CATCHES, caught, clock, edgesIn, fitting, lasting, NEAREST, spoken, stepFor } from './scale';
 import { drawStrip, type Drawn } from './strip';
@@ -18,7 +19,7 @@ export interface Timeline {
   /** What lies under a place on the screen: a layer, and a frame of the video. */
   under(x: number, y: number): { readonly layer: string; readonly frame: number } | undefined;
   /** The same frame, or one beside it for something so long to be caught by an edge. */
-  near(frame: number, lasts: number, but?: string): number;
+  near(frame: number, lasts: number, but?: readonly string[]): number;
   zoom(by: number): void;
   fit(): void;
   /** Goes to what is chosen, for the keyboard to go on from. */
@@ -26,6 +27,8 @@ export interface Timeline {
   split(): void;
   remove(close?: boolean): void;
   snaps: boolean;
+  /** Whether each press chooses one more, as with the shift key, for a finger to choose several. */
+  several: boolean;
 }
 
 export interface Around extends Drawn {
@@ -56,6 +59,9 @@ export function createTimeline(around: Around): Timeline {
   /** Until somebody says otherwise all of it is kept in sight. */
   let fits = true;
   let snaps = true;
+  let several = false;
+  /** What is being drawn round those to be chosen. */
+  let box: HTMLElement | undefined;
   let frame = 0;
   /** Each head, lane, item and join, by what it shows, so that one that has the keyboard keeps it. */
   const shown = new Map<string, HTMLElement>();
@@ -98,7 +104,7 @@ export function createTimeline(around: Around): Timeline {
     one.dataset.kind = chosen.kind;
     one.dataset.id = chosen.id;
     one.setAttribute('aria-label', words);
-    one.setAttribute('aria-pressed', String(same(chosen, editor.chosen)));
+    one.setAttribute('aria-pressed', String(isAmong(editor.chosen, chosen)));
   };
 
   /** Puts these in it, in this order, and nothing else, and moves none that is there already. */
@@ -198,7 +204,7 @@ export function createTimeline(around: Around): Timeline {
       })); // prettier-ignore
       all.push(head, lane);
     }
-    fill(rows, [...all, line]);
+    fill(rows, [...all, line, ...(box ? [box] : [])]);
     for (const [key, one] of shown) if (!one.isConnected && !key.startsWith('time')) shown.delete(key);
     // The keyboard comes to one of them, and goes on from there by the arrows.
     const every = [...rows.querySelectorAll<HTMLElement>('.item, .join')];
@@ -222,7 +228,7 @@ export function createTimeline(around: Around): Timeline {
     draw();
   };
 
-  const near = (at: number, lasts: number, but?: string) =>
+  const near = (at: number, lasts: number, but?: readonly string[]) =>
     snaps ? at + caught([at, at + lasts], edgesIn(editor.project, but, frame), CATCHES / scale) : at;
   const under = (x: number, y: number) => {
     const within = scroll.getBoundingClientRect();
@@ -247,12 +253,17 @@ export function createTimeline(around: Around): Timeline {
     dragged = false;
     if (event.button || ruler.contains(target)) return;
     const chosen = chosenOf(target);
+    if (!chosen && target.closest('.lane') && event.pointerType === 'mouse') return drawBox(event);
+    // It is chosen with the others as it is let go of, and moves nothing.
+    if (adds(event)) return;
     // A finger goes over the timeline to move it, and has to choose something first to move that.
-    const ready = event.pointerType === 'mouse' || same(chosen, editor.chosen);
+    const ready = event.pointerType === 'mouse' || (!!chosen && isAmong(editor.chosen, chosen));
     if (!chosen || chosen.kind !== 'item' || !ready) return;
     const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge;
     const { project } = editor;
     const { item } = findItem(project, chosen.id)!;
+    // Taken hold of by one of them, all that are chosen come along.
+    const ids = isAmong(editor.chosen, chosen) ? idsOf(editor.chosen) : [chosen.id];
     const grabbed = frameAt(event.clientX);
     const [startX, startY] = [event.clientX, event.clientY];
     let [x, y] = [startX, startY];
@@ -262,15 +273,21 @@ export function createTimeline(around: Around): Timeline {
       const by = Math.round(frameAt(x) - grabbed);
       if (edge) {
         const was = edge === 'start' ? item.at : endOf(item);
-        const edges = edgesIn(project, item.id, frame);
+        const edges = edgesIn(project, [item.id], frame);
         const to = was + by + (snaps ? caught([was + by], edges, CATCHES / scale) : 0);
         drag!.to((from) => (edge === 'start' ? trimStart(from, item.id, to) : trimEnd(from, item.id, to)));
         return;
       }
       const to = under(x, y)?.layer;
       const layer = project.layers.find(({ id }) => id === to);
-      const at = near(item.at + by, item.lasts, item.id);
-      drag!.to((from) => move(from, item.id, at, layer && suits(item.what, layer.kind) ? layer.id : undefined));
+      const at = near(item.at + by, item.lasts, ids);
+      const other = layer && suits(item.what, layer.kind) ? layer.id : undefined;
+      drag!.to((from) => {
+        if (ids.length < 2) return move(from, item.id, at, other);
+        const all = moveAll(from, ids, at - item.at, other);
+        // Those of several layers stay each on its own.
+        return all === from ? moveAll(from, ids, at - item.at) : all;
+      });
     };
     const creeping = setInterval(() => {
       if (!drag) return;
@@ -286,7 +303,7 @@ export function createTimeline(around: Around): Timeline {
       abort();
       over = undefined;
       drag?.[how]();
-      if (drag && how === 'end') tell(item.id);
+      if (drag && how === 'end') tellAll(ids);
     };
     over = () => finish('cancel');
     window.addEventListener('pointermove', (move) => {
@@ -294,7 +311,7 @@ export function createTimeline(around: Around): Timeline {
       [x, y] = [move.clientX, move.clientY];
       if (!drag && Math.hypot(x - startX, y - startY) < STIRS) return;
       if (!drag) {
-        editor.choose(chosen);
+        if (ids.length < 2) editor.choose(chosen);
         drag = editor.drag();
         dragged = true;
       }
@@ -305,7 +322,10 @@ export function createTimeline(around: Around): Timeline {
   });
   rows.addEventListener('click', (event) => {
     // The press that ended a drag may have come up over anything.
-    if (!dragged) editor.choose(chosenOf(event.target));
+    if (dragged) return;
+    const chosen = chosenOf(event.target);
+    if (!adds(event)) editor.choose(chosen);
+    else if (chosen?.kind === 'item') choose(toggled(editor.chosen, chosen.id));
   });
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !over) return;
@@ -313,6 +333,59 @@ export function createTimeline(around: Around): Timeline {
     over();
   });
 
+  const adds = ({ shiftKey, ctrlKey, metaKey }: MouseEvent) => several || shiftKey || ctrlKey || metaKey;
+  const choose = (chosen: Chosen | undefined) => {
+    editor.choose(chosen);
+    const many = idsOf(chosen).length;
+    say(many === 1 ? '1 item is chosen' : `${many} items are chosen`);
+  };
+  /** Has the mouse draw a box, and chooses all that it goes over, with what was chosen before where that is to stay. */
+  const drawBox = (event: PointerEvent) => {
+    const before = editor.chosen;
+    const kept = adds(event) ? idsOf(before) : [];
+    const from = { x: frameAt(event.clientX), y: event.clientY - rows.getBoundingClientRect().top };
+    const { signal, abort } = ((one) => ({ signal: one.signal, abort: () => one.abort() }))(new AbortController());
+    const finish = () => {
+      abort();
+      box?.remove();
+      over = box = undefined;
+    };
+    window.addEventListener('pointermove', (move) => {
+      if (move.pointerId !== event.pointerId) return;
+      if (!dragged && Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) < STIRS) return;
+      dragged = true;
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'drawn';
+      }
+      over = () => {
+        finish();
+        editor.choose(before);
+      };
+      const { top } = rows.getBoundingClientRect();
+      const [start, end] = [from.x, frameAt(inSight(move.clientX))].sort((a, b) => a - b) as [number, number];
+      const [high, low] = [from.y, move.clientY - top].sort((a, b) => a - b) as [number, number];
+      Object.assign(box.style, { left: `${headWide() + Math.max(0, start) * scale}px`, width: `${(end - Math.max(0, start)) * scale}px`, top: `${high}px`, height: `${low - high}px` }); // prettier-ignore
+      const lanes = [...rows.querySelectorAll<HTMLElement>('.lane')].filter((lane) => lane.offsetTop < low && lane.offsetTop + lane.offsetHeight > high); // prettier-ignore
+      const under = lanes.flatMap((lane) => editor.project.layers.find(({ id }) => id === lane.dataset.layer)?.items ?? []);
+      const ids = under.filter((one) => one.at < end && endOf(one) > start).map(({ id }) => id);
+      editor.choose(allOf([...new Set([...kept, ...ids])]));
+      if (!box.isConnected) rows.append(box);
+    }, { signal }); // prettier-ignore
+    const done = (up: PointerEvent) => {
+      if (up.pointerId !== event.pointerId) return;
+      finish();
+      if (dragged) choose(editor.chosen);
+    };
+    window.addEventListener('pointerup', done, { signal });
+    window.addEventListener('pointercancel', done, { signal });
+  };
+
+  const tellAll = (ids: readonly string[]) => {
+    if (ids.length < 2) return tell(ids[0]!);
+    const first = Math.min(...ids.map((id) => findItem(editor.project, id)!.item.at));
+    say(`${ids.length} items, from ${spoken(first)}`);
+  };
   /** Where something has come to. */
   const tell = (id: string) => {
     const found = findItem(editor.project, id);
@@ -355,8 +428,8 @@ export function createTimeline(around: Around): Timeline {
     if (left < scroll.scrollLeft || right > scroll.scrollLeft + wide()) scroll.scrollLeft = left - 24;
     one.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const edit = (change: (project: Project) => Project, id: string, no: string) => {
-    if (editor.edit(change)) tell(id);
+  const edit = (change: (project: Project) => Project, ids: readonly string[], no: string) => {
+    if (editor.edit(change)) tellAll(ids);
     else say(no);
   };
   const splitNow = () => {
@@ -375,20 +448,52 @@ export function createTimeline(around: Around): Timeline {
     const { chosen } = editor;
     if (!chosen || chosen.kind === 'layer') return say('Nothing is chosen.');
     const { project } = editor;
-    const next = beside(project, { kind: 'item', id: chosen.id }, 'after') ?? beside(project, { kind: 'item', id: chosen.id }, 'before'); // prettier-ignore
+    const ids = chosen.kind === 'join' ? [chosen.id] : idsOf(chosen);
+    const stays = (way: 'before' | 'after') => {
+      let next = beside(project, { kind: 'item', id: chosen.id }, way);
+      while (next && ids.includes(next.id)) next = beside(project, next, way);
+      return next;
+    };
+    const next = stays('after') ?? stays('before');
     const was = rows.contains(document.activeElement);
     const words = itemName(project, findItem(project, chosen.id)!.item);
-    editor.edit((from) => remove(from, [chosen.id], close), { choose: () => next && { kind: 'item', id: next.id } });
-    say(`${words} deleted`);
+    editor.edit((from) => remove(from, ids, close), { choose: () => next && { kind: 'item', id: next.id } });
+    say(ids.length > 1 ? `${ids.length} items deleted` : `${words} deleted`);
     if (was) focus();
+  };
+  /** Chooses all there is, or what is beside this with it. Back over one that is chosen, this is let go of. */
+  const chooseBy = (from: Chosen, key: string, more: boolean): boolean => {
+    const { project, chosen } = editor;
+    if (key.toLowerCase() === 'a' && !more) {
+      const all = project.layers.flatMap(({ items }) => items.map(({ id }) => id));
+      choose(allOf([from.id, ...all.filter((id) => id !== from.id)]));
+      focus();
+      return true;
+    }
+    const way = ({ ArrowLeft: 'before', ArrowRight: 'after', ArrowUp: 'up', ArrowDown: 'down' } as const)[key];
+    if (!way || !more) return false;
+    const ids = isAmong(chosen, from) ? idsOf(chosen) : [from.id];
+    let next = beside(project, from, way);
+    while (next?.kind === 'join') next = beside(project, next, way);
+    if (next) {
+      const { id } = next;
+      choose(allOf([id, ...ids.filter((one) => one !== id && !(ids.includes(id) && one === from.id))]));
+      focus();
+    }
+    return true;
   };
   rows.addEventListener('keydown', (event) => {
     const chosen = chosenOf(event.target);
-    if (!chosen || chosen.kind === 'layer' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!chosen || chosen.kind === 'layer' || event.altKey) return;
     const { key, shiftKey } = event;
+    if (event.ctrlKey || event.metaKey) {
+      if (chooseBy(chosen, key, shiftKey)) event.preventDefault();
+      return;
+    }
     // Come to by some other way than a press or the Tab key, it may not be chosen yet.
-    editor.choose(chosen);
+    if (!isAmong(editor.chosen, chosen)) editor.choose(chosen);
     const { project } = editor;
+    const ids = idsOf(editor.chosen);
     const { item, layer } = findItem(project, chosen.id)!;
     const way = ({ ArrowLeft: 'before', ArrowRight: 'after', ArrowUp: 'up', ArrowDown: 'down' } as const)[key];
     const { id } = chosen;
@@ -398,16 +503,25 @@ export function createTimeline(around: Around): Timeline {
       editor.choose(next ?? chosen);
       focus();
     } else if (way && own && (way === 'before' || way === 'after')) {
-      edit((from) => move(from, id, item.at + (way === 'after' ? 1 : -1)), id, 'It cannot go farther.');
+      const by = way === 'after' ? 1 : -1;
+      edit(
+        (from) => (ids.length > 1 ? moveAll(from, ids, by) : move(from, id, item.at + by)),
+        ids,
+        'It cannot go farther.',
+      );
     } else if (way && own) {
       const list = listed(project);
       const to = list[list.indexOf(layer) + (way === 'up' ? -1 : 1)];
-      edit((from) => (to ? move(from, id, item.at, to.id) : from), id, 'There is no layer there that it can be on.');
+      edit(
+        (from) => (!to ? from : ids.length > 1 ? moveAll(from, ids, 0, to.id) : move(from, id, item.at, to.id)),
+        ids,
+        'There is no layer there that it can be on.',
+      );
       focus();
     } else if (key === '[' && own) {
-      edit((from) => trimStart(from, id, frame), id, 'It cannot begin here.');
+      edit((from) => trimStart(from, id, frame), [id], 'It cannot begin here.');
     } else if (key === ']' && own) {
-      edit((from) => trimEnd(from, id, frame), id, 'It cannot end here.');
+      edit((from) => trimEnd(from, id, frame), [id], 'It cannot end here.');
     } else if (key === 's' || key === 'S') {
       splitNow();
       focus();
@@ -425,7 +539,13 @@ export function createTimeline(around: Around): Timeline {
   rows.addEventListener('focusin', (event) => {
     const chosen = chosenOf(event.target);
     // Come to by the keyboard. A pointer that comes down chooses by itself.
-    if (chosen && chosen.kind !== 'layer' && (event.target as Element).matches(':focus-visible')) editor.choose(chosen);
+    if (
+      chosen &&
+      chosen.kind !== 'layer' &&
+      (event.target as Element).matches(':focus-visible') &&
+      !isAmong(editor.chosen, chosen)
+    )
+      editor.choose(chosen);
   });
 
   scroll.addEventListener('scroll', () => {
@@ -469,6 +589,12 @@ export function createTimeline(around: Around): Timeline {
     },
     set snaps(is) {
       snaps = is;
+    },
+    get several() {
+      return several;
+    },
+    set several(is) {
+      several = is;
     },
   };
 }

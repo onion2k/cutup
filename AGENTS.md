@@ -34,6 +34,9 @@ pinned to a version whose browser is on this machine.
   - `reading.ts`: a project from text that anyone could have written. What it cannot read it leaves out and names. A new key has its
     default here. `look.ts` reads what a card looks like, and `loose.ts` has what both go by.
   - `edits.ts`: every change, from one project to a new one. What cannot be done gives back the very same project.
+  - `blocks.ts`: several items moved, copied or pasted, on any layers, and as they are to each other after it. It puts them in by `among` in `edits.ts`.
+  - `tools.ts`: fades, the sound taken off its picture, punching in, and a layer that goes quieter under speech. `silences.ts`: finds what is quiet in an item
+    and cuts it out. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
@@ -43,7 +46,7 @@ pinned to a version whose browser is on this machine.
     the words that were said and where in it each part of them ends.
   - `captions.ts`: what is said, as words on the picture. A caption belongs to the file it is said in, by its place there, so that an item takes its captions along
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
-  - `mix.ts`: the sound as one piece, a second at a time.
+  - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A pack can have a look of its own for any card, and cards of its own,
@@ -83,9 +86,10 @@ pinned to a version whose browser is on this machine.
   - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed.
   - `editor.ts`: the project as it is worked on, what is chosen in it, and the way back. **Every change goes through its `edit` or `drag`.**
     `doing` makes many changes one step back, up to `settle`. An id that was undone is never given to another.
-  - `choosing.ts`: what can be chosen (an item, a join, a layer), what it is called, and what is beside it. A join goes by the item it leads to.
+  - `choosing.ts`: what can be chosen (items, a join, a layer: with several, `also` has all but the first), what it is called, and what is beside it. A join goes by the item it leads to.
   - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
+  - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
@@ -132,6 +136,8 @@ pinned to a version whose browser is on this machine.
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
+- **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
+  in `smoke/tools.spec.ts`.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
 - **A new version of the shape,** only where a default will not do: `VERSION`, and a step in `reading.ts` from the one before.
@@ -172,6 +178,10 @@ wrote it, and is never written again.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
 - **The timeline:** a chosen item between two transitions, whose ends are taken hold of above them; an item a pixel wide; a drag past the edge of what is in
   sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
+- **Several items:** on more than one layer; with another between them; one that has no room, which sends all of them farther; to another layer; copied, and their
+  file or picture taken away; pasted at the line in the middle of an item, or at the end; one of them gone by undoing.
+- **Fades:** longer than the item; cut in two inside one; beside a crossfade that is longer, or shorter; on an item that is trimmed or changed in speed.
+- **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
@@ -244,6 +254,9 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its
   colours are of the full range, and the graphics card's that they are not. `ffmpeg` has both right.
+- Nobody has listened to a fade, to music that goes under speech, or to speech with its silences cut: how fast, how far and how quiet are guesses. What counts as
+  speech is anything as loud as 0.02 of 1, so a noisy recording holds the music down all through.
+- Cutting silences moves what follows on the layers it cuts, and nothing on the others, such as a name strip.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.

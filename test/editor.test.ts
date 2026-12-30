@@ -1,7 +1,20 @@
 /** What the page works by, without a page: undo, drags, what is chosen, and the sums of the timeline. */
 import { expect, it, vi } from 'vitest';
 import { addLayer, addMedia, idOf, move, remove, setJoin, trimEnd } from '../src/core/edits';
-import { beside, isThere, itemName, joinBy, layerBeside, layerName, listed, meant } from '../src/page/choosing';
+import {
+  allOf,
+  beside,
+  idsOf,
+  isAmong,
+  isThere,
+  itemName,
+  joinBy,
+  layerBeside,
+  layerName,
+  listed,
+  meant,
+  toggled,
+} from '../src/page/choosing';
 import { createEditor } from '../src/page/editor';
 import { caught, clock, edgesIn, fitting, spoken, stepFor } from '../src/page/scale';
 import { laid, line } from './scene';
@@ -129,8 +142,32 @@ it('has the times far enough apart to read, and all of a video in sight', () => 
 
 it('catches the nearest edge there is, and none that is far or its own', () => {
   const { project, ids } = laid([0, 100], [150, 200]);
-  expect(edgesIn(project, ids[1], 42)).toEqual([0, 100, 42]);
+  expect(edgesIn(project, [ids[1]!], 42)).toEqual([0, 100, 42]);
   expect(caught([104, 154], [0, 100, 150], 5)).toBe(-4);
   expect(caught([104, 151], [0, 100, 150], 5)).toBe(-1);
   expect(caught([110], [100], 5)).toBe(0);
+});
+
+it('has several chosen, one more or less at a time, and lets go of those that go', () => {
+  const { project, ids } = laid([0, 100], [100, 200], [200, 300]);
+  const [a, b, c] = ids as [string, string, string];
+  const told = vi.fn();
+  const editor = createEditor(project, told);
+  editor.choose(toggled(toggled(toggled(undefined, a), b), c));
+  expect(idsOf(editor.chosen)).toEqual([c, b, a]);
+  expect([a, b].every((id) => isAmong(editor.chosen, { kind: 'item', id }))).toBe(true);
+  expect(isAmong(editor.chosen, { kind: 'join', id: c })).toBe(false);
+  editor.choose(toggled(editor.chosen, b));
+  expect(editor.chosen).toEqual({ kind: 'item', id: c, also: [a] });
+  told.mockClear();
+  editor.choose({ kind: 'item', id: c, also: [a] });
+  expect(told).not.toHaveBeenCalled();
+  // The first of them is another once that is gone, and one alone says nothing of others.
+  editor.edit((from) => remove(from, [c]));
+  expect(editor.chosen).toEqual({ kind: 'item', id: a });
+  editor.choose(allOf([b, a]));
+  editor.edit((from) => remove(from, [a, b]));
+  expect(editor.chosen).toBeUndefined();
+  expect([toggled({ kind: 'item', id: a }, a), allOf([])]).toEqual([undefined, undefined]);
+  expect(idsOf({ kind: 'layer', id: 'n1' })).toEqual([]);
 });

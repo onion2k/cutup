@@ -52,6 +52,9 @@ describe('fades', () => {
     expect([its(cut, id).fades, its(cut, idOf(cut)).fades]).toEqual([{ in: 30, out: 0 }, { in: 30, out: 60, gone: 12 }]); // prettier-ignore
     // Drawn out or set again it is a fade of its own, and cut off in the middle it makes no click.
     expect(its(setFades(cut, idOf(cut), { in: 9 }), idOf(cut)).fades).toEqual({ in: 9, out: 60 });
+    // One that comes in from nothing after the cut is another shot, before which this one goes with no click.
+    const plain = split(one, id, 50);
+    expect(mixed(setFades(plain, idOf(plain), { in: 30 }), { [song]: 0.5 })[50 * 1600 - 1]).toBeLessThan(0.01);
     const apart = change(cut, id, { volume: 0 });
     expect(frame(mixed(apart, { [song]: 0.5 }), 12)).toBe(0);
   });
