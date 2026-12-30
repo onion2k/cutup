@@ -86,6 +86,26 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - **7.** See below.
 - **8.** `lineUp` as in `social-videos.md`, by the shots.
 
+- **7.** mesm-tts, from mesmer.tools, first: Apache-2.0, 0.8 MB for its main voice, and it runs in WebAssembly by itself. It is taken in as a dependency on purpose, in a commit of its own. Its UK voices call on eSpeak NG for rare words, which is GPL-3.0 and is not to be taken in. The page's policy has to allow `wasm-unsafe-eval`, and its files are served by the app. It has not been run or heard yet: a throwaway page with it is made first, and listened to. Speech is made a sentence at a time, which gives captions their times.
+- **8.** `lineUp` as in `social-videos.md`, by the shots. It is gone into below.
+
+## Design of 8, script to timeline
+
+A clip is dropped on the shot it was filmed for, and stands in the order of the script. The link is `shot` on an item and nothing else, on any item of any layer, and captions and voices go by it too.
+
+- `shots.ts` (new, core). `film` puts a file on the timeline for a shot, `setShot` says which shot something there already is of, and `lineUp` puts everything in the script's order. All of `film` is `lineUp` with one more in it, so there is one set of rules:
+  - The pictures of the script are on one layer, the first that has any. A shot filmed twice has both, in the order they came. What is of no shot stays right after what it came after, so what was put before the first stays there, and credits stay at the end.
+  - Two that were beside each other stay as they were to each other: a cut stays a cut, and a transition as long as it was. Two that were not come to be so by the pack's usual transition. Gaps are closed.
+  - A voice begins with the first picture of its shot, unless it was put further into it, and the next shot waits until it has ended. A still is held for as long. Where there is only a clip that is shorter, nothing is seen for the rest, which is what is true.
+  - What lies over a picture on another layer goes where that goes, as does a sound taken off a clip. Music and all else stays.
+  - Done twice it is as once.
+- **A title card and credits** come with the first clip where no picture layer has anything on it yet, and by the button, where there are none. The title says how the script begins. Somebody who takes them out does not get them back with the next clip.
+- `filming.ts` (new, page): for each shot, what was filmed for it, and ways to put more there: files dropped on it, picked from the device, or picked from those that the project has. Under the script is _Line up the video_, which can be pressed only where that would change something, and what is said there when the two are in another order. Moving a shot in the script does not move the video by itself.
+- The details of an item say its shot.
+- Out of scope: trimming a clip to what is said in it; dragging from the timeline or the files onto a shot, which are never in sight at once on a phone.
+
+_Edge cases:_ no script; no clips; one; a shot filmed twice, or never, or gone since; a clip shorter than its transitions; past five minutes, where the clip is cut short, and refused only where there is no room at all; a full layer; pressed twice; a title card in the middle; pieces of one clip; a pack with no cards; no picture layer; a file that cannot be read among those dropped; the shot taken out while its file opens; a file that was missing.
+
 ## Design of 7, voiceover
 
 One shot at a time, or all that are left at once, the words of a shot become a sound on the timeline: read by a voice that runs on the device, or recorded by whoever wrote them. Both end in the same file, a WAV of one channel, so that all after it is one path.

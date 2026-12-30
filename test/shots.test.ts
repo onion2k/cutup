@@ -1,0 +1,260 @@
+/** From the script to the timeline: where a clip that is dropped on its shot goes, and what lining up does to all the rest. */
+import { describe, expect, it } from 'vitest';
+import { add, addLayer, addMedia, findItem, idOf, move, remove, setJoin, setTransition, split } from '../src/core/edits'; // prettier-ignore
+import type { Item, Project } from '../src/core/project';
+import { addShot, beginning, changeShot, moveShot, removeShot } from '../src/core/script';
+import { film, itemsOf, lineUp, setShot } from '../src/core/shots';
+import { soundApart } from '../src/core/tools';
+import { ME, voiced } from '../src/core/voice';
+import { broken } from './rules';
+import { files, line, PICTURES, SOUNDS } from './scene';
+
+/** Three shots, and the files of `files`. A card is there for 120 frames, and a join takes 30. */
+function begun(...says: string[]) {
+  const all = files();
+  const ids: string[] = [];
+  let { project } = all;
+  for (const words of says.length ? says : ['One.', 'Two.', 'Three.']) {
+    project = addShot(project, { says: words });
+    ids.push(idOf(project));
+  }
+  const [one, two, three] = ids as [string, string, string];
+  return { ...all, project, one, two, three };
+}
+const good = (project: Project) => {
+  expect(broken(project)).toEqual([]);
+  expect(lineUp(project, { cards: false }), 'once more').toBe(project);
+  return project;
+};
+const layer = (project: Project, id = PICTURES) => project.layers.find((one) => one.id === id)!.items;
+const name = ({ what, shot }: Item) => (what.kind === 'title' ? what.style : (shot ?? '-'));
+const order = (project: Project) => layer(project).map(name).join(' ');
+const lastOf = (project: Project, shot: string) => itemsOf(project, shot).at(-1)!.id;
+/** A sound of so many seconds that is said for a shot, put where the voices go. */
+function say(project: Project, shot: string, seconds: number): Project {
+  const file = addMedia(project, { kind: 'sound', name: 'v', lasts: seconds * 3000, width: 0, height: 0, heard: true });
+  return voiced(file, shot, idOf(file), { by: ME, parts: [{ says: 'x', ends: seconds * 3000 }] });
+}
+
+describe('a clip dropped on its shot', () => {
+  it('stands in the order of the script, between the title card and the credits', () => {
+    const { project, long, short, image, one, two, three } = begun();
+    const first = good(film(project, one, long));
+    expect(line(first)).toBe('0-120 90-390 360-480');
+    expect(order(first)).toBe(`title ${one} credits`);
+    const second = good(film(first, three, short));
+    expect(line(second)).toBe('0-120 90-390 360-420 390-510');
+    const third = good(film(second, two, image));
+    expect(order(third)).toBe(`title ${one} ${two} ${three} credits`);
+    expect(line(third)).toBe('0-120 90-390 360-420 390-450 420-540');
+    // The same whichever came first.
+    expect(line(film(film(film(project, two, image), three, short), one, long))).toBe(line(third));
+  });
+  it('is by the usual transition of the pack, and the title says how the script begins', () => {
+    const { project, long, one } = begun('Two days in Rome. We walked.');
+    const pack = { colours: { paper: '#ffffff', ink: '#000000', accent: '#000000', second: '#000000', subject: '#000000' }, fonts: {}, always: {} }; // prettier-ignore
+    const next = good(film({ ...project, pack: { ...pack, transitions: [{ id: 'WhipPan', settings: {} }] } }, one, long)); // prettier-ignore
+    expect(layer(next).map(({ transition }) => transition?.id)).toEqual([undefined, 'WhipPan', 'WhipPan']);
+    expect(layer(next)[0]!.what).toMatchObject({ text: 'Two days in Rome' });
+    // One that has neither card has none put in.
+    const none = good(film({ ...project, pack: { ...pack, cards: {} } }, one, long));
+    expect(line(none)).toBe('0-300');
+  });
+  it('has both of two that were filmed for one shot, in the order they came', () => {
+    const { project, long, short, one, two } = begun();
+    const all = good(film(film(film(project, one, long), two, long), one, short));
+    expect(layer(all).map((item) => ('media' in item.what ? item.what.media : ''))).toEqual(['', long, short, long, '']); // prettier-ignore
+    expect(itemsOf(all, one)).toHaveLength(2);
+  });
+  it('does not bring back cards that were taken out', () => {
+    const { project, long, short, one, two } = begun();
+    const first = film(project, one, long);
+    const bare = remove(first, [layer(first)[0]!.id, layer(first)[2]!.id], true);
+    const next = good(film(bare, two, short));
+    expect(order(next)).toBe(`${one} ${two}`);
+    expect(order(good(lineUp(next)))).toBe(`title ${one} ${two} credits`);
+  });
+  it('is there for about as long as its words, if it is a still, or for as long as they are heard', () => {
+    // 20 words are 8 s by 150 a minute.
+    const { project, image, one, two, three } = begun('word '.repeat(20), 'Hi', '');
+    const lasts = (from: Project, shot: string) => itemsOf(film(from, shot, image), shot)[0]!.lasts;
+    expect([one, two, three].map((shot) => lasts(project, shot))).toEqual([240, 60, 120]);
+    // With 12 frames of quiet after it, and 30 to become the credits.
+    expect(lasts(say(project, one, 4), one)).toBe(120 + 12 + 30);
+  });
+  it('is cut short where there is no room for all of it, and refused where there is none', () => {
+    const { project, one, two } = begun();
+    const hour = addMedia(project, { kind: 'video', name: 'hour', lasts: 10_800_000, width: 9, height: 9, heard: true }); // prettier-ignore
+    const next = good(film(hour, one, idOf(hour)));
+    expect(line(next)).toBe('0-120 90-8910 8880-9000');
+    expect(film(next, two, idOf(hour))).toBe(next);
+  });
+  it('is nothing where there is no such shot or file, or it is a font, and has a layer made where there is none', () => {
+    const { project, long, one } = begun();
+    expect(film(project, 'n999', long)).toBe(project);
+    expect(film(project, one, 'n999')).toBe(project);
+    const font = addMedia(project, { kind: 'font', name: 'f', lasts: 0, width: 0, height: 0, heard: false });
+    expect(film(font, one, idOf(font))).toBe(font);
+    const bare = { ...project, layers: project.layers.filter(({ kind }) => kind === 'sound') };
+    expect(itemsOf(film(bare, one, long), one)).toHaveLength(1);
+  });
+  it('is what the shot says, if it is a sound', () => {
+    const { project, song, long, one } = begun();
+    const next = good(film(film(project, one, long), one, song));
+    expect(line(next, SOUNDS)).toBe('90-1890');
+    // Nothing is seen from the end of the clip on.
+    expect(line(next)).toBe('0-120 90-390 1902-2022');
+  });
+});
+
+describe('lining up', () => {
+  /** A title, three clips of 300, 60 and 60 frames, and credits: see the first test. */
+  const all = () => {
+    const from = begun();
+    const { project, long, short, image, one, two, three } = from;
+    return { ...from, project: film(film(film(project, one, long), two, image), three, short) };
+  };
+  it('puts them in the order the script has since', () => {
+    const { project, one, two, three } = all();
+    const moved = moveShot(project, three, 0);
+    expect(line(moved)).toBe(line(project));
+    const next = good(lineUp(moved));
+    expect(order(next)).toBe(`title ${three} ${one} ${two} credits`);
+    expect(line(next)).toBe('0-120 90-150 120-420 390-450 420-540');
+  });
+  it('changes nothing where all of it is in order, or nothing is of any shot', () => {
+    const { project, long } = all();
+    expect(lineUp(project)).toBe(project);
+    const none = begun().project;
+    expect(lineUp(none)).toBe(none);
+    const unsaid = add(none, PICTURES, { media: long });
+    expect(lineUp(unsaid)).toBe(unsaid);
+    const bare = { ...project };
+    delete (bare as { script?: unknown }).script;
+    expect(lineUp(bare)).toBe(bare);
+  });
+  it('leaves a cut a cut, and a transition as long and as it was', () => {
+    const { project, one, three } = all();
+    const [, a, b, c] = layer(project).map(({ id }) => id) as [string, string, string, string];
+    const cut = setTransition(setJoin(setJoin(project, b, 0), c, 10), c, { id: 'InkBleed', settings: {} });
+    expect(lineUp(cut)).toBe(cut);
+    // The pieces of one clip go together, with the cut between them.
+    const pieces = split(cut, a, 200);
+    const next = good(lineUp(moveShot(pieces, one, 2)));
+    expect(order(next).split(' ').slice(2)).toEqual([three, one, one, 'credits']);
+    const [, , ink, first, second] = layer(next);
+    expect(ink!.transition!.id).toBe('InkBleed');
+    expect(second!.at).toBe(first!.at + first!.lasts);
+  });
+  it('closes gaps, and has pieces with something gone from between them meet in a cut', () => {
+    const { project, one } = all();
+    const a = lastOf(project, one);
+    const cut = split(split(project, a, 200), idOf(split(project, a, 200)), 250);
+    const gone = remove(cut, [itemsOf(cut, one)[1]!.id]);
+    expect(line(gone)).toBe('0-120 90-200 250-390 360-420 390-450 420-540');
+    expect(line(good(lineUp(gone)))).toBe('0-120 90-200 200-340 310-370 340-400 370-490');
+  });
+  it('keeps what is of no shot by what it came after', () => {
+    const { project, image, one, two, three } = all();
+    const after = add(project, PICTURES, { media: image }, 300);
+    expect(order(after)).toBe(`title ${one} - ${two} ${three} credits`);
+    expect(order(good(lineUp(moveShot(after, one, 1))))).toBe(`title ${two} ${one} - ${three} credits`);
+    // One whose shot is gone is of none.
+    expect(order(good(lineUp(moveShot(removeShot(project, two), three, 0))))).toBe(`title ${three} ${one} ${two} credits`); // prettier-ignore
+    // A clip before the title card stays before it.
+    const cold = film(
+      remove(
+        project,
+        layer(project).map(({ id }) => id),
+      ),
+      one,
+      image,
+    );
+    const hook = move(cold, lastOf(cold, one), 0);
+    expect(order(hook)).toBe(`${one} title credits`);
+    expect(order(good(lineUp(hook)))).toBe(`${one} title credits`);
+  });
+  it('has the next shot wait for what is said, holding a still, and seeing nothing after a clip', () => {
+    const { project, image, one } = begun();
+    const still = film(project, one, image);
+    expect(line(still)).toBe('0-120 90-150 120-240');
+    const heard = good(lineUp(say(still, one, 3)));
+    expect(line(heard, SOUNDS)).toBe('90-180');
+    expect(line(heard)).toBe('0-120 90-222 192-312');
+
+    const { short, long, two, ...from } = begun();
+    const clips = good(lineUp(say(film(film(from.project, one, short), two, long), one, 5)));
+    expect(line(clips, SOUNDS)).toBe('90-240');
+    expect(line(clips)).toBe('0-120 90-150 252-552 522-642');
+  });
+  it('takes each voice along with its shot, though none of its pictures is there', () => {
+    const { project, long, one, two, three } = begun();
+    let said = [one, two, three].reduce((so, shot) => say(so, shot, 1), project);
+    said = good(film(film(said, one, long), three, long));
+    // The second is heard over nothing: 90 + 300 to its end, and 12 more.
+    expect(line(said, SOUNDS)).toBe('90-120 390-420 432-462');
+    const next = good(lineUp(moveShot(said, two, 2)));
+    expect(layer(next, SOUNDS).map(({ shot }) => shot)).toEqual([one, three, two]);
+  });
+  it('leaves a voice that was put later in its shot there', () => {
+    const { project, long, one, two } = begun();
+    const said = say(film(film(project, one, long), two, long), two, 1);
+    const voice = layer(said, SOUNDS)[0]!;
+    const later = move(said, voice.id, voice.at + 50);
+    expect(lineUp(later)).toBe(later);
+    const next = lineUp(moveShot(later, two, 0));
+    expect(line(next, SOUNDS)).toBe('140-170');
+  });
+  it('takes what lies over a clip along, and its own sound, and leaves music', () => {
+    const { project, song, long, one, three, two } = all();
+    const [clip] = itemsOf(project, one);
+    let more = soundApart(project, clip!.id);
+    const sound = idOf(more);
+    more = addLayer(more, 'sound');
+    more = add(more, idOf(more), { media: song }, 0);
+    const music = idOf(more);
+    more = addLayer(more, 'picture');
+    more = add(more, idOf(more), { text: '', style: 'strip' }, 200);
+    const strip = idOf(more);
+    const next = good(lineUp(moveShot(more, three, 0)));
+    const at = (id: string) => findItem(next, id)!.item.at;
+    expect([at(clip!.id), at(sound), at(strip), at(music)]).toEqual([120, 120, 230, 0]);
+    // So does the sound of a clip that is of no shot, as the title card comes before both.
+    const alone = add(begun().project, PICTURES, { media: long });
+    const apart = soundApart(alone, idOf(alone));
+    const [its, both] = [idOf(apart), film(apart, two, long)];
+    const lined = good(lineUp(both));
+    expect(order(lined)).toBe(`title - ${two} credits`);
+    expect(findItem(lined, its)!.item.at).toBe(90);
+    expect(findItem(lined, idOf(alone))!.item.at).toBe(90);
+  });
+  it('refuses what would be too long, and all of it', () => {
+    const { project, long, one } = begun();
+    const file = addMedia(project, { kind: 'video', name: 'x', lasts: 900_000, width: 9, height: 9, heard: false });
+    const full = setShot(add(file, PICTURES, { media: idOf(file) }), idOf(add(file, PICTURES, { media: idOf(file) })), one); // prettier-ignore
+    expect(line(full)).toBe('0-9000');
+    expect(lineUp(full)).toBe(full);
+    expect(film(full, one, long)).toBe(full);
+  });
+});
+
+it('something there already is said to be of a shot, or of none, and stays where it is', () => {
+  const { project, long, one, two } = begun();
+  const there = add(add(project, PICTURES, { media: long }), PICTURES, { media: long });
+  const [a, b] = layer(there).map(({ id }) => id) as [string, string];
+  const next = setShot(setShot(there, a, two), b, one);
+  expect(line(next)).toBe(line(there));
+  expect(order(good(lineUp(next)))).toBe(`title ${one} ${two} credits`);
+  expect(setShot(next, a, two)).toBe(next);
+  expect(setShot(next, a, 'n999')).toBe(next);
+  expect(setShot(next, 'n999', one)).toBe(next);
+  expect(findItem(setShot(next, a, undefined), a)!.item).not.toHaveProperty('shot');
+  expect(setShot(there, a, undefined)).toBe(there);
+});
+
+it('a script begins with its first words', () => {
+  const { project, one } = begun('', ' … Hello\nthere. You');
+  expect(beginning(project.script)).toBe('Hello');
+  expect(beginning(changeShot(project, one, { says: 'Why  now? Because' }).script)).toBe('Why now');
+  expect(beginning([])).toBeUndefined();
+});
