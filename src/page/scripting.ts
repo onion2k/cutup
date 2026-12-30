@@ -9,6 +9,7 @@ import * as core from '../core/script';
 import type { Editor } from './editor';
 import { createPrompter } from './prompter';
 import { spoken } from './scale';
+import { createVoicing, type Around } from './voicing';
 
 /** How long nothing is typed before what comes next is another step back, in milliseconds. */
 const REST = 1000;
@@ -38,11 +39,12 @@ const icon = (name: string) => {
   return held!;
 };
 
-export function createScripting(editor: Editor, say: (words: string) => void): Scripting {
+export function createScripting(editor: Editor, say: (words: string) => void, around: Around): Scripting {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [list, about, said] = [find('shots'), find('script-about'), find('script-said')];
   const [adds, reads] = [find<HTMLButtonElement>('add-shot'), find<HTMLButtonElement>('read')];
   const prompter = createPrompter();
+  const voicing = createVoicing(editor, around, say, (words) => (said.textContent = words));
   const rows = new Map<string, Row>();
   const script = () => editor.project.script ?? [];
   const full = `A script can have ${MOST_SHOTS} shots at most.`;
@@ -96,7 +98,8 @@ export function createScripting(editor: Editor, say: (words: string) => void): S
       return { label, box };
     };
     const [says, sees] = [field('says'), field('sees')];
-    element.append(top, says.label, sees.label);
+    const voice = voicing.row(id);
+    element.append(top, says.label, sees.label, voice.element);
     const where = () => script().findIndex((one) => one.id === id);
 
     says.box.addEventListener('keydown', (event) => {
@@ -200,6 +203,7 @@ export function createScripting(editor: Editor, say: (words: string) => void): S
           says.box.setAttribute('aria-label', `Said in shot ${i + 1}`);
           sees.box.setAttribute('aria-label', `Seen in shot ${i + 1}`);
         }
+        voice.show(shot, i);
         if (shot === shown) return;
         shown = shot;
         write(says.box, shot.says);
@@ -239,7 +243,11 @@ export function createScripting(editor: Editor, say: (words: string) => void): S
     show() {
       if (!list.parentElement!.checkVisibility()) return;
       const all = script();
-      if (all === shown || (shown && !all.length && !shown.length)) return;
+      if (all === shown || (shown && !all.length && !shown.length)) {
+        // What is heard for them may have changed all the same.
+        all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i));
+        return;
+      }
       const had = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
       shown = all;
       for (const [id, { element }] of rows)

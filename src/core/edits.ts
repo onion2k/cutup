@@ -65,7 +65,7 @@ export function findItem({ layers }: Project, id: string): Found | undefined {
 }
 
 /** The items of some layers put in place of what they were, or nothing changed where they would break a rule. */
-function put(project: Project, changed: Readonly<Record<string, readonly Item[]>>): Project {
+export function put(project: Project, changed: Readonly<Record<string, readonly Item[]>>): Project {
   const layers = project.layers.map((layer) => {
     const items = changed[layer.id];
     if (!items) return layer;

@@ -39,6 +39,8 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
+  - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
+    the words that were said and where in it each part of them ends.
   - `mix.ts`: the sound as one piece, a second at a time.
   - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -67,7 +69,7 @@ pinned to a version whose browser is on this machine.
     The sound encoder's delay goes in an edit list, or all sound would come late.
   - `decode.ts`: the frames by `VideoDecoder`. It owns every frame: one is lent until the next is asked for. It begins again from the last
     frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
-  - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix.
+  - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -87,6 +89,7 @@ pinned to a version whose browser is on this machine.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -174,6 +177,8 @@ wrote it, and is never written again.
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Scripts:** none; one shot; a shot that says nothing; 100 of them; pasted in whole, or with no room for all of it, which is refused; cut in the middle of an
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
+- **Voices:** a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
+  layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
@@ -229,6 +234,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Undo does not go back past a reload.
+- Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

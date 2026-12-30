@@ -1,0 +1,143 @@
+/** What a shot says, recorded into the browser's own idea of a microphone, which beeps. */
+import type { Page } from '@playwright/test';
+import { expect, open, project, test } from './app';
+
+const PLAYS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const box = (page: Page, shot: number) => page.getByRole('textbox', { name: `Said in shot ${shot}`, exact: true });
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** The shots `says`, typed. */
+async function write(page: Page, ...says: string[]): Promise<void> {
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await press(page, 'Add a shot').click();
+  for (const [i, words] of says.entries()) {
+    if (i) await page.keyboard.press('Enter');
+    await expect(box(page, i + 1)).toBeFocused();
+    await page.keyboard.type(words);
+  }
+}
+/** What is on the sound layers, and what file each is of. */
+const heard = async (page: Page) => {
+  const { layers, media } = await project(page);
+  return layers.filter(({ kind }) => kind === 'sound').map(({ items }) => items.map(({ at, lasts, shot, what }) => ({ at, lasts, shot, file: 'media' in what ? media.find(({ id }) => id === what.media) : undefined }))); // prettier-ignore
+};
+const state = (page: Page, shot: number) => page.getByRole('group', { name: `Voice of shot ${shot}`, exact: true });
+
+test.use({
+  viewport: { width: 1280, height: 800 },
+  launchOptions: { args: [...PLAYS, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+});
+
+test('each shot is recorded, heard on the timeline, recorded again, undone and kept', async ({ page }) => {
+  await write(page, 'One.', 'Two.', 'Three.');
+  await press(page, 'Record, shot 1').click();
+  await expect(press(page, 'Record, shot 2')).toBeDisabled();
+  await expect(state(page, 1)).toContainText('0:01', { timeout: 10_000 });
+  await press(page, 'Stop recording shot 1').click();
+  await expect(press(page, 'Record again, shot 1')).toBeVisible();
+  await press(page, 'Record, shot 2').press('Enter');
+  await expect(press(page, 'Stop recording shot 2')).toBeFocused();
+  await expect(state(page, 2)).toContainText('0:01', { timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await expect(press(page, 'Record again, shot 2')).toBeVisible();
+
+  const [sounds] = await heard(page);
+  const [one, two] = sounds!;
+  expect([one!.at, two!.at]).toEqual([0, one!.lasts + 12]);
+  expect(one!.lasts).toBeGreaterThan(25);
+  expect(one!.file).toMatchObject({ kind: 'sound', name: 'Shot 1, recorded.wav', heard: true, voice: { by: 'me', parts: [{ says: 'One.', ends: one!.file!.lasts }] } }); // prettier-ignore
+  // What is heard is what was said into it, and it stands at the beginning of the last.
+  await page.waitForFunction(() => window.cutup.playing.heard);
+  const loudest = await page.evaluate(() => window.cutup.playing.mix!.left.reduce((most, one) => Math.max(most, Math.abs(one)), 0)); // prettier-ignore
+  expect(loudest).toBeGreaterThan(0.05);
+  expect(await page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30))).toBe(two!.at);
+  await expect(page.locator('#script-said')).toBeEmpty();
+
+  // Other words are not what was said.
+  await box(page, 1).fill('Else.');
+  await expect(state(page, 1)).toContainText('of other words');
+  await press(page, 'Record again, shot 1').click();
+  await expect(press(page, 'Stop recording shot 1')).toBeVisible();
+  await page.waitForTimeout(300);
+  await press(page, 'Stop recording shot 1').click();
+  await expect(press(page, 'Record again, shot 1')).toBeVisible();
+  await expect(state(page, 1)).not.toContainText('of other words');
+  expect((await heard(page))[0]!.map(({ file }) => file!.name)).toEqual(['Shot 1, recorded 2.wav', 'Shot 2, recorded.wav']); // prettier-ignore
+  await press(page, 'Undo').click();
+  await expect(state(page, 1)).toContainText('of other words');
+  await press(page, 'Redo').click();
+
+  await page.evaluate(() => window.cutup.keeping.flush());
+  const was = await heard(page);
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  expect(await heard(page)).toEqual(was);
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await expect(press(page, 'Record again, shot 2')).toBeVisible();
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 667],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await press(page, 'Record, shot 3').click();
+    await expect(press(page, 'Call off recording shot 3')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const small = await page.locator('#shots .voice button:visible').evaluateAll((all) => Math.min(...all.map((one) => (one as HTMLElement).offsetHeight))); // prettier-ignore
+    expect(small).toBeGreaterThanOrEqual(width < 900 ? 44 : 24);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/voice-${width}.png`, fullPage: true });
+    await press(page, 'Call off recording shot 3').click();
+    await expect(press(page, 'Record, shot 3')).toBeVisible();
+  }
+});
+
+test('it is called off, and its shot can go meanwhile', async ({ page }) => {
+  await write(page, 'One.');
+  await press(page, 'Record, shot 1').click();
+  await press(page, 'Call off recording shot 1').click();
+  await expect(press(page, 'Record, shot 1')).toBeFocused();
+  await expect(press(page, 'Record, shot 1')).toHaveAttribute('aria-disabled', 'false');
+  await press(page, 'Record, shot 1').click();
+  await expect(press(page, 'Stop recording shot 1')).toBeVisible();
+  await page.waitForTimeout(300);
+  await press(page, 'Take out shot 1').click();
+  // Its own button went with it, so it is ended as its shot is.
+  await expect(page.locator('#script-said')).toHaveText('Its shot is gone, so the recording was not kept.');
+  expect((await project(page)).media).toEqual([]);
+  await press(page, 'Add a shot').click();
+  await expect(press(page, 'Record, shot 1')).toBeEnabled();
+});
+
+test('music is not cut by it, and it says where there is no room', async ({ page }) => {
+  const [song] = await open(page, 'sound.mp4');
+  await page.getByRole('button', { name: 'Add sound.mp4 to the timeline' }).click();
+  await write(page, 'One.');
+  const take = async () => {
+    await press(page, 'Record, shot 1').click();
+    await expect(press(page, 'Stop recording shot 1')).toBeVisible();
+    await page.waitForTimeout(300);
+    await press(page, 'Stop recording shot 1').click();
+  };
+  await take();
+  await expect(press(page, 'Record again, shot 1')).toBeVisible();
+  expect((await heard(page)).map((items) => items.map(({ shot }) => !!shot))).toEqual([[false], [true]]);
+
+  const layers = [1, 2].map((id) => ({ id: `n${id}`, kind: 'sound', items: [{ id: `n${id + 2}`, at: 0, lasts: 9, what: { kind: 'sound', media: song } }] })); // prettier-ignore
+  await page.evaluate((layers) => {
+      const { media } = window.cutup.project();
+      const script = [{ id: 'n9', says: 'One.', sees: '' }];
+      return window.cutup.load({ version: 1, frame: 'wide', made: 99, media: media.slice(0, 1).map((one) => ({ ...one })), layers, script }); // prettier-ignore
+    }, layers.map((layer, i) => ({ ...layer, id: `n${50 + i}`, items: layer.items.map((one) => ({ ...one, id: `n${60 + i}` })) }))); // prettier-ignore
+  await take();
+  await expect(page.locator('#script-said')).toContainText('A voice needs a sound layer with nothing else on it');
+  expect((await project(page)).media).toHaveLength(1);
+});
+
+test('it says that the microphone is not allowed', async ({ page }) => {
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+  });
+  await write(page, 'One.');
+  await press(page, 'Record, shot 1').click();
+  await expect(page.locator('#script-said')).toContainText('not allowed to use the microphone');
+  await expect(press(page, 'Record, shot 1')).toBeFocused();
+});

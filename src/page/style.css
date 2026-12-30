@@ -431,7 +431,7 @@ main {
 }
 #shots label {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: baseline;
 }
 #shots label span {
@@ -443,6 +443,17 @@ main {
   padding: 5px 8px;
   field-sizing: content;
   resize: none;
+}
+#shots .voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+/* In line with the boxes above it. */
+#shots .voice > :first-child {
+  width: 38px;
+  color: var(--soft);
 }
 #script-said:empty {
   display: none;

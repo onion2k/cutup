@@ -144,7 +144,18 @@ function withScript(): void {
   if (find('panels').dataset.tab !== 'script') return;
   written ??= import('./scripting')
     .then(({ createScripting }) => {
-      scripting = createScripting(editor, say);
+      scripting = createScripting(editor, say, {
+        go,
+        quiet: () => void playing.pause(),
+        async take(all, after) {
+          const first = !lengthOf(editor.project);
+          const work = opening.then(() => open(all, after));
+          opening = work.catch(() => undefined);
+          const done = await work;
+          if (first) timeline.fit();
+          return done;
+        },
+      });
       scripting.show();
     })
     .catch((error: unknown) => {
@@ -245,8 +256,11 @@ async function takeUp(next: Project, its: ReadonlyMap<string, File>, more: reado
   timeline.fit();
 }
 
-/** The files, each known to the project, or named as one that is not. `after` goes on from each in the same step. */
-async function open(all: readonly File[], after?: (project: Project, media: Media) => Project) {
+/**
+ * The files, each known to the project, or named as one that is not. `after` goes on from each in the same step, and gives
+ * nothing where there is no room for it.
+ */
+async function open(all: readonly File[], after?: (project: Project, media: Media) => Project | undefined) {
   const [ids, wrong]: string[][] = [[], []];
   for (const file of all) {
     // It is asked for in many places by this id before the project has it, and others may be given out meanwhile.
@@ -273,7 +287,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
         const media = next.media.find((one) => one.id === id);
         if (!media) return from;
         const all = { ...next, made: Math.max(from.made, next.made) };
-        return after ? after(all, media) : all;
+        return after ? (after(all, media) ?? from) : all;
       }, { doing: 'open' }); // prettier-ignore
       if (!done) throw new Unreadable(`There is no room for ${file.name}.`);
       keeping?.add(id, file);

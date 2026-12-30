@@ -42,7 +42,9 @@ import {
   type Look,
   type Media,
   type Project,
+  type Said,
   type Shot,
+  type Voice,
   type What,
 } from './project';
 import { EASES, type Point, type Varying } from './varying';
@@ -115,7 +117,26 @@ function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   const still = kind === 'image' || kind === 'font';
   if (!wholeIn(lasts, still ? 0 : PARTS, A_DAY)) return undefined;
   if (!wholeIn(width, 0, 1 << 16) || !wholeIn(height, 0, 1 << 16)) return undefined;
-  return { kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still };
+  const voice = kind === 'sound' ? voiceOf(loose(value)?.voice, lasts) : undefined;
+  return {
+    ...{ kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still },
+    ...(voice ? { voice } : {}),
+  };
+}
+/** All of what it says or none, as the times of some alone would be wrong. */
+function voiceOf(value: unknown, lasts: number): Voice | undefined {
+  const { by, parts } = loose(value) ?? {};
+  const name = nameOf(by);
+  if (!name || !Array.isArray(parts) || !parts.length || parts.length > LONGEST_SAID) return undefined;
+  const all: Said[] = [];
+  let long = 0;
+  for (const one of parts) {
+    const { says, ends } = loose(one) ?? {};
+    if (typeof says !== 'string' || !wholeIn(ends, all.at(-1)?.ends ?? 0, lasts)) return undefined;
+    if ((long += says.length) > LONGEST_SAID) return undefined;
+    all.push({ says, ends });
+  }
+  return { by: name, parts: all };
 }
 
 /** The name of a pack, as the letters and numbers that browsers make up. */
