@@ -6,10 +6,12 @@
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
+import { canBeHeard, setFades } from '../core/tools';
 import {
   endOf,
   LIMITS,
   LONGEST,
+  LONGEST_FADE,
   LONGEST_TRANSITION,
   overlapAt,
   RATE,
@@ -26,6 +28,7 @@ import { valuesOf, type Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
+import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
 import { withSetting } from './picker';
@@ -56,6 +59,8 @@ const KEYS = [
   ['Shift and arrows', 'Move an item'],
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
+  ['P', 'Punch in at the line, and with Shift out again'],
+  ['A', 'Take the sound off a video'],
   ['Ctrl or Cmd, and D', 'Duplicate'],
   ['And C, or V', 'Copy, or paste at the line'],
   ['And Shift and V', 'Paste only the look'],
@@ -71,6 +76,7 @@ export function createInspector(
     small,
     more,
     clipboard,
+    tools,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -79,6 +85,7 @@ export function createInspector(
     /** What the pack has for cards. */
     more: Parameters<typeof cardRows>[5];
     clipboard: Clipboard;
+    tools: Tools;
   },
 ): Inspector {
   // prettier-ignore
@@ -135,7 +142,6 @@ export function createInspector(
       row(numberRow('Speed', { least: SPEEDS.least, most: SPEEDS.most, step: 1, unit: '%', set, settle }), speed);
     }
     const parts = { step: 0.01, unit: '%', shown: 100 };
-    const file = 'media' in what ? project.media.find((one) => one.id === what.media) : undefined;
     if (!sound) {
       part('Opacity', 'opacity', ...LIMITS.opacity, parts);
       part('Size', 'size', 0.05, 3, parts);
@@ -148,7 +154,13 @@ export function createInspector(
       };
       if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
     }
-    if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
+    if (canBeHeard(project, now(project))) {
+      part('Volume', 'volume', ...LIMITS.volume, parts);
+      for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
+        row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
+      if (!sound) add(button('Take the sound off', () => tools.soundApart()));
+    }
+    if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
     if (!sound) {
       now(project).effects.forEach((_, at) => showEffect(project, id, at));
       add(button('Add an effect', () => open('effects')));

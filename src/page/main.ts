@@ -38,6 +38,7 @@ import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
+import { createTools } from './tools';
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = find<HTMLCanvasElement>('stage');
@@ -82,7 +83,9 @@ const playPause = () => {
   else playing.play();
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
+const tools = createTools(editor, { frame, say, tell });
 const timeline = createTimeline({
+  tool: (key, shift) => tools.key(key, shift),
   ...{ editor, frame, go, playPause, say, thumbs },
   loud(media) {
     const its = editor.project.media.find(({ id }) => id === media);
@@ -100,7 +103,7 @@ const clipboard = createClipboard(editor, { frame, go, say, changed: () => later
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  clipboard,
+  ...{ clipboard, tools },
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
 const handles = createHandles(editor, { frame, plays });

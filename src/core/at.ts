@@ -2,6 +2,7 @@
  * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
  * tests all go by these two, so that they cannot differ.
  */
+import { fadeAt } from './fades';
 import {
   endOf,
   overlapAt,
@@ -94,9 +95,12 @@ export interface Heard {
   readonly speed: number;
   /** By the frames of the item. */
   readonly volume: Varying;
-  /** For how many frames it comes in as another goes, and goes out as the next comes. */
+  /** For how many frames it comes in, by itself or as another goes, and goes out. */
   readonly comes: number;
   readonly goes: number;
+  /** How many of those were over before it begins, and how many are still to come as it ends. */
+  readonly gone: number;
+  readonly left: number;
   /** Whether it goes on from the one before as if there were no cut, and the next from it. */
   readonly carriesOn: boolean;
   readonly carriedOn: boolean;
@@ -107,14 +111,20 @@ function carries(before: Item | undefined, one: Item | undefined): boolean {
   if (!before || !one || !('speed' in before.what) || !('speed' in one.what) || endOf(before) !== one.at) return false;
   const [was, is] = [before.what, one.what];
   if (was.media !== is.media || was.speed !== is.speed || was.from + before.lasts * was.speed !== is.from) return false;
-  return valueAt(before.volume, before.lasts) === valueAt(one.volume, 0);
+  const [out, into] = [fadeAt(before, before.lasts), fadeAt(one, 0)];
+  return valueAt(before.volume, before.lasts) === valueAt(one.volume, 0) && out === into;
 }
 
 export function heardIn({ layers, media }: Project): Heard[] {
   return layers.flatMap(({ items }) =>
     items.flatMap((item, i): Heard[] => {
-      const { id, what, at, lasts, volume } = item;
+      const { id, what, at, lasts, volume, fades = { in: 0, out: 0 } } = item;
+      const { gone = 0, left = 0 } = fades;
       if (!('speed' in what) || !media.some((one) => one.id === what.media && one.heard)) return [];
+      // Of a fade of its own and one that comes of the shot beside it, the longer holds.
+      const [before, after] = [overlapAt(items, i), overlapAt(items, i + 1)];
+      const comes = fades.in - gone > before ? fades.in : before;
+      const goes = fades.out - left > after ? fades.out : after;
       return [
         {
           item: id,
@@ -124,8 +134,9 @@ export function heardIn({ layers, media }: Project): Heard[] {
           from: what.from / (RATE * PARTS),
           speed: what.speed / SPEEDS.usual,
           volume,
-          comes: overlapAt(items, i),
-          goes: overlapAt(items, i + 1),
+          ...{ comes, goes },
+          gone: comes === fades.in ? gone : 0,
+          left: goes === fades.out ? left : 0,
           carriesOn: carries(items[i - 1], item),
           carriedOn: carries(item, items[i + 1]),
         },

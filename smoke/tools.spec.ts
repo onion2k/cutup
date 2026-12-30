@@ -120,3 +120,58 @@ test('only the look is pasted, and words in a field are copied as words', async 
   expect(await sizes()).toEqual([0.5, 0.5]);
   expect((await laid(page))[0]).toBe(FIRST);
 });
+
+test('a sound comes in and goes, is taken off its picture, and the picture is punched in', async ({ page }) => {
+  await put(page, clip('heard.mp4'));
+  await at(page, 'heard').click();
+  const { lasts } = (await itemsOf(page))[0]!;
+  await details(page).getByRole('spinbutton', { name: 'Fade in' }).fill('0.5');
+  await press(page, 'Tab');
+  await details(page).getByRole('slider', { name: 'Fade out' }).focus();
+  await press(page, 'ArrowRight', 'ArrowRight');
+  const fades = async () => (await itemsOf(page)).map(({ fades }) => fades);
+  expect(await fades()).toEqual([{ in: 15, out: 2 }]);
+  await undo(page).click();
+  expect(await fades()).toEqual([{ in: 15, out: 1 }]);
+  // It is mixed by them: as loud from half a second on as with none, and not before.
+  await page.waitForFunction(() => window.cutup.playing.heard);
+  const loud = () =>
+    page.evaluate(() => {
+      const { left, right } = window.cutup.playing.mix!;
+      const most = (from: number, to: number) => left.subarray(from * 1600, to * 1600).reduce((most, one, i) => Math.max(most, Math.abs(one), Math.abs(right[from * 1600 + i]!)), 0); // prettier-ignore
+      return [most(0, 2), most(30, 60)];
+    });
+  const [first, rest] = await loud();
+  expect(rest!).toBeGreaterThan(0.05);
+  expect(first!).toBeLessThan(rest! / 3);
+
+  await details(page).getByRole('button', { name: 'Take the sound off' }).click();
+  expect((await laid(page)).map((all) => all.length > 0)).toEqual([true, true]);
+  await expect(details(page).getByText('Sound 1')).toBeVisible();
+  const [sound, video] = await itemsOf(page);
+  expect([sound!.what.kind, sound!.lasts, sound!.fades, video!.volume, video!.fades]).toEqual(['sound', lasts, { in: 15, out: 1 }, 0, undefined]); // prettier-ignore
+  await undo(page).click();
+  await page.locator('.item').first().focus();
+  await press(page, 'a');
+  expect(await itemsOf(page)).toHaveLength(2);
+  await expect(page.locator('#said')).toHaveText('Its sound is on a layer of its own');
+  await page.locator('.item').first().click();
+  await press(page, 'a');
+  await expect(page.locator('#status')).toHaveText('This video says nothing already.');
+
+  await go(page, 20);
+  await press(page, 'p');
+  const sizes = async () => (await project(page)).layers[1]!.items.map(({ at, place }) => [at, place.size]);
+  expect(await sizes()).toEqual([[0, 1], [20, 1.2]]); // prettier-ignore
+  await expect(page.locator('#status')).toBeEmpty();
+  await go(page, 40);
+  await press(page, 'Shift+p');
+  expect(await sizes()).toEqual([[0, 1], [20, 1.2], [40, 1]]); // prettier-ignore
+  await undo(page).click();
+  await page.locator('.item').nth(1).click();
+  await details(page).getByRole('button', { name: 'Punch out' }).click();
+  expect(await sizes()).toHaveLength(3);
+  await undo(page).click();
+  await undo(page).click();
+  expect(await sizes()).toEqual([[0, 1]]);
+});

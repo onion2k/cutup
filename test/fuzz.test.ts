@@ -13,7 +13,7 @@ import { newProject, type Effect, type Item, type Project } from '../src/core/pr
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
-import { broken, frozen, onAt, sourceAt } from './rules';
+import { broken, frozen, heardAt, onAt, sourceAt } from './rules';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
@@ -138,6 +138,7 @@ function edit(project: Project, random: Random): Done {
         if (all(next).length !== items.length + 1) return 'it is not in two';
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
+          if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
           const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/"from":\d+/g, ''); // prettier-ignore
           if (item.what.kind !== 'image' && item.what.kind !== 'title' && plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`; // prettier-ignore
@@ -284,7 +285,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
           const other = shows(next, Math.max(0, near));
           if (other) fail(other);
         }
-        if (heardIn(next).some(({ from, lasts, comes, goes }) => from < 0 || comes + goes > lasts)) fail('it is heard wrongly'); // prettier-ignore
+        if (heardIn(next).some(({ from, lasts, comes, goes, gone, left }) => from < 0 || lasts < 1 || gone > comes || left > goes)) fail('it is heard wrongly'); // prettier-ignore
         const text = writeProject(next);
         const read = readProject(JSON.parse(text));
         if (!('project' in read) || read.problems.length || !isDeepStrictEqual(read.project, next)) fail('it is not read as it was written'); // prettier-ignore

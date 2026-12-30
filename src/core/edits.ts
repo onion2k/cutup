@@ -7,6 +7,7 @@
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
 import { CARDS, type CardId } from './cards';
+import { fadesWithin } from './fades';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
@@ -98,6 +99,16 @@ function begunLater(item: Item, by: number): Item {
     what: 'speed' in what ? { ...what, from: what.from + by * what.speed } : what,
     ...varied(item, place, go),
   };
+}
+/** An item that no longer says these things of itself. */
+export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit')[]): Item {
+  const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
+  for (const key of keys) delete next[key];
+  return next;
+}
+/** The part of an item from one of its frames up to another, which looks and sounds as it did in the whole. */
+export function pieceOf(item: Item, from: number, to: number): Item {
+  return { ...without(begunLater(item, from), 'fades'), lasts: to - from, ...fadesWithin(item, from, to) };
 }
 const varied = (item: Item, { x, y, size, turn }: Place, go: (varying: Varying) => Varying) => ({
   place: { x: go(x), y: go(y), size: go(size), turn: go(turn) },
@@ -385,8 +396,8 @@ export function split(project: Project, id: string, at: number): Project {
   const { items, i, item, layer } = found;
   if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
   const made = project.made + 1;
-  const first = { ...item, lasts: at - item.at };
-  const second = { ...begunLater(item, at - item.at), id: `n${made}` };
+  const first = pieceOf(item, 0, at - item.at);
+  const second = { ...pieceOf(item, at - item.at, item.lasts), id: `n${made}` };
   const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
   if (!fits(all)) return project;
   const next = put({ ...project, made }, { [layer.id]: all });

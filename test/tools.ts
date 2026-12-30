@@ -1,7 +1,10 @@
 /** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
+import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
+import { punch, setFades, soundApart } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
+import { heardAt, onAt } from './rules';
 
 export interface Done {
   readonly name: string;
@@ -10,13 +13,12 @@ export interface Done {
   readonly check?: () => string | undefined;
 }
 const all = ({ layers }: Project) => layers.flatMap(({ items }) => items);
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** All of an item but where it is, which it is, and how it comes of the one before. */
 const self = (item: Item) => ({ ...item, id: 0, at: 0, transition: 0 });
 
 /** Whether all these are as they were to each other, and all others as they were, and none of those sooner. */
 function together(before: Project, after: Project, mine: readonly Item[], now: readonly Item[]): string | undefined {
-  if (now.length !== mine.length || !now.every((one, i) => same(self(one), self(mine[i]!)))) return 'they are not the same shots'; // prettier-ignore
+  if (now.length !== mine.length || !now.every((one, i) => same(self(one), self(mine[i]!)))) return `they are not the same shots`; // prettier-ignore
   if (now.some((one, i) => one.at - mine[i]!.at !== now[0]!.at - mine[0]!.at)) return 'they are not as they were to each other'; // prettier-ignore
   for (const one of all(before)) {
     if (mine.some(({ id }) => id === one.id && now.some((its) => its.id === id))) continue;
@@ -27,7 +29,7 @@ function together(before: Project, after: Project, mine: readonly Item[], now: r
 }
 
 /** The names of all of them, which are to have been done often. */
-export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look'];
+export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch'];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   const some = items.filter(() => random() < 0.4);
@@ -50,6 +52,37 @@ export function useTool(project: Project, items: readonly Item[], random: Random
     case 'duplicate': {
       const next = duplicated(project, ids);
       return { name: `duplicate ${ids.join()}`, next, check: () => together(project, next, mine, fresh(next)) };
+    }
+    case 'fades': {
+      const of = oneOf(random, [
+        { in: between(random, -5, 350) },
+        { out: between(random, -5, 350) },
+        { in: 0, out: 0 },
+      ]);
+      const next = setFades(project, ids[0]!, of);
+      const plain = (item: Item) => ({ ...item, fades: 0 });
+      const check = () =>
+        same(items.map(plain), all(next).map(plain)) ? undefined : 'more than the fades was changed';
+      return { name: `fades ${ids[0]} ${JSON.stringify(of)}`, next, check };
+    }
+    case 'apart': {
+      const next = soundApart(project, ids[0]!);
+      const check = () => {
+        for (let at = mine[0]!.at; at < mine[0]!.at + mine[0]!.lasts; at += 3)
+          if (!same(heardAt(project, at), heardAt(next, at))) return `it is heard otherwise at ${at}`;
+        return same(self(by(next)[0]!).what, mine[0]!.what) ? undefined : 'it is another shot';
+      };
+      return { name: `apart ${ids[0]}`, next, check };
+    }
+    case 'punch': {
+      const at = oneOf(random, [mine[0]!.at, mine[0]!.at + between(random, 0, mine[0]!.lasts)]);
+      const next = punch(project, ids[0]!, at, oneOf(random, [1.2, 1 / 1.2]));
+      const check = () => {
+        for (let frame = mine[0]!.at; frame < mine[0]!.at + mine[0]!.lasts; frame += 3)
+          if (!same(onAt(project, frame), onAt(next, frame))) return `another is on show at ${frame}`;
+        return undefined;
+      };
+      return { name: `punch ${ids[0]} at ${at}`, next, check };
     }
     default: {
       const next = lookLike(project, ids, oneOf(random, items));

@@ -3,6 +3,7 @@
  * of it is counted in moments, of which there are 48,000 to a second and so 1,600 to a frame.
  */
 import type { Heard } from './at';
+import { rises } from './fades';
 import { RATE } from './project';
 import { valueAt } from './varying';
 
@@ -31,9 +32,6 @@ const SLICE = MOMENTS;
 const REACH = 16;
 /** Speeds are in hundredths, so there are at most so many places between two moments of a file to be at. */
 const PHASES = 100;
-
-/** The one coming in and the one going out are together as loud as either is alone. */
-const rises = (part: number) => Math.sin((Math.PI / 2) * Math.max(0, Math.min(1, part)));
 
 interface Weights {
   readonly reach: number;
@@ -70,14 +68,17 @@ function put(out: Stereo, one: Heard, sound: Sound, weights: Weights | undefined
   const starts = one.at * TO_A_FRAME;
   const long = one.lasts * TO_A_FRAME;
   const [comes, goes] = [one.comes * TO_A_FRAME, one.goes * TO_A_FRAME];
+  const [gone, still] = [one.gone * TO_A_FRAME, one.left * TO_A_FRAME];
+  // One that is cut off in the middle of its fade is not quiet there.
+  const [cutIn, cutOff] = [(!comes || gone > 0) && !one.carriesOn, (!goes || still > 0) && !one.carriedOn];
   const source = Math.round(one.from * MOMENTS);
   const speed = Math.round(one.speed * PHASES);
   const [first, last] = [Math.max(begin, starts), Math.min(end, starts + long)];
   let [frame, now, next] = [-1, 0, 0];
   for (let i = first; i < last; i++) {
     const on = i - starts;
-    const gone = on * speed;
-    const whole = Math.floor(gone / PHASES);
+    const into = on * speed;
+    const whole = Math.floor(into / PHASES);
     const its = source + whole;
     if (its >= sound.ends) break;
     const at = its - sound.from;
@@ -88,14 +89,14 @@ function put(out: Stereo, one: Heard, sound: Sound, weights: Weights | undefined
       [frame, now, next] = [which, valueAt(one.volume, which), valueAt(one.volume, which + 1)];
     }
     let gain = now + (next - now) * (on / TO_A_FRAME - which);
-    if (comes) gain *= rises(on / comes);
-    else if (!one.carriesOn && on < RAMP) gain *= on / RAMP;
-    if (goes) gain *= rises((long - on) / goes);
-    else if (!one.carriedOn && long - on < RAMP) gain *= (long - on) / RAMP;
+    if (comes) gain *= rises((on + gone) / comes);
+    if (cutIn && on < RAMP) gain *= on / RAMP;
+    if (goes) gain *= rises((long - on + still) / goes);
+    if (cutOff && long - on < RAMP) gain *= (long - on) / RAMP;
     // Where the file ends it need not be quiet.
     const left = (sound.ends - its) / one.speed;
     if (left < RAMP && !one.carriedOn) gain *= left / RAMP;
-    const phase = gone - whole * PHASES;
+    const phase = into - whole * PHASES;
     out.left[i]! += gain * (weights ? read(sound.left, at, phase, weights) : sound.left[at]!);
     out.right[i]! += gain * (weights ? read(sound.right, at, phase, weights) : sound.right[at]!);
   }

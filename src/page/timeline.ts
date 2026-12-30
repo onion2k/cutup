@@ -33,6 +33,8 @@ export interface Around extends Drawn {
   readonly frame: () => number;
   go(frame: number): void;
   playPause(): void;
+  /** Does what a key is for that is not known here, and says if there was anything. */
+  readonly tool: (key: string, shift: boolean) => boolean;
   /** Says what came of something to someone who does not see it. */
   readonly say: (words: string) => void;
 }
@@ -412,6 +414,7 @@ export function createTimeline(around: Around): Timeline {
     } else if (key === 'Delete' || key === 'Backspace') removeNow(shiftKey);
     else if (key === ' ') around.playPause();
     else if (key === 'Enter') editor.choose(chosen);
+    else if (own && around.tool(key, shiftKey)) focus();
     else return;
     event.preventDefault();
   });

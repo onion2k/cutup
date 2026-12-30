@@ -13,6 +13,8 @@ export const RATE = 30;
 export const LONGEST = 5 * 60 * RATE;
 /** How long one shot can take to become another, in frames. */
 export const LONGEST_TRANSITION = 5 * RATE;
+/** How long a sound can take to come in from nothing, or to go, in frames. */
+export const LONGEST_FADE = 10 * RATE;
 export const MOST_LAYERS = { picture: 4, sound: 2 } as const;
 /** On one layer. */
 export const MOST_ITEMS = 300;
@@ -97,6 +99,15 @@ export interface Place {
   readonly turn: Varying;
 }
 
+/** For how many frames a sound comes in, and goes. */
+export interface Fades {
+  readonly in: number;
+  readonly out: number;
+  /** How much of the one was over before the item begins, and how much of the other is still to come as it ends. */
+  readonly gone?: number;
+  readonly left?: number;
+}
+
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
   readonly id: string;
@@ -109,6 +120,7 @@ export interface Item {
   readonly fit?: 'fill';
   readonly opacity: Varying;
   readonly volume: Varying;
+  readonly fades?: Fades;
   readonly effects: readonly Effect[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;

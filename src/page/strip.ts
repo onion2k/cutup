@@ -1,4 +1,5 @@
 /** What is drawn on an item in the timeline: small pictures of it side by side, or how loud it is, for the part in sight. */
+import { fadeAt } from '../core/fades';
 import { PARTS, RATE, type Item } from '../core/project';
 import type { Thumbs } from './thumbs';
 
@@ -41,7 +42,7 @@ export function drawStrip(
       const [from, to] = [Math.floor(into(left + x)), Math.ceil(into(left + x + 3))];
       let most = 0;
       for (let i = from; i < to; i++) most = Math.max(most, all[i] ?? 0);
-      const tall = Math.max(1, most * (high - 8));
+      const tall = Math.max(1, most * fadeAt(item, (left + x) / scale) * (high - 8));
       context.fillRect(x, (high - tall) / 2, 2, tall);
     }
     return;
