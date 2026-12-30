@@ -282,6 +282,38 @@ main {
   width: 100%;
   background: #000000;
 }
+/* All as high as each other, and as high as there is room for, with none too narrow to be pressed. */
+#sizes {
+  --apart: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--apart);
+  width: 100%;
+  /* On a low screen the picture itself needs the room. */
+  max-width: min(560px, 60vh);
+  container-type: inline-size;
+}
+#sizes button {
+  flex-direction: column;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+#sizes canvas {
+  /* Four shapes are 4.1425 times as wide as they are high, and all but the tall one 3.58 times. */
+  height: min((100cqw - 3 * var(--apart)) / 4.1425, (100cqw - 3 * var(--apart) - 44px) / 3.58);
+  aspect-ratio: var(--ratio);
+  background: var(--night);
+}
+#sizes [aria-pressed='true'] canvas {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+#sizes [aria-pressed='true'] span {
+  font-weight: 700;
+}
 .transport {
   flex-wrap: wrap;
   justify-content: center;
@@ -1276,6 +1308,11 @@ button.head[aria-pressed='true'] {
   #picture {
     width: min(100cqw, 56vh * var(--ratio, 1.7778));
     margin: 0 auto;
+  }
+  #sizes {
+    --apart: 8px;
+    max-width: 560px;
+    padding: 0 12px;
   }
   #status,
   #trouble {

@@ -127,6 +127,11 @@ function laidDown(project: Project, all: Copied, at: number, layerId?: string): 
   return next === from ? project : next;
 }
 
+/** Where it is in each shape as another is, and how it lies there as that does, or where one is a card as it does itself. */
+function shapesLike(from: Item['shapes'], fit: Item['fit'], lies: boolean): Item['shapes'] {
+  if (!from || lies) return from;
+  return Object.fromEntries(Object.entries(from).map(([frame, { place }]) => [frame, { place, ...(fit ? { fit } : {}) }])); // prettier-ignore
+}
 /**
  * Has items look as another does: where it is in the frame and how it lies there, how solid, how loud, and its effects. A
  * sound gives and takes only how loud it is, and what cannot be heard says nothing of that.
@@ -139,16 +144,19 @@ export function lookLike(project: Project, ids: readonly string[], from: Item): 
     const found = findItem(all, id);
     if (!found) return all;
     const { item, items, layer } = found;
-    const { fit, ...rest } = item;
+    const { fit, shapes, ...rest } = item;
     // A card always fills the frame, and does not say so.
-    const lies = [from, item].every((one) => seen(one) && one.what.kind !== 'title') ? from.fit : fit;
+    const both = [from, item].every((one) => seen(one) && one.what.kind !== 'title');
+    const lies = both ? from.fit : fit;
+    const own = seen(from) && seen(item) ? shapesLike(from.shapes, fit, both) : shapes;
     const next: Item = {
       ...rest,
       ...(seen(from) && seen(item) ? { place: from.place, opacity: from.opacity, effects: from.effects } : {}),
       ...(heard(from) && heard(item) ? { volume: from.volume } : {}),
       ...(lies ? { fit: lies } : {}),
+      ...(own ? { shapes: own } : {}),
     };
-    const same = (['place', 'opacity', 'effects', 'volume', 'fit'] as const).every((key) => JSON.stringify(next[key]) === JSON.stringify(item[key])); // prettier-ignore
+    const same = (['place', 'opacity', 'effects', 'volume', 'fit', 'shapes'] as const).every((key) => JSON.stringify(next[key]) === JSON.stringify(item[key])); // prettier-ignore
     return same ? all : put(all, { [layer.id]: items.map((one) => (one === item ? next : one)) });
   }, project);
 }

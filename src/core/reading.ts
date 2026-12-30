@@ -46,6 +46,8 @@ import {
   type Limited,
   type Look,
   type Media,
+  type Own,
+  type Place,
   type Project,
   type Said,
   type Shot,
@@ -289,29 +291,46 @@ function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
   return { says: text(says), sees: text(sees) };
 }
 
+function placeOf(value: unknown): Place | undefined {
+  const place = loose(value) ?? {};
+  const x = varyingOf(place.x, 'x', USUAL_PLACE.x as number);
+  const y = varyingOf(place.y, 'y', USUAL_PLACE.y as number);
+  const size = varyingOf(place.size, 'size', USUAL_PLACE.size as number);
+  const turn = varyingOf(place.turn, 'turn', USUAL_PLACE.turn as number);
+  if (x === undefined || y === undefined || size === undefined || turn === undefined) return undefined;
+  return { x, y, size, turn };
+}
+/** Of the shapes there are, those of which it can be read. In all others it lies as it usually does. */
+function shapesOf(value: unknown): Item['shapes'] {
+  const given = loose(value) ?? {};
+  const all = Object.keys(FRAMES).flatMap((frame): [string, Own][] => {
+    const own = loose(given[frame]);
+    const place = own && placeOf(own.place);
+    return place ? [[frame, { place, ...(own.fit === 'fill' ? { fit: own.fit } : {}) }]] : [];
+  });
+  return all.length ? Object.fromEntries(all) : undefined;
+}
+
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {
   const given = loose(value);
   if (!given) return undefined;
   const { at, lasts } = given;
   const what = whatOf(given.what, media);
   if (!what || !suits(what, kind) || !wholeIn(at, 0, LONGEST) || !wholeIn(lasts, 1, LONGEST - at)) return undefined;
-  const place = loose(given.place) ?? {};
-  const x = varyingOf(place.x, 'x', USUAL_PLACE.x as number);
-  const y = varyingOf(place.y, 'y', USUAL_PLACE.y as number);
-  const size = varyingOf(place.size, 'size', USUAL_PLACE.size as number);
-  const turn = varyingOf(place.turn, 'turn', USUAL_PLACE.turn as number);
+  const place = placeOf(given.place);
   const opacity = varyingOf(given.opacity, 'opacity', 1);
   const volume = varyingOf(given.volume, 'volume', 1);
-  if (x === undefined || y === undefined || size === undefined || turn === undefined) return undefined;
-  if (opacity === undefined || volume === undefined) return undefined;
+  if (!place || opacity === undefined || volume === undefined) return undefined;
+  const shapes = kind === 'picture' ? shapesOf(given.shapes) : undefined;
   const effects = listOf(given.effects)
     .slice(0, MOST_EFFECTS)
     .flatMap((one) => effectOf(one) ?? []);
   const transition = lookOf(given.transition);
   return {
-    ...{ at, lasts, what, place: { x, y, size, turn }, opacity, volume, effects },
+    ...{ at, lasts, what, place, opacity, volume, effects },
     ...('speed' in what ? fadesOf(given.fades) : {}),
     ...(given.fit === 'fill' ? { fit: given.fit } : {}),
+    ...(shapes ? { shapes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
   };
