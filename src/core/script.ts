@@ -148,3 +148,9 @@ export function runs(script: readonly Shot[]): number {
     return sum + (words * 60) / WORDS_A_MINUTE + stops * PAUSE;
   }, 0);
 }
+
+/** The first sentence or line that is said, without its full stop, or nothing where nothing is. */
+export function beginning(script: readonly Shot[] = []): string | undefined {
+  const first = script.map(({ says }) => /[^\n.!?…]*[^\s.!?…][^\n.!?…]*/.exec(says)?.[0]).find(Boolean);
+  return first?.replace(/\s+/g, ' ').trim();
+}

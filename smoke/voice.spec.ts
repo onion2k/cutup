@@ -59,7 +59,8 @@ test('each shot is recorded, heard on the timeline, recorded again, undone and k
   await expect(press(page, 'Stop recording shot 1')).toBeVisible();
   await page.waitForTimeout(300);
   await press(page, 'Stop recording shot 1').click();
-  await expect(press(page, 'Record again, shot 1')).toBeVisible();
+  // It is not enabled again until the file is kept.
+  await expect(press(page, 'Record again, shot 1')).toBeEnabled();
   await expect(state(page, 1)).not.toContainText('of other words');
   expect((await heard(page))[0]!.map(({ file }) => file!.name)).toEqual(['Shot 1, recorded 2.wav', 'Shot 2, recorded.wav']); // prettier-ignore
   await press(page, 'Undo').click();
