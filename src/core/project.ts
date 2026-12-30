@@ -22,6 +22,9 @@ export const MOST_MEDIA = 200;
 export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
 export const LONGEST_TEXT = 500;
+export const MOST_SHOTS = 100;
+/** In what is said in one shot, and in what is seen in it. */
+export const LONGEST_SAID = 2000;
 
 export const FRAMES = {
   wide: { width: 1920, height: 1080 },
@@ -124,6 +127,8 @@ export interface Item {
   readonly effects: readonly Effect[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;
+  /** Which shot of the script it was filmed for. That can be gone since. */
+  readonly shot?: string;
 }
 
 export interface Layer {
@@ -131,6 +136,13 @@ export interface Layer {
   readonly kind: 'picture' | 'sound';
   /** In order. See `fits`. */
   readonly items: readonly Item[];
+}
+
+/** One shot of a script: what is said in it, and what is seen. */
+export interface Shot {
+  readonly id: string;
+  readonly says: string;
+  readonly sees: string;
 }
 
 export interface Project {
@@ -143,6 +155,8 @@ export interface Project {
   readonly layers: readonly Layer[];
   /** How its cards look, where that was ever said. */
   readonly pack?: Pack;
+  /** What is to be said and seen, in order, where any of it was written. */
+  readonly script?: readonly Shot[];
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };
@@ -183,8 +197,9 @@ export const fits = (items: readonly Item[]): boolean =>
     );
   });
 
-/** No longer than a title can be, and with no half of a letter at its end, as those made of two could leave. */
-export const cutShort = (text: string): string => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
+/** No longer than a title can be, or than `most`, and with no half of a letter at its end, as those made of two could leave. */
+export const cutShort = (text: string, most: number = LONGEST_TEXT): string =>
+  text.slice(0, most).replace(/[\uD800-\uDBFF]$/, '');
 
 /** Whether this can be on a layer of that kind. The sound of a video can be on one of its own. */
 export const suits = (what: What, kind: Layer['kind']): boolean => (what.kind === 'sound') === (kind === 'sound');
