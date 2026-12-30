@@ -5,6 +5,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it } from 'vitest';
 import { heardIn, seenAt } from '../src/core/at';
+import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
 import { takeFile, takeOff, wear } from '../src/core/dress';
@@ -345,6 +346,10 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
           if (other) fail(other);
         }
         if (heardIn(next).some(({ from, lasts, comes, goes, gone, left }) => from < 0 || lasts < 1 || gone > comes || left > goes)) fail('it is heard wrongly'); // prettier-ignore
+        // It is known by a picture just where there is one to be had, and that is as it is in the video.
+        const face = faceOf(next);
+        if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.length)) fail('it has a picture of nothing, or none'); // prettier-ignore
+        if (face && !same(seenAt(face.project, face.frame), seenAt(next, face.frame))) fail('its picture is not of the video'); // prettier-ignore
         const text = writeProject(next);
         const read = readProject(JSON.parse(text));
         if (!('project' in read) || read.problems.length || !isDeepStrictEqual(read.project, next)) fail('it is not read as it was written'); // prettier-ignore

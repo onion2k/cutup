@@ -2,6 +2,7 @@
  * What is kept of a project beside itself: its name, when it was last changed, and where its files are. It is saved in the
  * browser, so it is read as if anyone had written it, and what is added to it has a default here.
  */
+import { COLOURS, type Pack } from '../core/pack';
 import { lengthOf, type Project } from '../core/project';
 import { readProject } from '../core/reading';
 
@@ -12,6 +13,11 @@ export interface KeptFile {
   /** In bytes, so that one that was cut short is known for it. */
   readonly size: number;
 }
+/** The small picture it is listed with. */
+export interface KeptPicture extends KeptFile {
+  /** What it is a picture of, by which it is known if another is to be made. */
+  readonly of: string;
+}
 export interface Kept {
   readonly id: string;
   /** As its owner calls it, or nothing. */
@@ -21,6 +27,13 @@ export interface Kept {
   readonly project: Project;
   /** By the id of the file in the project. One that is not here could not be kept. */
   readonly files: Readonly<Record<string, KeptFile>>;
+  /** There is none until it was made, nor of a project with nothing to see in it. */
+  readonly picture?: KeptPicture;
+}
+/** The pack that a project goes by, as much of it as is said in a list. */
+export interface Worn {
+  readonly name: string;
+  readonly colours: readonly string[];
 }
 /** One as it is listed. What cannot be read is there too, or nobody could ever take it away. */
 export interface Listed {
@@ -29,6 +42,8 @@ export interface Listed {
   readonly changed: number;
   /** In frames. */
   readonly lasts: number;
+  readonly picture?: KeptPicture;
+  readonly pack?: Worn;
   readonly refused?: 'newer' | 'not a project';
 }
 
@@ -49,6 +64,8 @@ export function titleOf(name: string, project?: Project): string {
   const begins = project?.script?.map(({ says }) => /[^\n.!?…]*[^\s.!?…][^\n.!?…]*/.exec(says)?.[0]).find(Boolean);
   return name || nameOf(begins) || nameOf(first?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
 }
+export const wornBy = (pack: Pack | undefined): Worn | undefined =>
+  pack?.from && { name: pack.from.name || 'A pack', colours: COLOURS.map((one) => pack.colours[one]) };
 /** A name that any system takes for a file. */
 export const fileNameOf = (title: string, ending: string): string =>
   `${title.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').replace(/^[. ]+|[. ]+$/g, '') || 'Cutup'}.${ending}`;
@@ -63,6 +80,11 @@ const about = (value: unknown) => {
   const { id, name, changed } = loose(value);
   return { id: String(id), name: nameOf(name), changed: Number.isFinite(changed) ? (changed as number) : 0 };
 };
+const pictureOf = (value: unknown): { picture?: KeptPicture } => {
+  const { key, type, size, of } = loose(loose(value).picture);
+  const whole = typeof key === 'string' && Number.isInteger(size) && typeof of === 'string';
+  return whole ? { picture: { key, type: typeOf(type), size: size as number, of } } : {};
+};
 
 export function readKept(
   value: unknown,
@@ -76,14 +98,16 @@ export function readKept(
     if (typeof key === 'string' && Number.isInteger(size))
       files[id] = { key, type: typeOf(type), size: size as number };
   }
-  return { kept: { ...about(value), project: read.project, files }, problems: read.problems };
+  return { kept: { ...about(value), project: read.project, files, ...pictureOf(value) }, problems: read.problems };
 }
 
 export function listedOf(value: unknown): Listed {
   const { id, name, changed } = about(value);
   const read = readProject(loose(value).project);
   if ('refused' in read) return { id, title: titleOf(name), changed, lasts: 0, refused: read.refused };
-  return { id, title: titleOf(name, read.project), changed, lasts: lengthOf(read.project) };
+  const pack = wornBy(read.project.pack);
+  const more = { ...pictureOf(value), ...(pack ? { pack } : {}) };
+  return { id, title: titleOf(name, read.project), changed, lasts: lengthOf(read.project), ...more };
 }
 /**
  * Whether it is as another version of this kept it, for a day: with its files in the database beside it, and nothing said of
@@ -93,7 +117,7 @@ export const isBeside = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && 'project' in value && !('files' in value);
 /** The names of all the files it has, for what is to be let go of, whatever else of it cannot be read. */
 export const keysOf = (value: unknown): string[] =>
-  Object.values(loose(loose(value).files)).flatMap((one) => {
+  [...Object.values(loose(loose(value).files)), loose(value).picture].flatMap((one) => {
     const { key } = loose(one);
     return typeof key === 'string' ? [key] : [];
   });

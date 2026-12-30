@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { add, removeMedia } from '../src/core/edits';
+import { USUAL_PACK } from '../src/core/pack';
 import { addShot, removeShot } from '../src/core/script';
 import { newProject, type Project } from '../src/core/project';
+import { addressed } from '../src/page/address';
 import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
 import { createKeeping } from '../src/page/keeping';
-import { fileNameOf, isBeside, type Kept, keysOf, listedOf, nameOf, readKept, titleOf } from '../src/page/kept';
+import { fileNameOf, isBeside, type Kept, keysOf, listedOf, nameOf, readKept, titleOf, wornBy } from '../src/page/kept';
 import type { Store } from '../src/page/store';
 import { between, randomFrom } from './random';
 import { broken } from './rules';
@@ -154,7 +156,9 @@ describe('what is kept', () => {
     expect(readKept(kept())).toEqual({ kept: kept(), problems: [] });
     const all = readdirSync('test/kept').filter((name) => name.endsWith('.json'));
     expect(all).toContain('1.json');
-    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: kept(), problems: [] }); // prettier-ignore
+    // The second was the first to have a picture.
+    const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
+    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: name === '1.json' ? kept() : with2, problems: [] }); // prettier-ignore
   });
   it('is listed even where it cannot be read, and its files can be let go of', () => {
     const newer = { ...kept(), project: { version: 2 } };
@@ -162,6 +166,19 @@ describe('what is kept', () => {
     expect(keysOf(newer)).toEqual(['k']);
     expect([keysOf(null), keysOf({ files: [1, null, { key: 4 }] })]).toEqual([[], []]);
     expect(readKept(undefined)).toEqual({ refused: 'not a project' });
+  });
+  it('is listed with its picture and its pack, and lets go of the picture too', () => {
+    const picture = { key: 'p', type: 'image/jpeg', size: 9, of: '1-0a' };
+    const pack = { ...USUAL_PACK, from: { id: 'x', name: 'Field guide', made: 1, files: {} } };
+    const one = { ...kept(), picture, project: { ...kept().project, pack } };
+    const colours = ['#f3f3f2', '#0a0a0a', '#002fa7', '#ffe500', '#ffb0a3'];
+    expect(listedOf(one)).toEqual({ id: 'a', title: 'A walk', changed: 5, lasts: 390, picture, pack: { name: 'Field guide', colours } }); // prettier-ignore
+    expect(keysOf(one)).toEqual(['k', 'p']);
+    // One with no name is worn all the same, and one that says nothing of where it is from is no pack.
+    expect([wornBy({ ...pack, from: { ...pack.from, name: '' } })?.name, wornBy(USUAL_PACK), wornBy(undefined)]).toEqual(['A pack', undefined, undefined]); // prettier-ignore
+    // Another version kept the picture itself there.
+    for (const odd of [new Blob(['a']), 7, null, { key: 'p', size: 9 }, { ...picture, size: '9' }])
+      expect(listedOf({ ...one, picture: odd }).picture).toBeUndefined();
   });
   it('takes no kind of file for a page, and none by a name that everything has', () => {
     const { long } = scene();
@@ -278,6 +295,24 @@ describe('keeping it as it is worked on', () => {
     expect(await keeping.flush()).toBe(true);
     expect(said.at(-1)).toBe('');
   });
+  it('keeps a picture with it, by which it is no newer, and names no other file', async () => {
+    const { keeping, written, set, now } = setUp();
+    keeping.changed();
+    await keeping.flush();
+    const { changed } = written[0]!;
+    await vi.advanceTimersByTimeAsync(5000);
+    await keeping.picture({ file: new Blob(['a']), of: '1-a' });
+    await keeping.flush();
+    expect(written.at(-1)).toMatchObject({ changed, picture: { key: 'k1', size: 1, of: '1-a' }, files: {} });
+    expect(keeping.pictured).toBe('1-a');
+    set({ ...now(), made: 600 });
+    await keeping.flush();
+    expect(written.at(-1)!.changed).toBeGreaterThan(changed);
+    expect(written.at(-1)!.picture?.of).toBe('1-a');
+    await keeping.picture();
+    await keeping.flush();
+    expect(written.at(-1)).not.toHaveProperty('picture');
+  });
   it('has no place in the list for one that nothing was done in, nor keeps one it was told to stop', async () => {
     const { keeping, written, set, now } = setUp();
     const { project } = scene();
@@ -311,4 +346,9 @@ it('one that another version kept, and one it exported, is read with its name', 
   expect([...bundle.files.keys()]).toEqual(
     bundle.project.media.map(({ id }) => id).filter((id) => bundle.files.has(id)),
   );
+});
+
+it('is asked for by an address that says no more than its id, whatever else one says', () => {
+  const all = ['#project=a-1', '#project=a%20b', '#project=', '#project=%', '#other=a', ''];
+  expect(all.map(addressed)).toEqual(['a-1', 'a b', undefined, undefined, undefined, undefined]);
 });
