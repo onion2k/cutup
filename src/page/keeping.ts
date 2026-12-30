@@ -16,8 +16,8 @@ export interface Keeping {
   readonly title: string;
   /** The project may have changed. */
   changed(): void;
-  /** Copies in a file that is known to the project by this id. */
-  add(media: string, file: File): void;
+  /** Copies in a file that is known to the project by this id, or names the copy that there is of it already. */
+  add(media: string, file: File, had?: KeptFile): void;
   /** Keeps what there is at once, and says whether all of it is. */
   flush(): Promise<boolean>;
   /** Keeps nothing from now on, as it was taken away or is to be gone on without. */
@@ -107,8 +107,12 @@ export function createKeeping({
       return titleOf(name, project());
     },
     changed,
-    add(media, file) {
+    add(media, file, had) {
       if (!store) return;
+      if (had) {
+        files.set(media, had);
+        return;
+      }
       copying++;
       copied = copied.then(async () => {
         try {

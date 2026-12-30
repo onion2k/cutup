@@ -22,14 +22,15 @@ import { createHandles } from './handles';
 import { createInspector } from './inspector';
 import type { Keeping } from './keeping';
 import { fileNameOf } from './kept';
+import type { Packs } from './packs';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
-import { createProjects, isBundle, type Projects } from './projects';
+import { createProjects, download, isBundle, type Projects } from './projects';
 import { clock } from './scale';
 import { createSaver } from './saver';
 import { createSound } from './sound';
 import { createStage } from './stage';
-import { openStore } from './store';
+import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
@@ -89,6 +90,7 @@ const picker = createPicker({ editor, thumbs, frame, go, plays, say });
 const inspector = createInspector(editor, {
   ...{ fresh: () => tabs.go('transitions'), say },
   small: (id) => small.includes(id),
+  more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
 const handles = createHandles(editor, { frame, plays });
 const saver = createSaver({
@@ -96,8 +98,33 @@ const saver = createSaver({
   name: (shape) => fileNameOf([keeping?.name || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
 });
 const guide = createGuide(() => editor.project);
-const bin = createBin(editor, timeline, thumbs, say);
-createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
+const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media));
+const showCards = createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
+
+/** All there is of packs is fetched once somebody wants one, or has one on. */
+let packs: Packs | undefined;
+let packing: Promise<Packs> | undefined;
+let store: Store | undefined;
+const withPacks = (): Promise<Packs> =>
+  (packing ??= import('./packs').then(async ({ createPacks }) => {
+    const made = createPacks({
+      ...{ store, editor, fileOf, download, tell, say },
+      async ready(id, { kind, heard, lasts }, file, had) {
+        if (heard) await sound.open(id, file, lasts / PARTS / RATE);
+        if (kind === 'video') await stage.open(id, file);
+        files.set(id, file);
+        keeping?.add(id, file, had);
+      },
+    });
+    await made.begin();
+    packs = made;
+    later();
+    return made;
+  }));
+const noPacks = (error: unknown) => {
+  console.warn(error);
+  tell('Packs could not be opened.');
+};
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
@@ -122,6 +149,9 @@ function show(): void {
     // prettier-ignore
     find<HTMLButtonElement>(id).disabled = project.layers.filter((one) => one.kind === kind).length >= most;
   timeline.show();
+  if (project.pack?.from && keeping && !packing) withPacks().catch(noPacks);
+  packs?.show();
+  showCards();
   bin.show();
   picker.show();
   inspector.show();
@@ -218,6 +248,14 @@ let opening: Promise<unknown> = Promise.resolve();
 /** One lot after another, as each is lined up after the last. All of a lot is one step back. */
 function bring(all: readonly File[]): void {
   if (!all.length) return;
+  const pack = all.find(({ name }) => /\.cutuppack$/i.test(name));
+  if (pack) {
+    void withPacks()
+      .then((packs) => packs.bring(pack))
+      .catch(noPacks);
+    bring(all.filter((one) => one !== pack));
+    return;
+  }
   const whole = all.find(isBundle);
   if (whole) {
     projects?.bring(whole);
@@ -248,6 +286,13 @@ document.addEventListener('drop', (event) => {
 
 play.addEventListener('click', playPause);
 const press = (id: string, by: () => void) => find(id).addEventListener('click', by);
+press(
+  'packs',
+  () =>
+    void withPacks()
+      .then((packs) => packs.open())
+      .catch(noPacks),
+);
 press('undo', () => editor.undo());
 press('redo', () => editor.redo());
 press('split', () => timeline.split());
@@ -294,7 +339,7 @@ new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width
 async function start(): Promise<void> {
   const app = find('app');
   app.inert = true;
-  const store = await openStore().catch((error: unknown) => {
+  store = await openStore().catch((error: unknown) => {
     console.warn(error);
     return undefined;
   });
@@ -309,6 +354,8 @@ async function start(): Promise<void> {
   } finally {
     app.inert = false;
   }
+  // One that it has on already.
+  later();
   giveApi(
     {
       open: async (all) => (await open(all)).ids,

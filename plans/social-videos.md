@@ -1,6 +1,6 @@
 # Cutup: social videos from a pack
 
-State: building, part 4 of 17.
+State: building, part 5 of 17.
 
 Agreed 2026-12-30. Facts hold on `ce88869`, which is part 9 of `first-version.md` and is not on GitHub yet. This plan takes the place of that one's parts 8 and 10 to 13. _Where the old parts went_ says where each is now.
 
@@ -137,7 +137,7 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 **Stage A**
 - [x] **2. Shapes.** `portrait`, `fit`, `clear.ts`, the guide over the picture, and saving in several shapes. _Check: criterion 7, and each shape by clips whose frames say their number._
 - [x] **3. Cards.** `words`, `lines.ts`, `card.ts`, fonts as files, and their rows in the details. _Check: criteria 2 and 4, preview against file, and the fuzzer adding and changing cards._
-- [ ] **4. Packs.** `pack.ts`, `wear`, the store and `.cutuppack`. _Check: criteria 5 to 8, and a pack of version 1 kept in `test/packs/`._
+- [x] **4. Packs.** `pack.ts`, `wear`, the store and `.cutuppack`. _Check: criteria 5 to 8, and a pack of version 1 kept in `test/packs/`._
 - [ ] **5. Only the pack.** `offered`, the panels, `packs.ts` and `packmaker.ts`. _Check: criterion 3, and each action by mouse and by keyboard._
 - [ ] **6. A video by itself.** `lineUp`, and what an empty project shows once a pack is loaded. _Check: criterion 1, and the fuzzer lining up at random._
 - [ ] **7. The pass, and your own pack made with you.** **Stop: you make a LinkedIn video with it and post it.**
@@ -203,3 +203,11 @@ Parts 1, 3, 5, 8, 10 and 13 are worth Opus. Parts 2, 4, 6, 9, 11, 14 and 15 are 
   - **Words that must be small are still whole.** The details say so, for a card that is or was in sight.
   - **No font is shipped,** so until one is added the cards are in the device's own.
   - **Not run:** the speed. A card took 11 to 16 ms to draw in the cloud, without a graphics card, and is drawn two seconds before it is seen.
+- **Part 4, built 2026-12-30, with what part 5 shows of it.** Twenty-three bugs were planted. Two were seen by no test, and each has one now.
+  - **Packs have a database of their own,** and not a second store in that of the projects as designed, so that how projects are kept is nearly untouched.
+  - **A card in a pack is what it begins with:** its words and its picture. Where things stand on it is still in `cards.ts`, so that can go on changing without a pack having to.
+  - **A pack's fonts and the pictures of its cards come into a project at once,** its other clips as each is used.
+  - **`offered` is in `pack.ts`,** and the transitions, cards and clips on show go by it. What a project uses already stays on show.
+  - **Not built of part 5:** `packmaker.ts`. On the page a pack can be opened, put on, taken off, exported, deleted, and given the words, colours and fonts of a project. The first one, Field guide, was made by a script. `order` and the lengths wait for part 6, and effects for part 13.
+  - **The download is 75.5 KB in all,** 5.6 of it fetched only once packs or files of projects are wanted. The gate of 70 counts all of it, and so fails here until its new figure comes in from the other branch.
+  - **Not run:** the speed, and the sound of a saved file, for the reasons above.

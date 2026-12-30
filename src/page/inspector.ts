@@ -4,18 +4,9 @@
  * or drags in it is left to it.
  */
 import { cardOf } from '../core/cards';
+import { usualIn } from '../core/pack';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
-import {
-  endOf,
-  LIMITS,
-  LONGEST,
-  LONGEST_TRANSITION,
-  overlapAt,
-  RATE,
-  USUAL_TRANSITION,
-  type Item,
-  type Project,
-} from '../core/project';
+import { endOf, LIMITS, LONGEST, LONGEST_TRANSITION, overlapAt, RATE, type Item, type Project } from '../core/project';
 import { valueAt } from '../core/varying';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import { valuesOf, type Setting } from '../draw/shader';
@@ -60,11 +51,14 @@ export function createInspector(
     fresh,
     say,
     small,
+    more,
   }: {
     fresh: () => void;
     say: (words: string) => void;
     /** Whether the words of a card are smaller than they are meant to be read at. */
     small: (id: string) => boolean;
+    /** What the pack has for cards. */
+    more: Parameters<typeof cardRows>[5];
   },
 ): Inspector {
   // prettier-ignore
@@ -92,7 +86,7 @@ export function createInspector(
       note.setAttribute('role', 'status');
       add(note);
       refresh.push(() => (note.hidden = !small(id)));
-      cardRows(editor, id, title, row, add);
+      cardRows(editor, id, title, row, add, more);
       add(heading('In the video'));
     }
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
@@ -118,7 +112,7 @@ export function createInspector(
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
-        editor.edit((from) => joinBy(from, id, USUAL_TRANSITION), { choose: () => ({ kind: 'join', id }) });
+        editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
         editor.choose({ kind: 'join', id });
         fresh();
       })); // prettier-ignore

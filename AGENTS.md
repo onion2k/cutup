@@ -40,7 +40,8 @@ pinned to a version whose browser is on this machine.
     by these alone.
   - `mix.ts`: the sound as one piece, a second at a time.
   - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
-    `pack.ts`: the colours, fonts and words that all the cards of a project share. `lines.ts`: words in a box, whole and as large as goes.
+    `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
+    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
@@ -81,7 +82,9 @@ pinned to a version whose browser is on this machine.
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
   - `keeping.ts`: keeps the open project within 0.4 s of a change, and says what could not be. `kept.ts`: the shape of what is kept, which is
     persisted as `project.ts` is, and read as if anyone had written it.
-  - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP. `projects.ts`: the list. **To open another project the page is loaded again,** as
+  - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
+    their own, with their files among those of the projects. **Whatever lets go of files has to count those of packs too.**
+  - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
@@ -150,27 +153,30 @@ wrote it, and is never written again.
   a file taken away and undone; one from a newer version, which is never written over; a copy whose first is deleted.
 - **A project as a file:** cut short; damaged in one of its files; packed again by something else; two names for one part; over 4 GB; a name no
   system takes.
+- **Packs:** none; with a transition or a card not known here; newer; short of a file; older than the one that is kept; deleted while a project has it on;
+  its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates
 
-| Figure                        | Budget      | Baseline kept in | Tolerance | Held by                |
-| ----------------------------- | ----------- | ---------------- | --------- | ---------------------- |
-| what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts` |
-| what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`    |
-| what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`        |
-| rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`    |
-| frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`   |
-| a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`   |
-| the longest stall as it plays | 50 ms       | none             | none      | `speed/play.spec.ts`   |
-| the longest stall in editing  | 50 ms       | none             | none      | `speed/edit.spec.ts`   |
-| a minute saved, of two layers | 20 s        | none             | none      | `speed/save.spec.ts`   |
-| Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`   |
-| a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`   |
-| contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
-| scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`   |
+| Figure                        | Budget      | Baseline kept in | Tolerance | Held by                 |
+| ----------------------------- | ----------- | ---------------- | --------- | ----------------------- |
+| what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts`  |
+| what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`     |
+| what a pack was written as    | none: exact | `test/packs/`    | none      | `test/packfile.test.ts` |
+| what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`         |
+| rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`     |
+| frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`    |
+| a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`    |
+| the longest stall as it plays | 50 ms       | none             | none      | `speed/play.spec.ts`    |
+| the longest stall in editing  | 50 ms       | none             | none      | `speed/edit.spec.ts`    |
+| a minute saved, of two layers | 20 s        | none             | none      | `speed/save.spec.ts`    |
+| Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`    |
+| a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
+| contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
+| scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`    |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
@@ -190,6 +196,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 
 - What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
 - Effects are in a project and not drawn yet. The colours of cards can be changed by the core alone, and not on the page yet.
+- A pack cannot be made from nothing on the page yet, nor its colours, transitions or clips be changed there: only its words and fonts. One that was changed in
+  another tab is not known of in this one until it is loaded again.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its

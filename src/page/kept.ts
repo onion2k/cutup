@@ -32,24 +32,30 @@ export interface Listed {
   readonly refused?: 'newer' | 'not a project';
 }
 
+/** What a file is told to be wrong with, in words for whoever opened it. */
+export class NotABundle extends Error {}
+
 export const LONGEST_NAME = 80;
 /** No longer than a name can be, with no half of a letter at its end. */
 export const nameOf = (name: unknown): string =>
   typeof name === 'string'
     ? name.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).replace(/[\uD800-\uDBFF]$/, '') // prettier-ignore
     : '';
-/** What a project is called: its own name, or that of its first file that is not a font. */
-export const titleOf = (name: string, project?: Project): string =>
-  name || nameOf(project?.media.find(({ kind }) => kind !== 'font')?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
+/** What a project is called: its own name, or that of its first file that is no font and came with no pack. */
+export function titleOf(name: string, project?: Project): string {
+  const packed = Object.values(project?.pack?.from?.files ?? {});
+  const first = project?.media.find(({ kind, id }) => kind !== 'font' && !packed.includes(id));
+  return name || nameOf(first?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
+}
 /** A name that any system takes for a file. */
 export const fileNameOf = (title: string, ending: string): string =>
   `${title.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').replace(/^[. ]+|[. ]+$/g, '') || 'Cutup'}.${ending}`;
 
 type Loose = Readonly<Record<string, unknown>>;
 const loose = (value: unknown): Loose => (typeof value === 'object' && value !== null ? (value as Loose) : {});
-/** Only what is a picture, a film or a sound, as the browser is asked to read it as that. */
+/** Only what is a picture, a film, a sound or a font, as the browser is asked to read it as that. */
 export const typeOf = (value: unknown): string =>
-  typeof value === 'string' && /^(image|video|audio)\/[\w.+-]{1,60}$/.test(value) ? value : '';
+  typeof value === 'string' && /^(image|video|audio|font)\/[\w.+-]{1,60}$/.test(value) ? value : '';
 
 const about = (value: unknown) => {
   const { id, name, changed } = loose(value);

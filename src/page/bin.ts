@@ -18,7 +18,13 @@ export function layerFor({ project, chosen }: Pick<Editor, 'project' | 'chosen'>
   return (mine ?? all[0])?.id ?? '';
 }
 
-export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, say: (words: string) => void): Bin {
+export function createBin(
+  editor: Editor,
+  timeline: Timeline,
+  thumbs: Thumbs,
+  say: (words: string) => void,
+  elsewhere: (media: string) => boolean,
+): Bin {
   const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
   const rows = new Map<string, HTMLElement>();
   const lastOf = (next: Project) => ({ kind: 'item', id: `n${next.made}` }) as const;
@@ -78,7 +84,11 @@ export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, sa
 
   return {
     show() {
-      const { media } = editor.project;
+      // What is on show as a clip of the pack is not listed twice, nor are its fonts.
+      const theirs = Object.values(editor.project.pack?.from?.files ?? {});
+      const media = editor.project.media.filter(
+        ({ id, kind }) => !(theirs.includes(id) && kind === 'font') && !elsewhere(id),
+      );
       none.hidden = media.length > 0;
       for (const [id, row] of rows)
         if (!media.some((one) => one.id === id)) {

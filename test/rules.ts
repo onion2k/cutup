@@ -36,6 +36,15 @@ export function broken(project: Project): string[] {
     const kinds = Object.values(fonts).map((font) => project.media.find(({ id }) => id === font)?.kind);
     say(kinds.every((kind) => kind === 'font'), 'the cards are in a font that is none'); // prettier-ignore
     said(always, 'every card');
+    const { from, cards = {} } = project.pack;
+    const there = Object.values(from?.files ?? {});
+    say(
+      there.every((file) => project.media.some(({ id }) => id === file)),
+      'the pack brought a file that is gone',
+    );
+    say(new Set(there).size === there.length, 'the pack brought a file twice');
+    for (const { picture } of Object.values(cards))
+      say(!picture || project.media.find(({ id }) => id === picture)?.kind === 'image', 'a card begins with a picture that is none'); // prettier-ignore
   }
   for (const { kind, items } of project.layers) {
     const same = project.layers.filter((layer) => layer.kind === kind);

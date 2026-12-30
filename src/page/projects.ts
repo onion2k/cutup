@@ -3,9 +3,8 @@
  * nothing is left of the one before, whose files go by the same ids. Which one a tab has open is remembered by the tab.
  */
 import type { Project } from '../core/project';
-import { NotABundle, readBundle, writeBundle } from './bundle';
 import { createKeeping, type Keeping } from './keeping';
-import { fileNameOf, LONGEST_NAME, titleOf, type KeptFile, type Listed } from './kept';
+import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
 import { clock } from './scale';
 import type { Store } from './store';
@@ -16,6 +15,16 @@ const [OPEN, NOTE] = ['cutup', 'cutup note'] as const;
 const LINGERS = 60_000;
 
 export const isBundle = ({ name }: File): boolean => /\.cutup$/i.test(name);
+
+export function download(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(file);
+  [link.href, link.download] = [url, name];
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), LINGERS);
+}
+/** Only fetched once a file is opened or made. */
+const bundles = () => import('./bundle');
 
 export interface Projects {
   /** Opens what the tab had open, or a new one, and shows the list where there is something to choose. */
@@ -94,13 +103,6 @@ export function createProjects({
     busy = false;
   };
 
-  const download = (file: Blob, name: string) => {
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(file);
-    [link.href, link.download] = [url, name];
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), LINGERS);
-  };
   const exported = async (id: string) => {
     let its: { name: string; project: Project };
     let files: (media: string) => Blob | undefined = fileOf;
@@ -114,6 +116,7 @@ export function createProjects({
     }
     const missing = its.project.media.filter((one) => !files(one.id)).map(({ name }) => name);
     const name = fileNameOf(titleOf(its.name, its.project), 'cutup');
+    const { writeBundle } = await bundles();
     download(await writeBundle(its.name, its.project, files), name);
     said.textContent = `Exported as ${name}.${missing.length ? ` ${missing.join(', ')} is not in it, as it is not here.` : ''}`; // prettier-ignore
   };
@@ -224,6 +227,7 @@ export function createProjects({
   /** Keeps one that came as a file, and goes on with it. */
   const bring = (file: File) =>
     does('Opening…', async () => {
+      const { readBundle } = await bundles();
       const { name, project, files, problems } = await readBundle(file);
       const called = name || titleOf('', project);
       if (store) {

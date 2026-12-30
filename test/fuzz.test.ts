@@ -7,6 +7,8 @@ import { expect, it } from 'vitest';
 import { heardIn, seenAt } from '../src/core/at';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
+import { takeFile, takeOff, wear } from '../src/core/dress';
+import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { newProject, type Effect, type Item, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
@@ -53,6 +55,15 @@ const others = (a: Project, b: Project, id: string) => {
 
 /** What can be typed, and some of what should not be. */
 const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300), 'שלום'];
+
+const packed = (id: string, made: number, transitions: string[]): Packed => ({
+  from: { id, name: id, made, files: {} },
+  ...{ colours: USUAL_PACK.colours, fonts: { heading: 'n1' }, always: { series: id } },
+  ...{ cards: { title: { text: id }, credits: { text: id, picture: 'n2' } } },
+  transitions: transitions.map((id) => ({ id, settings: {} })),
+  media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
+});
+const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];
 
 function edit(project: Project, random: Random): Done {
   const items = all(project);
@@ -197,6 +208,13 @@ function edit(project: Project, random: Random): Done {
     const words = oneOf(random, WORDS);
     const file =
       project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
+    if (random() < 0.25) {
+      const packed = oneOf(random, PACKS);
+      const ids = Object.fromEntries(packed.media.flatMap(({ id }, i) => (random() < 0.8 ? [[id, `n${project.made + 1 + i}`]] : []))); // prettier-ignore
+      const roll = random();
+      const next = roll < 0.7 ? wear(project, packed, ids) : roll < 0.9 ? takeFile(project, packed, 'n3', `n${project.made + 1}`) : takeOff(project); // prettier-ignore
+      return { name: `wear ${packed.from.id} ${packed.from.made} ${JSON.stringify(ids)}`, next, check: () => (same(next.layers, project.layers) ? undefined : 'an item was changed') }; // prettier-ignore
+    }
     if (random() < 0.4) {
       const changes = oneOf(random, [{ always: { name: words } }, { fonts: { heading: file } }, { colours: { ink: oneOf(random, ['#123456', 'red']) } }]); // prettier-ignore
       const next = edits.setPack(project, changes);
@@ -321,6 +339,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'card',
       'title',
       'pack',
+      'wear',
       'removeMedia',
       'addLayer',
       'moveLayer',

@@ -2,6 +2,7 @@
  * Every transition there is, between the two shots it would join. Each stands half way, and goes through while it is
  * pointed at, come to by the keyboard, or just picked. For someone who asked their system for less motion none does.
  */
+import { offered } from '../core/pack';
 import { findItem, setTransition } from '../core/edits';
 import { endOf, RATE, USUAL_TRANSITION, type Item, type Look } from '../core/project';
 import { TRANSITIONS } from '../draw/transitions';
@@ -65,7 +66,10 @@ export function createPicker({
   };
   const lookOf = (id: string): Look => {
     const its = target()?.item.transition;
-    return its?.id === id ? its : { id, settings: {} };
+    // By the settings that the pack has for it, where there are any.
+    return its?.id === id
+      ? its
+      : (editor.project.pack?.transitions?.find((one) => one.id === id) ?? { id, settings: {} });
   };
   const draw = (id: string, progress = 0.5) => post({ type: 'draw', look: lookOf(id), progress });
 
@@ -95,7 +99,7 @@ export function createPicker({
     const its = target();
     if (!its) return;
     const same = its.item.transition?.id === id;
-    if (!same) editor.edit((project) => joinBy(project, its.id, { id, settings: {} }), { choose: () => ({ kind: 'join', id: its.id }) }); // prettier-ignore
+    if (!same) editor.edit((project) => joinBy(project, its.id, lookOf(id)), { choose: () => ({ kind: 'join', id: its.id }) }); // prettier-ignore
     editor.choose({ kind: 'join', id: its.id });
     const now = target()!;
     if (!plays()) go(Math.floor((now.item.at + endOf(now.before)) / 2));
@@ -117,7 +121,9 @@ export function createPicker({
       words.textContent = its
         ? `${itemName(editor.project, its.before)} into ${itemName(editor.project, its.item)}`
         : 'Put two images or videos on one layer, and one can become the other by any of these.';
+      const { transitions } = offered(editor.project);
       for (const [id, button] of buttons) {
+        button.hidden = !!transitions && !transitions.has(id);
         button.disabled = !its;
         button.setAttribute('aria-pressed', String(!!its && its.item.transition?.id === id));
       }

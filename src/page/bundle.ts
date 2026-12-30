@@ -1,11 +1,12 @@
 /**
  * A project as one file, to be kept elsewhere or sent: a plain ZIP, with nothing in it made smaller, of `project.json` and
- * the files it is made of. It is read as if anyone had written it. What is in it is found by its name and never written
+ * the files it is made of. A pack is one too, with `pack.json` in it instead. It is read as if anyone had written it. What is in it is found by its name and never written
  * anywhere by it, so a name can lead nowhere else. Neither end has more than a piece of it in memory at once.
  */
-import type { Project } from '../core/project';
-import { readProject } from '../core/reading';
-import { nameOf, typeOf } from './kept';
+import type { Packed } from '../core/pack';
+import type { Media, Project } from '../core/project';
+import { readPack, readProject, writePack } from '../core/reading';
+import { nameOf, NotABundle, typeOf } from './kept';
 
 export const FORMAT = 1;
 /** What a ZIP of this kind can count up to, in bytes. */
@@ -20,8 +21,7 @@ const [LOCAL_LONG, CENTRAL_LONG, END_LONG] = [30, 46, 22];
 /** That names are in UTF-8, and the first day there is in a ZIP. A date of its own would only make two of one differ. */
 const [UTF8, FIRST_DAY] = [0x800, 0x21];
 
-/** What a file is told to be wrong with, in words for whoever opened it. */
-export class NotABundle extends Error {}
+export { NotABundle };
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -50,14 +50,22 @@ function record(length: number, ...parts: readonly (readonly [number, 2 | 4, num
 }
 
 /** `fileOf` gives the files there are. Those that are not here are left out, and are missing where it is opened. */
-export async function writeBundle(
-  name: string,
-  project: Project,
-  fileOf: (media: string) => Blob | undefined,
+export const writeBundle = (name: string, project: Project, fileOf: FileOf): Promise<Blob> =>
+  write('project.json', project.media, fileOf, (files) => JSON.stringify({ format: FORMAT, name, project, files }));
+export const writePackFile = (pack: Packed, fileOf: FileOf): Promise<Blob> =>
+  write('pack.json', pack.media, fileOf, (files) => JSON.stringify({ format: FORMAT, pack: JSON.parse(writePack(pack)) as unknown, files })); // prettier-ignore
+
+type FileOf = (media: string) => Blob | undefined;
+type Paths = Record<string, { path: string; type: string }>;
+async function write(
+  called: string,
+  media: readonly Media[],
+  fileOf: FileOf,
+  textOf: (files: Paths) => string,
 ): Promise<Blob> {
-  const files: Record<string, { path: string; type: string }> = {};
+  const files: Paths = {};
   const entries: { path: string; file: Blob }[] = [];
-  for (const { id, name } of project.media) {
+  for (const { id, name } of media) {
     const file = fileOf(id);
     if (!file) continue;
     // For whoever unpacks it by hand. It begins with the id, so that no two are the same.
@@ -65,8 +73,7 @@ export async function writeBundle(
     files[id] = { path, type: file.type };
     entries.push({ path, file });
   }
-  const text = JSON.stringify({ format: FORMAT, name, project, files });
-  entries.unshift({ path: 'project.json', file: new Blob([text]) });
+  entries.unshift({ path: called, file: new Blob([textOf(files)]) });
 
   const [body, central]: BlobPart[][] = [[], []];
   let [at, long] = [0, 0];
@@ -96,8 +103,9 @@ interface Entry {
   /** Whether it is in there as it is. */
   readonly plain: boolean;
 }
-async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
-  const wrong = () => new NotABundle('It is not a Cutup project, or part of it is missing.');
+type What = 'project' | 'pack';
+async function entriesOf(file: Blob, what: What): Promise<Map<string, Entry>> {
+  const wrong = () => new NotABundle(`It is not a Cutup ${what}, or part of it is missing.`);
   // The end can have words after it, of up to 64 KB.
   const from = Math.max(0, file.size - END_LONG - 0xffff);
   const tail = await viewOf(file, from, file.size);
@@ -143,10 +151,10 @@ export interface Bundle {
 type Loose = Readonly<Record<string, unknown>>;
 const loose = (value: unknown): Loose => (typeof value === 'object' && value !== null ? (value as Loose) : {});
 
-/** What is in it, or `NotABundle`. */
-export async function readBundle(file: Blob): Promise<Bundle> {
-  const entries = await entriesOf(file);
-  const its = entries.get('project.json');
+/** What is said in one, and the files there are by what `mediaIn` finds in that. */
+async function read<T>(file: Blob, what: What, readIt: (given: unknown) => T | { readonly refused: string }, mediaIn: (one: T) => readonly Media[]) {
+  const entries = await entriesOf(file, what);
+  const its = entries.get(`${what}.json`);
   const compressed = its && !its.plain;
   if (compressed) throw new NotABundle('It was packed again by something else, which made it smaller. Only a file that Cutup made can be read.'); // prettier-ignore
   const text = its && its.size <= LONGEST_TEXT ? await contentOf(file, its) : undefined;
@@ -154,23 +162,35 @@ export async function readBundle(file: Blob): Promise<Bundle> {
   try {
     given = loose(JSON.parse((await text?.text()) ?? ''));
   } catch {
-    throw new NotABundle('It is not a Cutup project, or it is damaged.');
+    throw new NotABundle(`It is not a Cutup ${what}, or it is damaged.`);
   }
-  const read = readProject(given.project);
-  const newer = typeof given.format === 'number' && given.format > FORMAT;
-  if (newer || ('refused' in read && read.refused === 'newer'))
+  const got = readIt(given[what]);
+  const refused = typeof got === 'object' && got !== null && 'refused' in got ? got.refused : undefined;
+  if (refused === 'newer' || (typeof given.format === 'number' && given.format > FORMAT))
     throw new NotABundle('It was made by a newer version of Cutup than this.');
-  if ('refused' in read) throw new NotABundle('It is not a Cutup project.');
+  if (refused) throw new NotABundle(`It is not a Cutup ${what}.`);
   const files = new Map<string, File>();
   const paths = loose(given.files);
   // All of them together are no larger than the file, unless many names are for one part of it, to keep a browser busy.
   let left = file.size;
-  for (const { id, name } of read.project.media) {
+  for (const { id, name } of mediaIn(got as T)) {
     const { path, type } = loose(Object.hasOwn(paths, id) ? paths[id] : undefined);
     const entry = typeof path === 'string' ? entries.get(path) : undefined;
     left -= entry?.size ?? 0;
     const content = left >= 0 ? await contentOf(file, entry) : undefined;
     if (content) files.set(id, new File([content], name, { type: typeOf(type) }));
   }
-  return { name: nameOf(given.name), project: read.project, files, problems: read.problems };
+  return { given, got: got as T, files };
+} // prettier-ignore
+
+/** What is in it, or `NotABundle`. */
+export async function readBundle(file: Blob): Promise<Bundle> {
+  type Good = { readonly project: Project; readonly problems: readonly string[] };
+  const { given, got, files } = await read<Good>(file, 'project', readProject, ({ project }) => project.media);
+  return { name: nameOf(given.name), project: got.project, files, problems: got.problems };
 }
+export async function readPackFile(file: Blob): Promise<{ readonly pack: Packed; readonly files: ReadonlyMap<string, File>; readonly problems: readonly string[] }> {
+  type Good = { readonly pack: Packed; readonly problems: readonly string[] };
+  const { got, files } = await read<Good>(file, 'pack', readPack, ({ pack }) => pack.media);
+  return { ...got, files };
+} // prettier-ignore

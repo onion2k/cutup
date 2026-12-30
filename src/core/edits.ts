@@ -7,7 +7,7 @@
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
 import { CARDS, type CardId } from './cards';
-import { FONTS, isColour, isName, packOf, wordsFrom, type Colour, type Font } from './pack';
+import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
   endOf,
@@ -28,7 +28,6 @@ import {
   SPEEDS,
   suits,
   USUAL_PLACE,
-  USUAL_TRANSITION,
   type Effect,
   type FrameId,
   type Item,
@@ -75,7 +74,7 @@ function put(project: Project, changed: Readonly<Record<string, readonly Item[]>
       items: items.map((item, i): Item => {
         const { transition, ...rest } = item;
         if (!overlapAt(items, i)) return transition ? rest : item;
-        return transition ? item : { ...item, transition: USUAL_TRANSITION };
+        return transition ? item : { ...item, transition: usualIn(project) };
       }),
     };
   });
@@ -154,6 +153,16 @@ export function addMedia(project: Project, media: Omit<Media, 'id'>): Project {
 /** The id that was given last. */
 export const idOf = ({ made }: Project): string => `n${made}`;
 
+function withoutFile(pack: Pack, id: string): Pack {
+  const left = <T>(all: Readonly<Record<string, T>>, is: (one: T) => boolean) => Object.fromEntries(Object.entries(all).filter(([, one]) => is(one))); // prettier-ignore
+  const { from, cards } = pack;
+  return {
+    ...pack,
+    fonts: left(pack.fonts, (font) => font !== id),
+    ...(from ? { from: { ...from, files: left(from.files, (file) => file !== id) } } : {}),
+    ...(cards ? { cards: Object.fromEntries(Object.entries(cards).map(([style, { text, picture }]) => [style, { text, ...(picture && picture !== id ? { picture } : {}) }])) } : {}), // prettier-ignore
+  };
+}
 /** Takes a file away, and all that shows it. A card goes on without its picture, or its font. */
 export function removeMedia(project: Project, id: string): Project {
   if (!project.media.some((one) => one.id === id)) return project;
@@ -169,9 +178,7 @@ export function removeMedia(project: Project, id: string): Project {
     ...rest,
     media: project.media.filter((one) => one.id !== id),
     layers: rest.layers.map((layer) => ({ ...layer, items: layer.items.map(without) })),
-    ...(pack
-      ? { pack: { ...pack, fonts: Object.fromEntries(Object.entries(pack.fonts).filter(([, font]) => font !== id)) } }
-      : {}),
+    ...(pack ? { pack: withoutFile(pack, id) } : {}),
   };
 }
 
@@ -201,10 +208,14 @@ export function moveLayer(project: Project, id: string, to: number): Project {
 // Items.
 
 /** What part of a file to begin with, or a title. */
-export type Given = { readonly media: string } | { readonly text: string; readonly style: string };
+export type Given =
+  { readonly media: string } | { readonly text: string; readonly style: string; readonly picture?: string };
 
 function whatOf(project: Project, given: Given, kind: Layer['kind']): What | undefined {
-  if (!('media' in given)) return { kind: 'title', text: cutShort(given.text), style: given.style };
+  if (!('media' in given)) {
+    const { text, style, picture } = given;
+    return { kind: 'title', text: cutShort(text), style, ...(picture ? { picture } : {}) };
+  }
   const media = project.media.find(({ id }) => id === given.media);
   if (!media) return undefined;
   if (kind === 'sound')
@@ -257,7 +268,7 @@ export function add(project: Project, layerId: string, given: Given, at?: number
 export function addCard(project: Project, style: CardId, at: number, layerId?: string): Project {
   const layers = project.layers.filter(({ kind }) => kind === 'picture');
   const mine = layers.find(({ id }) => id === layerId) ?? layers[0];
-  const given = { text: CARDS[style].text, style };
+  const given = { text: CARDS[style].text, ...project.pack?.cards?.[style], style };
   if (style === 'title' && mine) {
     // Before the first there is, however short that is, and all of them make way together.
     const { items } = mine;
@@ -508,6 +519,7 @@ export function setPack(project: Project, { colours = {}, fonts = {}, always = {
   if (!Object.values(colours).every(isColour) || !Object.values(fonts).every((id) => !id || isFont(id))) return project;
   const all = { ...was.fonts, ...fonts };
   const pack = {
+    ...was,
     colours: { ...was.colours, ...colours },
     fonts: Object.fromEntries(FONTS.flatMap((name) => (all[name] ? [[name, all[name]]] : []))),
     always: wordsFrom({ ...was.always, ...always }),

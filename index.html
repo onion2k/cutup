@@ -26,7 +26,11 @@
       <header>
         <h1>Cutup</h1>
         <label id="add" class="button strong"
-          >Add files<input id="files" type="file" accept="image/*,video/*,audio/*,.ttf,.otf,.woff,.woff2" multiple
+          >Add files<input
+            id="files"
+            type="file"
+            accept="image/*,video/*,audio/*,.ttf,.otf,.woff,.woff2,.cutuppack"
+            multiple
         /></label>
         <button id="projects" type="button" aria-haspopup="dialog">Projects</button>
         <span class="space"></span>
@@ -133,9 +137,18 @@
             </button>
           </div>
           <section id="files-panel" role="tabpanel" aria-labelledby="tab-files">
+            <div id="pack">
+              <h2>Pack</h2>
+              <p id="worn" role="status">No pack, so all there is is on show.</p>
+              <div class="choices">
+                <button id="packs" type="button" aria-haspopup="dialog">Packs</button>
+                <button id="update" type="button" hidden>Update to what the pack is now</button>
+              </div>
+            </div>
+            <div id="cards"><h2>Cards</h2></div>
+            <ul id="clips" aria-label="Clips of the pack"></ul>
             <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
             <ul id="bin"></ul>
-            <div id="cards"><h2>Cards</h2></div>
           </section>
           <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">
             <p id="for"></p>
@@ -156,8 +169,23 @@
         <label class="button">Open a file<input id="bundle" type="file" accept=".cutup,.zip" /></label>
       </div>
       <p id="kept-said" role="status"></p>
-      <ul id="all"></ul>
+      <ul id="all" class="listed"></ul>
       <p id="kept-room"></p>
+    </dialog>
+    <dialog id="packing" aria-labelledby="packs-title">
+      <div class="top">
+        <h2 id="packs-title">Packs</h2>
+        <button id="packs-close" type="button">Close</button>
+      </div>
+      <p>
+        A pack makes your videos look alike: its cards, fonts, transitions and clips. With one on, only those are on
+        show.
+      </p>
+      <div class="choices">
+        <label class="button">Open a pack file<input id="pack-file" type="file" accept=".cutuppack,.zip" /></label>
+      </div>
+      <p id="packs-said" role="status"></p>
+      <ul id="all-packs" class="listed"></ul>
     </dialog>
     <dialog id="shapes" aria-labelledby="shapes-title">
       <div class="top">

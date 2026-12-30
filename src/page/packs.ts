@@ -1,0 +1,299 @@
+/**
+ * The packs: the list of them, putting one on, and the clips of the one that is. It is fetched only once it is wanted, so
+ * that whoever has no pack does not wait for it. A project has a copy of what its pack says, and only the clips are had
+ * from the pack that is kept.
+ */
+import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
+import { add, idOf } from '../core/edits';
+import { hadFrom, type Packed } from '../core/pack';
+import { PARTS, type Media } from '../core/project';
+import { readPack, writePack } from '../core/reading';
+import { TRANSITIONS } from '../draw/transitions';
+import { layerFor } from './bin';
+import { readPackFile, writePackFile } from './bundle';
+import type { Editor } from './editor';
+import { fileNameOf, NotABundle, typeOf, type KeptFile } from './kept';
+import { button, group } from './rows';
+import { lasting } from './scale';
+import type { Store } from './store';
+
+export interface Packs {
+  /** Reads what is kept. Nothing else is to be asked before. */
+  begin(): Promise<void>;
+  open(): void;
+  /** Keeps one that came as a file, and has the project wear it. */
+  bring(file: File): Promise<void>;
+  /** Shows the pack that is worn, beside the files. */
+  show(): void;
+  /** The images of the pack that is worn, by their ids there. */
+  pictures(): readonly { readonly id: string; readonly name: string }[];
+  /** Has the project have a file of the pack, and gives the id of it, or nothing where it is not to be had. */
+  take(id: string): Promise<string | undefined>;
+  /** Whether a file of the project is among the clips on show here, and so need not be listed twice. */
+  lists(media: string): boolean;
+}
+interface Held {
+  readonly pack: Packed;
+  /** Those that are kept, and those that this page has in hand. */
+  readonly kept: Readonly<Record<string, KeptFile>>;
+  readonly files: ReadonlyMap<string, File>;
+}
+
+export function createPacks({
+  store,
+  editor,
+  fileOf,
+  ready,
+  download,
+  tell,
+  say,
+}: {
+  readonly store: Store | undefined;
+  readonly editor: Editor;
+  readonly fileOf: (media: string) => File | undefined;
+  /** Makes a file known everywhere by the id it is to have, before the project has it. */
+  readonly ready: (id: string, media: Media, file: File, had: KeptFile | undefined) => Promise<void>;
+  readonly download: (file: Blob, name: string) => void;
+  readonly tell: (words: string) => void;
+  readonly say: (words: string) => void;
+}): Packs {
+  const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const [dialog, list, said, clips] = [find<HTMLDialogElement>('packing'), find('all-packs'), find('packs-said'), find('clips')]; // prettier-ignore
+  const [worn, update, input] = [find('worn'), find<HTMLButtonElement>('update'), find<HTMLInputElement>('pack-file')];
+  const all = new Map<string, Held>();
+  const mine = (): Held | undefined => all.get(editor.project.pack?.from?.id ?? '');
+  let busy = false;
+  let urls: string[] = [];
+  let shown: Held | undefined;
+
+  const does = async (words: string, work: () => Promise<unknown>) => {
+    if (busy) return;
+    busy = true;
+    said.textContent = words;
+    try {
+      await work();
+      if (said.textContent === words) said.textContent = '';
+    } catch (error) {
+      if (!(error instanceof NotABundle)) console.warn(error);
+      said.textContent = error instanceof NotABundle ? error.message : 'That could not be done. There may be no room.';
+      tell(said.textContent);
+    }
+    busy = false;
+  };
+  const file = async ({ kept, files, pack }: Held, id: string): Promise<File | undefined> =>
+    files.get(id) ?? (kept[id] && (await store?.file(kept[id], pack.media.find((one) => one.id === id)?.name ?? '')));
+
+  /** Has these files of a pack at hand by ids of the project's, but those it has already, and says which are not here. */
+  const reach = async (held: Held, wanted: readonly string[]) => {
+    const [ids, missing]: [Record<string, string>, string[]] = [{}, []];
+    const had = hadFrom(editor.project, held.pack.from.id);
+    for (const id of wanted) {
+      if (had[id]) continue;
+      const media = held.pack.media.find((one) => one.id === id)!;
+      const its = await file(held, id);
+      if (!its) {
+        missing.push(media.name);
+        continue;
+      }
+      const as = editor.reserve();
+      await ready(as, media, its, held.kept[id]);
+      ids[id] = as;
+    }
+    return { ids, missing };
+  };
+  const use = async (held: Held, more: readonly string[] = []) => {
+    const { pack } = held;
+    const { ids, missing } = await reach(held, neededBy(pack));
+    editor.edit((from) => wear(from, pack, ids));
+    const unknown = (pack.transitions ?? []).filter(({ id }) => !TRANSITIONS.has(id)).map(({ id }) => id);
+    const words = [
+      `${pack.from.name || 'The pack'} is on.`,
+      ...more,
+      missing.length ? `${missing.join(', ')} is not in it.` : '',
+      unknown.length ? `${unknown.join(', ')} is not known here.` : '',
+    ];
+    tell(words.filter(Boolean).join(' '));
+    dialog.close();
+  };
+  /** Keeps a pack, with copies of those of its files that are new. */
+  const keep = async (pack: Packed, files: ReadonlyMap<string, File>, had: Readonly<Record<string, KeptFile>> = {}) => {
+    const its: Record<string, KeptFile> = { ...had };
+    const fresh: KeptFile[] = [];
+    if (store) {
+      try {
+        for (const [id, one] of files) if (!its[id]) fresh.push((its[id] = await store.keep(one)));
+        await store.packs.write({ id: pack.from.id, pack: writePack(pack), files: its });
+      } catch (error) {
+        await store.drop(fresh);
+        throw error;
+      }
+    }
+    const held: Held = { pack, kept: its, files: store ? new Map() : files };
+    all.set(pack.from.id, held);
+    return held;
+  };
+
+  const take = async (id: string): Promise<string | undefined> => {
+    const held = mine();
+    if (!held) return undefined;
+    const { ids } = await reach(held, [id]);
+    const as = ids[id];
+    if (as) editor.edit((from) => takeFile(from, held.pack, id, as));
+    return hadFrom(editor.project, held.pack.from.id)[id];
+  };
+  const addClip = (media: Media) =>
+    does('', async () => {
+      const layer = layerFor(editor, media);
+      const its = await take(media.id);
+      const done = its && editor.edit((from) => add(from, layer, { media: its }), { choose: (next) => ({ kind: 'item', id: idOf(next) }) }); // prettier-ignore
+      say(done ? `${media.name} is at the end` : `${media.name} could not be added.`);
+    });
+  const exported = async (held: Held) => {
+    const files = new Map<string, File>();
+    for (const { id } of held.pack.media) {
+      const its = await file(held, id);
+      if (its) files.set(id, its);
+    }
+    const name = fileNameOf(held.pack.from.name || 'Pack', 'cutuppack');
+    download(await writePackFile(held.pack, (id) => files.get(id)), name);
+    said.textContent = `Exported as ${name}.`;
+  };
+  /** The words, colours and fonts of the project, for the videos to come. */
+  const settle = async (held: Held) => {
+    const { pack, files } = kept(editor.project, held.pack);
+    const its = new Map([...held.files, ...Object.entries(files).flatMap(([id, media]) => (fileOf(media) ? [[id, fileOf(media)!] as const] : []))]); // prettier-ignore
+    const next = await keep(pack, its, held.kept);
+    editor.edit((from) => wear(from, next.pack, files));
+    show();
+    said.textContent = `${pack.from.name} has the words, colours and fonts of this project now.`;
+  };
+
+  const row = (held: Held): HTMLElement => {
+    const { from, media } = held.pack;
+    const [line, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
+    const on = held === mine();
+    [name.className, name.textContent, about.className] = ['name', from.name || 'A pack', 'soft'];
+    const count = media.filter(({ kind }) => kind !== 'font').length;
+    about.textContent = `${on ? 'On this project, ' : ''}${count === 1 ? '1 clip' : `${count} clips`}`;
+    const press = (words: string, what: string, by: () => void) => {
+      const made = button(words, by);
+      made.setAttribute('aria-label', what);
+      return made;
+    };
+    const usual = [
+      on
+        ? press('Take off', `Take off ${from.name}`, () => {
+            editor.edit(takeOff);
+            list.replaceChildren(...[...all.values()].map(row));
+          })
+        : press('Use', `Use ${from.name}`, () => void does('Opening…', () => use(held))),
+      ...(on ? [press('Keep these words in it', `Keep the words, colours and fonts of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
+      press('Export', `Export ${from.name}`, () => void does('Making the file…', () => exported(held))),
+      press('Delete', `Delete ${from.name}`, () => {
+        buttons.replaceChildren(sure, stay);
+        stay.focus();
+      }),
+    ];
+    const sure = press('Delete for good', `Delete ${from.name} for good`, () => void does('Deleting…', async () => {
+      await store?.packs.remove(from.id);
+      all.delete(from.id);
+      show();
+      say(`${from.name} was deleted. Videos made with it stay as they are.`);
+      find('packs-close').focus();
+    })); // prettier-ignore
+    const stay = press('Keep', `Keep ${from.name}`, () => {
+      buttons.replaceChildren(...usual);
+      usual.at(-1)!.focus();
+    });
+    const buttons = group(...usual);
+    line.append(name, about, buttons);
+    return line;
+  };
+
+  const showClips = async (held: Held | undefined) => {
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls = [];
+    clips.replaceChildren();
+    for (const media of held?.pack.media ?? []) {
+      if (media.kind === 'font') continue;
+      const [line, name] = [document.createElement('li'), document.createElement('span')];
+      const press = button('', () => void addClip(media));
+      press.setAttribute('aria-label', `Add ${media.name} to the timeline`);
+      name.textContent = media.kind === 'image' ? media.name.replace(/\.\w{2,4}$/, '') : `${media.name}, ${lasting(media.lasts / PARTS)}`; // prettier-ignore
+      press.append(name);
+      line.append(press);
+      clips.append(line);
+      const its = media.kind === 'image' ? await file(held!, media.id) : undefined;
+      // Another was put on meanwhile.
+      if (held !== shown) return;
+      if (!its) continue;
+      const picture = new Image();
+      urls.push((picture.src = URL.createObjectURL(its)));
+      [picture.alt, picture.loading] = ['', 'lazy'];
+      press.prepend(picture);
+    }
+  };
+  const show = () => {
+    const { pack } = editor.project;
+    const held = mine();
+    const name = pack?.from?.name || 'A pack';
+    worn.textContent = !pack?.from ? 'No pack, so all there is is on show.' : held ? `${name} is on. Only what is in it is on show.` : `${name} is on, but is not kept in this browser, so its clips are not here.`; // prettier-ignore
+    update.hidden = !held || held.pack.from.made <= pack!.from!.made;
+    if (dialog.open) list.replaceChildren(...[...all.values()].map(row));
+    if (held === shown) return;
+    shown = held;
+    void showClips(held);
+  };
+
+  update.addEventListener('click', () => {
+    const held = mine();
+    if (held) void does('', () => use(held));
+  });
+  find('packs-close').addEventListener('click', () => dialog.close());
+  const bring = (file: File) =>
+    does('Opening…', async () => {
+      const { pack, files, problems } = await readPackFile(file);
+      const had = all.get(pack.from.id);
+      // The one that was changed last is the one that is meant, whatever was opened last.
+      if (had && had.pack.from.made > pack.from.made) return use(had, ['The one kept here is newer than that file, so it was used.']); // prettier-ignore
+      await use(await keep(pack, files), problems);
+    });
+  input.addEventListener('change', () => {
+    const [file] = input.files ?? [];
+    if (file) void bring(file);
+    input.value = '';
+  });
+
+  return {
+    async begin() {
+      for (const one of (await store?.packs.all()) ?? []) {
+        const { pack: text, files } = one as { pack: unknown; files: unknown };
+        let read: ReturnType<typeof readPack> = { refused: 'not a pack' };
+        try {
+          read = readPack(JSON.parse(String(text)));
+        } catch {
+          // It is left where it is, for whatever can make sense of it.
+        }
+        if ('refused' in read) continue;
+        const its = Object.entries((files ?? {}) as Record<string, KeptFile>).filter(([, one]) => typeof one?.key === 'string' && Number.isInteger(one.size)); // prettier-ignore
+        const kept = Object.fromEntries(
+          its.map(([id, { key, type, size }]) => [id, { key, type: typeOf(type), size }]),
+        );
+        all.set(read.pack.from.id, { pack: read.pack, kept, files: new Map() });
+      }
+    },
+    open() {
+      said.textContent = '';
+      dialog.showModal();
+      show();
+    },
+    bring,
+    show,
+    pictures: () => (mine()?.pack.media ?? []).filter(({ kind }) => kind === 'image'),
+    take,
+    lists(media) {
+      const held = mine();
+      return !!held && Object.values(hadFrom(editor.project, held.pack.from.id)).includes(media);
+    },
+  };
+}
