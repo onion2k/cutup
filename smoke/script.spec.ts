@@ -96,7 +96,7 @@ test('a shot is moved by its handle and by keys, called off, and taken out', asy
     const { x, y, width, height } = (await handle(shot).boundingBox())!;
     return [x + width / 2, y + height / 2] as const;
   };
-  const [from, to] = [await middle(3), await middle(1)];
+  let [from, to] = [await middle(3), await middle(1)];
   await page.mouse.move(...from);
   await page.mouse.down();
   await page.mouse.move(to[0], (from[1] + to[1]) / 2 - 20, { steps: 4 });
@@ -106,6 +106,9 @@ test('a shot is moved by its handle and by keys, called off, and taken out', asy
   await page.keyboard.press('Escape');
   await page.mouse.up();
   expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
+  // The list may have gone along with the drag.
+  await handle(3).scrollIntoViewIfNeeded();
+  [from, to] = [await middle(3), await middle(1)];
   await page.mouse.move(...from);
   await page.mouse.down();
   await page.mouse.move(to[0], to[1] - 5, { steps: 8 });

@@ -17,6 +17,7 @@ import * as scripts from '../src/core/script';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
+import { voiced, voiceOf } from '../src/core/voice';
 import { broken, frozen, heardAt, onAt, sourceAt } from './rules';
 import { TOOLS, useTool, type Done } from './tools';
 
@@ -78,9 +79,9 @@ function write(project: Project, random: Random): Done {
   const text = (one: Project) => (one.script ?? []).map(({ says }) => says).join('').replace(/\s/g, ''); // prettier-ignore
   /** All that was said is said still, in order, and nothing on the timeline was touched. */
   const told =
-    (next: Project, words = text(project)) =>
+    (next: Project, words = text(project), layers = project.layers) =>
     () => {
-      if (!same(next.layers, project.layers)) return 'an item was changed';
+      if (!same(next.layers, layers)) return 'an item was changed';
       return text(next) === words ? undefined : 'it does not say what it ought to';
     };
   if (!shot || kind < 0.2) {
@@ -113,7 +114,10 @@ function write(project: Project, random: Random): Done {
   }
   if (kind < 0.8) {
     const next = scripts.joinShot(project, id);
-    return { name: `joinShot ${id}`, next, check: told(next) };
+    const to = script[script.indexOf(shot) - 1]?.id;
+    // What was of the second is of the first.
+    const layers = next === project ? project.layers : project.layers.map((layer) => ({ ...layer, items: layer.items.map((item) => (item.shot === id ? { ...item, shot: to! } : item)) })); // prettier-ignore
+    return { name: `joinShot ${id}`, next, check: told(next, text(project), layers) };
   }
   if (kind < 0.93) {
     const words = oneOf(random, PASTED);
@@ -125,8 +129,34 @@ function write(project: Project, random: Random): Done {
   return { name: `removeShot ${id}`, next, check: () => next.script?.some((one) => one.id === id) ? 'it is there still' : undefined }; // prettier-ignore
 }
 
+/** Has a shot be heard, which nothing else that is heard may be over, and all the rest be as it was but later. */
+function speak(project: Project, random: Random): Done {
+  const { id } = oneOf(random, project.script!);
+  const lasts = between(random, 100, random() < 0.1 ? 900_000 : 30_000);
+  const file = edits.addMedia(project, { kind: 'sound', name: 'voice', lasts, width: 0, height: 0, heard: true });
+  if (file === project) return { name: `voice of ${id}`, next: project };
+  const by = oneOf(random, ['me', 'heart']);
+  const next = voiced(file, id, edits.idOf(file), { by, parts: [{ says: 'x', ends: lasts }] });
+  if (next === file) return { name: `voice of ${id}`, next: project };
+  const check = () => {
+    const there = voiceOf(next, id);
+    if (there?.items.length !== 1 || there.media.id !== edits.idOf(file)) return 'it is not what is heard';
+    const [one] = there.items;
+    const beside = there.layer.items.filter(
+      (other) => other !== one && other.at < endOf(one!) && endOf(other) > one!.at,
+    );
+    if (beside.length) return 'something is heard over it';
+    const was = new Set(voiceOf(project, id)?.items.map((one) => one.id));
+    const rest = (from: Project) => all(from).filter((other) => other.id !== one!.id && !was.has(other.id)).map(({ id, lasts, what }) => [id, lasts, what]); // prettier-ignore
+    if (!same(rest(project), rest(next))) return 'something else was changed';
+    return all(project).some(({ id, at }) => (edits.findItem(next, id)?.item.at ?? at) < at) ? 'something came sooner' : undefined; // prettier-ignore
+  };
+  return { name: `voice of ${id} for ${lasts}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
   if (random() < 0.12) return write(project, random);
+  if (project.script && random() < 0.05) return speak(project, random);
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
   const layer = project.layers.length ? oneOf(random, project.layers) : undefined;
@@ -285,7 +315,7 @@ function edit(project: Project, random: Random): Done {
       return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
     }
     const title = items.find(({ what }) => what.kind === 'title');
-    if (!title || random() < 0.3) {
+    if (!title || random() < 0.2) {
       const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
@@ -419,6 +449,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'joinShot',
       'pasteShots',
       'removeShot',
+      'voice',
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);
