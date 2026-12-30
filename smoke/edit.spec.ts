@@ -1,0 +1,503 @@
+/** Everything there is to do on the page, by the mouse and by the keyboard, as somebody does it. */
+import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, test, video } from './app';
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
+/** Three images on the timeline, each four seconds long and one second into the next. */
+async function three(page: Page): Promise<void> {
+  await page.getByLabel('Add files').setInputFiles([picture('Leaves.svg', LEAVES), picture('Bricks.svg', BRICKS), picture('Ferns.svg', LEAVES)]); // prettier-ignore
+  await expect(page.locator('#time')).toHaveText('0:00.00 of 0:10.00');
+  await expect(page.locator('#status')).toBeEmpty();
+}
+/** Where the items of each layer are, from the front layer to the back. */
+const laid = async (page: Page) => {
+  const { layers, media } = await project(page);
+  return [...layers].reverse().map(({ items }) =>
+    items.map(({ at, lasts, what }) => {
+      const name = 'media' in what ? media.find(({ id }) => id === what.media)!.name.split('.')[0]! : '';
+      return `${name} ${at}+${lasts}`;
+    }).join(', ')); // prettier-ignore
+};
+const FIRST = 'Leaves 0+120, Bricks 90+120, Ferns 180+120';
+const at = (page: Page, name: string) => page.locator('.item', { hasText: name });
+const join = (page: Page, i: number) => page.locator('.join').nth(i);
+/** How many pixels a frame takes. */
+const scaleOf = async (page: Page) => (await at(page, 'Leaves').first().boundingBox())!.width / 120;
+/** Drags from a place on something, in parts of it, by so many pixels. */
+async function drag(
+  page: Page,
+  name: string,
+  from: number,
+  by: number,
+  down = 0,
+  more: () => Promise<void> = async () => {},
+) {
+  // prettier-ignore
+  const box = (await at(page, name).first().boundingBox())!;
+  const [x, y] = [box.x + (from < 0 ? box.width + from : from), box.y + 12];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + by / 2, y + down / 2, { steps: 3 });
+  await page.mouse.move(x + by, y + down, { steps: 3 });
+  await more();
+  await page.mouse.up();
+}
+const press = async (page: Page, ...keys: string[]) => {
+  for (const key of keys) await page.keyboard.press(key);
+};
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
+const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+
+test('an item is moved by the mouse, and caught by the edge of another', async ({ page }) => {
+  await three(page);
+  const scale = await scaleOf(page);
+  // Four pixels short of the end of Bricks.
+  await drag(page, 'Ferns', 60, 30 * scale - 4);
+  expect(await laid(page)).toEqual(['Leaves 0+120, Bricks 90+120, Ferns 210+120', '']);
+  await expect(at(page, 'Ferns')).toHaveAttribute('aria-pressed', 'true');
+  await undo(page).click();
+  expect(await laid(page)).toEqual([FIRST, '']);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  expect((await laid(page))[0]).toContain('Ferns 210+120');
+  await undo(page).click();
+  // It is let go of where it is, and by the frame, with nothing to catch it.
+  await page.getByRole('button', { name: 'Snap' }).click();
+  await drag(page, 'Ferns', 60, 30 * scale - 4);
+  expect((await laid(page))[0]).toMatch(/Ferns 20[789]\+120/);
+});
+
+test('an item is moved to another layer by the mouse, and never to one of another kind', async ({ page }) => {
+  await three(page);
+  await page.getByRole('button', { name: 'Add picture layer' }).click();
+  expect(await laid(page)).toEqual(['', FIRST, '']);
+  const rise = (await page.locator('.lane').first().boundingBox())!.y - (await page.locator('.lane').nth(1).boundingBox())!.y; // prettier-ignore
+  await drag(page, 'Bricks', 60, 0, rise);
+  expect(await laid(page)).toEqual(['Bricks 90+120', 'Leaves 0+120, Ferns 180+120', '']);
+  await expect(at(page, 'Bricks')).toHaveAttribute('aria-pressed', 'true');
+  // Over the sounds it stays on its own layer, and goes along that.
+  await drag(page, 'Bricks', 60, 90 * (await scaleOf(page)), -2 * rise);
+  expect(await laid(page)).toEqual(['Bricks 180+120', 'Leaves 0+120, Ferns 180+120', '']);
+});
+
+test('both ends of an item are trimmed by the mouse', async ({ page }) => {
+  await three(page);
+  const scale = await scaleOf(page);
+  await drag(page, 'Leaves', 3, 20 * scale);
+  await drag(page, 'Ferns', -3, -40 * scale);
+  expect((await laid(page))[0]).toMatch(/^Leaves (19|20|21)\+(99|100|101), Bricks 90\+120, Ferns 180\+(79|80|81)$/);
+  // The end of one that has another over it, once it is chosen.
+  await undo(page).click();
+  await undo(page).click();
+  expect((await laid(page))[0]).toBe(FIRST);
+  await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+  await drag(page, 'Leaves', -3, -30 * scale);
+  expect((await laid(page))[0]).toBe('Leaves 0+90, Bricks 90+120, Ferns 180+120');
+  await expect(page.locator('.join')).toHaveCount(1);
+});
+
+test('a drag is called off by Escape, and by undoing it half way', async ({ page }) => {
+  await three(page);
+  await drag(page, 'Ferns', 60, 150, 0, async () => {
+    expect((await laid(page))[0]).not.toBe(FIRST);
+    await press(page, 'Escape');
+  });
+  expect((await laid(page))[0]).toBe(FIRST);
+  await drag(page, 'Ferns', 60, 150, 0, async () => {
+    await press(page, 'ControlOrMeta+z');
+    expect((await laid(page))[0]).toBe(FIRST);
+    await page.mouse.move(900, 700);
+  });
+  expect((await laid(page))[0]).toBe(FIRST);
+  // What was there before the drag is still there to undo.
+  await undo(page).click();
+  expect(await laid(page)).toEqual(['', '']);
+});
+
+test('everything on the timeline is done by the keyboard', async ({ page }) => {
+  await three(page);
+  await at(page, 'Leaves').focus();
+  await press(page, 'ArrowRight');
+  await expect(join(page, 0)).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(at(page, 'Bricks')).toBeFocused();
+  await expect(at(page, 'Bricks')).toHaveAttribute('aria-pressed', 'true');
+  await expect(details(page).getByRole('heading')).toHaveText('Bricks');
+  await press(page, 'Shift+ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowLeft');
+  expect((await laid(page))[0]).toContain('Bricks 91+120');
+  await expect(page.locator('#said')).toHaveText(/^Picture 1, from/);
+  await press(page, 'ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+z');
+  expect((await laid(page))[0]).toBe(FIRST);
+  await press(page, 'ControlOrMeta+Shift+z');
+  expect((await laid(page))[0]).toContain('Bricks 91+120');
+  await press(page, 'ControlOrMeta+z');
+  await expect(at(page, 'Bricks')).toBeFocused();
+
+  await go(page, 130);
+  await press(page, 's');
+  expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 90+40, Bricks 130+80, Ferns 180+120');
+  await expect(at(page, 'Bricks').nth(1)).toBeFocused();
+  await go(page, 140);
+  await press(page, '[');
+  expect((await laid(page))[0]).toContain('Bricks 140+70');
+  await go(page, 170);
+  await press(page, ']');
+  expect((await laid(page))[0]).toContain('Bricks 140+30, Ferns 180+120');
+  await press(page, 'Delete');
+  expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 90+40, Ferns 180+120');
+  await expect(at(page, 'Ferns')).toBeFocused();
+  await press(page, 'ArrowLeft', 'Shift+Delete');
+  expect((await laid(page))[0]).toBe('Leaves 0+120, Ferns 120+120');
+
+  await press(page, 'Space');
+  expect(await page.evaluate(() => window.cutup.playing.on)).toBe(true);
+  await press(page, 'Space');
+  expect(await page.evaluate(() => window.cutup.playing.on)).toBe(false);
+});
+
+test('an item goes to another layer by the keyboard, which stays with it', async ({ page }) => {
+  await three(page);
+  await page.getByRole('button', { name: 'Add picture layer' }).focus();
+  await press(page, 'Enter');
+  await at(page, 'Bricks').focus();
+  await press(page, 'Shift+ArrowUp');
+  expect(await laid(page)).toEqual(['Bricks 90+120', 'Leaves 0+120, Ferns 180+120', '']);
+  await expect(at(page, 'Bricks')).toBeFocused();
+  await press(page, 'Shift+ArrowUp');
+  await expect(page.locator('#said')).toHaveText('There is no layer there that it can be on.');
+  await press(page, 'ArrowDown');
+  await expect(at(page, 'Leaves')).toBeFocused();
+  await press(page, 'ArrowUp');
+  await expect(at(page, 'Bricks')).toBeFocused();
+  await press(page, 'ControlOrMeta+z');
+  expect(await laid(page)).toEqual(['', FIRST, '']);
+  await expect(at(page, 'Bricks')).toBeFocused();
+});
+
+test('it is split and deleted by the buttons', async ({ page }) => {
+  await three(page);
+  await go(page, 60);
+  await page.getByRole('button', { name: 'Split' }).click();
+  expect((await laid(page))[0]).toBe('Leaves 0+60, Leaves 60+60, Bricks 90+120, Ferns 180+120');
+  await page.getByRole('toolbar', { name: 'Timeline' }).getByRole('button', { name: 'Delete' }).click();
+  expect((await laid(page))[0]).toBe('Leaves 0+60, Bricks 90+120, Ferns 180+120');
+  await details(page).getByRole('button', { name: 'Delete and close the gap' }).click();
+  expect((await laid(page))[0]).toMatch(/^Leaves 0\+60, Ferns/);
+});
+
+test('a transition is picked, set, made longer and taken away', async ({ page }) => {
+  await three(page);
+  await page.getByRole('tab', { name: 'Transitions' }).click();
+  await join(page, 0).click();
+  await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(12);
+  await page.getByRole('button', { name: 'Soft wipe', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Soft wipe', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');
+  const looks = async () => (await project(page)).layers[1]!.items.map(({ transition }) => transition);
+  expect((await looks())[1]!.id).toBe('DirectionalWipe');
+  await expect(details(page).getByRole('heading')).toHaveText('Soft wipe');
+  await details(page).getByRole('button', { name: 'Right', exact: true }).click();
+  await expect(details(page).getByRole('button', { name: 'Right', exact: true })).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
+  const [x, y] = Object.entries((await looks())[1]!.settings).sort().map(([, value]) => value); // prettier-ignore
+  expect([x, y]).toEqual([1, 0]);
+
+  const length = details(page).getByRole('spinbutton', { name: 'Length' });
+  await length.fill('0.5');
+  await press(page, 'Tab');
+  expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 105+120, Ferns 195+120');
+  await details(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(page.locator('.join')).toHaveCount(1);
+  await expect(details(page).getByRole('heading')).toHaveText('Bricks');
+  // And one is put at a cut by the keyboard.
+  await page.getByRole('button', { name: 'Whip pan', exact: true }).focus();
+  await press(page, 'Enter');
+  await expect(page.locator('.join')).toHaveCount(2);
+  expect((await looks()).map((look) => look?.id)).toEqual([undefined, expect.stringMatching(/pan/i), 'Fade']);
+});
+
+test('dragging a slider is one step back, and shows as it goes', async ({ page }) => {
+  await three(page);
+  await go(page, 30);
+  await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+  const slider = details(page).getByRole('slider', { name: 'Opacity' });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
+  const seen = await page.evaluate(() => window.cutup.pixels());
+  expect(colourAt({ ...seen, data: Buffer.from(Object.values(seen.data)) }, 0.1, 0.9)[1]).toBeLessThan(90);
+  await page.mouse.up();
+  const opacity = async () => (await project(page)).layers[1]!.items[0]!.opacity;
+  expect(await opacity()).toBeCloseTo(0.5, 1);
+  await undo(page).click();
+  expect(await opacity()).toBe(1);
+  expect(await laid(page)).toEqual([FIRST, '']);
+});
+
+test('what is typed is left alone until it is finished, and kept within its limits', async ({ page }) => {
+  await three(page);
+  await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+  const size = details(page).getByRole('spinbutton', { name: 'Size' });
+  await size.click({ clickCount: 3 });
+  await page.keyboard.type('1');
+  expect((await project(page)).layers[1]!.items[0]!.place.size).toBe(1);
+  await page.keyboard.type('50');
+  await press(page, 'Enter');
+  expect((await project(page)).layers[1]!.items[0]!.place.size).toBe(1.5);
+  await size.fill('99999');
+  await press(page, 'Enter');
+  await expect(size).toHaveValue('300');
+  // What is typed has its own way back, and the video keeps its own.
+  await press(page, 'ControlOrMeta+z');
+  expect((await laid(page))[0]).toBe(FIRST);
+});
+
+test('an item is placed on the picture itself, by the mouse and by the keyboard', async ({ page }) => {
+  await three(page);
+  await go(page, 30);
+  const over = page.locator('#handles');
+  const whole = (await over.boundingBox())!;
+  await over.click({ position: { x: whole.width / 2, y: whole.height / 2 } });
+  await expect(at(page, 'Leaves')).toHaveAttribute('aria-pressed', 'true');
+  const place = async () => (await project(page)).layers[1]!.items[0]!.place;
+  const box = page.getByRole('button', { name: /^Place of Leaves/ });
+  await expect(box).toBeFocused();
+  await press(page, 'ArrowRight', 'ArrowDown', '-', '-');
+  expect(await place()).toMatchObject({ x: 0.51, y: 0.51, size: expect.closeTo(0.98, 5) });
+  await undo(page).click();
+  expect(await place()).toMatchObject({ x: 0.5, y: 0.5, size: 1 });
+
+  const pull = async (from: [number, number], to: [number, number]) => {
+    const at = ([x, y]: [number, number]) => [whole.x + x * whole.width, whole.y + y * whole.height] as const;
+    await page.mouse.move(...at(from));
+    await page.mouse.down();
+    await page.mouse.move(...at(to), { steps: 5 });
+    await page.mouse.up();
+  };
+  await pull([0.995, 0.995], [0.75, 0.75]);
+  expect((await place()).size).toBeCloseTo(0.5, 1);
+  await pull([0.5, 0.5], [0.3, 0.6]);
+  expect(await place()).toMatchObject({ x: expect.closeTo(0.3, 2), y: expect.closeTo(0.6, 2) });
+  // The knob is at the middle of the top, and goes round to the right.
+  const size = (await project(page)).layers[1]!.items[0]!.place.size as number;
+  await pull([0.3, 0.6 - size / 2], [0.3 + (size / 2) * (9 / 16), 0.6]);
+  expect((await place()).turn).toBeCloseTo(90, -1);
+  await details(page).getByRole('button', { name: 'Show all of it' }).click();
+  expect(await place()).toEqual({ x: 0.5, y: 0.5, size: 1, turn: 0 });
+});
+
+test('the front one of two layers is the one that is pressed', async ({ page }) => {
+  const [a, b] = await open(page, LEAVES, BRICKS);
+  const small = { place: { x: 0.25, y: 0.25, size: 0.4, turn: 0 } };
+  await lay(page, [item('n1', 0, 60, { kind: 'image', media: a! })], [item('n2', 0, 60, { kind: 'image', media: b! }, small)]); // prettier-ignore
+  const over = page.locator('#handles');
+  const { width, height } = (await over.boundingBox())!;
+  const chosen = () => page.evaluate(() => window.cutup.editor.chosen?.id);
+  await over.click({ position: { x: width / 4, y: height / 4 } });
+  expect(await chosen()).toBe('n2');
+  await over.click({ position: { x: width * 0.8, y: height * 0.8 } });
+  expect(await chosen()).toBe('n1');
+});
+
+test('layers are added, moved and taken away, up to as many as there can be', async ({ page }) => {
+  await three(page);
+  const more = page.getByRole('button', { name: 'Add picture layer' });
+  for (let i = 0; i < 3; i++) await more.click();
+  await expect(more).toBeDisabled();
+  await page.getByRole('button', { name: 'Picture 1, layer' }).click();
+  await expect(details(page).getByRole('button', { name: 'Move down' })).toBeDisabled();
+  await details(page).getByRole('button', { name: 'Move up' }).click();
+  expect(await laid(page)).toEqual(['', '', FIRST, '', '']);
+  await expect(details(page).getByRole('heading')).toHaveText('Picture 2');
+  await details(page).getByRole('button', { name: 'Delete the layer' }).click();
+  expect(await laid(page)).toEqual(['', '', '', '']);
+  await page.getByRole('button', { name: 'Sound 1, layer' }).focus();
+  await press(page, 'Enter');
+  await expect(details(page).getByRole('button', { name: 'Delete the layer' })).toBeDisabled();
+});
+
+test('the shape of the video is chosen', async ({ page }) => {
+  await three(page);
+  await page.getByLabel('Shape of the video').selectOption('Tall');
+  expect((await project(page)).frame).toBe('tall');
+  await expect.poll(() => page.evaluate(async () => { const { width, height } = await window.cutup.pixels(); return width < height; })).toBe(true); // prettier-ignore
+  const { width, height } = (await page.locator('#stage').boundingBox())!;
+  expect(width / height).toBeCloseTo(9 / 16, 1);
+  await undo(page).click();
+  await expect(page.getByLabel('Shape of the video')).toHaveValue('wide');
+});
+
+test('a file is put on the timeline by its button and by dragging it, and taken away', async ({ page }) => {
+  await three(page);
+  await page.getByRole('button', { name: 'Add Bricks.svg to the timeline' }).click();
+  expect((await laid(page))[0]).toBe(`${FIRST}, Bricks 270+120`);
+  await undo(page).click();
+  await page.getByRole('button', { name: 'Add picture layer' }).click();
+  const from = (await page.locator('#bin canvas').nth(1).boundingBox())!;
+  const to = (await page.locator('.lane').first().boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 200, to.y + 20, { steps: 8 });
+  await page.mouse.move(to.x + 3, to.y + 20, { steps: 8 });
+  await page.mouse.up();
+  expect(await laid(page)).toEqual(['Bricks 0+120', FIRST, '']);
+  await page.getByRole('button', { name: 'Remove Bricks.svg' }).focus();
+  await press(page, 'Enter');
+  expect(await laid(page)).toEqual(['', 'Leaves 0+120, Ferns 180+120', '']);
+  await press(page, 'ControlOrMeta+z');
+  expect(await laid(page)).toEqual(['Bricks 0+120', FIRST, '']);
+  // The file itself is still here, and is drawn.
+  await go(page, 30);
+  const seen = await page.evaluate(() => window.cutup.pixels());
+  expect(colourAt({ ...seen, data: Buffer.from(Object.values(seen.data)) }, 0.5, 0.95)[0]).toBeGreaterThan(150);
+});
+
+test('files are dropped anywhere, and all of a lot is one step back', async ({ page }) => {
+  const dropped = await page.evaluateHandle((texts) => {
+    const all = new DataTransfer();
+    texts.forEach((text, i) => all.items.add(new File([text], `${i}.svg`, { type: 'image/svg+xml' })));
+    return all;
+  }, [LEAVES, BRICKS]); // prettier-ignore
+  await page.locator('body').dispatchEvent('drop', { dataTransfer: dropped });
+  await expect(page.locator('.item')).toHaveCount(2);
+  await undo(page).click();
+  expect((await project(page)).media).toEqual([]);
+  await expect(page.getByText('Add images, videos or sounds')).toBeVisible();
+});
+
+test('a video is no longer than what is left of it, and a waveform and small pictures are shown', async ({ page }) => {
+  const files = ['thirty.mp4', 'sound.mp4'].map((name) => ({ name, mimeType: 'video/mp4', buffer: readFileSync(`smoke/clips/${name}`) })); // prettier-ignore
+  await page.getByLabel('Add files').setInputFiles(files);
+  await expect(page.locator('.item')).toHaveCount(2);
+  const inked = (name: string) => at(page, name).locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    if (!canvas.width) return 0;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    for (let i = 3; i < data.length; i += 4) sum += data[i]! / 255;
+    return sum / (data.length / 4);
+  }); // prettier-ignore
+  await expect.poll(() => inked('thirty')).toBeGreaterThan(0.95);
+  await expect.poll(() => inked('sound')).toBeGreaterThan(0.04);
+  expect(await inked('sound')).toBeLessThan(0.6);
+  await at(page, 'thirty').click();
+  const length = details(page).getByRole('spinbutton', { name: 'Length' });
+  await length.fill('60');
+  await press(page, 'Enter');
+  await expect(length).toHaveValue('3');
+});
+
+test('it comes closer by the buttons and the wheel, and the line stays in sight as it plays', async ({ page }) => {
+  await three(page);
+  const wide = await scaleOf(page);
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  expect((await scaleOf(page)) / wide).toBeCloseTo(1.5 ** 2, 1);
+  await go(page, 295);
+  const inSight = () => page.evaluate(() => {
+    const [line, all] = ['line', 'scroll'].map((id) => document.getElementById(id)!.getBoundingClientRect());
+    return line!.left >= all!.left + 90 && line!.right <= all!.right;
+  }); // prettier-ignore
+  expect(await inSight()).toBe(true);
+  await page.getByRole('button', { name: 'Fit' }).click();
+  expect(await scaleOf(page)).toBeCloseTo(wide, 2);
+  await page.locator('.lane').first().hover();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect.poll(() => scaleOf(page)).toBeGreaterThan(wide * 2);
+});
+
+test('the line is put anywhere by the mouse and by the keyboard', async ({ page }) => {
+  await three(page);
+  const scale = await scaleOf(page);
+  const place = page.getByRole('slider', { name: 'Place in the video' });
+  await place.click({ position: { x: 150.5 * scale, y: 20 } });
+  await expect(page.locator('#time')).toHaveText('0:05.00 of 0:10.00');
+  await place.focus();
+  await press(page, 'ArrowLeft');
+  await expect(place).toHaveAttribute('aria-valuenow', '149');
+  await press(page, 'Shift+ArrowRight');
+  await expect(place).toHaveAttribute('aria-valuenow', '179');
+  await press(page, 'End');
+  await expect(place).toHaveAttribute('aria-valuenow', '299');
+  await press(page, 'Home');
+  await expect(place).toHaveAttribute('aria-valuenow', '0');
+});
+
+test('a transition moves while it is pointed at, and for nobody who asked for less motion', async ({ page }) => {
+  await three(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('tab', { name: 'Transitions' }).click();
+  await join(page, 0).click();
+  const wipe = page.locator('#picks button', { hasText: 'Soft wipe' }).locator('canvas');
+  const looks = async (times: number) => {
+    const all = new Set<string>();
+    for (let i = 0; i < times; i++) {
+      all.add((await wipe.screenshot()).toString('base64'));
+      await page.waitForTimeout(120);
+    }
+    return all.size;
+  };
+  // Until it has been drawn at all.
+  const first = (await wipe.screenshot()).toString('base64');
+  await page.waitForTimeout(1500);
+  expect((await wipe.screenshot()).toString('base64')).not.toBe(first);
+  expect(await looks(3)).toBe(1);
+  await wipe.hover();
+  expect(await looks(4)).toBe(1);
+  await page.mouse.move(700, 300);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await wipe.hover();
+  expect(await looks(6)).toBeGreaterThan(2);
+});
+
+test('a transition from elsewhere that is not known is named', async ({ page }) => {
+  const [a, b] = await open(page, 'thirty.mp4', LEAVES);
+  await lay(page, [item('n1', 0, 60, video(a!)), item('n2', 30, 60, { kind: 'image', media: b! }, { transition: { id: 'Nowhere', settings: {} } })]); // prettier-ignore
+  await expect(page.locator('#status')).toHaveText('Nowhere is not known here, so there is a fade in its place.');
+  await join(page, 0).click();
+  await expect(details(page)).toContainText('Nowhere is not known here');
+});
+
+test('all of it is named, and nothing but the timeline scrolls sideways', async ({ page }) => {
+  await three(page);
+  for (const tab of ['Files', 'Transitions']) {
+    await page.getByRole('tab', { name: tab }).click();
+    await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+    const unnamed = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('button, input, select, [role="slider"]')].filter((one) => {
+        const labels = 'labels' in one ? [...((one.labels as NodeListOf<HTMLElement> | null) ?? [])] : [];
+        return one.checkVisibility() && ![one.getAttribute('aria-label'), one.textContent, ...labels.map((label) => label.textContent)].some((name) => name?.trim()); // prettier-ignore
+      }).map((one) => one.outerHTML)); // prettier-ignore
+    expect(unnamed).toEqual([]);
+    // Two of one kind and one name could not be told apart by someone who hears them.
+    const names = await page.locator('button:visible').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? one.textContent.trim())); // prettier-ignore
+    expect(names.filter((name, i) => names.indexOf(name) !== i && name !== 'Delete')).toEqual([]);
+  }
+});
+
+test.describe('by a finger', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 740 } });
+  test('the first touch chooses, and what is chosen is dragged', async ({ page }) => {
+    await three(page);
+    const client = await page.context().newCDPSession(page);
+    const swipe = async (by: number) => {
+      const { x, y } = (await at(page, 'Ferns').boundingBox())!;
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', to?: number) =>
+        client.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x: x + 60 + to, y: y + 12 }] }); // prettier-ignore
+      await touch('touchStart', 0);
+      for (let i = 1; i <= 6; i++) await touch('touchMove', (by * i) / 6);
+      await touch('touchEnd');
+    };
+    await swipe(30);
+    expect((await laid(page))[0]).toBe(FIRST);
+    const { x, y } = (await at(page, 'Ferns').boundingBox())!;
+    await page.touchscreen.tap(x + 60, y + 12);
+    await expect(at(page, 'Ferns')).toHaveAttribute('aria-pressed', 'true');
+    await swipe(30);
+    await expect.poll(async () => (await laid(page))[0]).not.toBe(FIRST);
+    expect((await laid(page))[0]).toMatch(/^Leaves 0\+120, Bricks 90\+120, Ferns 2\d\d\+120$/);
+  });
+});

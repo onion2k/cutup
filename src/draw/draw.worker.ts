@@ -2,11 +2,12 @@
 import { createCompositor, type Compositor } from './compositor';
 import type { FromDraw, ToDraw } from './messages';
 import { passesFor } from './passes';
+import { pick, type ToPicker } from './picks';
 import { createReels } from './reels';
 
 // The types here are the page's, which know nothing of a worker's own scope.
 const scope = self as unknown as {
-  onmessage: (event: MessageEvent<ToDraw>) => void;
+  onmessage: (event: MessageEvent<ToDraw | { readonly picks: ToPicker }>) => void;
   postMessage(message: FromDraw, transfer?: Transferable[]): void;
 };
 let canvas: OffscreenCanvas | undefined;
@@ -99,6 +100,10 @@ async function handle(message: ToDraw): Promise<void> {
 /** One after another, as a frame that is waited for is not to have the next drawn under it. */
 let before: Promise<void> = Promise.resolve();
 scope.onmessage = ({ data }) => {
+  if ('picks' in data) {
+    pick(data.picks);
+    return;
+  }
   before = before
     .then(() => handle(data))
     .catch((error: unknown) => {

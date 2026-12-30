@@ -16,21 +16,29 @@ export interface Sound {
   /** Finds out if there is anything to hear in a file that lasts so many seconds, by the name it is to be known by. */
   open(media: string, file: Blob, lasts: number): Promise<Hears>;
   close(media: string): void;
+  /** How loud a file of so many frames is at each of them, as far as is known. The first to ask has it found out. */
+  loud(media: string, frames: number): Float32Array | undefined;
   /** All that is heard of a project, or nothing where that is nothing, or another was asked for since. */
   mix(project: Project): Promise<Stereo | undefined>;
 }
 
-/** `failed` is told of the files whose sound could not be read after all. */
-export function createSound(failed: (media: readonly string[]) => void): Sound {
+/** `failed` is told of the files whose sound could not be read after all, and `louder` when more is known of how loud one is. */
+export function createSound(failed: (media: readonly string[]) => void, louder: () => void): Sound {
   let worker: Worker | undefined;
   let ids = 0;
   const asked = new Map<number, (message: FromSound) => void>();
   const open = new Set<string>();
+  const loudness = new Map<string, Float32Array>();
 
   const working = () => {
     if (worker) return worker;
     worker = new Worker(new URL('./sound.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<FromSound>) => {
+      if (data.type === 'loudness') {
+        loudness.get(data.media)?.set(data.values, data.at);
+        louder();
+        return;
+      }
       asked.get(data.id)?.(data);
       asked.delete(data.id);
     };
@@ -72,6 +80,13 @@ export function createSound(failed: (media: readonly string[]) => void): Sound {
     close(media) {
       open.delete(media);
       post({ type: 'close', media });
+    },
+    loud(media, frames) {
+      const known = loudness.get(media);
+      if (known || !open.has(media)) return known;
+      loudness.set(media, new Float32Array(frames));
+      post({ type: 'loud', media, frames });
+      return undefined;
     },
     async mix(project) {
       const heard = heardIn(project);

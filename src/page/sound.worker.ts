@@ -2,7 +2,8 @@
 import { decodedSound, reelOf } from 'clipkit/sound';
 import type { SoundReel } from 'clipkit/mp4read';
 import type { Heard } from '../core/at';
-import { mixing, type Sound, type Stereo } from '../core/mix';
+import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
+import { RATE } from '../core/project';
 import { spansOf, type Span } from './spans';
 
 export type ToSound =
@@ -17,10 +18,19 @@ export type ToSound =
       readonly right: Float32Array<ArrayBuffer>;
     }
   | { readonly type: 'close'; readonly media: string }
+  /** How loud a file is all through, said piece by piece. */
+  | { readonly type: 'loud'; readonly media: string; readonly frames: number }
   /** Only the newest is gone on with. */
   | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] };
 export type FromSound =
   | { readonly type: 'opened'; readonly id: number; readonly hears: 'some' | 'none' | 'unsure' }
+  /** At each of its frames from `at`, from 0 to 1. */
+  | {
+      readonly type: 'loudness';
+      readonly media: string;
+      readonly at: number;
+      readonly values: Float32Array<ArrayBuffer>;
+    }
   /** Nothing where there is nothing to hear or another took its place, and the files that could not be read after all. */
   | { readonly type: 'mixed'; readonly id: number; readonly mix?: Stereo; readonly failed: readonly string[] };
 
@@ -75,6 +85,27 @@ async function mix(id: number, frames: number, all: readonly Heard[]): Promise<v
   scope.postMessage({ type: 'mixed', id, failed });
 }
 
+/** How much of a file is gone through at once to find how loud it is, in frames. */
+const PIECE = 20 * RATE;
+async function loud(media: string, frames: number): Promise<void> {
+  const each = MOMENTS / RATE;
+  for (let at = 0; at < frames && files.has(media); at += PIECE) {
+    const its = files.get(media)!;
+    const sound = its.reel ? await decodedSound(its.file, its.reel, at / RATE, (at + PIECE) / RATE) : its.whole;
+    if (!sound) return;
+    const values = Float32Array.from({ length: Math.min(PIECE, frames - at) }, (_, i) => {
+      let most = 0;
+      const start = (at + i) * each - sound.from;
+      // One in four is enough to see by.
+      for (let k = Math.max(0, start); k < start + each; k += 4)
+        most = Math.max(most, Math.abs(sound.left[k] ?? 0), Math.abs(sound.right[k] ?? 0));
+      return Math.min(1, most);
+    });
+    scope.postMessage({ type: 'loudness', media, at, values }, [values.buffer]);
+    await pause();
+  }
+}
+
 async function handle(message: ToSound): Promise<void> {
   switch (message.type) {
     case 'open': {
@@ -95,6 +126,9 @@ async function handle(message: ToSound): Promise<void> {
     }
     case 'close':
       files.delete(message.media);
+      return;
+    case 'loud':
+      await loud(message.media, message.frames);
       return;
     case 'mix':
       await mix(message.id, message.frames, message.heard);

@@ -10,20 +10,128 @@
     <script type="module" src="/src/page/main.ts"></script>
   </head>
   <body>
-    <header>
-      <h1>Cutup</h1>
-      <label class="button">Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple /></label>
-    </header>
-    <main>
-      <canvas id="stage" width="1920" height="1080" role="img" aria-label="Your video"></canvas>
-      <div class="transport">
-        <button id="play" type="button" disabled>Play</button>
-        <input id="at" type="range" min="0" max="0" value="0" aria-label="Place in the video" disabled />
-        <output id="time" for="at"></output>
-      </div>
-      <p id="status" role="status"></p>
-      <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
-    </main>
-    <footer><a href="./licences.txt">Who made the transitions</a></footer>
+    <svg width="0" height="0" aria-hidden="true" class="icons">
+      <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.25 4.25 0 0 1 0 8.5H8" /></symbol>
+      <symbol id="i-redo" viewBox="0 0 20 20">
+        <path d="m13 4 3.5 3.5L13 11m3-3.500H8.500a4.250 4.250 0 0 0 0 8.500H12" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 20 20"><path d="M6 4v12l10-6z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12" /></symbol>
+      <symbol id="i-split" viewBox="0 0 20 20"><path d="M10 3v14M6.500 7 3.500 10l3 3M13.500 7l3 3-3 3" /></symbol>
+      <symbol id="i-delete" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.500 6l1 10h7l1-10" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></symbol>
+      <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4 10h12" /></symbol>
+    </svg>
+    <div id="app">
+      <header>
+        <h1>Cutup</h1>
+        <label class="button strong"
+          >Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple
+        /></label>
+        <span class="space"></span>
+        <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
+          <svg><use href="#i-undo" /></svg>
+        </button>
+        <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
+          <svg><use href="#i-redo" /></svg>
+        </button>
+        <label class="pair"
+          ><span class="wide-only">Shape</span>
+          <select id="frame" aria-label="Shape of the video">
+            <option value="wide">Wide</option>
+            <option value="tall">Tall</option>
+            <option value="square">Square</option>
+          </select></label
+        >
+      </header>
+
+      <main>
+        <section id="view" aria-label="Preview">
+          <div id="room">
+            <div id="picture">
+              <canvas id="stage" width="1920" height="1080" role="img" aria-label="Your video"></canvas>
+              <div id="handles"></div>
+            </div>
+          </div>
+          <div class="transport">
+            <button id="play" type="button" class="icon" aria-label="Play" title="Play" disabled>
+              <svg><use href="#i-play" /></svg>
+            </button>
+            <span id="time"></span>
+          </div>
+          <p id="status" role="status"></p>
+        </section>
+
+        <section id="timeline" aria-label="Timeline">
+          <div class="tools" role="toolbar" aria-label="Timeline">
+            <button id="split" type="button">
+              <svg><use href="#i-split" /></svg>Split
+            </button>
+            <button id="delete" type="button">
+              <svg><use href="#i-delete" /></svg>Delete
+            </button>
+            <button id="snap" type="button" aria-pressed="true">Snap</button>
+            <span class="space"></span>
+            <button id="add-picture" type="button">Add picture layer</button>
+            <button id="add-sound" type="button">Add sound layer</button>
+            <span class="space"></span>
+            <button id="out" type="button" class="icon" aria-label="Zoom out" title="Zoom out">
+              <svg><use href="#i-minus" /></svg>
+            </button>
+            <button id="in" type="button" class="icon" aria-label="Zoom in" title="Zoom in">
+              <svg><use href="#i-plus" /></svg>
+            </button>
+            <button id="fit" type="button">Fit</button>
+          </div>
+          <div id="scroll">
+            <div id="rows">
+              <div class="corner"></div>
+              <div id="ruler" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0"></div>
+              <div id="line" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <div id="panels" data-tab="files">
+          <div class="tabs" role="tablist" aria-label="Panels">
+            <button id="tab-files" type="button" role="tab" aria-controls="files-panel" aria-selected="true">
+              Files
+            </button>
+            <button
+              id="tab-transitions"
+              type="button"
+              role="tab"
+              aria-controls="transitions-panel"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Transitions
+            </button>
+            <button
+              id="tab-details"
+              type="button"
+              role="tab"
+              aria-controls="details-panel"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Details
+            </button>
+          </div>
+          <section id="files-panel" role="tabpanel" aria-labelledby="tab-files">
+            <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
+            <ul id="bin"></ul>
+          </section>
+          <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">
+            <p id="for"></p>
+            <div id="picks"></div>
+            <a href="./licences.txt">Who made the transitions</a>
+          </section>
+          <section id="details-panel" aria-label="Details"></section>
+        </div>
+      </main>
+    </div>
+    <p id="said" class="unseen" aria-live="polite"></p>
+    <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
   </body>
 </html>

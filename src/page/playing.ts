@@ -3,6 +3,7 @@
  * as it plays is seen at once, and heard once it has been mixed.
  */
 import { createSpeaker } from 'clipkit/speaker';
+import { heardIn } from '../core/at';
 import type { Stereo } from '../core/mix';
 import { lengthOf, RATE, type Project } from '../core/project';
 import type { Sound } from './sound';
@@ -12,8 +13,8 @@ import type { Stage } from './stage';
 const MOST_STEP = 0.1;
 
 export interface Playing {
-  /** Goes on with another project, at the place it is at. */
-  set(project: Project): Promise<void>;
+  /** Goes on with another project, at the place it is at. Where more changes are to come at once, it is not mixed yet. */
+  set(project: Project, more?: boolean): Promise<void>;
   /** To be called in the press itself, or the browser lets nothing be heard. */
   play(): void;
   pause(): Promise<void>;
@@ -39,6 +40,8 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
   let [on, seconds, last, asked] = [false, 0, 0, 0];
   const steps: number[] = [];
   let woken = false;
+  /** What there was to hear when it was last mixed. */
+  let mixedFor = '';
 
   const length = () => (project ? lengthOf(project) / RATE : 0);
   const frameNow = () => Math.max(0, Math.min(Math.round(length() * RATE) - 1, Math.floor(seconds * RATE + 1e-6)));
@@ -82,7 +85,7 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
   };
 
   return {
-    async set(next) {
+    async set(next, more = false) {
       project = next;
       seconds = Math.min(seconds, length());
       // Chrome takes over a tenth of a second to have anything to play sound by, which would hold up the first press on Play.
@@ -91,7 +94,12 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
         speaker.wake();
         speaker.stop();
       }
-      void hear();
+      // Most changes leave all that is heard as it was.
+      const its = JSON.stringify([lengthOf(next), heardIn(next)]);
+      if (!more && its !== mixedFor) {
+        mixedFor = its;
+        void hear();
+      }
       await stage.set(next);
       if (!on) await stage.still(frameNow());
       moved();
@@ -119,8 +127,11 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
       seconds = Math.max(0, Math.min(length(), (frame + 0.5) / RATE));
       if (on) {
         if (mixed) speaker.play(mix, seconds, false);
-      } else await stage.still(frameNow());
+        return;
+      }
+      // Said before it is drawn, or a second press on a key would go from where the first one did.
       moved();
+      await stage.still(frameNow());
     },
     mute: (is) => speaker.mute(is),
     get on() {

@@ -1,0 +1,136 @@
+/** What the page works by, without a page: undo, drags, what is chosen, and the sums of the timeline. */
+import { expect, it, vi } from 'vitest';
+import { addLayer, addMedia, idOf, move, remove, setJoin, trimEnd } from '../src/core/edits';
+import { beside, isThere, itemName, joinBy, layerBeside, layerName, listed, meant } from '../src/page/choosing';
+import { createEditor } from '../src/page/editor';
+import { caught, clock, edgesIn, fitting, spoken, stepFor } from '../src/page/scale';
+import { laid, line } from './scene';
+
+const LOOK = { id: 'InkBleed', settings: {} };
+
+it('has a drag as one step, each part of it from where it began', () => {
+  const { project, ids } = laid([0, 100]);
+  const editor = createEditor(project, () => {});
+  const drag = editor.drag();
+  drag.to((from) => move(from, ids[0]!, 50));
+  drag.to((from) => move(from, ids[0]!, 7));
+  expect([line(editor.project), editor.busy]).toEqual(['7-107', true]);
+  drag.end();
+  expect(editor.busy).toBe(false);
+  editor.undo();
+  expect(editor.project).toBe(project);
+  expect([editor.canUndo, editor.canRedo]).toEqual([false, true]);
+});
+
+it('has nothing to undo after a drag that is called off, or comes back, or was undone in the middle', () => {
+  const { project, ids } = laid([0, 100]);
+  const editor = createEditor(project, () => {});
+  const first = editor.drag();
+  first.to((from) => move(from, ids[0]!, 50));
+  first.cancel();
+  expect([editor.project === project, editor.canUndo]).toEqual([true, false]);
+  const second = editor.drag();
+  second.to((from) => move(from, ids[0]!, 50));
+  second.to((from) => move(from, ids[0]!, 0));
+  second.end();
+  expect([editor.project === project, editor.canUndo]).toEqual([true, false]);
+  const third = editor.drag();
+  third.to((from) => move(from, ids[0]!, 50));
+  editor.undo();
+  // What is left of it does nothing more.
+  third.to((from) => move(from, ids[0]!, 60));
+  third.end();
+  expect([editor.project === project, editor.canUndo, editor.busy]).toEqual([true, false, false]);
+});
+
+it('never gives an id again, not even that of what was undone', () => {
+  const { project } = laid([0, 100]);
+  const editor = createEditor(project, () => {});
+  const file = { kind: 'image', name: 'a.png', lasts: 0, width: 9, height: 9, heard: false } as const;
+  editor.edit((from) => addMedia(from, file));
+  const first = idOf(editor.project);
+  editor.undo();
+  editor.edit((from) => addMedia(from, file));
+  expect(idOf(editor.project)).not.toBe(first);
+});
+
+it('says when there is nothing to change, and lets go of what is chosen once it is gone', () => {
+  const { project, ids } = laid([0, 100], [80, 200]);
+  const told = vi.fn();
+  const editor = createEditor(project, told);
+  expect(editor.edit((from) => move(from, ids[0]!, 0))).toBe(false);
+  expect(told).not.toHaveBeenCalled();
+  editor.choose({ kind: 'join', id: ids[1]! });
+  editor.edit((from) => setJoin(from, ids[1]!, 0));
+  expect(editor.chosen).toBeUndefined();
+  editor.choose({ kind: 'item', id: ids[1]! });
+  editor.edit((from) => remove(from, [ids[1]!]));
+  expect(editor.chosen).toBeUndefined();
+  // What is not there cannot be chosen.
+  editor.choose({ kind: 'join', id: ids[0]! });
+  expect(editor.chosen).toBeUndefined();
+});
+
+it('takes a slider as one step, up to where it is let go of', () => {
+  const { project, ids } = laid([0, 100]);
+  const editor = createEditor(project, () => {});
+  const to = (end: number) => editor.edit((from) => trimEnd(from, ids[0]!, end), { doing: 'length' });
+  to(90);
+  to(80);
+  editor.settle();
+  to(70);
+  editor.undo();
+  expect(line(editor.project)).toBe('0-80');
+  editor.undo();
+  expect(line(editor.project)).toBe('0-100');
+});
+
+it('goes from one to the next as they are in time, and to the nearest on another layer', () => {
+  const { project, ids } = laid([0, 100], [80, 200], [210, 300]);
+  const [a, b, c] = ids.map((id) => ({ kind: 'item', id }) as const);
+  const join = { kind: 'join', id: b!.id } as const;
+  expect([beside(project, a!, 'after'), beside(project, join, 'after'), beside(project, b!, 'before')]).toEqual([join, b, join]); // prettier-ignore
+  expect([beside(project, a!, 'before'), beside(project, c!, 'after')]).toEqual([undefined, undefined]);
+  const two = addLayer(project, 'picture');
+  const top = idOf(two);
+  const moved = move(two, c!.id, 90, top);
+  expect(beside(moved, c!, 'down')).toEqual(b);
+  expect(beside(moved, a!, 'up')).toEqual(c);
+  expect(beside(moved, a!, 'down')).toBeUndefined();
+  expect(listed(moved).map(({ id }) => layerName(moved, id))).toEqual(['Picture 2', 'Picture 1', 'Sound 1']);
+  expect(moved.layers.map(({ id }) => layerBeside(moved, id, -1))).toEqual([undefined, 2, undefined]);
+  expect(itemName(moved, moved.layers[1]!.items[0]!)).toBe('image');
+});
+
+it('takes a transition to be for the join that is chosen, or that of the item, or the nearest', () => {
+  const { project, ids } = laid([0, 100], [100, 200], [200, 300]);
+  const chosen = (id: string) => ({ kind: 'item', id }) as const;
+  expect([chosen(ids[0]!), chosen(ids[1]!), chosen(ids[2]!)].map((one) => meant(project, one, 0))).toEqual([ids[1], ids[1], ids[2]]); // prettier-ignore
+  expect([0, 160].map((frame) => meant(project, undefined, frame))).toEqual([ids[1], ids[2]]);
+  expect(meant(laid([0, 100]).project, undefined, 0)).toBeUndefined();
+  // A cut becomes a transition, and one that is there stays as long as it was.
+  const joined = joinBy(project, ids[1]!, LOOK);
+  expect([line(joined), joined.layers[1]!.items[1]!.transition]).toEqual(['0-100 70-170 170-270', LOOK]);
+  expect(line(joinBy(setJoin(joined, ids[1]!, 12), ids[1]!, LOOK))).toBe('0-100 88-188 188-288');
+  expect(joinBy(project, ids[0]!, LOOK)).toBe(project);
+  expect(isThere(joined, { kind: 'join', id: ids[1]! })).toBe(true);
+});
+
+it('counts minutes, seconds and frames', () => {
+  expect([0, 29, 30, 222, 1800, 8999].map(clock)).toEqual(['0:00.00', '0:00.29', '0:01.00', '0:07.12', '1:00.00', '4:59.29']); // prettier-ignore
+  expect([0, 1, 222, 1860].map(spoken)).toEqual(['the start', '1 frame', '7 seconds 12 frames', '1 minute 2 seconds']);
+});
+
+it('has the times far enough apart to read, and all of a video in sight', () => {
+  expect([16, 2, 0.5, 0.1].map((scale) => stepFor(scale, 64))).toEqual([5, 60, 150, 900]);
+  expect(fitting(9000, 1000) * 9000).toBeLessThan(1000);
+  expect(fitting(3, 1000)).toBe(fitting(300, 1000));
+});
+
+it('catches the nearest edge there is, and none that is far or its own', () => {
+  const { project, ids } = laid([0, 100], [150, 200]);
+  expect(edgesIn(project, ids[1], 42)).toEqual([0, 100, 42]);
+  expect(caught([104, 154], [0, 100, 150], 5)).toBe(-4);
+  expect(caught([104, 151], [0, 100, 150], 5)).toBe(-1);
+  expect(caught([110], [100], 5)).toBe(0);
+});

@@ -1,0 +1,35 @@
+/** One panel at a time. At a desk the details have a place of their own, and are there beside whichever is chosen. */
+export interface Tabs {
+  go(tab: 'files' | 'transitions' | 'details'): void;
+}
+/** `turned` is told once another is in sight. */
+export function createTabs(turned: () => void): Tabs {
+  const panels = document.getElementById('panels')!;
+  const all = [...panels.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const go = (tab: string) => {
+    panels.dataset.tab = tab;
+    for (const one of all) {
+      const is = one.id === `tab-${tab}`;
+      one.setAttribute('aria-selected', String(is));
+      one.tabIndex = is ? 0 : -1;
+    }
+    turned();
+  };
+  for (const one of all) one.addEventListener('click', () => go(one.id.slice(4)));
+  panels.querySelector('[role="tablist"]')!.addEventListener('keydown', (event) => {
+    const { key } = event as KeyboardEvent;
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[key];
+    const there = all.filter((one) => one.offsetParent);
+    const i = there.indexOf(document.activeElement as HTMLButtonElement);
+    if (!by || i < 0) return;
+    const next = there[(i + by + there.length) % there.length]!;
+    next.focus();
+    go(next.id.slice(4));
+  });
+  // The one that is only there on a phone cannot be the one chosen at a desk.
+  matchMedia('(min-width: 900px)').addEventListener('change', ({ matches }) => {
+    if (matches && panels.dataset.tab === 'details') go('files');
+    else turned();
+  });
+  return { go };
+}

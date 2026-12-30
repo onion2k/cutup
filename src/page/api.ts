@@ -1,6 +1,7 @@
 /** `window.cutup`: how the tests work the app, and how anyone can look into it. */
 import type { Project } from '../core/project';
 import { readProject } from '../core/reading';
+import type { Editor } from './editor';
 import type { Playing } from './playing';
 import type { Stage } from './stage';
 
@@ -16,6 +17,7 @@ export interface Api {
   pixels: Stage['pixels'];
   readonly playing: Playing;
   readonly stage: Stage;
+  readonly editor: Editor;
 }
 declare global {
   interface Window {
@@ -24,20 +26,18 @@ declare global {
 }
 
 export function giveApi(
-  { playing, stage, ...rest }: Pick<Api, 'open' | 'project' | 'playing' | 'stage'>,
+  rest: Pick<Api, 'open' | 'project' | 'playing' | 'stage' | 'editor'>,
   use: (project: Project) => Promise<void>,
 ): void {
   window.cutup = {
     ...rest,
-    playing,
-    stage,
     async load(given) {
       const read = readProject(given);
       if ('refused' in read) return [read.refused];
       await use(read.project);
       return read.problems;
     },
-    go: (frame) => playing.go(frame),
-    pixels: () => stage.pixels(),
+    go: (frame) => rest.playing.go(frame),
+    pixels: () => rest.stage.pixels(),
   };
 }

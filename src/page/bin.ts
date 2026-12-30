@@ -1,0 +1,100 @@
+/** The files of the project: what each is, and ways to put one on the timeline, by a press or by dragging it there. */
+import { add, removeMedia } from '../core/edits';
+import { PARTS, type Media, type Project } from '../core/project';
+import type { Drag, Editor } from './editor';
+import { button } from './rows';
+import { lasting } from './scale';
+import type { Thumbs } from './thumbs';
+import type { Timeline } from './timeline';
+
+export interface Bin {
+  show(): void;
+}
+/** The layer a file goes to by itself: the one chosen, or that something chosen is on, or the first of its kind. */
+export function layerFor({ project, chosen }: Pick<Editor, 'project' | 'chosen'>, media: Media): string {
+  const kind = media.kind === 'sound' ? 'sound' : 'picture';
+  const all = project.layers.filter((layer) => layer.kind === kind);
+  const mine = all.find(({ id, items }) => id === chosen?.id || items.some((one) => one.id === chosen?.id));
+  return (mine ?? all[0])?.id ?? '';
+}
+
+export function createBin(editor: Editor, timeline: Timeline, thumbs: Thumbs, say: (words: string) => void): Bin {
+  const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
+  const rows = new Map<string, HTMLElement>();
+  const lastOf = (next: Project) => ({ kind: 'item', id: `n${next.made}` }) as const;
+
+  const make = (media: Media): HTMLElement => {
+    const [row, canvas, name, length] = [document.createElement('li'), document.createElement('canvas'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
+    [canvas.width, canvas.height] = [192, 108];
+    canvas.setAttribute('aria-hidden', 'true');
+    [name.className, length.className] = ['name', 'soft'];
+    name.textContent = name.title = media.name;
+    length.textContent = media.kind === 'image' ? 'Image' : lasting(media.lasts / PARTS);
+    const put = button('Add', () => {
+      const layer = layerFor(editor, media);
+      const done = editor.edit((from) => add(from, layer, { media: media.id }), { choose: lastOf });
+      say(done ? `${media.name} is at the end` : `There is no room for ${media.name}.`);
+    });
+    put.setAttribute('aria-label', `Add ${media.name} to the timeline`);
+    const away = button('Remove', () => {
+      editor.edit((from) => removeMedia(from, media.id));
+      say(`${media.name} and all that showed it is gone. Undo brings it back.`);
+      (list.querySelector('button') ?? document.getElementById('files')!).focus();
+    });
+    away.setAttribute('aria-label', `Remove ${media.name}`);
+    const held = document.createElement('span');
+    held.className = 'choices';
+    held.append(put, away);
+    row.append(canvas, name, length, held);
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button || event.pointerType !== 'mouse') return;
+      event.preventDefault();
+      canvas.setPointerCapture(event.pointerId);
+      const drag: Drag = editor.drag();
+      const lasts = media.kind === 'image' ? 120 : Math.floor(media.lasts / PARTS);
+      let there = false;
+      const move = ({ clientX, clientY }: PointerEvent) => {
+        const to = timeline.under(clientX, clientY);
+        const layer = to && editor.project.layers.find(({ id }) => id === to.layer);
+        there = !!layer && (layer.kind === 'sound' ? media.heard : media.kind !== 'sound');
+        drag.to((from) => (there ? add(from, to!.layer, { media: media.id }, timeline.near(to!.frame, lasts)) : from));
+      };
+      const over = new AbortController();
+      const stop = (how: 'end' | 'cancel') => () => {
+        over.abort();
+        drag[how]();
+        if (how === 'end' && there) editor.choose(lastOf(editor.project));
+      };
+      const { signal } = over;
+      canvas.addEventListener('pointermove', move, { signal });
+      canvas.addEventListener('pointerup', stop('end'), { signal });
+      canvas.addEventListener('pointercancel', stop('cancel'), { signal });
+      window.addEventListener('keydown', ({ key }) => key === 'Escape' && stop('cancel')(), { signal });
+    });
+    return row;
+  };
+
+  return {
+    show() {
+      const { media } = editor.project;
+      none.hidden = media.length > 0;
+      for (const [id, row] of rows)
+        if (!media.some((one) => one.id === id)) {
+          row.remove();
+          rows.delete(id);
+        }
+      media.forEach((one, i) => {
+        let row = rows.get(one.id);
+        if (!row) rows.set(one.id, (row = make(one)));
+        if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+        const picture = thumbs.at(one.id, one.lasts / PARTS / 60);
+        const context = row.querySelector('canvas')!.getContext('2d')!;
+        if (!picture) return;
+        const scale = Math.max(192 / picture.width, 108 / picture.height);
+        const [w, h] = [picture.width * scale, picture.height * scale];
+        context.drawImage(picture, (192 - w) / 2, (108 - h) / 2, w, h);
+      });
+    },
+  };
+}

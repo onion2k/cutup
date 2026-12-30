@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: building, part 6 of 13.
+State: building, part 7 of 13.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 
@@ -129,7 +129,7 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 - [x] **3. `clipkit`.** _Check: its own tests, brought over, and imgsvg2's clips read and written the same to the byte._
 - [x] **4. The project and its edits.** `src/core/`. _Check: criteria 1 and 7, and a seeded fuzzer making thousands of random edits with the rules checked after each._
 - [x] **5. Drawing and playing.** `src/draw/` with the twelve transitions, `players.ts` and sound. _Check: criteria 2 to 5, by videos whose frames say their number._
-- [ ] **6. Timeline, picker and inspector.** _Check: criterion 12, each action by mouse and by keyboard._
+- [x] **6. Timeline, picker and inspector.** _Check: criterion 12, each action by mouse and by keyboard._
 - [ ] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
 
 **Stage B**
@@ -181,3 +181,9 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **Found on the way:** a preview that drew every frame twice; new room on the card for every frame; and a tenth of a second for Chrome to get ready to play sound, now taken as the first files come and not at Play.
   - **`CircleOpen` is an oval** in a wide frame, as its author wrote it.
   - **The page is a stand-in.** Only a fade can be had from it, until part 6.
+- **Part 6, built 2026-12-30** in `src/page/`. Criterion 12 holds in Chromium: `smoke/edit.spec.ts` does each action by the mouse and by the keyboard or by a control that the keyboard works, and `smoke/page.spec.ts` goes through the page by Tab at 1280, 640, 375 and 320 wide. No screen reader was tried. 17 bugs were planted, and each fails a test; three of them did only once the tests were made sharper.
+  - **A transition lies under the names on the timeline,** in the lower half of the row and not over all of it as in the mock. Over all of it, the ends of what it joins could not be taken hold of.
+  - **On a phone** an item goes to another layer by dragging too, once it is chosen. Rows are taller there, for a transition to be 44px high.
+  - **The download gate went from 60 to 70 KB.** It is 62 KB, of which the timeline, picker and details are most of what is new. The picker is drawn by the same worker file as the video, which saved 14.
+  - **Measured** on the graphics card, with 1080p and 4K videos open: dragging, trimming, zooming, picking and sliding at 60 frames a second, with nothing over 50 ms. Playing is as in part 5. With another app at work on the card, playing fell to 28 now and to 27 with the commit before, side by side.
+  - **The typeface is the system's.** That of the mock, Schibsted Grotesk, is under the OFL, which is not on the list of allowed licences, and has not been asked about.

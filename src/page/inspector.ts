@@ -1,0 +1,238 @@
+/**
+ * What there is to say of what is chosen: an item, how one becomes the next, a layer, or nothing. The settings of a
+ * transition come from its shader by themselves. It is made again only when something else is chosen, so that whoever types
+ * or drags in it is left to it.
+ */
+import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
+import {
+  endOf,
+  FRAMES,
+  LIMITS,
+  LONGEST,
+  LONGEST_TRANSITION,
+  overlapAt,
+  RATE,
+  USUAL_TRANSITION,
+  type Item,
+  type Project,
+} from '../core/project';
+import { valueAt } from '../core/varying';
+import { TRANSITIONS, transitionBy } from '../draw/transitions';
+import { valuesOf, type Setting } from '../draw/shader';
+import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
+import type { Editor } from './editor';
+import { withSetting } from './picker';
+import { button, choiceRow, colourRow, group, heading, numberRow, switchRow } from './rows';
+
+export interface Inspector {
+  show(): void;
+}
+type Refresh = (project: Project) => void;
+
+/** How the library says some words, and how they are said here. */
+const WORDS: Record<string, string> = { center: 'Centre', color: 'Colour', chroma: 'Colour split', Seed: 'Pattern', seed: 'Pattern', smoothness: 'Softness' }; // prettier-ignore
+const wordFor = (name: string) => WORDS[name] ?? name[0]!.toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1').toLowerCase(); // prettier-ignore
+
+/** Which ways there are, as a shader has them: up is up. */
+const WAYS = { left: ['Left', -1, 0], right: ['Right', 1, 0], up: ['Up', 0, 1], down: ['Down', 0, -1], upleft: ['Up left', -1, 1], upright: ['Up right', 1, 1], downleft: ['Down left', -1, -1], downright: ['Down right', 1, -1] } as const; // prettier-ignore
+type Way = keyof typeof WAYS;
+const ways = Object.keys(WAYS) as Way[];
+const wayOf = ([x, y]: readonly number[]): Way | undefined =>
+  ways.find((way) => {
+    const [, a, b] = WAYS[way];
+    return Math.abs(Math.atan2(y! * a - x! * b, x! * a + y! * b)) < 0.05;
+  });
+
+const KEYS = [
+  ['Space', 'Play or pause'],
+  ['Arrows', 'Go between items'],
+  ['Shift and arrows', 'Move an item'],
+  ['S', 'Split at the line'],
+  ['[ and ]', 'Begin or end at the line'],
+  ['Delete', 'Delete'],
+  ['Shift and Delete', 'Delete and close the gap'],
+] as const;
+
+export function createInspector(
+  editor: Editor,
+  { fresh, say }: { fresh: () => void; say: (words: string) => void },
+): Inspector {
+  // prettier-ignore
+  const box = document.getElementById('details-panel')!;
+  const settle = () => editor.settle();
+  let made = '';
+  let refresh: Refresh[] = [];
+
+  const add = (...all: HTMLElement[]) => box.append(...all);
+  /** A row, and how it finds what it is to show. */
+  const row = <T>(
+    { element, show }: { element: HTMLElement; show: (value: T) => void },
+    value: (project: Project) => T,
+  ) => {
+    // prettier-ignore
+    add(element);
+    refresh.push((project) => show(value(project)));
+  };
+
+  const showItem = (project: Project, { id, what }: Item) => {
+    const now = (from: Project) => findItem(from, id)!.item;
+    const sound = findItem(project, id)!.layer.kind === 'sound';
+    add(heading(itemName(project, now(project)), layerName(project, findItem(project, id)!.layer.id)));
+    const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
+    row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
+    row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
+    const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
+      row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => change(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : now(from).place[key], 0)); // prettier-ignore
+    const parts = { step: 0.01, unit: '%', shown: 100 };
+    const file = 'media' in what ? project.media.find((one) => one.id === what.media) : undefined;
+    if (!sound) {
+      part('Opacity', 'opacity', ...LIMITS.opacity, parts);
+      part('Size', 'size', 0.05, 3, parts);
+      part('Across', 'x', -0.5, 1.5, parts);
+      part('Down', 'y', -0.5, 1.5, parts);
+      part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
+      const lay = (size: (from: Project) => number) => () => editor.edit((from) => change(from, id, { x: 0.5, y: 0.5, turn: 0, size: size(from) })); // prettier-ignore
+      const fill = (from: Project) => {
+        const frame = FRAMES[from.frame];
+        const [across, down] = [frame.width / (file?.width || 1), frame.height / (file?.height || 1)];
+        return Math.max(across, down) / Math.min(across, down);
+      };
+      add(
+        group(
+          button(
+            'Show all of it',
+            lay(() => 1),
+          ),
+          button('Fill the frame', lay(fill)),
+        ),
+      );
+    }
+    if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
+    const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
+    if (before && !sound && endOf(before) <= now(project).at)
+      add(button('Add a transition before it', () => {
+        editor.edit((from) => joinBy(from, id, USUAL_TRANSITION), { choose: () => ({ kind: 'join', id }) });
+        editor.choose({ kind: 'join', id });
+        fresh();
+      })); // prettier-ignore
+    add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
+  };
+
+  const showSetting = (id: string, setting: Setting) => {
+    const { name, kind, keys, least, most, step, words } = setting;
+    const now = (from: Project) => valuesOf(setting, findItem(from, id)!.item.transition?.settings ?? {});
+    const set = (values: readonly number[]) => withSetting(editor, id, Object.fromEntries(values.map((value, i) => [keys[i]!, value]))); // prettier-ignore
+    const word = wordFor(name);
+    switch (kind) {
+      case 'switch':
+        row(switchRow(word, (is) => { set([Number(is)]); settle(); }, words), (from) => !!now(from)[0]); // prettier-ignore
+        return;
+      case 'direction':
+        row(choiceRow(word, ways.map((way) => [way, WAYS[way][0]] as const), (way) => { set([WAYS[way][1], WAYS[way][2]]); settle(); }), (from) => wayOf(now(from))); // prettier-ignore
+        return;
+      case 'colour':
+        row(colourRow(word, set, settle, words), now);
+        return;
+      case 'spot':
+        // Its second number goes up from the bottom, and everything else here down from the top.
+        row(numberRow(`${word} across`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => withSetting(editor, id, { [keys[0]!]: to }) }), (from) => now(from)[0]!); // prettier-ignore
+        row(numberRow(`${word} down`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => withSetting(editor, id, { [keys[1]!]: 1 - to }) }), (from) => 1 - now(from)[1]!); // prettier-ignore
+        return;
+      case 'number':
+      case 'whole': {
+        const parts = kind === 'number' && least >= 0 && most <= 1;
+        // In steps that are fine enough for the least of them, as some go no farther than a twentieth.
+        const by = step ?? (parts ? (most <= 0.1 ? 0.001 : 0.01) : kind === 'whole' ? 1 : 0.05);
+        row(numberRow(word, { least, most, step: by, ...(parts ? { unit: '%', shown: 100 } : {}), words, settle, set: (to) => set([to]) }), (from) => now(from)[0]!); // prettier-ignore
+      }
+    }
+  };
+  const showJoin = (project: Project, id: string) => {
+    const { items, i, item, layer } = findItem(project, id)!;
+    const before = items[i - 1]!;
+    const sound = layer.kind === 'sound';
+    const shader = transitionBy(item.transition!.id);
+    const known = sound || TRANSITIONS.has(item.transition!.id);
+    add(heading(sound ? 'Crossfade' : shader.name, `${itemName(project, before)} into ${itemName(project, item)}`));
+    if (!known) add(heading('', `${item.transition!.id} is not known here, so there is a fade in its place.`));
+    row(
+      numberRow('Length', {
+        least: 1 / RATE,
+        most: LONGEST_TRANSITION / RATE,
+        step: 1 / RATE,
+        unit: 's',
+        settle,
+        set: (to) => editor.edit((from) => setJoin(from, id, Math.round(to * RATE)), { doing: `${id} join` }),
+      }),
+      (from) => {
+        // prettier-ignore
+        const found = findItem(from, id)!;
+        return overlapAt(found.items, found.i) / RATE;
+      },
+    );
+    if (!sound && known) for (const setting of shader.settings) showSetting(id, setting);
+    add(
+      group(
+        ...(sound ? [] : [button('Pick another', fresh)]),
+        button('Remove', () => {
+          editor.edit((from) => setJoin(from, id, 0), { choose: () => ({ kind: 'item', id }) });
+          say('A cut, with no transition');
+        }),
+      ),
+    );
+  };
+  const showLayer = (project: Project, id: string) => {
+    const layer = project.layers.find((one) => one.id === id)!;
+    const count = layer.items.length;
+    add(heading(layerName(project, id), count === 1 ? '1 item' : `${count} items`));
+    const go = (words: string, by: -1 | 1) => {
+      const one = button(words, () => editor.edit((from) => {
+        const to = layerBeside(from, id, by);
+        return to === undefined ? from : moveLayer(from, id, to);
+      })); // prettier-ignore
+      refresh.push((from) => (one.disabled = layerBeside(from, id, by) === undefined));
+      return one;
+    };
+    // The one of a kind that is left stays, for there to be somewhere to put things.
+    const last = listed(project).filter(({ kind }) => kind === layer.kind).length === 1;
+    const away = button('Delete the layer', () => editor.edit((from) => removeLayer(from, id)));
+    away.disabled = last;
+    add(group(go('Move up', -1), go('Move down', 1)), away);
+  };
+  const showNothing = () => {
+    const length = document.createElement('dl');
+    for (const [key, words] of KEYS) {
+      const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
+      [dt.textContent, dd.textContent] = [key, words];
+      length.append(dt, dd);
+    }
+    add(heading('Keys in the timeline'), length, heading('', 'Choose something in the timeline to see its details here.')); // prettier-ignore
+  };
+
+  return {
+    show() {
+      const { project, chosen } = editor;
+      const found = chosen && chosen.kind !== 'layer' ? findItem(project, chosen.id) : undefined;
+      // All that it is made of but not what its rows show for themselves.
+      const beside = found?.items[found.i - 1];
+      const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
+      const key = JSON.stringify([chosen, found && [found.item.transition?.id, found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
+      if (key !== made) {
+        made = key;
+        refresh = [];
+        const held = box.contains(document.activeElement);
+        box.replaceChildren();
+        if (!chosen) showNothing();
+        else if (chosen.kind === 'layer') showLayer(project, chosen.id);
+        else if (chosen.kind === 'join') showJoin(project, chosen.id);
+        else showItem(project, found!.item);
+        // What the keyboard was at is gone, and it is not to be sent back to the top of the page.
+        if (held) {
+          box.tabIndex = -1;
+          box.focus({ preventScroll: true });
+        }
+      }
+      for (const one of refresh) one(project);
+    },
+  };
+}

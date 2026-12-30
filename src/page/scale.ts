@@ -1,0 +1,53 @@
+/** The sums of the timeline: frames as they are on the screen, the marks along it, and what an edge catches on. */
+import { endOf, RATE, type Project } from '../core/project';
+
+/** How near an edge has to come to another to be caught by it, in pixels. */
+export const CATCHES = 8;
+/** How many pixels a frame can be at most. */
+export const NEAREST = 16;
+/** A video shorter than this is not spread over the whole of the timeline, in frames. */
+const SHORT = 10 * RATE;
+
+/** Minutes, seconds and frames, as in 0:07.12, which is twelve frames after seven seconds. */
+export function clock(frame: number): string {
+  const seconds = Math.floor(frame / RATE);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${Math.floor(seconds / 60)}:${two(seconds % 60)}.${two(Math.floor(frame) % RATE)}`;
+}
+/** The same for someone who hears it. */
+export function spoken(frame: number): string {
+  const [minutes, seconds, frames] = [Math.floor(frame / RATE / 60), Math.floor(frame / RATE) % 60, Math.floor(frame) % RATE]; // prettier-ignore
+  const some = (value: number, what: string) => (value ? [`${value} ${what}${value === 1 ? '' : 's'}`] : []);
+  const words = [...some(minutes, 'minute'), ...some(seconds, 'second'), ...some(frames, 'frame')];
+  return words.join(' ') || 'the start';
+}
+/** A length, in seconds. */
+export const lasting = (frames: number): string => `${(frames / RATE).toFixed(1)} s`;
+
+/** How many pixels a frame is for all of a video to be in sight, with a little to spare. */
+export const fitting = (length: number, width: number): number =>
+  Math.max(0.01, Math.min(NEAREST, (width * 0.94) / Math.max(SHORT, length)));
+
+const STEPS = [1, 5, 15, 30, 60, 150, 300, 600, 900, 1800, 3600] as const;
+/** How many frames there are from one time that is written to the next, for them to be so many pixels apart at least. */
+export const stepFor = (scale: number, apart: number): number =>
+  STEPS.find((step) => step * scale >= apart) ?? STEPS[STEPS.length - 1]!;
+
+/** Where the others begin and end, with the start, and the line where it stands. An item does not catch on itself. */
+export function edgesIn({ layers }: Project, but: string | undefined, line?: number): number[] {
+  const all = layers.flatMap(({ items }) => items.flatMap((one) => (one.id === but ? [] : [one.at, endOf(one)])));
+  return [...new Set([0, ...all, ...(line === undefined ? [] : [line])])];
+}
+/**
+ * How much farther to go, in frames, for one of `ends` to be right on an edge, where one is near enough. The nearest is
+ * taken, and where two are as near, the first.
+ */
+export function caught(ends: readonly number[], edges: readonly number[], within: number): number {
+  let best: number | undefined;
+  for (const end of ends)
+    for (const edge of edges) {
+      const by = edge - end;
+      if (Math.abs(by) <= within && (best === undefined || Math.abs(by) < Math.abs(best))) best = by;
+    }
+  return best ?? 0;
+}

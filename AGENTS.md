@@ -1,8 +1,8 @@
 # Cutup: working on it
 
 Takes images and videos and moves between them with shaders, in the browser. The README says what it is, `plans/` says what is
-built and what is not, and this file says how it is changed. So far files go in, are lined up with a
-transition between each, and play. There is no editor yet, and nothing is saved.
+built and what is not, and this file says how it is changed. So far files go in, are put
+together on a timeline with transitions, and play. Nothing is saved yet, neither the project nor a video of it.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
@@ -10,9 +10,9 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
 
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
-    npm run smoke          a build, and the browser tests against it, WebGL done in software (~25 s)
-    npm run speed          a build, and how fast it plays on the real graphics card (~20 s; `ffmpeg` makes its clips the first time)
-    npm run check          the quick check, the smoke tests, 8,000 seeds of the fuzzer, and the speed (~75 s)
+    npm run smoke          a build, and the browser tests against it, WebGL done in software (~30 s)
+    npm run speed          a build, and how fast it plays and is edited on the real graphics card (~30 s; `ffmpeg` makes its clips the first time)
+    npm run check          the quick check, the smoke tests, 8,000 seeds of the fuzzer, and the speed (~90 s)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
     npm run format         the formatter, writing: by hand, never by the hook
     mutate                 no mutation tool: bugs are planted by hand
@@ -52,7 +52,18 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
   - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. It goes by itself and is steered, so it can be
     a frame or two out as it plays. Held still, it is exact.
   - `sound.ts`, `sound.worker.ts`: what can be heard in a file, and the mix. `spans.ts`: which parts of which files that needs decoded.
-  - `files.ts`: what a file is. `api.ts`: the test API. `main.ts` and `style.css`: only what part 5 needed to be tried by.
+  - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed.
+  - `editor.ts`: the project as it is worked on, what is chosen in it, and the way back. **Every change goes through its `edit` or `drag`.**
+    `doing` makes many changes one step back, up to `settle`. An id that was undone is never given to another.
+  - `choosing.ts`: what can be chosen (an item, a join, a layer), what it is called, and what is beside it. A join goes by the item it leads to.
+  - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
+    from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
+  - `picker.ts`: the transitions, each drawn between the two shots it is for by `draw/picks.ts`. That is a second worker from the same file as the
+    first, so that it is not downloaded twice.
+  - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
+    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+  - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
+    token, for light and for dark. Under 900px it is one column, with 44px controls.
 
 ## Model features
 
@@ -62,13 +73,16 @@ pinned to a version whose browser is on this machine. `clipkit` is taken in from
   varies, and `shown` in `at.ts`. A file written before it goes on being read: `test/shapes/`.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
-  Every test takes it up by itself. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `inspector.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+- **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
+- **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
+  works while the keyboard is in the timeline.
 - **A new version of the shape,** only where a default will not do: `VERSION`, and a step in `reading.ts` from the one before.
 
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `editor`, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 
 The core is called directly. `test/scene.ts` sets up layers from spans and writes them down in a line. `test/rules.ts` is what
@@ -92,6 +106,9 @@ wrote it, and is never written again.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
   player can read; one that ends early; the graphics card lost, held or playing; the page resized; something else using the card.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
+- **The timeline:** a chosen item between two transitions, whose ends are taken hold of above them; an item a pixel wide; a drag past the edge of what is in
+  sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
+- **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Titles:** no letters; 500 of them, ending in half an emoji.
 
 ## Gates
@@ -103,7 +120,9 @@ wrote it, and is never written again.
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`   |
 | a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`   |
 | the longest stall as it plays | 50 ms       | none             | none      | `speed/play.spec.ts`   |
-| scripts and styles, gzipped   | 60 KB       | none             | none      | `smoke/page.spec.ts`   |
+| the longest stall in editing  | 50 ms       | none             | none      | `speed/edit.spec.ts`   |
+| contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
+| scripts and styles, gzipped   | 70 KB       | none             | none      | `smoke/page.spec.ts`   |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
@@ -128,6 +147,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
 - How long an edit takes with 300 items on a layer has no gate.
+- No screen reader has been tried, only that everything has a name of its own. Fingers are only a browser's idea of them.
+- The page asks before it is closed with work on it, which no test holds.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

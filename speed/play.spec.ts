@@ -9,7 +9,11 @@ const at = (values: readonly number[], part: number) =>
 /** Files by the real input, and the ids of all, with nothing left on the layers. */
 async function bring(page: Page, ...names: string[]): Promise<string[]> {
   await page.getByLabel('Add files').setInputFiles(names.map((name) => `speed/clips/${name}`));
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
+  // They come one after another, and it can be played once the first is there.
+  await expect
+    .poll(() => page.evaluate(() => window.cutup.project().media.length), { timeout: 20_000 })
+    .toBe(names.length);
+  await expect(page.locator('#status')).toBeEmpty();
   return page.evaluate(() => window.cutup.project().media.map(({ id }) => id));
 }
 const load = (page: Page, layers: { kind: string; items: Item[] }[]) =>
@@ -62,16 +66,16 @@ test('four layers of 1080p and 4K, two in heavy transitions', async ({ page }) =
   const some = { opacity: 0.6 };
   const over = (id: string) => ({ ...some, transition: { id, settings: {} } });
   const problems = await load(page, [
-    { kind: 'picture', items: [item('n10', 0, 200, video(a))] },
+    { kind: 'picture', items: [item('n110', 0, 200, video(a))] },
     {
       kind: 'picture',
-      items: [item('n11', 0, 170, video(b), some), item('n12', 20, 180, video(c), over('BokehDissolve'))],
+      items: [item('n111', 0, 170, video(b), some), item('n112', 20, 180, video(c), over('BokehDissolve'))],
     },
     {
       kind: 'picture',
-      items: [item('n13', 0, 170, video(d), some), item('n14', 20, 180, video(uhd), over('CrossZoom'))],
+      items: [item('n113', 0, 170, video(d), some), item('n114', 20, 180, video(uhd), over('CrossZoom'))],
     },
-    { kind: 'picture', items: [item('n15', 0, 200, video(e), some)] },
+    { kind: 'picture', items: [item('n115', 0, 200, video(e), some)] },
   ]);
   expect(problems).toEqual([]);
   const got = await play(page, 5500);
@@ -87,8 +91,8 @@ test('four layers of 1080p and 4K, two in heavy transitions', async ({ page }) =
 test('five minutes of sound', async ({ page }) => {
   const [hd, long] = (await bring(page, 'hd1.mp4', 'long.mp4')) as [string, string];
   await load(page, [
-    { kind: 'sound', items: [item('n10', 0, 9000, { kind: 'sound', media: long, from: 0, speed: 100 })] },
-    { kind: 'picture', items: [item('n11', 0, 300, video(hd))] },
+    { kind: 'sound', items: [item('n110', 0, 9000, { kind: 'sound', media: long, from: 0, speed: 100 })] },
+    { kind: 'picture', items: [item('n111', 0, 300, video(hd))] },
   ]);
   const got = await play(page, 1500);
   console.log(JSON.stringify(got));

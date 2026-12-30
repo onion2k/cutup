@@ -1,0 +1,152 @@
+/** The rows of the details: a name, and what it is set by. Each shows what it is now without being made again. */
+
+export interface Row<T> {
+  readonly element: HTMLElement;
+  show(value: T): void;
+}
+let ids = 0;
+
+/** A number: a slider and a box, or a box alone. `shown` is how many of what the box counts there are to one of it. */
+export function numberRow(
+  name: string,
+  {
+    least,
+    most,
+    step,
+    unit = '',
+    shown = 1,
+    slider = true,
+    words,
+    set,
+    settle,
+  }: {
+    least: number;
+    most: number;
+    step: number;
+    unit?: string;
+    shown?: number;
+    slider?: boolean;
+    /** What it does, where the name alone does not say. */
+    words?: string;
+    set: (value: number) => void;
+    /** It is let go of. */
+    settle: () => void;
+  },
+): Row<number> {
+  const element = document.createElement('div');
+  element.className = 'row';
+  const [label, held, box, after] = ['label', 'span', 'input', 'span'].map((tag) => document.createElement(tag)) as [HTMLLabelElement, HTMLElement, HTMLInputElement, HTMLElement]; // prettier-ignore
+  box.id = `row-${++ids}`;
+  [label.htmlFor, label.textContent] = [box.id, name];
+  held.className = 'unit';
+  after.textContent = unit;
+  if (words) element.title = words;
+  Object.assign(box, { type: 'number', min: String(least * shown), max: String(most * shown), step: String(step * shown) }); // prettier-ignore
+  held.append(box, ...(unit ? [after] : []));
+  element.append(label, held);
+  const digits = Math.max(0, Math.ceil(-Math.log10(step * shown) - 1e-9));
+  let now = least;
+  const show = (value: number) => {
+    now = value;
+    // What is being typed is left alone until it is finished.
+    if (document.activeElement !== box || !typing) box.value = String(Number((value * shown).toFixed(digits)));
+    if (range) range.value = String(value);
+  };
+  let typing = false;
+  box.addEventListener('keydown', ({ key }) => {
+    // By the arrows it is changed at once, and by letters once they are all there.
+    if (key !== 'Enter' && key !== 'Tab') typing = !key.startsWith('Arrow');
+  });
+  box.addEventListener('input', () => {
+    if (!typing && box.value !== '') set(Math.max(least, Math.min(most, Number(box.value) / shown)));
+  });
+  box.addEventListener('change', () => {
+    if (typing && box.value !== '') set(Math.max(least, Math.min(most, Number(box.value) / shown)));
+    typing = false;
+    show(now);
+    settle();
+  });
+  let range: HTMLInputElement | undefined;
+  if (slider) {
+    range = document.createElement('input');
+    Object.assign(range, { type: 'range', min: String(least), max: String(most), step: String(step) });
+    range.setAttribute('aria-label', name);
+    range.addEventListener('input', () => set(Number(range!.value)));
+    range.addEventListener('change', settle);
+    element.append(range);
+  }
+  return { element, show };
+}
+
+export function switchRow(name: string, set: (is: boolean) => void, words?: string): Row<boolean> {
+  const element = document.createElement('label');
+  element.className = 'row';
+  if (words) element.title = words;
+  const [label, box] = [document.createElement('span'), document.createElement('input')];
+  [label.textContent, box.type] = [name, 'checkbox'];
+  box.addEventListener('change', () => set(box.checked));
+  element.append(label, box);
+  return { element, show: (is) => (box.checked = is) };
+}
+
+/** A few answers, all on show. */
+export function choiceRow<T extends string>(
+  name: string,
+  all: readonly (readonly [T, string])[],
+  set: (value: T) => void,
+): Row<T | undefined> {
+  // prettier-ignore
+  const element = document.createElement('fieldset');
+  const [legend, held] = [document.createElement('legend'), document.createElement('div')];
+  legend.textContent = name;
+  held.className = 'choices';
+  const buttons = all.map(([value, words]) => {
+    const one = button(words, () => set(value));
+    held.append(one);
+    return [value, one] as const;
+  });
+  element.append(legend, held);
+  return {
+    element,
+    show: (now) => buttons.forEach(([value, one]) => one.setAttribute('aria-pressed', String(value === now))),
+  };
+}
+
+export function colourRow(
+  name: string,
+  set: (colour: readonly [number, number, number]) => void,
+  settle: () => void,
+  words?: string,
+): Row<readonly number[]> {
+  // prettier-ignore
+  const element = document.createElement('label');
+  element.className = 'row';
+  if (words) element.title = words;
+  const [label, box] = [document.createElement('span'), document.createElement('input')];
+  [label.textContent, box.type] = [name, 'color'];
+  const part = (at: number) => parseInt(box.value.slice(at, at + 2), 16) / 255;
+  box.addEventListener('input', () => set([part(1), part(3), part(5)]));
+  box.addEventListener('change', settle);
+  element.append(label, box);
+  const two = (value: number) => Math.round(value * 255).toString(16).padStart(2, '0'); // prettier-ignore
+  return { element, show: (all) => (box.value = `#${all.slice(0, 3).map(two).join('')}`) };
+}
+
+export function button(words: string, press: () => void): HTMLButtonElement {
+  const made = document.createElement('button');
+  [made.type, made.textContent] = ['button', words];
+  made.addEventListener('click', press);
+  return made;
+}
+export function heading(words: string, under = ''): HTMLElement {
+  const [held, made, soft] = [document.createElement('div'), document.createElement('h2'), document.createElement('p')];
+  [made.textContent, soft.textContent] = [words, under];
+  held.append(made, ...(under ? [soft] : []));
+  return held;
+}
+export function group(...all: HTMLElement[]): HTMLElement {
+  const held = document.createElement('div');
+  held.className = 'choices';
+  held.append(...all);
+  return held;
+}
