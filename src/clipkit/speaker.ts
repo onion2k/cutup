@@ -9,6 +9,8 @@ const LOST = 1;
 const EASE = 0.1;
 /** How long one sound takes to go as another comes, in seconds, or it would be heard as a click. */
 const SWAP = 0.02;
+/** How much is played, in seconds, before the sound is gone by though the browser never says that any was put out. */
+const PATIENCE = 0.5;
 
 /** What brings the two together: how many seconds more the picture is to go on by, or that the sound is to be sent to it. */
 export type Step = number | 'send';
@@ -41,6 +43,8 @@ export function createSpeaker(): Speaker {
   let muted = false;
   let resting = 0;
   let wanted = false;
+  /** The time on the clock of the context since when nothing has been put out, as it says. */
+  let silent: number | undefined;
   let now:
     | {
         readonly buffer: AudioBuffer;
@@ -50,6 +54,8 @@ export function createSpeaker(): Speaker {
         /** Where in it, less the time on the clock of the context when it was there. */
         readonly shift: number;
         doubted: boolean;
+        /** Whether the picture has gone by it yet. */
+        followed: boolean;
       }
     | undefined;
 
@@ -64,7 +70,7 @@ export function createSpeaker(): Speaker {
     source.stop(currentTime + SWAP);
     now = undefined;
   };
-  const begin = (buffer: AudioBuffer, at: number, loops: boolean) => {
+  const begin = (buffer: AudioBuffer, at: number, loops: boolean, followed = false) => {
     if (!context || !master) return;
     hush();
     const { currentTime } = context;
@@ -77,7 +83,7 @@ export function createSpeaker(): Speaker {
     source.connect(gain);
     source.onended = () => gain.disconnect();
     source.start(currentTime, loops ? from % buffer.duration : from);
-    now = { buffer, loops, source, gain, shift: from - currentTime, doubted: false };
+    now = { buffer, loops, source, gain, shift: from - currentTime, doubted: false, followed };
   };
   /** Nobody sees the picture while the page is hidden, and it stands still. */
   const seen = () => {
@@ -119,10 +125,16 @@ export function createSpeaker(): Speaker {
     },
     step(picture) {
       if (!now || now.doubted || context?.state !== 'running') return 0;
-      const { buffer, loops, shift } = now;
-      const step = stepFor(picture, context.currentTime + shift - late(), buffer.duration, loops);
-      if (step !== 'send') return step;
-      begin(buffer, picture, loops);
+      const { buffer, loops, shift, followed } = now;
+      const { currentTime } = context;
+      // Until some has been put out, after a pause as well, Chrome says that it is hardly late, and is wrong by all it is.
+      silent = context.getOutputTimestamp().performanceTime === 0 ? (silent ?? currentTime) : undefined;
+      if (silent !== undefined && currentTime - silent < PATIENCE) return 0;
+      now.followed = true;
+      const step = stepFor(picture, currentTime + shift - late(), buffer.duration, loops);
+      // It may have been begun by a lateness that was wrong, so at first it comes to the picture, and the picture never leaps.
+      if (step !== 'send' && (followed || step <= FAR)) return step;
+      begin(buffer, picture, loops, true);
       return 0;
     },
     mute(is) {
