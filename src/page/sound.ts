@@ -1,0 +1,85 @@
+/** The sound of a project, on the page: which files there is something to hear in, and what a worker makes of them. */
+import { heardIn } from '../core/at';
+import { MOMENTS, type Stereo } from '../core/mix';
+import { lengthOf, type Project } from '../core/project';
+import type { FromSound, ToSound } from './sound.worker';
+
+/** Whether there is anything to hear in a file: some, none, some that cannot be read, or a file too large to try. */
+export type Hears = 'some' | 'none' | 'unread' | 'large';
+
+/** The most that the page decodes itself, all at once and into memory: in bytes, and in seconds. */
+export const MOST = { bytes: 50e6, seconds: 600 } as const;
+/** How much is handed to the worker at once, in moments, so that the page does not stall. */
+const PART = 480_000;
+
+export interface Sound {
+  /** Finds out if there is anything to hear in a file that lasts so many seconds, by the name it is to be known by. */
+  open(media: string, file: Blob, lasts: number): Promise<Hears>;
+  close(media: string): void;
+  /** All that is heard of a project, or nothing where that is nothing, or another was asked for since. */
+  mix(project: Project): Promise<Stereo | undefined>;
+}
+
+/** `failed` is told of the files whose sound could not be read after all. */
+export function createSound(failed: (media: readonly string[]) => void): Sound {
+  let worker: Worker | undefined;
+  let ids = 0;
+  const asked = new Map<number, (message: FromSound) => void>();
+  const open = new Set<string>();
+
+  const working = () => {
+    if (worker) return worker;
+    worker = new Worker(new URL('./sound.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<FromSound>) => {
+      asked.get(data.id)?.(data);
+      asked.delete(data.id);
+    };
+    return worker;
+  };
+  const post = (message: ToSound, transfer: Transferable[] = []) => working().postMessage(message, transfer);
+  const ask = (message: ToSound & { id: number }) =>
+    new Promise<FromSound>((resolve) => {
+      asked.set(message.id, resolve);
+      post(message);
+    });
+
+  /** By the browser's own means, which take any file it plays but have to have the whole of it at once. */
+  const decode = async (media: string, file: Blob): Promise<Hears> => {
+    const bytes = await file.arrayBuffer();
+    const all = await new OfflineAudioContext(2, 1, MOMENTS).decodeAudioData(bytes).catch(() => undefined);
+    if (!all?.length) return 'unread';
+    const { length } = all;
+    for (let at = 0; at < length && open.has(media); at += PART) {
+      const [left, right] = [0, Math.min(1, all.numberOfChannels - 1)].map((channel) => {
+        const side = new Float32Array(Math.min(PART, length - at));
+        all.copyFromChannel(side, channel, at);
+        return side;
+      }) as [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
+      post({ type: 'whole', media, length, at, left, right }, [left.buffer, right.buffer]);
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    return 'some';
+  };
+
+  return {
+    async open(media, file, lasts) {
+      open.add(media);
+      const answer = await ask({ type: 'open', id: ++ids, media, file });
+      if (answer.type !== 'opened') return 'unread';
+      if (answer.hears !== 'unsure') return answer.hears;
+      return file.size > MOST.bytes || lasts > MOST.seconds ? 'large' : decode(media, file);
+    },
+    close(media) {
+      open.delete(media);
+      post({ type: 'close', media });
+    },
+    async mix(project) {
+      const heard = heardIn(project);
+      if (!heard.length) return undefined;
+      const answer = await ask({ type: 'mix', id: ++ids, frames: lengthOf(project), heard });
+      if (answer.type !== 'mixed') return undefined;
+      if (answer.failed.length) failed(answer.failed);
+      return answer.mix;
+    },
+  };
+}

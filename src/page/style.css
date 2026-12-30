@@ -1,0 +1,132 @@
+/*
+ * The look named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink. This page is only
+ * what part 5 of the plan needs to be tried by. The editor itself is part 6's.
+ */
+:root {
+  color-scheme: light dark;
+  --ground: #ffffff;
+  --field: #f2f2f2;
+  --ink: #141414;
+  --soft: #474747;
+  --edge: #767676;
+  --on-ink: #ffffff;
+  --corner: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #1b1b1b;
+    --field: #262626;
+    --ink: #f3f3f3;
+    --soft: #c4c4c4;
+    --edge: #8a8a8a;
+    --on-ink: #1b1b1b;
+  }
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 16px;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    500 1rem/1.4 system-ui,
+    sans-serif;
+}
+header,
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  justify-content: space-between;
+}
+h1 {
+  font-size: 1.25rem;
+}
+main {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  width: 100%;
+  max-width: calc((100vh - 220px) * 16 / 9);
+  min-width: min(100%, 280px);
+  margin: 0 auto;
+}
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--field);
+}
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  border-radius: var(--corner);
+  background: var(--ink);
+  color: var(--on-ink);
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  background: none;
+  color: var(--soft);
+  border-color: var(--edge);
+  cursor: default;
+}
+.button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+:focus-visible,
+.button:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+#at {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--ink);
+}
+#time {
+  min-width: 9.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#status {
+  min-height: 1.4em;
+  color: var(--soft);
+}
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+}
+@media (max-width: 480px) {
+  .transport {
+    flex-wrap: wrap;
+  }
+  #at {
+    order: 1;
+    flex-basis: 100%;
+  }
+  #time {
+    margin-left: auto;
+  }
+}

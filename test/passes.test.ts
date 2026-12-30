@@ -1,0 +1,47 @@
+/** What there is to draw for a frame, without anything that draws. */
+import { expect, it } from 'vitest';
+import type { Seen, Shown } from '../src/core/at';
+import { passesFor } from '../src/draw/passes';
+
+const FRAME = { width: 1920, height: 1080 };
+const shown = (item: string, more: Partial<Shown> = {}): Shown => ({
+  ...{ item, what: { kind: 'video', media: 'm', from: 0, speed: 100 }, seconds: 0 },
+  ...{ place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, opacity: 1, effects: [], ...more },
+});
+const sizes = new Map([
+  ['a', { width: 100, height: 100 }],
+  ['b', { width: 400, height: 100 }],
+]);
+const join = (from: string, to: string): Seen => ({ layer: 'n1', from: shown(from), to: shown(to), transition: { id: 'Fade', settings: {} }, progress: 0.25 }); // prettier-ignore
+
+it('lays each whole in the frame, by its own proportions, and then by its place', () => {
+  expect(
+    passesFor(
+      [
+        { layer: 'n1', one: shown('a') },
+        { layer: 'n1', one: shown('b') },
+      ],
+      sizes,
+      FRAME,
+    ),
+  ).toMatchObject([
+    { source: 'a', to: 'screen', middle: [960, 540], half: [540, 540], turn: 0, opacity: 1 },
+    { source: 'b', to: 'screen', middle: [960, 540], half: [960, 240] },
+  ]);
+  const place = { x: 0.25, y: 1, size: 0.5, turn: 90 };
+  expect(passesFor([{ layer: 'n1', one: shown('a', { place, opacity: 0.5 }) }], sizes, FRAME)).toMatchObject([
+    { middle: [480, 1080], half: [270, 270], turn: Math.PI / 2, opacity: 0.5 },
+  ]);
+});
+
+it('lays the two of a transition aside, the one before in from and the other in to, and joins them', () => {
+  const passes = passesFor([{ layer: 'n1', one: shown('a') }, join('a', 'b')], sizes, FRAME);
+  expect(passes.map((pass) => [pass.kind, 'to' in pass && pass.to, 'source' in pass && pass.source])).toEqual([['place', 'screen', 'a'], ['place', 'from', 'a'], ['place', 'to', 'b'], ['join', false, false]]); // prettier-ignore
+  expect(passes.at(-1)).toMatchObject({ progress: 0.25, transition: { id: 'Fade' } });
+});
+
+it('leaves out what is not at hand, but clears its side of a transition, or the last one there would show', () => {
+  expect(passesFor([{ layer: 'n1', one: shown('gone') }], sizes, FRAME)).toEqual([]);
+  expect(passesFor([join('gone', 'b')], sizes, FRAME)).toMatchObject([{ kind: 'clear', to: 'from' }, { kind: 'place', to: 'to' }, { kind: 'join' }]); // prettier-ignore
+  expect(passesFor([join('a', 'gone')], sizes, FRAME)).toMatchObject([{ kind: 'place', to: 'from' }, { kind: 'clear', to: 'to' }, { kind: 'join' }]); // prettier-ignore
+});

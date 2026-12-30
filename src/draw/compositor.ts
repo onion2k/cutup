@@ -1,0 +1,307 @@
+/**
+ * Runs the passes for a frame on one WebGL2 context. A picture goes to the graphics card once and stays there. Everything on
+ * the way is multiplied by how solid it is, so that a clear edge does not darken, and what a shader wants otherwise is
+ * made so for it and back again.
+ */
+import type { Pass, Size, Target } from './passes';
+import { valuesOf, type Shader } from './shader';
+import { transitionBy } from './transitions';
+
+export interface Upright extends Size {
+  /** How far what is given is to be turned clockwise to stand upright. The size is that once it does. */
+  readonly turn: 0 | 90 | 180 | 270;
+}
+type Picture = VideoFrame | ImageBitmap;
+
+export interface Compositor {
+  /** The sizes of the pictures at hand. */
+  readonly sizes: ReadonlyMap<string, Size>;
+  /** How many programs were made since the beginning. It is not to grow while anything plays. */
+  readonly made: number;
+  resize(size: Size): void;
+  /** Takes a picture in, in place of the last by that name. Whoever gave it closes it. */
+  take(key: string, picture: Picture, as: Upright): void;
+  forget(key: string): void;
+  /** Makes these ready, so that nothing is made as they are first seen. Those that this browser cannot make are given back. */
+  ready(transitions: readonly string[]): string[];
+  /** The passes are in pixels of this frame, which is the project's, whatever size it is drawn at. */
+  draw(passes: readonly Pass[], frame: Size): void;
+  /** What was drawn, from the top left. To be asked for before anything else is awaited. */
+  read(): Uint8ClampedArray<ArrayBuffer>;
+  /**
+   * Waits until what was drawn last is done with on the graphics card. The next is begun only then, so that no more than one
+   * is ever on its way, and decoders have the time between.
+   */
+  free(): Promise<void>;
+}
+
+const START = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+/** A rectangle, turned about its middle and a pixel larger all round, for its edges to be smooth when they lie aslant. */
+const PLACE_VERTEX = `${START}
+uniform vec2 frame, middle, half_, turn;
+uniform float dot_;
+out vec2 at;
+void main() {
+  at = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (half_ + dot_);
+  vec2 p = middle + vec2(turn.x * at.x - turn.y * at.y, turn.y * at.x + turn.x * at.y);
+  gl_Position = vec4(p.x / frame.x * 2.0 - 1.0, 1.0 - p.y / frame.y * 2.0, 0.0, 1.0);
+}`;
+const PLACE_FRAGMENT = `${START}
+uniform sampler2D source;
+uniform vec2 half_;
+uniform float opacity, dot_;
+uniform int quarter;
+in vec2 at;
+out vec4 colour;
+void main() {
+  vec2 uv = at / half_ * 0.5 + 0.5;
+  if (quarter == 1) uv = vec2(uv.y, 1.0 - uv.x);
+  else if (quarter == 2) uv = 1.0 - uv;
+  else if (quarter == 3) uv = vec2(1.0 - uv.y, uv.x);
+  vec2 inside = half_ - abs(at);
+  colour = texture(source, uv) * opacity * clamp(min(inside.x, inside.y) / dot_ + 0.5, 0.0, 1.0);
+}`;
+const JOIN_VERTEX = `${START}
+out vec2 cut_uv;
+void main() {
+  cut_uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(cut_uv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+/** What the contract gives a transition, round its own code. */
+const joinFragment = ({ source, straight }: Shader) => `${START}
+uniform sampler2D cut_from, cut_to;
+uniform float progress, ratio;
+in vec2 cut_uv;
+out vec4 cut_colour;
+vec4 cut_given(vec4 c) { return ${straight ? 'c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0)' : 'c'}; }
+vec4 getFromColor(vec2 uv) { return cut_given(texture(cut_from, uv)); }
+vec4 getToColor(vec2 uv) { return cut_given(texture(cut_to, uv)); }
+${source}
+void main() {
+  vec4 c = transition(cut_uv);
+  cut_colour = ${straight ? 'c.a > 0.0 ? vec4(clamp(c.rgb, 0.0, 1.0) * c.a, c.a) : vec4(0.0)' : 'c'};
+}`;
+
+interface Program {
+  readonly program: WebGLProgram;
+  at(name: string): WebGLUniformLocation | null;
+}
+
+export function createCompositor(canvas: OffscreenCanvas): Compositor {
+  const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+  if (!context) throw new Error('This browser has no WebGL2.');
+  const gl = context;
+  let made = 0;
+
+  function programOf(vertex: string, fragment: string): Program {
+    const program = gl.createProgram();
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const) {
+      // prettier-ignore
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const why = gl.getAttachedShaders(program)?.map((shader) => gl.getShaderInfoLog(shader));
+      gl.deleteProgram(program);
+      throw new Error([...(why ?? []), gl.getError()].filter(Boolean).join('\n'));
+    }
+    made++;
+    const known = new Map<string, WebGLUniformLocation | null>();
+    return {
+      program,
+      at(name) {
+        if (!known.has(name)) known.set(name, gl.getUniformLocation(program, name));
+        return known.get(name)!;
+      },
+    };
+  }
+
+  function texture(): WebGLTexture {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return texture;
+  }
+  /** A picture to draw in, of the size of the canvas. */
+  function aside() {
+    const its = texture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const buffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, its, 0);
+    return { texture: its, buffer };
+  }
+
+  const place = programOf(PLACE_VERTEX, PLACE_FRAGMENT);
+  const joins = new Map<string, Program>();
+  let sent: WebGLSync | undefined;
+  const pictures = new Map<
+    string,
+    Upright & { readonly texture: WebGLTexture; readonly room: string; levels: boolean }
+  >();
+  let frame: Size = { width: canvas.width, height: canvas.height };
+  let sides = { from: aside(), to: aside() };
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  const joinBy = (id: string): { shader: Shader; program: Program } => {
+    const shader = transitionBy(id);
+    const program = joins.get(shader.id) ?? programOf(JOIN_VERTEX, joinFragment(shader));
+    joins.set(shader.id, program);
+    return { shader, program };
+  };
+  /** A clear one to draw on, or the screen as it is, over which it is laid. */
+  const onto = (to: Target) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to === 'screen' ? null : sides[to].buffer);
+    if (to === 'screen') gl.enable(gl.BLEND);
+    else {
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+  };
+  const bind = (unit: number, texture: WebGLTexture) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  };
+
+  function lay({ source, to, middle, half, turn, opacity }: Pass & { kind: 'place' }): void {
+    const picture = pictures.get(source)!;
+    onto(to);
+    gl.useProgram(place.program);
+    bind(0, picture.texture);
+    // One far larger than it is seen is averaged down, or it would shimmer as it moves.
+    const dot = frame.width / canvas.width;
+    const small = (half[0] * 4) / dot < picture.width;
+    if (small && !picture.levels) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      picture.levels = true;
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.uniform1i(place.at('source'), 0);
+    gl.uniform1f(place.at('dot_'), dot);
+    gl.uniform2f(place.at('frame'), frame.width, frame.height);
+    gl.uniform2f(place.at('middle'), ...middle);
+    gl.uniform2f(place.at('half_'), ...half);
+    gl.uniform2f(place.at('turn'), Math.cos(turn), Math.sin(turn));
+    gl.uniform1f(place.at('opacity'), opacity);
+    gl.uniform1i(place.at('quarter'), picture.turn / 90);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function join({ transition, progress }: Pass & { kind: 'join' }): void {
+    const { shader, program } = joinBy(transition.id);
+    onto('screen');
+    gl.useProgram(program.program);
+    bind(0, sides.from.texture);
+    bind(1, sides.to.texture);
+    gl.uniform1i(program.at('cut_from'), 0);
+    gl.uniform1i(program.at('cut_to'), 1);
+    gl.uniform1f(program.at('progress'), progress);
+    gl.uniform1f(program.at('ratio'), frame.width / frame.height);
+    // One put in place of another that is not known has its own settings, and not those meant for that.
+    const chosen = shader.id === transition.id ? transition.settings : {};
+    for (const setting of shader.settings) {
+      const at = program.at(setting.name);
+      const values = valuesOf(setting, chosen);
+      if (setting.type === 'int' || setting.type === 'bool') gl.uniform1i(at, values[0]!);
+      else if (setting.type === 'float') gl.uniform1f(at, values[0]!);
+      else if (setting.type === 'vec2') gl.uniform2fv(at, values);
+      else if (setting.type === 'vec3') gl.uniform3fv(at, values);
+      else gl.uniform4fv(at, values);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  const compositor: Compositor = {
+    sizes: pictures,
+    get made() {
+      return made;
+    },
+    resize({ width, height }) {
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
+      for (const { texture, buffer } of Object.values(sides)) {
+        gl.deleteFramebuffer(buffer);
+        gl.deleteTexture(texture);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      sides = { from: aside(), to: aside() };
+    },
+    take(key, picture, as) {
+      const was = pictures.get(key);
+      const its = was?.texture ?? texture();
+      bind(0, its);
+      // Into the room there is for the frame before it. New room for each would be hundreds of megabytes a second.
+      const room = 'displayWidth' in picture ? `${picture.displayWidth} ${picture.displayHeight}` : `${picture.width} ${picture.height}`; // prettier-ignore
+      if (was?.room === room) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      pictures.set(key, { ...as, texture: its, room, levels: false });
+    },
+    forget(key) {
+      const picture = pictures.get(key);
+      if (picture) gl.deleteTexture(picture.texture);
+      pictures.delete(key);
+    },
+    ready(transitions) {
+      const refused = transitions.filter((id) => {
+        if (joins.has(transitionBy(id).id)) return false;
+        try {
+          // Some drivers put off the most of it until it is first drawn, so it is drawn, small and out of sight.
+          joinBy(id);
+          gl.viewport(0, 0, 1, 1);
+          join({ kind: 'join', transition: { id, settings: {} }, progress: 0.5 });
+          return false;
+        } catch (error) {
+          console.warn(id, error);
+          joins.set(id, joinBy('Fade').program);
+          return true;
+        }
+      });
+      gl.finish();
+      return refused;
+    },
+    draw(passes, whole) {
+      frame = whole;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      for (const pass of passes) {
+        if (pass.kind === 'place') lay(pass);
+        else if (pass.kind === 'clear') onto(pass.to);
+        else join(pass);
+      }
+      sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined;
+      gl.flush();
+    },
+    read() {
+      const { width, height } = canvas;
+      const [rows, out] = [new Uint8Array(width * height * 4), new Uint8ClampedArray(width * height * 4)];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rows);
+      const row = width * 4;
+      for (let y = 0; y < height; y++) out.set(rows.subarray(y * row, (y + 1) * row), (height - 1 - y) * row);
+      return out;
+    },
+    async free() {
+      const its = sent;
+      sent = undefined;
+      if (!its) return;
+      while (gl.clientWaitSync(its, 0, 0) === gl.TIMEOUT_EXPIRED)
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      gl.deleteSync(its);
+    },
+  };
+  return compositor;
+}

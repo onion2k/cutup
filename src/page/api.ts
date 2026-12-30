@@ -1,0 +1,43 @@
+/** `window.cutup`: how the tests work the app, and how anyone can look into it. */
+import type { Project } from '../core/project';
+import { readProject } from '../core/reading';
+import type { Playing } from './playing';
+import type { Stage } from './stage';
+
+export interface Api {
+  /** Opens files, in this order, and gives the ids they are known by. They are not put on any layer. */
+  open(files: readonly File[]): Promise<string[]>;
+  /** The project as it is, to be written down. */
+  project(): Project;
+  /** Goes on with this one, read as if anyone had written it, and gives what was left out of it. */
+  load(project: unknown): Promise<readonly string[]>;
+  /** Shows a frame, and waits until it is drawn. */
+  go(frame: number): Promise<void>;
+  pixels: Stage['pixels'];
+  readonly playing: Playing;
+  readonly stage: Stage;
+}
+declare global {
+  interface Window {
+    cutup: Api;
+  }
+}
+
+export function giveApi(
+  { playing, stage, ...rest }: Pick<Api, 'open' | 'project' | 'playing' | 'stage'>,
+  use: (project: Project) => Promise<void>,
+): void {
+  window.cutup = {
+    ...rest,
+    playing,
+    stage,
+    async load(given) {
+      const read = readProject(given);
+      if ('refused' in read) return [read.refused];
+      await use(read.project);
+      return read.problems;
+    },
+    go: (frame) => playing.go(frame),
+    pixels: () => stage.pixels(),
+  };
+}

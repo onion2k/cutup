@@ -5,3 +5,6 @@ guardrails
 .claude/skills
 plans
 test/shapes
+dist
+test-results
+src/draw/transitions

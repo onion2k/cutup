@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: building, part 5 of 13.
+State: building, part 6 of 13.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 
@@ -128,7 +128,7 @@ The shader test used made-up pictures and light shaders. Blur and the heavier tr
 **Stage A**
 - [x] **3. `clipkit`.** _Check: its own tests, brought over, and imgsvg2's clips read and written the same to the byte._
 - [x] **4. The project and its edits.** `src/core/`. _Check: criteria 1 and 7, and a seeded fuzzer making thousands of random edits with the rules checked after each._
-- [ ] **5. Drawing and playing.** `src/draw/` with the twelve transitions, `players.ts` and sound. _Check: criteria 2 to 5, by videos whose frames say their number._
+- [x] **5. Drawing and playing.** `src/draw/` with the twelve transitions, `players.ts` and sound. _Check: criteria 2 to 5, by videos whose frames say their number._
 - [ ] **6. Timeline, picker and inspector.** _Check: criterion 12, each action by mouse and by keyboard._
 - [ ] **7. Saving.** _Check: criterion 6._ **Stop: you try Stage A.**
 
@@ -175,3 +175,9 @@ Parts 1, 2, 5, 6 and 8 are worth Opus. Parts 3, 4, 7, 9, 10, 11 and 12 are speci
   - **Found by the fuzzer:** a very short item made faster ran past the end of its file; and a point at minus nought was not the same once saved.
   - **`reading.ts` is one more file than planned.** Points, titles, effects and speeds are in version 1 and its edits already, so that parts 8, 10, 11 and 12 need no new version.
   - **The mix** of five minutes takes half a second for four sounds, or 1.6 s with one of them at 1.5×. It has not been listened to.
+- **Part 5, built 2026-12-30** in `src/draw/` and `src/page/`, with `clipkit` from its folder. Criteria 2 to 5 hold as far as there is anything to hold: effects are for part 8, and sound in the file for part 7. 24 bugs were planted. Three change nothing that can be seen by themselves, and each of the others fails a test.
+  - **Changed from the plan: videos are decoded, not played.** `<video>` players were up to seven frames late just after a cut, and Chrome would not be steered out of it. The worker now decodes each frame by `clipkit`, so every one is exact through cuts, transitions and speeds, by the same way the file will be made. `players.ts` stays for files that cannot be decoded so, such as WebM, which may be a few frames out just after a cut.
+  - **Measured** on the graphics card of an M4 Pro, with criterion 4's layers, one video at 4K and no effects: 30 frames a second, 0.3 ms of the worker's time at the 95th, no stall, and nothing made while playing. The card itself takes 1 to 5 ms a frame. With another app at work on the card it fell to 27 or 28, with single frames up to 100 ms late.
+  - **Found on the way:** a preview that drew every frame twice; new room on the card for every frame; and a tenth of a second for Chrome to get ready to play sound, now taken as the first files come and not at Play.
+  - **`CircleOpen` is an oval** in a wide frame, as its author wrote it.
+  - **The page is a stand-in.** Only a fade can be had from it, until part 6.

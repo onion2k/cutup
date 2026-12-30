@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cutup</title>
+    <meta name="description" content="Put images and videos together with shader transitions, in your browser." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/page/style.css" />
+    <script type="module" src="/src/page/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Cutup</h1>
+      <label class="button">Add files<input id="files" type="file" accept="image/*,video/*,audio/*" multiple /></label>
+    </header>
+    <main>
+      <canvas id="stage" width="1920" height="1080" role="img" aria-label="Your video"></canvas>
+      <div class="transport">
+        <button id="play" type="button" disabled>Play</button>
+        <input id="at" type="range" min="0" max="0" value="0" aria-label="Place in the video" disabled />
+        <output id="time" for="at"></output>
+      </div>
+      <p id="status" role="status"></p>
+      <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>
+    </main>
+    <footer><a href="./licences.txt">Who made the transitions</a></footer>
+  </body>
+</html>

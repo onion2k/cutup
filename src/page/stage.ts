@@ -1,0 +1,390 @@
+/**
+ * Shows a project on the canvas at a moment, held still or as it plays. It finds what is in sight from `seenAt`, and has the
+ * worker that draws show it. That finds the frames of videos for itself, but for those that only a player can read, which
+ * come from here, as pictures do. One frame is drawn at a time, and of those that wait only the newest is.
+ */
+import { seenAt, type Seen, type Shown } from '../core/at';
+import { FRAMES, lengthOf, RATE, SPEEDS, type Project } from '../core/project';
+import type { FromDraw, Given, ToDraw } from '../draw/messages';
+import { sourceOf, type Size } from '../draw/passes';
+import type { Film } from '../draw/reels';
+import { transitionsIn } from '../draw/transitions';
+import { pictureOf } from './files';
+import { createPlayers, type Wanted } from './players';
+
+/** How long before it is seen a video or a picture is made ready, in frames. */
+const SOON = 2 * RATE;
+/** How long before it is seen a video sets off, so that it is already going when it is, in seconds. */
+const AHEAD = 0.5;
+/**
+ * How long one frame may take before all are drawn smaller while it plays, in milliseconds, and how small they may be. There
+ * are 33 for each. Much of a shorter while is only waiting for decoders, which is no quicker for a smaller picture.
+ */
+const SLOW = 28;
+const SMALLEST = 0.35;
+/** How much of the last many frames is thought of, so that one that is slow by chance changes nothing. */
+const SMOOTH = 0.1;
+
+export interface Stage {
+  /** Has a video ready to be shown. To be waited for before a project has it. */
+  open(media: string, file: Blob): Promise<void>;
+  /** Makes a project the one that is shown. Its transitions are made ready, and once they are, it says so. */
+  set(project: Project): Promise<void>;
+  /** Shows a frame exactly, and waits until it is drawn. Where another is asked for meanwhile, it is that one's. */
+  still(frame: number): Promise<void>;
+  /** Shows what there is just now, so many seconds in, as it plays. */
+  play(seconds: number): void;
+  /** What is on the canvas, from the next time it is drawn. */
+  pixels(): Promise<Size & { readonly data: Uint8ClampedArray; readonly frame: number }>;
+  /** Shows just this, whatever the project is, and gives what was drawn. For the tests. */
+  see(seen: readonly Seen[]): Promise<Size & { readonly data: Uint8ClampedArray }>;
+  /** How large it is shown on the page, in pixels of the screen. */
+  resize(width: number): void;
+  /** How it is getting on, for the tests and for finding out what is slow. */
+  readonly state: {
+    readonly made: number;
+    /** For each of the last frames, how long its videos were waited for, how long it took to draw, and both and more. */
+    readonly waits: readonly number[];
+    readonly works: readonly number[];
+    readonly late: readonly number[];
+    readonly apart: readonly number[];
+    readonly drawn: number;
+    readonly scale: number;
+  };
+  lose(ms: number): void;
+}
+
+export function createStage(
+  canvas: HTMLCanvasElement,
+  fileOf: (media: string) => Blob | undefined,
+  /** Told of what cannot be drawn, in words, or of nothing once it can. */
+  said: (problem: string) => void,
+): Stage {
+  const worker = new Worker(new URL('../draw/draw.worker.ts', import.meta.url), { type: 'module' });
+  const post = (message: ToDraw, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
+  const offscreen = canvas.transferControlToOffscreen();
+  post({ type: 'start', canvas: offscreen }, [offscreen]);
+
+  let project: Project | undefined;
+  let shownAt = FRAMES.wide.width as number;
+  let ids = 0;
+  /** Drawn smaller than it is shown, where it would not keep up. */
+  let scale = 1;
+  let slowness = 0;
+  let drawn = 0;
+  let made = 0;
+  let last = 0;
+  const waits: number[] = [];
+  const works: number[] = [];
+  const late: number[] = [];
+  /** Videos whose frames the worker has by itself. */
+  const films = new Set<string>();
+
+  const players = createPlayers(fileOf);
+  /** Pictures at hand in the worker, or on their way, by their file. */
+  const pictures = new Map<string, 'coming' | 'there' | 'none'>();
+  const arrived: Given[] = [];
+  const gone: string[] = [];
+  /** The worker has nothing any more, so all is to be handed over again. */
+  let again = false;
+
+  const waiting = new Map<number, (message: FromDraw & { id: number }) => void>();
+  const ask = (message: ToDraw & { id: number }, transfer: Transferable[] = []) =>
+    new Promise<FromDraw & { id: number }>((resolve) => {
+      waiting.set(message.id, resolve);
+      post(message, transfer);
+    });
+
+  const sizeFor = (): Size => {
+    const whole = FRAMES[project?.frame ?? 'wide'];
+    // No finer than it is seen, and no finer than the file will be.
+    const width = Math.max(16, Math.round(Math.min(whole.width, shownAt) * scale));
+    return { width, height: Math.max(16, Math.round((width * whole.height) / whole.width)) };
+  };
+
+  const shownIn = (seen: readonly Seen[]): Shown[] =>
+    seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
+  const wantedOf = ({ item, what, seconds }: Shown): Wanted | undefined =>
+    what.kind === 'video' && !films.has(what.media)
+      ? { key: item, media: what.media, seconds, speed: what.speed / SPEEDS.usual }
+      : undefined;
+  const filmsOf = (shown: readonly Shown[]): Film[] =>
+    shown.flatMap(({ item, what, seconds }) => {
+      const its = what.kind === 'video' && films.has(what.media) && sizeOf(what.media);
+      return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
+    });
+  const sizeOf = (media: string): Size | undefined => {
+    const its = project?.media.find(({ id }) => id === media);
+    return its && { width: its.width, height: its.height };
+  };
+  /** What is not in sight yet and soon will be, as it is when it comes. */
+  const soonFrom = (frame: number): Shown[] => {
+    if (!project) return [];
+    const coming = project.layers.flatMap(({ kind, items }) =>
+      kind === 'picture' ? items.filter(({ at }) => at > frame && at <= frame + SOON) : [],
+    );
+    return coming.flatMap(({ id, at }) => shownIn(seenAt(project!, at)).filter(({ item }) => item === id));
+  };
+
+  /** Has a video that is not seen yet stand where it will set off from. */
+  const wait = (wanted: Wanted) => {
+    const { seconds, speed } = wanted;
+    players.for(wanted)?.steer(Math.max(0, seconds - AHEAD * speed), speed, 'waits');
+  };
+  /** Has a picture on its way, if it is not, and gives the promise of it. */
+  const fetching = new Map<string, Promise<void>>();
+  const fetch = (media: string): Promise<void> => {
+    if (pictures.get(media) !== undefined) return fetching.get(media) ?? Promise.resolve();
+    const file = fileOf(media);
+    if (!file) return Promise.resolve();
+    pictures.set(media, 'coming');
+    const work = pictureOf(file).then(
+      (picture) => {
+        const { width, height } = picture;
+        if (pictures.get(media) !== 'coming') {
+          picture.close();
+          return;
+        }
+        arrived.push({ key: media, picture, as: { width, height, turn: 0 } });
+        pictures.set(media, 'there');
+      },
+      () => {
+        pictures.set(media, 'none');
+      },
+    );
+    fetching.set(media, work.finally(() => fetching.delete(media))); // prettier-ignore
+    return fetching.get(media)!;
+  };
+
+  /** Lets go of what is neither in sight nor soon to be. */
+  const tidy = (all: readonly Shown[]) => {
+    const keys = new Set(all.flatMap((shown) => sourceOf(shown) ?? []));
+    gone.push(...players.keep(keys));
+    for (const key of pictures.keys()) {
+      if (keys.has(key)) continue;
+      pictures.delete(key);
+      gone.push(key);
+      // It had come, and was not handed over yet.
+      for (let i = arrived.length; i--;) if (arrived[i]!.key === key) arrived.splice(i, 1)[0]!.picture.close();
+    }
+  };
+  /** The frames of these that are new, and the pictures that have come since. */
+  const taken = (shown: readonly Shown[], all: boolean): Given[] => {
+    const given = arrived.splice(0);
+    for (const one of shown) {
+      const wanted = wantedOf(one);
+      const frame = wanted && players.for(wanted)?.frame(all);
+      if (!frame) continue;
+      const { displayWidth: width, displayHeight: height } = frame;
+      given.push({ key: one.item, picture: frame, as: { width, height, turn: 0 } });
+    }
+    return given;
+  };
+
+  let drawing = false;
+  const draw = async (seen: readonly Seen[], soon: readonly Shown[], given: Given[], read = false) => {
+    drawing = true;
+    const start = performance.now();
+    const message = {
+      type: 'draw',
+      id: ++ids,
+      size: sizeFor(),
+      seen,
+      films: filmsOf(shownIn(seen)),
+      soon: filmsOf(soon),
+      given,
+      frame: FRAMES[project?.frame ?? 'wide'],
+      gone: gone.splice(0),
+      read,
+    } as const;
+    const answer = await ask(message, given.map(({ picture }) => picture)); // prettier-ignore
+    drawing = false;
+    if (answer.type !== 'drawn') return undefined;
+    drawn++;
+    made = answer.made;
+    waits.push(answer.waited);
+    works.push(answer.work);
+    late.push(performance.now() - start);
+    for (const all of [waits, works, late]) if (all.length > 600) all.shift();
+    // From now on they are had from a player.
+    for (const media of answer.failed) films.delete(media);
+    if (answer.failed.length && !playing) void still(last);
+    slowness += (answer.work - slowness) * SMOOTH;
+    return answer.pixels;
+  };
+
+  /** One after another, or each would let go of what the other has made ready. */
+  let before: Promise<unknown> = Promise.resolve();
+  const show = (...its: Parameters<typeof showNow>) => {
+    const work = before.then(() => showNow(...its));
+    before = work.catch(() => {});
+    return work;
+  };
+  /** Shows exactly this, once all that is in it has come to its place. */
+  const showNow = async (seen: readonly Seen[], soon: readonly Shown[], read = false) => {
+    lately = undefined;
+    const shown = shownIn(seen);
+    tidy([...shown, ...soon]);
+    if (again) pictures.clear();
+    again = false;
+    const work = shown.map(async (one) => {
+      if (one.what.kind === 'image') await fetch(one.what.media);
+      const wanted = wantedOf(one);
+      await (wanted && players.for(wanted)?.hold(wanted.seconds));
+    });
+    const failed = (await Promise.allSettled(work)).some(({ status }) => status === 'rejected');
+    if (failed) said('A video could not be shown at this place.');
+    for (const one of soon) {
+      if (one.what.kind === 'image') void fetch(one.what.media);
+      const wanted = wantedOf(one);
+      if (wanted) wait(wanted);
+    }
+    scale = 1;
+    return draw(seen, soon, taken(shown, true), read);
+  };
+
+  // Held still, one after another. Of those that wait only the newest is shown, and all who asked are told of that.
+  let asked: { frame: number; done: (() => void)[] } | undefined;
+  let busy = false;
+  const goThrough = async () => {
+    if (busy) return;
+    busy = true;
+    for (let next = asked; next; next = asked) {
+      const { frame, done } = next;
+      asked = undefined;
+      try {
+        last = frame;
+        await show(project ? seenAt(project, frame) : [], soonFrom(frame));
+      } catch (error) {
+        console.error(error);
+        said('This frame could not be drawn.');
+      }
+      for (const one of done) one();
+    }
+    busy = false;
+  };
+  const still = (frame: number) =>
+    new Promise<void>((resolve) => {
+      asked = { frame, done: [...(asked?.done ?? []), resolve] };
+      void goThrough();
+    });
+
+  let reading: ((pixels: Uint8ClampedArray) => void)[] = [];
+  let playing = false;
+  /** What was last drawn as it played. */
+  let lately: { readonly project: Project; readonly frame: number; readonly width: number } | undefined;
+
+  worker.onmessage = ({ data }: MessageEvent<FromDraw>) => {
+    if ('id' in data) {
+      waiting.get(data.id)?.(data);
+      waiting.delete(data.id);
+      if (data.type === 'ready' && data.refused.length)
+        said(`This browser cannot make ${data.refused.join(', ')}, so there is a fade in its place.`);
+      return;
+    }
+    if (data.type === 'broken') {
+      said(`Nothing can be drawn. ${data.why}`);
+      // Whoever waits is not to wait for ever.
+      for (const [id, done] of waiting) done({ type: 'ready', id, refused: [] });
+      waiting.clear();
+    }
+    if (data.type === 'lost') said('The graphics card was taken away. It goes on when that is given back.');
+    if (data.type === 'back') {
+      said('');
+      again = true;
+      if (!playing) void still(last);
+    }
+  };
+
+  return {
+    async open(media, file) {
+      const answer = await ask({ type: 'open', id: ++ids, media, file });
+      if (answer.type === 'opened' && answer.reads) films.add(media);
+    },
+    async set(next) {
+      const before = project;
+      project = next;
+      // One that is not known has a fade in its place, which is to be made ready too.
+      const all = (one: Project) => Object.values(transitionsIn(one)).flat();
+      const [was, used] = [before ? all(before) : [], all(next)];
+      if (used.some((id) => !was.includes(id)) || !before) {
+        await ask({ type: 'ready', id: ++ids, transitions: used });
+      }
+    },
+    still(frame) {
+      playing = false;
+      return still(frame);
+    },
+    play(seconds) {
+      if (!project) return;
+      playing = true;
+      const frame = Math.min(lengthOf(project) - 1, Math.floor(seconds * RATE + 1e-6));
+      const seen = seenAt(project, frame);
+      const [shown, soon] = [shownIn(seen), soonFrom(frame)];
+      tidy([...shown, ...soon]);
+      if (again) pictures.clear();
+      /** Time goes on evenly, and not by whole frames. */
+      const past = seconds - (frame + 0.5) / RATE;
+      for (const one of [...shown, ...soon]) if (one.what.kind === 'image') void fetch(one.what.media);
+      for (const one of shown) {
+        const wanted = wantedOf(one);
+        if (wanted) players.for(wanted)?.steer(wanted.seconds + past * wanted.speed, wanted.speed, 'goes');
+      }
+      const starts = new Map(project.layers.flatMap(({ items }) => items.map(({ id, at }) => [id, at])));
+      for (const one of soon) {
+        const wanted = wantedOf(one);
+        if (!wanted) continue;
+        const left = (starts.get(one.item)! + 0.5) / RATE - seconds;
+        if (left > AHEAD) wait(wanted);
+        else players.for(wanted)?.steer(wanted.seconds - left * wanted.speed, wanted.speed, 'coming');
+      }
+      if (drawing || busy) return;
+      // A screen shows each frame more than once. It is drawn again only for what else may be new in it.
+      const same = lately?.project === project && lately.frame === frame && lately.width === sizeFor().width;
+      if (same && !again && !arrived.length && !reading.length && !shown.some(wantedOf)) return;
+      if (slowness > SLOW && scale > SMALLEST) {
+        scale = Math.max(SMALLEST, scale * 0.8);
+        slowness = 0;
+      }
+      last = frame;
+      lately = { project, frame, width: sizeFor().width };
+      const given = taken(shown, again);
+      again = false;
+      const readers = reading;
+      reading = [];
+      void draw(seen, soon, given, readers.length > 0).then((pixels) => {
+        if (pixels) for (const one of readers) one(pixels);
+      });
+    },
+    async pixels() {
+      if (playing) {
+        const data = await new Promise<Uint8ClampedArray>((resolve) => reading.push(resolve));
+        return { ...sizeFor(), data, frame: last };
+      }
+      const data = await show(project ? seenAt(project, last) : [], project ? soonFrom(last) : [], true);
+      return { ...sizeFor(), data: data ?? new Uint8ClampedArray(), frame: last };
+    },
+    async see(seen) {
+      playing = false;
+      const data = await show(seen, [], true);
+      return { ...sizeFor(), data: data ?? new Uint8ClampedArray() };
+    },
+    resize(width) {
+      if (width === shownAt || !width) return;
+      shownAt = width;
+      if (!playing) void still(asked?.frame ?? last);
+    },
+    get state() {
+      return {
+        made,
+        waits,
+        works,
+        late,
+        drawn,
+        scale,
+        apart: [...players.all.values()].map(({ apart }) => apart),
+      };
+    },
+    lose: (ms) => post({ type: 'lose', ms }),
+  };
+}
