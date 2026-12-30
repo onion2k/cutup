@@ -16,6 +16,7 @@ import {
   type Project,
   type What,
 } from './project';
+import { placeIn } from './shapes';
 import { valueAt, type Varying } from './varying';
 
 /** One item as it is at a frame, with each number that varies as it is then. */
@@ -53,33 +54,34 @@ function secondsInto(what: What, into: number, media: readonly Media[]): number 
   return Math.min(its, what.from + (into + 0.5) * what.speed) / (RATE * PARTS) + OVER;
 }
 
-function shown(item: Item, frame: number, media: readonly Media[]): Shown {
+function shown(item: Item, frame: number, { media, frame: shape }: Project): Shown {
   const into = frame - item.at;
   const now = (varying: Varying) => valueAt(varying, into);
-  const { x, y, size, turn } = item.place;
+  const { place, fit } = placeIn(item, shape);
+  const { x, y, size, turn } = place;
   return {
     item: item.id,
     what: item.what,
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
     place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
-    ...(item.fit ? { fit: item.fit } : {}),
+    ...(fit ? { fit } : {}),
     opacity: now(item.opacity),
     effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),
   };
 }
 
 /** From the back to the front. A layer with nothing on it then is not among them. */
-export function seenAt({ layers, media }: Project, frame: number): Seen[] {
-  return layers.flatMap(({ id: layer, kind, items }): Seen[] => {
+export function seenAt(project: Project, frame: number): Seen[] {
+  return project.layers.flatMap(({ id: layer, kind, items }): Seen[] => {
     if (kind !== 'picture') return [];
     const i = items.findIndex((item) => item.at <= frame && frame < endOf(item));
     const [one, next] = [items[i], items[i + 1]];
     if (!one) return [];
-    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, media) }];
+    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project) }];
     const progress = (frame - next.at + 1) / (overlapAt(items, i + 1) + 1);
     const { transition } = next;
-    return [{ layer, from: shown(one, frame, media), to: shown(next, frame, media), transition, progress }];
+    return [{ layer, from: shown(one, frame, project), to: shown(next, frame, project), transition, progress }];
   });
 }
 

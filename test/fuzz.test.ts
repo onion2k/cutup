@@ -19,7 +19,8 @@ import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
 import { voiced, voiceOf } from '../src/core/voice';
-import { broken, frozen, heardAt, onAt, sourceAt } from './rules';
+import { asOthers, placed } from '../src/core/shapes';
+import { broken, frozen, heardAt, lies, onAt, sourceAt } from './rules';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
@@ -155,6 +156,47 @@ function speak(project: Project, random: Random): Done {
   return { name: `voice of ${id} for ${lasts}`, next, check };
 }
 
+const FRAMES = ['wide', 'tall', 'square', 'portrait'] as const;
+/** Places an item in the shape there is, for that alone or not, or has it lie as in the others again. */
+function shape(project: Project, any: Item, random: Random): Done {
+  const { frame } = project;
+  // One that is by itself already, where there is one, as few are.
+  const alones = all(project).filter(({ shapes }) => shapes?.[frame]);
+  const item = alones.length && random() < 0.8 ? oneOf(random, alones) : any;
+  const { id } = item;
+  const sound = item.what.kind === 'sound';
+  const was = item.shapes?.[frame] !== undefined;
+  const its = (next: Project) => all(next).find((one) => one.id === id)!;
+  /** The shapes in which it is not where it was at some frame of it. */
+  const elsewhere = (next: Project) =>
+    FRAMES.filter((shape) =>
+      [0, 7, 40].some((into) => !same(lies(item, item.at + into, shape), lies(its(next), item.at + into, shape))),
+    );
+  if (random() < 0.2) {
+    const next = asOthers(project, id, frame);
+    const check = () => {
+      if (elsewhere(next).some((shape) => shape !== frame)) return 'it was moved in another shape';
+      return its(next).shapes?.[frame] ? 'it is by itself still' : undefined;
+    };
+    return { name: `asOthers ${id}`, next, check };
+  }
+  const changes = oneOf(random, [{ x: varying(random, 0, 1), size: 1 + random() }, { turn: 10 * random() }, { fit: 'fill' }, { fit: 'whole', x: 0.5, y: 0.5 }] as const); // prettier-ignore
+  const alone = random() < 0.7;
+  const next = placed(project, id, changes, alone);
+  const check = () => {
+    if (!others(project, next, id)) return 'another was changed';
+    const moved = elsewhere(next);
+    if (sound) return undefined;
+    // For one alone nothing else is touched, and for all of them none in which it lies by itself.
+    const wrong = alone || was ? moved.some((shape) => shape !== frame) : moved.some((shape) => item.shapes?.[shape]);
+    if (wrong) return `it was moved in ${moved.join()}`;
+    const { fit, ...rest } = lies(its(next), item.at, frame) as unknown as { fit: string } & Record<string, number>;
+    if ('fit' in changes && fit !== changes.fit) return 'it does not lie as it was told to';
+    return 'turn' in changes && rest.turn !== changes.turn ? 'it is not turned as it was told to' : undefined;
+  };
+  return { name: `placed ${id} ${JSON.stringify(changes)} ${alone ? 'alone' : ''}`, next, check };
+}
+
 /** Puts the shots on the timeline in the order of the script, with nothing lost, and nothing left to do after. */
 function shoot(project: Project, random: Random): Done {
   const script = project.script!;
@@ -205,6 +247,8 @@ function edit(project: Project, random: Random): Done {
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
   if (item && random() < 0.18) return useTool(project, items, random);
+  // More often where one lies by itself in some shape, as what comes after that is what goes wrong.
+  if (item && random() < (items.some(({ shapes }) => shapes) ? 0.2 : 0.08)) return shape(project, item, random);
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
@@ -309,7 +353,7 @@ function edit(project: Project, random: Random): Done {
     const speed = between(random, 10, 450);
     return { name: `speed of ${id} ${speed}`, next: edits.setSpeed(project, id, speed) };
   }
-  if (kind < 0.91) {
+  if (kind < 0.908) {
     const fit = oneOf(random, ['whole', 'fill'] as const);
     const next = edits.change(project, id, { fit });
     return {
@@ -324,13 +368,13 @@ function edit(project: Project, random: Random): Done {
       },
     };
   }
-  if (kind < 0.92) {
+  if (kind < 0.922) {
     const frame = oneOf(random, ['wide', 'tall', 'square', 'portrait'] as const);
     const next = edits.setFrame(project, frame);
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.93) {
+  if (kind < 0.932) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
@@ -383,6 +427,8 @@ function shows(project: Project, frame: number): string | undefined {
   const its = (item: string) => all(project).find(({ id }) => id === item)!;
   const seen = seenAt(project, frame);
   const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
+  const others = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to])).filter(({ item, place, fit = 'whole' }) => !same({ ...place, fit }, lies(its(item), frame, project.frame))); // prettier-ignore
+  if (others.length) return `${others[0]!.item} is not where it lies in ${project.frame} at ${frame}`;
   const said = seen.map((one) => ('one' in one ? [one.one] : [one.from, one.to]).map((shown) => sourceAt(its(shown.item), frame)).join(' becomes ')); // prettier-ignore
   if (!same(said, pictures)) return `${JSON.stringify(said)} is drawn at ${frame} and not ${JSON.stringify(pictures)}`;
   for (const one of seen) {
@@ -470,6 +516,8 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'opacity',
       'fit',
       'frame',
+      'placed',
+      'asOthers',
       'effects',
       'card',
       'title',

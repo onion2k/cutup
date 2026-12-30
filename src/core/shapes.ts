@@ -1,0 +1,53 @@
+/**
+ * Where an item is in a frame of each shape. It lies the same way in all of them until it is said to lie otherwise in one,
+ * as what is in the middle of a wide picture may be cut off in a tall one. From then on it stays put there, whatever is done
+ * with it in the others.
+ */
+import { change, findItem, limited, put, type Change } from './edits';
+import type { FrameId, Item, Own, Place, Project } from './project';
+
+/** Where it is in this shape, and how it lies there. Whatever shows an item goes by this. */
+export const placeIn = (item: Item, frame: FrameId): Own => item.shapes?.[frame] ?? item;
+
+/** Whether it lies in this shape by itself. */
+export const isAlone = ({ shapes }: Item, frame: FrameId): boolean => shapes?.[frame] !== undefined;
+
+const written = (project: Project, item: Item): Project => {
+  const { layer, items } = findItem(project, item.id)!;
+  return put(project, { [layer.id]: items.map((one) => (one.id === item.id ? item : one)) });
+};
+
+/**
+ * Changes an item as `change` does, as it is seen in the shape the project has now. Where it is goes for that shape alone
+ * with `alone`, and also where the item is by itself there already, as it could not be seen to move otherwise.
+ */
+export function placed(project: Project, id: string, changes: Change, alone: boolean): Project {
+  const found = findItem(project, id);
+  if (!found) return project;
+  const { item, layer } = found;
+  const { frame } = project;
+  if (layer.kind !== 'picture' || !(alone || isAlone(item, frame))) return change(project, id, changes);
+  const was = placeIn(item, frame);
+  const place: { -readonly [key in keyof Place]: Place[key] } = { ...was.place };
+  const { fit = was.fit, x, y, size, turn, ...rest } = changes;
+  for (const [key, asked] of Object.entries({ x, y, size, turn }) as [keyof Place, Place['x'] | undefined][]) {
+    if (asked === undefined) continue;
+    const to = limited(asked, key);
+    if (to === undefined) return project;
+    place[key] = to;
+  }
+  const own: Own = { place, ...(fit === 'fill' ? { fit } : {}) };
+  // One that is put where it is already goes on lying as in the others.
+  const same = own.fit === was.fit && JSON.stringify(place) === JSON.stringify(was.place);
+  const next = same ? project : written(project, { ...item, shapes: { ...item.shapes, [frame]: own } });
+  return Object.keys(rest).length ? change(next, id, rest) : next;
+}
+
+/** Has an item lie in this shape as it does in the others. */
+export function asOthers(project: Project, id: string, frame: FrameId): Project {
+  const found = findItem(project, id);
+  if (!found || !isAlone(found.item, frame)) return project;
+  const { shapes, ...item } = found.item;
+  const left = Object.entries(shapes!).filter(([shape]) => shape !== frame);
+  return written(project, { ...item, ...(left.length ? { shapes: Object.fromEntries(left) } : {}) });
+}
