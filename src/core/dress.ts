@@ -4,7 +4,7 @@
  * asks has made ready, as they are to be known elsewhere before a project has them.
  */
 import { MOST_MEDIA, type Media, type Project } from './project';
-import { hadFrom, mapped, packOf, type Pack, type Packed, type Ready } from './pack';
+import { hadFrom, mapped, nextId, packOf, type Pack, type Packed, type Ready } from './pack';
 
 /** The files of a pack that its cards are made of, which a project is to have from the first. */
 export const neededBy = ({ fonts, cards = {} }: Pack): readonly string[] => [
@@ -40,9 +40,9 @@ export function wear(project: Project, packed: Packed, ready: Ready): Project {
     // What was typed in the project and the pack says nothing of is still typed.
     always: { ...(again || !project.pack?.from ? project.pack?.always : {}), ...always },
     from: { ...from, files },
-    ...(cards ? { cards: mapped(cards, ({ text, picture }) => {
+    ...(cards ? { cards: mapped(cards, ({ picture, ...rest }) => {
       const here = picture === undefined ? undefined : its(picture);
-      return { text, ...(here ? { picture: here } : {}) };
+      return { ...rest, ...(here ? { picture: here } : {}) };
     }) } : {}),
   }; // prettier-ignore
   const used = usedIn(project);
@@ -76,11 +76,10 @@ export function kept(project: Project, packed: Packed): { readonly pack: Packed;
   const there = new Map(Object.entries(hadFrom(project, packed.from.id)).map(([id, its]) => [its, id]));
   const files: Record<string, string> = {};
   const media = [...packed.media];
-  let last = Math.max(0, ...media.map(({ id }) => Number(id.slice(1))));
   const idOf = (its: string): string => {
     const had = there.get(its);
     if (had && media.some(({ id }) => id === had)) return had;
-    const id = `n${++last}`;
+    const id = nextId({ ...packed, media });
     there.set(its, id);
     files[id] = its;
     media.push({ ...project.media.find((one) => one.id === its)!, id });

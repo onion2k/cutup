@@ -8,8 +8,10 @@ import { heardIn, seenAt } from '../src/core/at';
 import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
+import { cardOf, type Card } from '../src/core/cards';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
+import { lookFrom } from '../src/core/look';
 import { newProject, type Effect, type Item, type Project } from '../src/core/project';
 import * as scripts from '../src/core/script';
 import { readProject, writeProject } from '../src/core/reading';
@@ -52,10 +54,14 @@ const others = (a: Project, b: Project, id: string) => {
 /** What can be typed, and some of what should not be. */
 const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300), 'שלום'];
 
+/** Without the words it begins with, which are no part of a look. */
+const lookOf = (style: string, more: Partial<Card> = {}): Card => lookFrom({ ...cardOf({ style }, undefined), ...more }, style, [])!; // prettier-ignore
+
 const packed = (id: string, made: number, transitions: string[]): Packed => ({
   from: { id, name: id, made, files: {} },
   ...{ colours: USUAL_PACK.colours, fonts: { heading: 'n1' }, always: { series: id } },
-  ...{ cards: { title: { text: id }, credits: { text: id, picture: 'n2' } } },
+  // One of its cards looks as nothing here does, and another is only in it.
+  ...{ cards: { title: { text: id }, credits: { text: id, picture: 'n2', look: lookOf('strip', { ground: 'ink' }) }, chapter: { text: id, look: lookOf('credits') } } }, // prettier-ignore
   transitions: transitions.map((id) => ({ id, settings: {} })),
   ...(made > 1 ? {} : { effects: [{ id: 'Grain', settings: {} }] }),
   media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
@@ -280,7 +286,7 @@ function edit(project: Project, random: Random): Done {
     }
     const title = items.find(({ what }) => what.kind === 'title');
     if (!title || random() < 0.3) {
-      const style = oneOf(random, ['title', 'credits', 'strip'] as const);
+      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
         const made = all(next).find((one) => one.id === edits.idOf(next));

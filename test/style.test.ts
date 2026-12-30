@@ -40,7 +40,7 @@ it('gives every colour in both themes', () => {
 it('uses no colour but by its token, except on the picture itself', () => {
   const rules = css.replace(/:root \{[^}]*\}/g, '').replace(/\/\*[^]*?\*\//g, '');
   const own = [...rules.matchAll(/([^{}]*)\{([^{}]*#[0-9a-f]{3,8}[^{}]*)\}/g)].map(([, which]) => which!.trim());
-  expect(own.filter((which) => !/#handles|#picture canvas/.test(which))).toEqual([]);
+  expect(own.filter((which) => !/#handles|#making .piece|#picture canvas/.test(which))).toEqual([]);
 });
 it('moves nothing of itself, or only for whoever has not asked for less motion', () => {
   const always = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');

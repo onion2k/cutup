@@ -2,6 +2,9 @@
 import { expect, it } from 'vitest';
 import { seenAt } from '../src/core/at';
 import { add, addCard, addLayer, findItem, idOf, remove, setTitle } from '../src/core/edits';
+import { CARDS } from '../src/core/cards';
+import { without } from '../src/core/packing';
+import { USUAL_PACK } from '../src/core/pack';
 import { faceOf, lookOf } from '../src/core/face';
 import { newProject, type Item, type Project } from '../src/core/project';
 import { files, PICTURES, SOUNDS } from './scene';
@@ -34,6 +37,9 @@ it('is that of the first shot, once the card before it has gone', () => {
 it('is of a shot that a card has lain over, once that is gone, but for one that hides nothing', () => {
   expect(frameOf(of([item(0, 200, film)], [item(0, 70, card('title'))]))).toBe(70);
   expect(frameOf(of([item(0, 200, film)], [item(0, 70, card('strip'))]))).toBe(0);
+  // By what the pack makes of the card, whatever that of its name usually is.
+  const pack = { ...USUAL_PACK, cards: { title: { text: '', look: without(CARDS.title, 'ground') } } };
+  expect(frameOf({ ...of([item(0, 200, film)], [item(0, 70, card('title'))]), pack })).toBe(0);
   // It is never uncovered, and better so than the card before it.
   expect(frameOf(of([item(30, 50, film)], [item(0, 80, card('credits'))]))).toBe(30);
   // One that cannot be seen is no better than a card.

@@ -154,14 +154,14 @@ describe('a pack that is kept from a project', () => {
       colours: { accent: '#00ff00' },
     });
     const { pack, files } = kept(mine, PACK);
-    expect(pack.fonts).toEqual({ heading: 'n1', body: 'n4' });
-    expect(files).toEqual({ n4: idOf(font) });
+    expect(pack.fonts).toEqual({ heading: 'n1', body: 'n3001' });
+    expect(files).toEqual({ n3001: idOf(font) });
     expect([pack.from.made, pack.always, pack.colours.accent]).toEqual([
       4,
       { series: 'The guide', name: 'Ada' },
       '#00ff00',
     ]);
-    expect(pack.media.map(({ id }) => id)).toEqual(['n1', 'n2', 'n3', 'n4']);
+    expect(pack.media.map(({ id }) => id)).toEqual(['n1', 'n2', 'n3', 'n3001']);
     const again = wear(mine, pack, files);
     expect(again.pack!.fonts).toEqual({ heading: 'n20', body: idOf(font) });
     expect(again.media).toEqual(mine.media);

@@ -6,7 +6,7 @@
  * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
-import { CARDS, type CardId } from './cards';
+import { startOf } from './cards';
 import { fadesWithin } from './fades';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
@@ -176,7 +176,7 @@ function withoutFile(pack: Pack, id: string): Pack {
     ...pack,
     fonts: left(pack.fonts, (font) => font !== id),
     ...(from ? { from: { ...from, files: left(from.files, (file) => file !== id) } } : {}),
-    ...(cards ? { cards: Object.fromEntries(Object.entries(cards).map(([style, { text, picture }]) => [style, { text, ...(picture && picture !== id ? { picture } : {}) }])) } : {}), // prettier-ignore
+    ...(cards ? { cards: Object.fromEntries(Object.entries(cards).map(([style, { picture, ...rest }]) => [style, { ...rest, ...(picture && picture !== id ? { picture } : {}) }])) } : {}), // prettier-ignore
   };
 }
 /** Takes a file away, and all that shows it. A card goes on without its picture, or its font. */
@@ -278,13 +278,14 @@ export function add(project: Project, layerId: string, given: Given, at?: number
 }
 
 /**
- * Puts a card where one of its kind goes: a title before all there is, credits after it, and one with nothing behind it at a
- * frame, on a layer in front of the rest. `layerId` is where the first two go. It is `idOf` the project that comes of it.
+ * Puts a card where one of its kind goes: a title before all there is, credits after it, and any other at a frame, on a
+ * layer in front of the rest. `layerId` is where the first two go. It is `idOf` the project that comes of it.
  */
-export function addCard(project: Project, style: CardId, at: number, layerId?: string): Project {
+export function addCard(project: Project, style: string, at: number, layerId?: string): Project {
   const layers = project.layers.filter(({ kind }) => kind === 'picture');
   const mine = layers.find(({ id }) => id === layerId) ?? layers[0];
-  const given = { text: CARDS[style].text, ...project.pack?.cards?.[style], style };
+  if (!isName(style)) return project;
+  const given = { ...startOf(style, project.pack), style };
   if (style === 'title' && mine) {
     // Before the first there is, however short that is, and all of them make way together.
     const { items } = mine;
