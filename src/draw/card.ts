@@ -30,6 +30,14 @@ export interface Cards {
   forget(): void;
 }
 
+/** Draws one card at a time from the files it was given. The pack editor has one of its own, on the page. */
+export interface Drawer {
+  take(file: CardFile): Promise<void>;
+  /** The card as a picture, or nothing where it has nothing to say and nothing behind it, and if its words are small. */
+  draw(shown: CardShown, pack: Pack, shape: FrameId): { readonly picture?: ImageBitmap; readonly small: boolean };
+  has(media: string): boolean;
+}
+
 /** What is used where there is no font, how heavy each is, how far apart its letters are and its lines, in sizes. */
 const HOW: Readonly<Record<Font, { readonly else: string; readonly weight: number; readonly apart: number; readonly leading: number }>> = {
   heading: { else: 'system-ui, sans-serif', weight: 900, apart: -0.025, leading: 1.05 },
@@ -44,15 +52,11 @@ const EDGE = 6;
 /** Whether what is read from right to left comes first in it. */
 const FROM_RIGHT = /^[^\p{L}]*[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
 
-export function createCards(): Cards {
-  // The types here are the page's, which know nothing of a worker's own scope.
-  const { fonts } = self as unknown as { fonts: FontFaceSet };
+/** `fonts` is where fonts are for all of a page, or of a worker. `as` is before the names of those that are put there. */
+export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
   const faces = new Map<string, FontFace>();
   const pictures = new Map<string, ImageBitmap>();
-  /** What each that the compositor has was drawn from, and if its words are small. */
-  const drawn = new Map<string, { readonly from: string; readonly small: boolean }>();
 
-  /** The card as a picture, or nothing where it has nothing to say and nothing behind it. */
   function draw({ title, card }: CardShown, pack: Pack, shape: FrameId): { picture?: ImageBitmap; small: boolean } {
     const { width, height } = FRAMES[shape];
     const said = card.lines.flatMap((line) => {
@@ -89,7 +93,7 @@ export function createCards(): Cards {
       const { else: other, weight, apart, leading } = HOW[font];
       const mine = pack.fonts[font];
       const setAt = (size: number) => {
-        context.font = `${weight} ${size}px ${mine !== undefined && faces.has(mine) ? `card-${mine}, ` : ''}${other}`;
+        context.font = `${weight} ${size}px ${mine !== undefined && faces.has(mine) ? `${as}-${mine}, ` : ''}${other}`;
         context.letterSpacing = `${apart * size}px`;
         context.textRendering = 'geometricPrecision';
       };
@@ -137,13 +141,25 @@ export function createCards(): Cards {
       if (!font) return;
       try {
         // It is as heavy as it is asked to be, or a font that comes in one weight would be made heavier.
-        const made = new FontFace(`card-${media}`, await font.arrayBuffer(), { weight: '1 1000' });
+        const made = new FontFace(`${as}-${media}`, await font.arrayBuffer(), { weight: '1 1000' });
         fonts.add(await made.load());
         faces.set(media, made);
       } catch (error) {
         console.warn(error);
       }
     },
+    draw,
+    has: (media) => pictures.has(media) || faces.has(media),
+  };
+}
+
+export function createCards(): Cards {
+  // The types here are the page's, which know nothing of a worker's own scope.
+  const drawer = createDrawer((self as unknown as { fonts: FontFaceSet }).fonts);
+  /** What each that the compositor has was drawn from, and if its words are small. */
+  const drawn = new Map<string, { readonly from: string; readonly small: boolean }>();
+  return {
+    take: (file) => drawer.take(file),
     show(all, pack, shape, to) {
       const keys = new Set(all.map(({ key }) => key));
       for (const key of drawn.keys()) {
@@ -154,9 +170,9 @@ export function createCards(): Cards {
       const size = FRAMES[shape];
       for (const one of all) {
         const { key, title, card } = one;
-        const from = JSON.stringify([title, card, pack, shape, title.picture !== undefined && pictures.has(title.picture), Object.values(pack.fonts).map((font) => faces.has(font))]); // prettier-ignore
+        const from = JSON.stringify([title, card, pack, shape, title.picture !== undefined && drawer.has(title.picture), Object.values(pack.fonts).map((font) => drawer.has(font))]); // prettier-ignore
         if (drawn.get(key)?.from === from) continue;
-        const { picture, small } = draw(one, pack, shape);
+        const { picture, small } = drawer.draw(one, pack, shape);
         if (picture) to.take(key, picture, { width: size.width, height: size.height, turn: 0 });
         else to.forget(key);
         picture?.close();

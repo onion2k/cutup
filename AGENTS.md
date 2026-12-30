@@ -32,7 +32,7 @@ pinned to a version whose browser is on this machine.
     out is kept. Time is in whole frames at 30 a second, a place in a file in hundredths of a frame, and a speed in hundredths, so that
     a cut is exact however often it is made.
   - `reading.ts`: a project from text that anyone could have written. What it cannot read it leaves out and names. A new key has its
-    default here.
+    default here. `look.ts` reads what a card looks like, and `loose.ts` has what both go by.
   - `edits.ts`: every change, from one project to a new one. What cannot be done gives back the very same project.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
@@ -44,7 +44,8 @@ pinned to a version whose browser is on this machine.
   - `mix.ts`: the sound as one piece, a second at a time.
   - `cards.ts`: the cards there are, a title, credits and a name strip, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
-    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
+    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A pack can have a look of its own for any card, and cards of its own,
+    so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
   - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
@@ -87,7 +88,9 @@ pinned to a version whose browser is on this machine.
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `inspector.ts`: the details of what is chosen, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
-  - `carding.ts`: the buttons that put a card in, and the rows that say what is on it.
+  - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
+  - `packmaker.ts`: the page a pack is made on, fetched as it is wanted, with an undo of its own. `cardmaker.ts`: the cards on it, drawn on the page by `createDrawer`
+    of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone.
@@ -117,9 +120,11 @@ pinned to a version whose browser is on this machine.
   varies, and `shown` in `at.ts`. A file written before it goes on being read: `test/shapes/`.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
-  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `inspector.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
 - **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
   kept once given out, as is the name of each line.
+- **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
+  through `setCard`, which refuses what could not be read again.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
@@ -179,6 +184,8 @@ wrote it, and is never written again.
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
+  wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **The address:** of a project that is gone, newer, or open in another tab; no address at all; one with nothing done in it yet; back, and on again before the
   page is ready; a browser that keeps nothing.
 - **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
@@ -197,7 +204,7 @@ wrote it, and is never written again.
 | what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`     |
 | what a pack was written as    | none: exact | `test/packs/`    | none      | `test/packfile.test.ts` |
 | what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`         |
-| rules broken by random edits  | 0           | none             | none      | `test/fuzz.test.ts`     |
+| rules broken by random edits  | 0           | none             | none      | `test/*fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`    |
 | a frame's work, at its 95th   | 16 ms       | none             | none      | `speed/play.spec.ts`    |
 | the longest stall as it plays | 50 ms       | none             | none      | `speed/play.spec.ts`    |
@@ -225,8 +232,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 ## What is not held
 
 - What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
-- The strength of an effect can go up and down in a project, but not by any control. The colours of cards can be changed by the core alone, and not on the page yet.
-- A pack cannot be made from nothing on the page yet, nor its colours, transitions or clips be changed there: only its words and fonts. One that was changed in
+- The strength of an effect can go up and down in a project, but not by any control. The colours of cards are changed in their pack alone.
+- How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.

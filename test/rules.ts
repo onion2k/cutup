@@ -2,10 +2,36 @@
  * What must be true of every project, however it came about, and what is on show at each frame, both worked out the long
  * way round. They share nothing with the code they are held against but the shape and the limits.
  */
+import type { Card } from '../src/core/cards';
 import type { Item, Project } from '../src/core/project';
 import { valueAt, type Varying } from '../src/core/varying';
 
 const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1] }; // prettier-ignore
+
+const SIZES = { wide: [1920, 1080], square: [1080, 1080], portrait: [1080, 1350], tall: [1080, 1920] } as const;
+const NAMES = ['paper', 'ink', 'accent', 'second', 'subject'];
+/** What must be true of the look of a card. */
+export function brokenLook({ name, ground, marks, lines, picture, asks }: Card): string[] {
+  const wrong: string[] = [];
+  const say = (is: boolean, what: string) => {
+    if (!is) wrong.push(what);
+  };
+  say(name.length > 0, 'a card has no name');
+  say(marks.length <= 12 && lines.length <= 12, 'a card has too much on it');
+  const colours = [ground, ...marks.flatMap(({ colour, edge }) => [colour, edge]), ...lines.flatMap(({ colour, block }) => [colour, block])]; // prettier-ignore
+  say(colours.every((one) => one === undefined || NAMES.includes(one)), 'a card has a colour that is none'); // prettier-ignore
+  for (const at of [...marks, ...lines].map(({ at }) => at).concat(picture ?? []))
+    for (const [shape, [width, height]] of Object.entries(SIZES)) {
+      const [x, y, w, h] = at[shape as keyof typeof SIZES];
+      say([x, y, w, h].every(Number.isInteger), 'something on a card is not on whole pixels');
+      say(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, 'something is out of the frame');
+    }
+  for (const { most, least } of lines)
+    say(least >= 12 && least <= most && most <= 400, 'words are of no size there is');
+  const own = lines.map(({ name }) => name).filter((one) => !['text', 'series', 'name', 'role', 'link'].includes(one));
+  say([...new Set(own)].sort().join() === Object.keys(asks).sort().join(), 'words are asked for that are nowhere, or the reverse'); // prettier-ignore
+  return wrong;
+}
 
 export function broken(project: Project): string[] {
   const wrong: string[] = [];
@@ -49,6 +75,7 @@ export function broken(project: Project): string[] {
       'the pack brought a file that is gone',
     );
     say(new Set(there).size === there.length, 'the pack brought a file twice');
+    for (const { look } of Object.values(cards)) if (look) brokenLook(look).forEach((what) => say(false, what));
     for (const { picture } of Object.values(cards))
       say(!picture || project.media.find(({ id }) => id === picture)?.kind === 'image', 'a card begins with a picture that is none'); // prettier-ignore
   }

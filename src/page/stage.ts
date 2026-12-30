@@ -134,7 +134,9 @@ export function createStage(
       return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
-    shown.flatMap(({ item, what }) => (what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what) }] : []));
+    shown.flatMap(({ item, what }) =>
+      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack) }] : [],
+    );
   const sizeOf = (media: string): Size | undefined => {
     const its = project?.media.find(({ id }) => id === media);
     return its && { width: its.width, height: its.height };

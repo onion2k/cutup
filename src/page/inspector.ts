@@ -24,7 +24,7 @@ import {
 import { valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
-import { valuesOf, type Setting } from '../draw/shader';
+import type { Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
@@ -33,26 +33,13 @@ import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
 import { withSetting } from './picker';
-import { button, choiceRow, colourRow, group, heading, numberRow, switchRow, type Row } from './rows';
+import { button, choiceRow, group, heading, numberRow, switchRow, type Row } from './rows';
+import { settingRows } from './settings';
 
 export interface Inspector {
   show(): void;
 }
 type Refresh = (project: Project) => void;
-
-/** How the library says some words, and how they are said here. */
-const WORDS: Record<string, string> = { center: 'Centre', color: 'Colour', chroma: 'Colour split', card: 'Card', wave: 'Wave size', often: 'Changes a second', share: 'Slipping', coloured: 'In colour', Seed: 'Pattern', seed: 'Pattern', smoothness: 'Softness' }; // prettier-ignore
-const wordFor = (name: string) => WORDS[name] ?? name[0]!.toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1').toLowerCase(); // prettier-ignore
-
-/** Which ways there are, as a shader has them: up is up. */
-const WAYS = { left: ['Left', -1, 0], right: ['Right', 1, 0], up: ['Up', 0, 1], down: ['Down', 0, -1], upleft: ['Up left', -1, 1], upright: ['Up right', 1, 1], downleft: ['Down left', -1, -1], downright: ['Down right', 1, -1] } as const; // prettier-ignore
-type Way = keyof typeof WAYS;
-const ways = Object.keys(WAYS) as Way[];
-const wayOf = ([x, y]: readonly number[]): Way | undefined =>
-  ways.find((way) => {
-    const [, a, b] = WAYS[way];
-    return Math.abs(Math.atan2(y! * a - x! * b, x! * a + y! * b)) < 0.05;
-  });
 
 const KEYS = [
   ['Space', 'Play or pause'],
@@ -115,7 +102,7 @@ export function createInspector(
     const now = (from: Project) => findItem(from, id)!.item;
     const sound = findItem(project, id)!.layer.kind === 'sound';
     const title = what.kind === 'title' ? what : undefined;
-    add(heading(title ? cardOf(title).name : itemName(project, now(project)), layerName(project, findItem(project, id)!.layer.id))); // prettier-ignore
+    add(heading(title ? cardOf(title, project.pack).name : itemName(project, now(project)), layerName(project, findItem(project, id)!.layer.id))); // prettier-ignore
     if (title) {
       const note = document.createElement('p');
       note.textContent = 'Some of its words are too small to be read easily. Fewer would be larger.';
@@ -241,35 +228,7 @@ export function createInspector(
     setting: Setting,
     settings: (from: Project) => Look['settings'],
     write: (changes: Record<string, number>) => void,
-  ) => {
-    const { name, kind, keys, least, most, step, words } = setting;
-    const now = (from: Project) => valuesOf(setting, settings(from));
-    const set = (values: readonly number[]) => write(Object.fromEntries(values.map((value, i) => [keys[i]!, value]))); // prettier-ignore
-    const word = wordFor(name);
-    switch (kind) {
-      case 'switch':
-        row(switchRow(word, (is) => { set([Number(is)]); settle(); }, words), (from) => !!now(from)[0]); // prettier-ignore
-        return;
-      case 'direction':
-        row(choiceRow(word, ways.map((way) => [way, WAYS[way][0]] as const), (way) => { set([WAYS[way][1], WAYS[way][2]]); settle(); }), (from) => wayOf(now(from))); // prettier-ignore
-        return;
-      case 'colour':
-        row(colourRow(word, set, settle, words), now);
-        return;
-      case 'spot':
-        // Its second number goes up from the bottom, and everything else here down from the top.
-        row(numberRow(`${word} across`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => write({ [keys[0]!]: to }) }), (from) => now(from)[0]!); // prettier-ignore
-        row(numberRow(`${word} down`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => write({ [keys[1]!]: 1 - to }) }), (from) => 1 - now(from)[1]!); // prettier-ignore
-        return;
-      case 'number':
-      case 'whole': {
-        const parts = kind === 'number' && least >= -1 && most <= 1;
-        // In steps that are fine enough for the least of them, as some go no farther than a twentieth.
-        const by = step ?? (parts ? (most <= 0.1 ? 0.001 : 0.01) : kind === 'whole' ? 1 : 0.05);
-        row(numberRow(word, { least, most, step: by, ...(parts ? { unit: '%', shown: 100 } : {}), words, settle, set: (to) => set([to]) }), (from) => now(from)[0]!); // prettier-ignore
-      }
-    }
-  };
+  ) => settingRows(setting, write, settle, (one, value) => row(one, (from) => value(settings(from))));
   const showJoin = (project: Project, id: string) => {
     const { items, i, item, layer } = findItem(project, id)!;
     const before = items[i - 1]!;
@@ -350,7 +309,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];

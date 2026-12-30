@@ -2,6 +2,7 @@
  * What makes the videos of one person look alike: colours, fonts, and the words that never change. A project carries its
  * own copy, so that nothing it was not told of can change how it looks. One that carries none goes by `USUAL_PACK`.
  */
+import type { Card } from './cards';
 import { LONGEST_TEXT, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
 
 export const COLOURS = ['paper', 'ink', 'accent', 'second', 'subject'] as const;
@@ -22,6 +23,8 @@ export interface From {
 export interface CardStart {
   readonly text: string;
   readonly picture?: string;
+  /** What it looks like, where that is not as the card of its name here does. One of a name of its own always says. */
+  readonly look?: Card;
 }
 export interface Pack {
   /** Each as `#rrggbb`. */
@@ -44,6 +47,10 @@ export interface Packed extends Pack {
   readonly from: From;
   readonly media: readonly Media[];
 }
+
+/** How many cards a pack can have, and how many transitions or effects, which is more than anyone would look through. */
+export const MOST_CARDS = 20;
+export const MOST_LOOKS = 50;
 
 export const USUAL_PACK: Pack = {
   colours: { paper: '#f3f3f2', ink: '#0a0a0a', accent: '#002fa7', second: '#ffe500', subject: '#ffb0a3' },
@@ -68,6 +75,13 @@ export function wordsFrom(value: Readonly<Record<string, unknown>>): Record<stri
   return Object.fromEntries(all.slice(0, MOST_WORDS));
 }
 const cut = (text: string) => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
+
+/**
+ * The id of the next file of a pack. No other has had it, even one taken out before the pack was last kept, as a project that
+ * has the pack on would take the one for the other.
+ */
+export const nextId = ({ media, from }: Packed): string =>
+  `n${Math.max((from.made % 1e9) * 1000, ...media.map(({ id }) => Number(id.slice(1)))) + 1}`;
 
 /** For a file of a pack, by its id there, the id it has in the project, or is to have. */
 export type Ready = Readonly<Record<string, string>>;
