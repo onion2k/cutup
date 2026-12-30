@@ -7,5 +7,5 @@ transitions between them and six effects on them, by mouse or by keyboard. A tit
 all of that in one file, with clips and the transitions and effects to use, and with one on only what is in it is on show. It is made and changed on a page of its own, by hand or from an assistant's
 answer. All of it plays,
 and is saved as an MP4. A script can be written before any of it, shot by shot, and read from in large type while filming.
-Projects are kept in the browser by themselves, and go out and in as one file. To run it: `npm install`, then
+Projects are kept in the browser by themselves, each listed with its picture and its pack and with an address of its own, and go out and in as one file. To run it: `npm install`, then
 `npm run dev`. `plans/mvp.md` says what comes next, and `AGENTS.md` how it is changed.

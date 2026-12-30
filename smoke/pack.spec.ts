@@ -197,7 +197,8 @@ test('exported and opened in a fresh browser it gives the same cards', async ({ 
   expect(down.suggestedFilename()).toBe('Field guide.cutuppack');
   const buffer = readFileSync(await down.path());
   const other = await (await browser.newContext({ viewport: page.viewportSize() })).newPage();
-  await other.goto(page.url());
+  // Not by the address of the project, which is not there.
+  await other.goto(new URL('/', page.url()).href);
   await other.waitForFunction(() => 'cutup' in window);
   await add(other, { name: 'x.cutuppack', mimeType: '', buffer });
   await expect(worn(other)).toHaveText(/^Field guide is on/);

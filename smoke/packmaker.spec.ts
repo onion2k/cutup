@@ -99,7 +99,7 @@ test('a pack is made from nothing, and is the same in another browser', async ({
   await quote(page).click();
   const before = await picture(page, 30);
   const other = await (await browser.newContext({ viewport: page.viewportSize() })).newPage();
-  await other.goto(page.url());
+  await other.goto(new URL('/', page.url()).href);
   await other.waitForFunction(() => 'cutup' in window);
   await other.getByLabel('Add files').first().setInputFiles({ name: 'news.cutuppack', mimeType: '', buffer }); // prettier-ignore
   await expect(other.locator('#worn')).toHaveText(/^News is on/);
