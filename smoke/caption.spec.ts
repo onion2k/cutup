@@ -1,7 +1,22 @@
 /** Captions: begun from the script, corrected and timed as somebody does it, and seen on the picture and in the file. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { apart, colourAt, expect, go, item, late, open, project, see, shown, test, video, type Drawn } from './app';
+import {
+  apart,
+  colourAt,
+  expect,
+  go,
+  item,
+  late,
+  open,
+  project,
+  save,
+  see,
+  shown,
+  test,
+  video,
+  type Drawn,
+} from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -165,7 +180,7 @@ test('they are kept, and in the file as the preview shows them', async ({ page }
     return window.cutup.load({ ...its, media: its.media.map((one) => ({ ...one, heard: false })) });
   });
   const coming = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   const bytes = readFileSync(await (await coming).path()).toString('base64');
   const id = await page.evaluate(async (text) => {
     const file = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));

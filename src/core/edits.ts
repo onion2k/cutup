@@ -278,6 +278,7 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   if (!layer || !what || !suits(what, layer.kind)) return project;
   const { items } = layer;
   const last = items.at(-1);
+  if (at === undefined && last && isCredits(last.what) && !isCredits(what)) return addBefore(project, layer, given);
   let lasts = Math.min(
     footageOf(what, project.media),
     what.kind === 'image' || what.kind === 'title' ? STILL : LONGEST,
@@ -309,6 +310,20 @@ export function add(project: Project, layerId: string, given: Given, at?: number
  * Puts a card where one of its kind goes: a title before all there is, credits after it, and any other at a frame, on a
  * layer in front of the rest. `layerId` is where the first two go. It is `idOf` the project that comes of it.
  */
+const isCredits = (what: What) => what.kind === 'title' && what.style === 'credits';
+/** Puts something at the end but for the credits, which stay last and make way as far as they must. */
+function addBefore(project: Project, layer: Layer, given: Given): Project {
+  const [items, last] = [layer.items.slice(0, -1), layer.items.at(-1)!];
+  const next = add({ ...project, layers: [{ ...layer, items }] }, layer.id, given);
+  const all = next.layers[0]!.items;
+  const item = all.at(-1);
+  if (!item || all.length === items.length) return project;
+  const room = Math.min(item.lasts - overlapAt(all, all.length - 1), item.lasts / 2, last.lasts / 2);
+  const over = Math.min(items.length ? overlapAt(layer.items, items.length) : JOIN, Math.floor(room));
+  const made = { ...project, made: next.made };
+  const done = put(made, { [layer.id]: [...all, { ...last, at: Math.max(last.at, endOf(item) - over) }] });
+  return done === made ? project : done;
+}
 export function addCard(project: Project, style: string, at: number, layerId?: string): Project {
   const layers = project.layers.filter(({ kind }) => kind === 'picture');
   const mine = layers.find(({ id }) => id === layerId) ?? layers[0];

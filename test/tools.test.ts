@@ -17,7 +17,7 @@ import {
 import { mixing, type Sound } from '../src/core/mix';
 import { lengthOf, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
-import { addSound, punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import { addCards, addSound, missing, punch, setFades, setUnder, soundApart, withMusic } from '../src/core/tools';
 import { addShot } from '../src/core/script';
 import { voiced } from '../src/core/voice';
 import { files, line, PICTURES, SOUNDS } from './scene';
@@ -250,5 +250,48 @@ describe('music', () => {
     expect(addSound(pictures, 'n999')).toBe(pictures);
     const none = { ...pictures, layers: pictures.layers.filter(({ kind }) => kind === 'picture') };
     expect(line(addSound(none, song), `n${none.made + 1}`)).toBe('0-300');
+  });
+  it('goes on ending with the picture as that is made shorter or longer, as far as its file goes', () => {
+    const with_ = addSound(pictures, song);
+    const clip = its(pictures, idOf(pictures)).id;
+    const shorter = withMusic(with_, trimEnd(with_, clip, 200));
+    expect(line(shorter, SOUNDS)).toBe('0-200');
+    const longer = withMusic(shorter, add(shorter, PICTURES, { media: image }));
+    expect(line(longer)).toBe('0-200 170-290');
+    expect(line(longer, SOUNDS)).toBe('0-290');
+    // The song is over at 1800, goes no farther, and is cut again where the picture ends before that.
+    const still = trimEnd(longer, idOf(longer), 3000);
+    const most = withMusic(longer, still);
+    expect(line(most, SOUNDS)).toBe('0-1800');
+    expect(line(withMusic(most, trimEnd(most, idOf(longer), 1000)), SOUNDS)).toBe('0-1000');
+  });
+  it('that somebody had end elsewhere is left there, as is a sound that is no music', () => {
+    const with_ = addSound(pictures, song);
+    const clip = its(pictures, idOf(pictures)).id;
+    const own = trimEnd(with_, idOf(with_), 120);
+    expect(line(withMusic(own, trimEnd(own, clip, 200)), SOUNDS)).toBe('0-120');
+    const loud = setUnder(with_, SOUNDS, undefined);
+    expect(line(withMusic(loud, trimEnd(loud, clip, 200)), SOUNDS)).toBe('0-300');
+    const gone = trimEnd(with_, clip, 200);
+    expect(withMusic(gone, gone)).toBe(gone);
+  });
+});
+
+describe('a title and credits', () => {
+  const cards = (from: Project) =>
+    from.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what.style] : [])));
+  it('come before and after all there is, and only what is not there comes', () => {
+    const clip = add(project, PICTURES, { media: long });
+    const done = addCards(clip);
+    expect(cards(done)).toEqual(['title', 'credits']);
+    expect(line(done)).toBe('0-120 120-420 390-510');
+    expect(missing(done)).toEqual([]);
+    expect(addCards(done)).toBe(done);
+    const half = { ...done, layers: done.layers.map((layer) => ({ ...layer, items: layer.items.slice(1) })) };
+    expect(missing(half)).toEqual(['title']);
+    expect(cards(addCards(half))).toEqual(['title', 'credits']);
+  });
+  it('are not missed where there is nothing yet', () => {
+    expect(addCards(project)).toBe(project);
   });
 });

@@ -189,6 +189,8 @@ export function createVoicing(
         const there = voiceOf(editor.project, id);
         element.setAttribute('aria-label', `Voice of shot ${i + 1}`);
         const recording = !!mine?.take && !mine.reads;
+        // There is something to say of it, also while another shot is worked on.
+        element.classList.toggle('some', !!mine || !!there);
         const does = recording ? 'Stop' : there ? 'Record again' : 'Record';
         // The rest of it is in its name, as there is little room.
         write(main, recording ? 'Stop' : 'Record');

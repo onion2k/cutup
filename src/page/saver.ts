@@ -1,7 +1,8 @@
-/** The Save button, that which saves in several shapes, and the line that says how far it is and can call it off. */
+/** The Save button, what it asks before it begins, and the line that says how far it is and can call it off. */
 import { setFrame } from '../core/edits';
 import { lengthOf, type FrameId, type Project } from '../core/project';
-import { switchRow } from './rows';
+import { checksOf } from '../core/checks';
+import { button, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
@@ -14,6 +15,13 @@ export interface Saver {
   /** What the last one was drawn on. */
   readonly stage: Stage | undefined;
 }
+/** Where each shape is at home, for whoever does not know it by its numbers. */
+const FOR: Readonly<Record<FrameId, string>> = {
+  wide: 'YouTube and websites',
+  square: 'Feeds, such as LinkedIn’s',
+  portrait: 'Feeds, and larger there on a phone',
+  tall: 'Reels, Shorts, TikTok and Stories',
+};
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
@@ -30,6 +38,8 @@ export function createSaver({
   fileOf,
   sound,
   say,
+  go,
+  script,
 }: {
   readonly project: () => Project;
   /** What the file is to be called, with its shape where there are others. */
@@ -37,14 +47,19 @@ export function createSaver({
   readonly fileOf: (media: string) => Blob | undefined;
   readonly sound: Sound;
   readonly say: (words: string) => void;
+  readonly go: (frame: number) => void;
+  /** Goes to the script. */
+  readonly script: () => void;
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [save, cancel, line, words] = [find<HTMLButtonElement>('save'), find('cancel'), find('saving'), find('doing')];
   const [made, links] = [find<HTMLProgressElement>('made'), find('made-files')];
-  const [several, dialog, all] = [find<HTMLButtonElement>('save-shapes'), find<HTMLDialogElement>('shapes'), find<HTMLButtonElement>('save-all')]; // prettier-ignore
+  const [dialog, all, checks] = [find<HTMLDialogElement>('shapes'), find<HTMLButtonElement>('save-all'), find('checks')]; // prettier-ignore
   /** Every shape there is, by what it is called where one is chosen. */
   const shapes = [...find<HTMLSelectElement>('frame').options].map(({ value, text }) => [value as FrameId, text] as const); // prettier-ignore
-  const wanted = new Set<FrameId>();
+  let wanted = new Set<FrameId>();
+  /** What was saved last, where that was several, as it is likely to be those again. */
+  let last: readonly FrameId[] = [];
   let going: AbortController | undefined;
   let urls: string[] = [];
   let stage: Stage | undefined;
@@ -56,7 +71,7 @@ export function createSaver({
   };
   /** The button says what it does now: calls it off, or puts away the line once there is nothing to call off. */
   const show = () => {
-    save.disabled = several.disabled = going !== undefined || !lengthOf(project());
+    save.disabled = going !== undefined || !lengthOf(project());
     made.hidden = !going;
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
@@ -113,7 +128,6 @@ export function createSaver({
     if (line.hidden) from.focus();
   };
 
-  save.addEventListener('click', () => void begin([project().frame], save));
   cancel.addEventListener('click', () => {
     if (going) going.abort();
     else {
@@ -128,7 +142,7 @@ export function createSaver({
     all.textContent = wanted.size > 1 ? `Save ${wanted.size} videos` : 'Save 1 video';
   };
   const rows = shapes.map(([frame, words]) => {
-    const row = switchRow(words, (is) => {
+    const row = switchRow(`${words}. ${FOR[frame]}`, (is) => {
       if (is) wanted.add(frame);
       else wanted.delete(frame);
       choose();
@@ -136,17 +150,31 @@ export function createSaver({
     find('which').append(row.element);
     return [frame, row] as const;
   });
-  several.addEventListener('click', () => {
-    wanted.add(project().frame);
+  save.addEventListener('click', () => {
+    wanted = new Set([project().frame, ...last]);
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
+    const found = checksOf(project());
+    checks.hidden = !found.length;
+    checks.replaceChildren(
+      ...found.map(({ words, at, script: there }) => {
+        const line = document.createElement('p');
+        line.textContent = words;
+        if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
+        if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
+        return line;
+      }),
+    );
     dialog.showModal();
+    all.focus();
   });
   find('shapes-close').addEventListener('click', () => dialog.close());
   all.addEventListener('click', () => {
     dialog.close();
     // As they are listed, and not as they were chosen.
-    void begin(shapes.map(([frame]) => frame).filter((frame) => wanted.has(frame)), several); // prettier-ignore
+    const frames = shapes.map(([frame]) => frame).filter((frame) => wanted.has(frame));
+    last = frames.length > 1 ? frames : [];
+    void begin(frames, save);
   });
   return {
     show,

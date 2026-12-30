@@ -64,6 +64,29 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     if (edit((from) => core.addShot(from, {}, after), full)) rows.get(idOf(editor.project))?.says.focus();
   };
 
+  /** The one that all there is to do with it is on show for. The others have only their words and their clips, for all to be in sight. */
+  let on = '';
+  let [held, wanted] = [false, ''];
+  const showOn = () => rows.forEach(({ element }, id) => element.classList.toggle('on', id === on));
+  const openUp = (id: string) => {
+    // The press may have been the one that took it out.
+    if (!rows.has(id)) return;
+    wanted = id;
+    // Not under a pointer that is still down, or what it pressed would be gone from under it.
+    if (held || on === id) return;
+    on = id;
+    showOn();
+  };
+  list.addEventListener('pointerdown', () => (held = true));
+  for (const up of ['pointerup', 'pointercancel'])
+    window.addEventListener(up, () => {
+      if (!held) return;
+      setTimeout(() => {
+        held = false;
+        if (wanted) openUp(wanted);
+      });
+    });
+
   const make = (id: string): Row => {
     const element = document.createElement('li');
     const [top, title, lasts, space] = ['div', 'h3', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
@@ -80,6 +103,8 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     top.append(handle, title, lasts, space, away);
     const field = (key: 'says' | 'sees') => {
       const [label, words, box] = [document.createElement('label'), document.createElement('span'), document.createElement('textarea')]; // prettier-ignore
+      label.className = key;
+      box.placeholder = key === 'says' ? 'What you say' : 'What is seen, if you like';
       words.textContent = key === 'says' ? 'Said' : 'Seen';
       [box.maxLength, box.rows] = [LONGEST_SAID, key === 'says' ? 2 : 1];
       box.addEventListener('input', () => {
@@ -94,6 +119,8 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     const [says, sees] = [field('says'), field('sees')];
     const [voice, film] = [voicing.row(id), filming.row(id, element)];
     element.append(top, says.label, sees.label, voice.element, film.element);
+    element.addEventListener('focusin', () => openUp(id));
+    element.addEventListener('click', () => openUp(id));
     const where = () => script().findIndex((one) => one.id === id);
 
     says.box.addEventListener('keydown', (event) => {
@@ -203,6 +230,7 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
         shown = shot;
         write(says.box, shot.says);
         write(sees.box, shot.sees);
+        element.classList.toggle('seen', !!shot.sees.trim());
         const seconds = Math.ceil(core.runs([shot]));
         lasts.textContent = seconds ? `about ${spoken(seconds * RATE)}` : '';
       },
@@ -252,6 +280,8 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
       });
       rows.clear();
       for (const [id, row] of inOrder) rows.set(id, row);
+      if (!rows.has(on)) on = all[0]?.id ?? '';
+      showOn();
       arrange(inOrder.map(([, { element }]) => element));
       // Whoever was typing in one that is gone goes on in that which took its place.
       if (had >= 0 && !list.contains(document.activeElement)) (inOrder[Math.min(had, all.length - 1)]?.[1].says ?? adds).focus(); // prettier-ignore

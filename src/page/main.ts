@@ -1,20 +1,25 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
-import { add, addLayer, addMediaAs, setFrame } from '../core/edits';
+import { add, addLayer, addMediaAs, findItem, setFrame } from '../core/edits';
 import {
+  endOf,
   FRAMES,
   lengthOf,
   MOST_LAYERS,
   newProject,
+  overlapAt,
   PARTS,
   RATE,
   type FrameId,
   type Media,
   type Project,
 } from '../core/project';
-import { addSound } from '../core/tools';
+import { captionsIn } from '../core/captions';
+import { film, nextToFilm } from '../core/shots';
+import { addSound, withMusic, addCards, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
+import { idsOf } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
@@ -24,6 +29,8 @@ import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createFaces } from './face';
 import { createGuide } from './guide';
+import { folds, isOpen, setOpen } from './folds';
+import { createGuiding } from './guiding';
 import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
@@ -69,7 +76,7 @@ let keeping: Keeping | undefined;
 let projects: Projects | undefined;
 const files = new Map<string, File>();
 const fileOf = (media: string) => files.get(media);
-const editor = createEditor(newProject(), changed);
+const editor = createEditor(newProject(), changed, withMusic);
 const sound = createSound(
   (media) => {
     const names = editor.project.media.filter(({ id }) => media.includes(id)).map(({ name }) => name);
@@ -105,6 +112,20 @@ const hushing = createHushing(editor, {
 const timeline = createTimeline({
   tool: (key, shift) => tools.key(key, shift),
   marks: (item) => hushing.marks(item),
+  see(id) {
+    // What is changed of it is to be seen as it is changed, and not something else.
+    const found = findItem(editor.project, id);
+    if (!found || plays()) return;
+    const { item, layer, i } = found;
+    const from = item.at + overlapAt(layer.items, i);
+    if (layer.kind === 'picture' && (frame() < item.at || frame() >= endOf(item))) go(Math.min(from, endOf(item) - 1));
+  },
+  caption(which) {
+    tabs.go('captions');
+    void captioned?.then(() => captioning?.choose(which));
+    const one = captionsIn(editor.project).find(({ media, i }) => media === which.media && i === which.i);
+    if (one) go(one.at);
+  },
   ...{ editor, frame, go, playPause, say, thumbs },
   loud(media) {
     const frames = framesOf(media);
@@ -122,15 +143,58 @@ const picker = createPicker(around);
 const dresser = createDresser(around);
 const clipboard = createClipboard(editor, { frame, go, say, changed: () => later() });
 const shaping = createShaping(editor, { fileOf, frame, plays, say, tell });
+const guiding = createGuiding(() => editor.project, {
+  silences: () => hushing.all(),
+  cards() {
+    const [first] = missing(editor.project);
+    const its = (project: Project) =>
+      project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title' && what.style === first)
+        ?.id;
+    const done = editor.edit(addCards, { choose: (next) => ({ kind: 'item', id: its(next)! }) });
+    say(done ? 'Added. What the first of them says is in the details.' : 'There is no room for them.');
+    const item = done && findItem(editor.project, its(editor.project)!);
+    if (!item) return;
+    go(item.item.at + overlapAt(item.items, item.i));
+    tabs.go('details');
+    // What is there is to be typed over at once. On a phone the keyboard would come up over the card.
+    const says = find('details-panel').querySelector('textarea');
+    if (matchMedia('(min-width: 900px)').matches) says?.select();
+  },
+  music: () => find('music').click(),
+  prompter: () => {
+    tabs.go('script');
+    void written?.then(() => find('read').click());
+  },
+  step(id) {
+    if (id === 'pack') find('packs').click();
+    else if (id === 'clips') input.click();
+    else if (id === 'save') find('save').click();
+    else if (id === 'script') {
+      tabs.go('script');
+      // Where there is nothing yet, whoever comes can type at once.
+      void written?.then(() => (editor.project.script?.length ? find('script-panel').querySelector('textarea') : find('add-shot'))?.[editor.project.script?.length ? 'focus' : 'click']()); // prettier-ignore
+    } else if (id === 'voice') {
+      tabs.go('script');
+      void written?.then(() => find('read-all').click());
+    } else {
+      tabs.go('captions');
+      void captioned?.then(() => {
+        if (!captionsIn(editor.project).length) find('begin-captions').click();
+      });
+    }
+    if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
+  },
+});
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing, shaping },
+  ...{ clipboard, tools, hushing, shaping, guiding },
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
 const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
-  ...{ project: () => editor.project, fileOf, sound, say },
+  ...{ project: () => editor.project, fileOf, sound, say, go },
+  script: () => tabs.go('script'),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape) =>
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
@@ -295,12 +359,15 @@ function show(): void {
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
+  // It is about placing something, so there has to be something to place.
+  const only = find('only');
+  only.hidden = only.getAttribute('aria-pressed') !== 'true' && !idsOf(editor.chosen).some((id) => findItem(project, id)?.layer.kind === 'picture'); // prettier-ignore
   clipboard.show();
   if (keeping) projects?.show();
   worn.show(project);
   saver.show();
   guide.show();
-  find('add').classList.toggle('strong', isBlank(project));
+  guiding.show();
   find<HTMLButtonElement>('split').disabled = !lengthOf(project);
   for (const [id, kind, most] of [
     ['add-picture', 'picture', MOST_LAYERS.picture],
@@ -450,12 +517,27 @@ function bring(all: readonly File[]): void {
     const first = !lengthOf(editor.project);
     // Sounds come last, as music is as long as the picture.
     const sounds = all.filter(({ type }) => type.startsWith('audio/'));
-    const { wrong } = await open([...all.filter((one) => !sounds.includes(one)), ...sounds], (project, media) => {
+    const others = all.filter((one) => !sounds.includes(one));
+    // For the shots, as they were filmed, by the numbers that a camera or a phone gives them.
+    if (nextToFilm(editor.project)) others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const filmed: string[] = [];
+    const { wrong } = await open([...others, ...sounds], (project, media) => {
       if (media.kind === 'font') return project;
       if (media.kind === 'sound') return addSound(project, media.id);
+      const shot = media.kind === 'video' ? nextToFilm(project) : undefined;
+      if (shot) {
+        const next = film(project, shot.id, media.id);
+        if (next === project) return undefined;
+        filmed.push(`${media.name} is shot ${project.script!.indexOf(shot) + 1}`);
+        return next;
+      }
       return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
-    tell(wrong);
+    tell(
+      [wrong, filmed.length ? `${filmed.join(', ')}. Undo takes ${filmed.length > 1 ? 'them' : 'it'} out again.` : '']
+        .filter(Boolean)
+        .join(' '),
+    );
     if (first) timeline.fit();
   });
 }
@@ -463,6 +545,11 @@ function bring(all: readonly File[]): void {
 input.addEventListener('change', () => {
   bring([...(input.files ?? [])]);
   input.value = '';
+});
+const music = find<HTMLInputElement>('music');
+music.addEventListener('change', () => {
+  bring([...(music.files ?? [])]);
+  music.value = '';
 });
 document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
@@ -497,6 +584,17 @@ press('several', () => {
   timeline.several = !timeline.several;
   find('several').setAttribute('aria-pressed', String(timeline.several));
 });
+const showMore = () => {
+  find('more-tools').hidden = !isOpen('tools');
+  find('more').setAttribute('aria-expanded', String(isOpen('tools')));
+  find('more').textContent = isOpen('tools') ? 'Less' : 'More';
+};
+press('more', () => {
+  setOpen('tools', !isOpen('tools'));
+  showMore();
+});
+showMore();
+for (const one of document.querySelectorAll<HTMLDetailsElement>('details[data-fold]')) folds(one, one.dataset.fold!);
 for (const kind of ['picture', 'sound'] as const)
   press(`add-${kind}`, () => {
     editor.edit((from) => addLayer(from, kind), { choose: (next) => ({ kind: 'layer', id: `n${next.made}` }) });
@@ -504,6 +602,13 @@ for (const kind of ['picture', 'sound'] as const)
   });
 shape.addEventListener('change', () => editor.edit((from) => setFrame(from, shape.value as FrameId)));
 
+/**
+ * Whether what has the keyboard was come to by it. A browser says so as it is come to, and says it of anything at all once a key
+ * is pressed, which is too late to ask.
+ */
+let byKeys = false;
+document.addEventListener('focusin', ({ target }) => (byKeys = (target as HTMLElement).matches(':focus-visible')));
+document.addEventListener('pointerdown', () => (byKeys = false), true);
 window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   // What is being typed has a way back of its own.
@@ -515,10 +620,20 @@ window.addEventListener('keydown', (event) => {
     if (shiftKey || key.toLowerCase() === 'y') editor.redo();
     else editor.undo();
   } else if ((ctrlKey || metaKey) && !types && clipboard.key(key, shiftKey)) event.preventDefault();
-  else if (key === ' ' && target === document.body && !event.defaultPrevented) {
+  else if (key === ' ' && !types && !event.defaultPrevented && !event.repeat) {
+    // Whoever came to a control by the keyboard presses it so. One that was pressed by a pointer has had what it was for.
+    if (target.matches('select') || (byKeys && target.matches('button, a, input, summary, [role="slider"]'))) return;
     event.preventDefault();
+    playsBySpace = true;
     playPause();
   }
+});
+let playsBySpace = false;
+// Or a button that a pointer has pressed would be pressed again as the space bar comes up.
+window.addEventListener('keyup', (event) => {
+  if (event.key !== ' ' || !playsBySpace) return;
+  playsBySpace = false;
+  event.preventDefault();
 });
 // Only for what would be lost. All else is kept as the page goes.
 window.addEventListener('beforeunload', (event) => {

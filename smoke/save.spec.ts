@@ -2,18 +2,18 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Seen } from '../src/core/at';
-import { apart, BRICKS, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
+import { apart, BRICKS, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, save, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
 
 const line = (page: Page) => page.locator('#doing');
-const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
+const button = (page: Page) => page.getByRole('button', { name: 'Save video' });
 /** Saves by the button, and gives the file. */
 async function saved(page: Page, meanwhile: () => Promise<unknown> = async () => {}): Promise<Buffer> {
   const coming = page.waitForEvent('download');
-  await save(page).click();
+  await save(page);
   await meanwhile();
   const down = await coming;
   // As the project is called at the top.
-  expect(down.suggestedFilename()).toBe(`${await page.locator('#called').textContent()}.mp4`);
+  expect(down.suggestedFilename()).toBe(`${await page.locator('#called').getAttribute('placeholder')}.mp4`);
   return readFileSync(await down.path());
 }
 /** Opens a file that was saved beside those it was made of, and gives its id. */
@@ -126,20 +126,23 @@ test('its sound is what is heard, within a hundredth of a second', async ({ page
 
 test('it is called off at once, by the keyboard, and can be begun again', async ({ page }) => {
   const [leaves] = (await open(page, LEAVES)) as [string];
-  await expect(save(page)).toBeDisabled();
+  await expect(button(page)).toBeDisabled();
   await lay(page, [item('n101', 0, 600, { kind: 'image', media: leaves })]);
   let downloads = 0;
   page.on('download', () => downloads++);
-  await save(page).focus();
+  await button(page).focus();
+  await page.keyboard.press('Enter');
+  // One more is all it takes, where it is to be as it is on show.
+  await expect(page.getByRole('button', { name: 'Save 1 video' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await expect(save(page)).toBeDisabled();
+  await expect(button(page)).toBeDisabled();
   await expect(page.locator('#said')).toHaveText('Saving the video. You can go on with it meanwhile.');
   await expect(line(page)).toHaveText(/^Saving, [1-9]\d*%/);
   await expect(page.getByRole('progressbar', { name: /^Saving/ })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('#saving')).toBeHidden({ timeout: 200 });
-  await expect(save(page)).toBeFocused();
+  await expect(button(page)).toBeFocused();
   await expect(page.locator('#said')).toHaveText('Saving was cancelled.');
   expect(downloads).toBe(0);
 
@@ -152,7 +155,7 @@ test('it is called off at once, by the keyboard, and can be begun again', async 
   expect((await again).suggestedFilename()).toBe('picture.mp4');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#saving')).toBeHidden();
-  await expect(save(page)).toBeFocused();
+  await expect(button(page)).toBeFocused();
 });
 
 test('it is saved as it was when that was asked for, whatever is done meanwhile', async ({ page }) => {
@@ -168,7 +171,6 @@ test('it is saved as it was when that was asked for, whatever is done meanwhile'
   expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 1920, height: 1080, lasts: 3000 });
 });
 
-const several = (page: Page) => page.getByRole('button', { name: 'Save shapes' });
 const names = (page: Page) => {
   const all: string[] = [];
   page.on('download', (down) => all.push(down.suggestedFilename()));
@@ -176,14 +178,14 @@ const names = (page: Page) => {
 };
 
 test('it is saved in several shapes, each a file of its own, and the project stays as it is', async ({ page }) => {
-  await expect(several(page)).toBeDisabled();
+  await expect(button(page)).toBeDisabled();
   const [leaves] = (await open(page, LEAVES)) as [string];
   await lay(page, [item('n101', 0, 6, { kind: 'image', media: leaves }, { fit: 'fill' })]);
   const before = await project(page);
   const got = names(page);
-  await several(page).focus();
+  await button(page).focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Save in several shapes' });
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
   await expect(dialog.getByRole('checkbox', { name: 'Wide' })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Wide' }).uncheck();
   await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
@@ -215,8 +217,8 @@ test('a clip is on its own frames in a file of each shape', async ({ page }) => 
   await lay(page, [item('n101', 0, 5, video(thirty, 2000))]);
   const files: Promise<Buffer>[] = [];
   page.on('download', (down) => files.push(down.path().then((path) => readFileSync(path))));
-  await several(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Save in several shapes' });
+  await button(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
   for (const box of await dialog.getByRole('checkbox').all()) await box.check();
   await dialog.getByRole('button', { name: 'Save 4 videos' }).click();
   await expect(line(page)).toHaveText(/^Saved as thirty wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
@@ -242,7 +244,7 @@ test('calling it off in the second of two keeps the first', async ({ page }) => 
   const [leaves] = (await open(page, LEAVES)) as [string];
   await lay(page, [item('n101', 0, 60, { kind: 'image', media: leaves })]);
   const got = names(page);
-  await several(page).click();
+  await button(page).click();
   await page.getByRole('checkbox', { name: 'Square' }).check();
   await page.getByRole('button', { name: 'Save 2 videos' }).click();
   await expect(line(page)).toHaveText(/^Saving 2 of 2, [5-9]\d%/, { timeout: 25_000 });
@@ -250,7 +252,7 @@ test('calling it off in the second of two keeps the first', async ({ page }) => 
   await expect(line(page)).toHaveText(/^Saved as picture wide\.mp4, \d+ KB\. Saving was cancelled\.$/);
   await expect(page.getByRole('link', { name: /^Download/ })).toHaveText(['Download wide again']);
   expect(got).toEqual(['picture wide.mp4']);
-  await expect(save(page)).toBeEnabled();
+  await expect(button(page)).toBeEnabled();
 });
 
 test('it goes on after the graphics card was taken away', async ({ page }) => {
@@ -292,7 +294,7 @@ for (const [what, file, words] of [
     await page.waitForFunction(() => 'cutup' in window);
     const [heard] = (await open(page, 'heard.mp4')) as [string];
     await lay(page, [item('n101', 0, 5, video(heard))]);
-    await save(page).click();
+    await save(page);
     await expect(line(page)).toHaveText(words);
     await expect(page.getByRole('link', { name: 'Download again' })).toBeVisible({ visible: what === 'AudioEncoder' });
   });

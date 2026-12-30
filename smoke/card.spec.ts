@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { CARDS, type Title } from '../src/core/cards';
 import { FRAMES, LONGEST_TEXT, type FrameId } from '../src/core/project';
-import { apart, BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, see, shown, test, video, type Drawn } from './app'; // prettier-ignore
+import { apart, BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, save, see, shown, test, video, type Drawn } from './app'; // prettier-ignore
 
 const title = (text: string, more: Partial<Title> = {}): Title => ({ kind: 'title', text, style: 'title', ...more });
 const ALWAYS = { series: 'The series', name: 'Ada', role: 'Maker', link: 'example.com' };
@@ -224,7 +224,7 @@ test('cards are in the file as the preview shows them, and once the page was loa
   expect(apart(before[0]!, before[1]!).most).toBeLessThanOrEqual(2);
 
   const coming = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   const bytes = readFileSync(await (await coming).path()).toString('base64');
   await page.evaluate(() => window.cutup.keeping.flush());
   const [saved] = await page.evaluate((text) => {

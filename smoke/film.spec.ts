@@ -75,6 +75,8 @@ test('a clip is picked from the device, or from the project, and gone to', async
   await expect(clips(page, 1)).toContainText('thirty');
   await open(page, 'larger.mp4');
   const from = press(page, 'Pick a file of the project for shot 2');
+  // All that can be done with a shot is there once it is gone to.
+  await page.locator('#shots .says textarea').nth(1).focus();
   await from.press('Enter');
   await expect(from).toHaveAttribute('aria-expanded', 'true');
   await clips(page, 2).getByRole('button', { name: 'larger.mp4' }).press('Enter');
@@ -152,6 +154,7 @@ for (const width of [1280, 375, 320])
     await write(page);
     await page.getByLabel('Add a clip for shot 1').setInputFiles(['smoke/clips/thirty.mp4', 'smoke/clips/twenty-four.mp4']); // prettier-ignore
     await expect(clips(page, 1)).toContainText('twenty-four');
+    await page.locator('#shots .says textarea').nth(1).tap();
     await press(page, 'Pick a file of the project for shot 2').tap();
     if (process.env.LOOK) await page.locator('#script-panel').screenshot({ path: `${process.env.LOOK}/${width}.png` });
     await clips(page, 2).getByRole('button', { name: 'thirty.mp4' }).tap();

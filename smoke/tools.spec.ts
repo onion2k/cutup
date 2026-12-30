@@ -1,7 +1,7 @@
 /** The editing tools, each by its button and by its key, and each of them one step back. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BRICKS, expect, go, LEAVES, project, test } from './app';
+import { BRICKS, expect, go, LEAVES, project, talk, test } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -179,27 +179,6 @@ test('a sound comes in and goes, is taken off its picture, and the picture is pu
   await undo(page).click();
   expect(await sizes()).toEqual([[0, 1]]);
 });
-
-/** A sound of so many tenths of a second, each as loud as is said, from 0 to 9. */
-function talk(loud: string): ReturnType<typeof picture> {
-  const each = 4800;
-  const bytes = Buffer.alloc(44 + loud.length * each * 2);
-  bytes.write('RIFF', 0);
-  bytes.writeUInt32LE(bytes.length - 8, 4);
-  bytes.write('WAVEfmt ', 8);
-  bytes.writeUInt32LE(16, 16);
-  bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(1, 22);
-  bytes.writeUInt32LE(48000, 24);
-  bytes.writeUInt32LE(96000, 28);
-  bytes.writeUInt16LE(2, 32);
-  bytes.writeUInt16LE(16, 34);
-  bytes.write('data', 36);
-  bytes.writeUInt32LE(bytes.length - 44, 40);
-  for (let i = 0; i < loud.length * each; i++)
-    bytes.writeInt16LE(Math.round(Number(loud[Math.floor(i / each)]) * 3000 * Math.sin(i / 20)), 44 + i * 2);
-  return { name: 'Talk.wav', mimeType: 'audio/wav', buffer: bytes };
-}
 
 test('silences are shown on a sound, and cut out by the button and by the key', async ({ page }) => {
   // Two seconds of talk, one of none, one of talk, half a second of none and one of talk.

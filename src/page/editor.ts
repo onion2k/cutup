@@ -36,7 +36,12 @@ export interface Editor {
   load(project: Project): void;
 }
 
-export function createEditor(first: Project, changed: () => void): Editor {
+/** `follow` is what goes along with every change, from the project before it to that after, such as music with its picture. */
+export function createEditor(
+  first: Project,
+  changed: () => void,
+  follow: (from: Project, next: Project) => Project = (_, next) => next,
+): Editor {
   let history: History = historyOf(first);
   let chosen: Chosen | undefined;
   let dragging: { history: History } | undefined;
@@ -78,8 +83,9 @@ export function createEditor(first: Project, changed: () => void): Editor {
     edit(change, { doing, choose } = {}) {
       cancel();
       const from = now();
-      const next = change(from);
-      if (next === from) return false;
+      const made = change(from);
+      if (made === from) return false;
+      const next = follow(from, made);
       if (choose) chosen = choose(next);
       set(did(history, next, doing));
       return true;
@@ -100,7 +106,7 @@ export function createEditor(first: Project, changed: () => void): Editor {
         to(change) {
           if (over()) return;
           const next = change(from);
-          const was = next === from ? mine.history : did(mine.history, next);
+          const was = next === from ? mine.history : did(mine.history, follow(from, next));
           if (was.now !== history.now) set(was);
         },
         end() {

@@ -74,7 +74,7 @@ export function createProjects({
     find('kept-room'),
   ];
   const input = find<HTMLInputElement>('bundle');
-  const called = find('called');
+  const called = find<HTMLInputElement>('called');
   let keeping: Keeping;
   /** What cannot be kept is only gone on without once that was said. */
   let warned = false;
@@ -245,7 +245,11 @@ export function createProjects({
   const entitle = () => {
     document.title = keeping.name ? `${keeping.name} - Cutup` : 'Cutup';
     const { title } = keeping;
-    if (called.textContent !== title) called.textContent = called.title = title;
+    // What it is called without a name of its own is only shown, and not written there as if somebody had.
+    if (called.placeholder !== title) called.placeholder = title;
+    if (called.value !== keeping.name && document.activeElement !== called) called.value = keeping.name;
+    // In a browser that cannot make it as wide as what is in it.
+    called.size = Math.max(8, (called.value || title).length);
   };
   const show = async () => {
     const all = store ? await store.list() : [];
@@ -330,6 +334,14 @@ export function createProjects({
     dialog.close();
   };
 
+  called.addEventListener('input', () => {
+    keeping.name = called.value;
+    entitle();
+  });
+  called.addEventListener('blur', () => entitle());
+  called.addEventListener('keydown', ({ key, isComposing }) => {
+    if (!isComposing && (key === 'Enter' || key === 'Escape')) called.blur();
+  });
   find('projects').addEventListener('click', () => void open());
   find('kept-close').addEventListener('click', () => dialog.close());
   find('new').addEventListener('click', () => {

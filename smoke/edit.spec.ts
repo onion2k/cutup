@@ -469,7 +469,7 @@ test('files are dropped anywhere, and all of a lot is one step back', async ({ p
   await expect(page.locator('.item')).toHaveCount(2);
   await undo(page).click();
   expect((await project(page)).media).toEqual([]);
-  await expect(page.getByText('Add images, videos or sounds')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make a video' })).toBeVisible();
 });
 
 test('a video is no longer than what is left of it, and a waveform and small pictures are shown', async ({ page }) => {

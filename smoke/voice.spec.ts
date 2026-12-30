@@ -15,6 +15,8 @@ async function write(page: Page, ...says: string[]): Promise<void> {
     await page.keyboard.type(words);
   }
 }
+/** Goes to a shot, as all there is to do with one is on show only there. */
+const to = (page: Page, shot: number) => box(page, shot).focus();
 /** What is on the sound layers, and what file each is of. */
 const heard = async (page: Page) => {
   const { layers, media } = await project(page);
@@ -29,11 +31,15 @@ test.use({
 
 test('each shot is recorded, heard on the timeline, recorded again, undone and kept', async ({ page }) => {
   await write(page, 'One.', 'Two.', 'Three.');
+  await to(page, 1);
   await press(page, 'Record, shot 1').click();
+  await to(page, 2);
   await expect(press(page, 'Record, shot 2')).toBeDisabled();
   await expect(state(page, 1)).toContainText('0:01', { timeout: 10_000 });
   await press(page, 'Stop recording shot 1').click();
+  await to(page, 1);
   await expect(press(page, 'Record again, shot 1')).toBeVisible();
+  await to(page, 2);
   await press(page, 'Record, shot 2').press('Enter');
   await expect(press(page, 'Stop recording shot 2')).toBeFocused();
   await expect(state(page, 2)).toContainText('0:01', { timeout: 10_000 });
@@ -73,7 +79,9 @@ test('each shot is recorded, heard on the timeline, recorded again, undone and k
   await page.waitForFunction(() => 'cutup' in window);
   expect(await heard(page)).toEqual(was);
   await page.getByRole('tab', { name: 'Script' }).click();
+  await to(page, 2);
   await expect(press(page, 'Record again, shot 2')).toBeVisible();
+  await to(page, 3);
   for (const [width, height] of [
     [1280, 800],
     [375, 667],
@@ -147,7 +155,9 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   const asked: string[] = [];
   page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
   await write(page, 'Hello there. This is a test.', '…', 'Goodbye.');
+  await to(page, 2);
   await expect(press(page, 'Read shot 2 aloud')).toBeDisabled();
+  await to(page, 3);
   await press(page, 'Read aloud what is left').click();
   await expect(press(page, 'Record again, shot 3')).toBeVisible({ timeout: 20_000 });
   const [sounds] = await heard(page);
@@ -176,6 +186,7 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   await expect(press(page, 'Record again, shot 3')).toBeEnabled({ timeout: 20_000 });
   await expect(state(page, 3)).toHaveText(/ s$/);
   expect((await heard(page))[0]!.map(({ file }) => file!.name)).toEqual(['Shot 1, Heart.wav', 'Shot 3, Heart 2.wav']);
+  await to(page, 1);
   await press(page, 'Read shot 1 aloud').press('Enter');
   await expect.poll(async () => (await heard(page))[0]![0]!.file!.name).toBe('Shot 1, Heart 2.wav');
   await expect(press(page, 'Read shot 1 aloud')).toBeFocused();
@@ -214,8 +225,10 @@ test('what is left to read is what no clip says, and it comes where its shot doe
   await page.getByLabel('Add a clip for shot 1').setInputFiles('smoke/clips/heard.mp4');
   await expect(page.getByRole('group', { name: 'Clips of shot 1', exact: true })).toContainText('heard');
   await press(page, 'Read aloud what is left').click();
+  await to(page, 2);
   await expect(press(page, 'Record again, shot 2')).toBeVisible({ timeout: 20_000 });
   await expect(press(page, 'Read aloud what is left')).toBeDisabled();
+  await to(page, 1);
   await expect(press(page, 'Record, shot 1')).toBeVisible();
   const [clip, credits] = (await project(page)).layers[1]!.items.slice(1);
   const voice = (await heard(page))[0]![0]!;

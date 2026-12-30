@@ -14,6 +14,8 @@ const TYPES = {
   ttf: 'font/ttf',
 } as const;
 
+const FOLDS = ['time', 'sound', 'place', 'keys', 'clips', 'tools'];
+
 /** Every test fails on an error that the page says to the console, unless it says that it will. */
 export const test = base.extend<{ wrong: string[] }>({
   wrong: [
@@ -21,6 +23,11 @@ export const test = base.extend<{ wrong: string[] }>({
       const wrong: string[] = [];
       page.on('pageerror', ({ message }) => wrong.push(message));
       page.on('console', (message) => message.type() === 'error' && wrong.push(message.text()));
+      // All is unfolded, as somebody has it who uses all of it. How it is folded at first has a test of its own.
+      await page.addInitScript((all) => {
+        // What is no page of ours, such as one that failed, has no such thing.
+        if (location.protocol === 'http:') localStorage.setItem('cutup folds', JSON.stringify(all));
+      }, FOLDS);
       await page.goto('/');
       await page.waitForFunction(() => 'cutup' in window);
       await use(wrong);
@@ -30,6 +37,12 @@ export const test = base.extend<{ wrong: string[] }>({
   ],
 });
 export { expect };
+
+/** Saves it in the shape that is on show, by the button at the top and the one of what that opens. */
+export async function save(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Save video' }).click();
+  await page.getByRole('button', { name: 'Save 1 video' }).click();
+}
 
 /** Opens clips by name, or pictures as the text of an SVG, and gives the ids they are known by. */
 export async function open(page: Page, ...names: string[]): Promise<string[]> {
@@ -146,4 +159,24 @@ export function numbers(page: Page, ...places: (typeof WHOLE)[]): Promise<{ fram
     });
     return { frame, numbers };
   }, places);
+}
+/** A sound of so many tenths of a second, each as loud as is said, from 0 to 9. */
+export function talk(loud: string): { name: string; mimeType: string; buffer: Buffer<ArrayBuffer> } {
+  const each = 4800;
+  const bytes = Buffer.alloc(44 + loud.length * each * 2);
+  bytes.write('RIFF', 0);
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write('WAVEfmt ', 8);
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(48000, 24);
+  bytes.writeUInt32LE(96000, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36);
+  bytes.writeUInt32LE(bytes.length - 44, 40);
+  for (let i = 0; i < loud.length * each; i++)
+    bytes.writeInt16LE(Math.round(Number(loud[Math.floor(i / each)]) * 3000 * Math.sin(i / 20)), 44 + i * 2);
+  return { name: 'Talk.wav', mimeType: 'audio/wav', buffer: bytes };
 }

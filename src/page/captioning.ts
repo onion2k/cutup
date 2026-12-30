@@ -20,6 +20,8 @@ export interface Captioning {
   show(): void;
   /** Told with each frame as it plays. */
   at(frame: number, on: boolean): void;
+  /** Goes on with one of them, as it was pressed in the timeline. */
+  choose(which: Which): void;
 }
 interface Row {
   readonly element: HTMLElement;
@@ -245,6 +247,12 @@ export function createCaptioning(
     show,
     at(frame, playing) {
       if (all.length && panel.checkVisibility()) mark(frame, playing);
+    },
+    choose(which) {
+      show();
+      const k = placeOf(which);
+      choose(k);
+      rows[k]?.element.scrollIntoView({ block: 'nearest' });
     },
   };
 }

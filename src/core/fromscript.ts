@@ -38,14 +38,19 @@ function evenly(text: string): string[] {
     return all;
   });
   const lines = [''];
-  const most = text.length / Math.ceil(text.length / GLANCE);
+  const few = Math.ceil(text.length / GLANCE);
+  const most = text.length / few;
   for (const word of words) {
     const last = lines.at(-1)!;
     const longer = last ? `${last} ${word}` : word;
     // Over by half a word is nearer to even than short by a whole one.
-    if (last && (longer.length > GLANCE || longer.length - word.length / 2 > most)) lines.push(word);
+    if (last && (longer.length > GLANCE || (lines.length < few && longer.length - word.length / 2 > most)))
+      lines.push(word); // prettier-ignore
     else lines[lines.length - 1] = longer;
   }
+  // One word left over by itself takes the last of the line before along.
+  const [before, last] = [lines.at(-2)?.split(' ') ?? [], lines.at(-1)!];
+  if (before.length > 2 && !last.includes(' ')) lines.splice(-2, 2, before.slice(0, -1).join(' '), `${before.at(-1)} ${last}`); // prettier-ignore
   return lines;
 }
 /** One caption's worth of what is said, and whether a sentence ends with it. */
