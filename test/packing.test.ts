@@ -31,7 +31,7 @@ const reads = (one: Packed) => expect(readPack(JSON.parse(writePack(one)))).toEq
 
 describe('a pack made from nothing', () => {
   it('has the cards there are, a fade and no more, and can be opened', () => {
-    expect(Object.keys(plain.cards!)).toEqual(['title', 'credits', 'strip']);
+    expect(Object.keys(plain.cards!)).toEqual(['title', 'credits', 'strip', 'captions']);
     expect([plain.transitions!.map(({ id }) => id), plain.effects, plain.media]).toEqual([['Fade'], [], []]);
     expect(cardOf({ style: 'title' }, plain)).toBe(CARDS.title);
     reads(plain);
@@ -164,13 +164,13 @@ describe('what is changed of a pack', () => {
 describe('what is changed of its cards', () => {
   it('is which there are, up to twenty', () => {
     const two = packing.dropCard(pack, 'credits');
-    expect(Object.keys(two.cards!)).toEqual(['title', 'strip']);
+    expect(Object.keys(two.cards!)).toEqual(['title', 'strip', 'captions']);
     expect(packing.addCard(two, 'credits').pack.cards!.credits).toEqual({ text: 'Thanks for watching' });
     expect(packing.addCard(pack, 'credits')).toEqual({ pack, id: '' });
     let many = pack;
     for (let i = 0; i < 30; i++) many = packing.addCard(many).pack;
     expect(Object.keys(many.cards!)).toHaveLength(20);
-    expect(many.cards!.card17!.look!.name).toBe('Card 17');
+    expect(many.cards!.card16!.look!.name).toBe('Card 16');
     // A name that was let go of is had again by the next.
     expect(packing.addCard(packing.dropCard(many, 'card3')).id).toBe('card3');
     reads(many);

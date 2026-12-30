@@ -60,7 +60,7 @@ Answer with one JSON object and nothing else. Its keys are those of the pack bel
 - "colours": each of ${COLOURS.join(', ')} as "#rrggbb". "paper" is behind most words and "ink" is most words, so those two have to be far apart in lightness. "accent", "second" and "subject" are for marks and blocks.
 - "fonts": which file is used for each of ${FONTS.join(', ')}. The font files at hand are: ${files('font')}. Leave a font out where no file fits. The device's own is used for it.
 - "always": words that every card can use, by name: ${Object.keys(ALWAYS).join(', ')}.
-- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "look" is how it looks:
+- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, "captions" is what every caption is on as it is said, with no ground and "text" alone, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "look" is how it looks:
   - "name" is what its button says. "ground" is the colour that fills the frame. Without one, the video is seen behind the card.
   - "marks" are filled boxes, ${MOST_PARTS} at most, each with "colour", "at", and "edge" for the colour of a line round it. A later one lies over an earlier one.
   - "picture" says where the picture goes. It is shown whole, and stands on the bottom of its box.

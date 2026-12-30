@@ -15,6 +15,7 @@ import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
+import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
@@ -107,6 +108,7 @@ const tabs = createTabs(() => {
   picker.show();
   dresser.show();
   withScript();
+  withCaptions();
 });
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
@@ -190,6 +192,30 @@ function withScript(): void {
     });
 }
 
+/** And the captions. */
+let captioning: Captioning | undefined;
+let captioned: Promise<void> | undefined;
+function withCaptions(): void {
+  captioning?.show();
+  if (find('panels').dataset.tab !== 'captions') return;
+  captioned ??= import('./captioning')
+    .then(({ createCaptioning }) => {
+      captioning = createCaptioning(editor, {
+        ...{ frame, go, say, small: (name) => small.includes(name) },
+        loud(media) {
+          const its = editor.project.media.find(({ id }) => id === media);
+          return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';
+        },
+      });
+      captioning.show();
+    })
+    .catch((error: unknown) => {
+      console.warn(error);
+      captioned = undefined;
+      tell('The captions could not be opened. Reload the page to try again.');
+    });
+}
+
 /** All that shows the project, once for however much was changed. */
 function show(): void {
   const { project } = editor;
@@ -223,6 +249,7 @@ function show(): void {
   picker.show();
   dresser.show();
   scripting?.show();
+  captioning?.show();
   inspector.show();
   moved();
 }
@@ -254,6 +281,7 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   timeline.at(frame(), playing.on);
   handles.show();
+  captioning?.at(frame(), playing.on);
 }
 
 /** Goes on with a project from elsewhere, and says what of it is not here, after `more`. */

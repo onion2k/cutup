@@ -38,7 +38,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 
 **Round 2,** each once what it leans on is on main
 - [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
-- [ ] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
+- [x] **6. Captions.** Leans on 1 and 2. _Check: criterion 7, and that they are whole and clear of what phones cover in all shapes._
 - [ ] **7. Voiceover.** Leans on 2. _Check: criterion 8, by a test that fails on any request; how long a minute takes; and ears, before it lands._
 - [ ] **8. Script to timeline.** Leans on 1 and 2. _Check: criterion 5; one clip, none, a shot filmed twice or never; pressed twice; all of it one undo._
 
@@ -82,7 +82,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 ## Design of round 2, to be gone into before it begins
 
 - **5.** An item may say another `place` and `fit` by shape, and only what differs is written. All shapes are drawn side by side, small, by one stage.
-- **6.** `Media` gets `words` with times in the file, as `social-videos.md` has it, so a cut takes its captions with it. The style is a card of the pack.
+- **6.** See below.
 - **7.** See below.
 - **8.** `lineUp` as in `social-videos.md`, by the shots.
 
@@ -101,6 +101,19 @@ One shot at a time, or all that are left at once, the words of a shot become a s
 - Out of scope: recording from the teleprompter; a voice of one's own made from a sample; other languages; how fast it reads, which the speed of an item does already.
 
 _Edge cases:_ a shot with no words, or only marks; a word with no letters in it; the words changed since; recorded again; a shot cut in two, joined, moved or taken out, before and while it is read or recorded; undone; the voice cut up on the timeline; both sound layers taken; no room in five minutes; no microphone, not allowed, unplugged partway, or silent; the panel left meanwhile; the worker failing.
+
+## Design of 6, captions
+
+A caption is what is said, on the picture as it is said. It belongs to the file it is said in and not to the timeline, so whatever is done to an item takes its captions along, and no layer is spent on them.
+
+- **What is kept:** `Media` gets `captions`, none by default: a list in order, none over another, each `{ says, from, to }` in hundredths of a frame of that file. It is `captions` and not `words`, as a caption is timed as a whole: no word in it has a time of its own. 200 letters each, and 1,000 to a file.
+- `captions.ts` (new, core): `captionAt` is the one that is seen at a frame. A caption is seen where its item can be heard, so a video whose sound was taken off it has none, and the sound has. A file with no sound in it has them wherever it is seen. Of two at once, that of a sound goes before that of a video, and then what is in front, as anyone would take it to be. `seenAt` puts it over all else, so the preview and the file have it alike. `layersAt` is the same without it.
+- **Begun from the script:** what an item says is its `shot`, or the parts of its voice, which have times already. Where a shot has a voiceover, that is captioned and its picture is not. Pieces of one file for one shot are one take. Where nothing has a shot, the whole script is spread over all that is heard, in order. The words are cut into captions of 42 letters at most, at the end of a sentence or at a comma where there is one, and laid over where somebody speaks, by how many letters each has. The end of a sentence is moved to a silence that is near. Where somebody speaks is what `silencesIn` leaves.
+- **How they look** is the card `captions`, built in as the three others are: ink on a block of the second colour, as was chosen for Field guide. A pack can have its own. It is not among the cards that are put in by hand.
+- `captioning.ts` (new, page): a tab beside Script, fetched when opened. All captions in the order of the video, each typed in as a shot is: Enter cuts it in two, Backspace at its start joins it to the last. Its time takes one to it. _Starts here_ and _Ends here_ go by the line in the timeline. A caption that is right against the next stays so, and one that starts later than it did sends those after it on only as far as it must.
+- **Out of scope:** a subtitle file in or out; captions from speech with no script; a word lit up as it is said; captions on or off for each shape.
+
+_Edge cases:_ a shot with no words; a word cut in half; one item with no volume, or some of the time; the same file twice, for two shots, or for one; a file at another speed; all of a take silent, or its sound not to be read; more words than there is time for; a shot that is gone; a file with no sound; a card over the video; in a transition; two people at once; a pack with no such card, or with one that has a ground; letters of a font that is missing; undone as it is typed.
 
 ## After it
 
@@ -152,3 +165,10 @@ Captions from speech with no script; movement by points and effects that come an
 **7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
 - Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
 - A shorter one leaves the shots after it where they are, as pictures may have been laid by them.
+
+**6. Captions**
+- Of two that are heard at once and are on one layer, in a transition, it is the one that comes in. It goes by the order they are in and not by when they began, which a cut would change.
+- A caption is begun as a guess, and the panel says so. It was held to by numbers alone, on sounds made for it: how near it comes to somebody who really speaks is not known. What counts as a rest is less than what is worth cutting out, a fifth of a second.
+- _Begin again_ puts new ones over what the script is said in, and so what was put right by hand there is lost, but for undo. Those elsewhere stay.
+- The next captions are drawn up to a second before they are seen, so that none is waited for. What captions cost on a graphics card has not been measured, and is part 9's.
+- The left column is wider by 36 dots for a sixth tab, and at 320 wide the tabs are two rows.

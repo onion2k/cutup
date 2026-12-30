@@ -4,7 +4,8 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it } from 'vitest';
-import { heardIn, seenAt } from '../src/core/at';
+import { heardIn, layersAt, seenAt } from '../src/core/at';
+import { captionAt } from '../src/core/captions';
 import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
@@ -18,7 +19,8 @@ import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
 import { voiced, voiceOf } from '../src/core/voice';
-import { broken, frozen, heardAt, onAt, sourceAt } from './rules';
+import { CAPTIONING, captioned } from './captioned';
+import { broken, frozen, heardAt, onAt, saidAt, sourceAt } from './rules';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
@@ -156,6 +158,7 @@ function speak(project: Project, random: Random): Done {
 
 function edit(project: Project, random: Random): Done {
   if (random() < 0.12) return write(project, random);
+  if (random() < 0.16) return captioned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
@@ -343,7 +346,10 @@ function edit(project: Project, random: Random): Done {
 /** That what is said to be drawn and heard is what the long way round says is there. */
 function shows(project: Project, frame: number): string | undefined {
   const its = (item: string) => all(project).find(({ id }) => id === item)!;
-  const seen = seenAt(project, frame);
+  const [caption, those] = [captionAt(project, frame)?.says, saidAt(project, frame)];
+  if (caption === undefined ? those.length : !those.includes(caption)) return `${caption} is said at ${frame} and not ${those.join()}`; // prettier-ignore
+  if (seenAt(project, frame).length !== layersAt(project, frame).length + (caption === undefined ? 0 : 1)) return `the caption is not seen at ${frame}`; // prettier-ignore
+  const seen = layersAt(project, frame);
   const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
   const said = seen.map((one) => ('one' in one ? [one.one] : [one.from, one.to]).map((shown) => sourceAt(its(shown.item), frame)).join(' becomes ')); // prettier-ignore
   if (!same(said, pictures)) return `${JSON.stringify(said)} is drawn at ${frame} and not ${JSON.stringify(pictures)}`;
@@ -385,7 +391,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
         // It is known by a picture just where there is one to be had, and that is as it is in the video.
         const face = faceOf(next);
         if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.length)) fail('it has a picture of nothing, or none'); // prettier-ignore
-        if (face && !same(seenAt(face.project, face.frame), seenAt(next, face.frame))) fail('its picture is not of the video'); // prettier-ignore
+        if (face && !same(layersAt(face.project, face.frame), layersAt(next, face.frame))) fail('its picture is not of the video'); // prettier-ignore
         const text = writeProject(next);
         const read = readProject(JSON.parse(text));
         if (!('project' in read) || read.problems.length || !isDeepStrictEqual(read.project, next)) fail('it is not read as it was written'); // prettier-ignore
@@ -442,6 +448,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'moveLayer',
       'removeLayer',
       ...TOOLS,
+      ...CAPTIONING,
       'addShot',
       'changeShot',
       'moveShot',

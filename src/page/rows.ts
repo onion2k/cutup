@@ -1,5 +1,6 @@
 /** The rows of the details: a name, and what it is set by. Each shows what it is now without being made again. */
 import { LONGEST_TEXT } from '../core/project';
+import type { Editor } from './editor';
 
 export interface Row<T> {
   readonly element: HTMLElement;
@@ -195,4 +196,24 @@ export function group(...all: HTMLElement[]): HTMLElement {
   held.className = 'choices';
   held.append(...all);
   return held;
+}
+
+/** Writes what a box holds, where that is something else, and leaves the keyboard where the change was. */
+export function write(box: HTMLTextAreaElement, text: string): void {
+  const was = box.value;
+  if (was === text) return;
+  let same = 0;
+  while (same < Math.min(was.length, text.length) && was.at(-1 - same) === text.at(-1 - same)) same++;
+  box.value = text;
+  if (document.activeElement === box) box.setSelectionRange(text.length - same, text.length - same);
+}
+/** Has the way back in a panel of texts be the project's, as the browser forgets its own each time a text is cut or joined. */
+export function ownUndo(panel: HTMLElement, editor: Editor): void {
+  panel.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || !/^[zy]$/i.test(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.shiftKey || event.key.toLowerCase() === 'y') editor.redo();
+    else editor.undo();
+  });
 }

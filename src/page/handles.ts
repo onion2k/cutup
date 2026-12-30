@@ -2,7 +2,7 @@
  * What is chosen, on the picture itself: a box round it to drag it by, corners for its size and a knob to turn it. The
  * details have a number for each of them, for whoever does not drag.
  */
-import { seenAt, type Shown } from '../core/at';
+import { layersAt, type Shown } from '../core/at';
 import { change } from '../core/edits';
 import { FRAMES } from '../core/project';
 import { passesFor, sourceOf, type Pass } from '../draw/passes';
@@ -38,7 +38,7 @@ export function createHandles(
   /** All that is in sight now, from the back to the front, with where it is laid. */
   const inSight = (): { readonly shown: Shown; readonly pass: Placed }[] => {
     const { project } = editor;
-    const seen = seenAt(project, frame()).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
+    const seen = layersAt(project, frame()).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
     return seen.flatMap((shown) => {
       const { what } = shown;
       const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;

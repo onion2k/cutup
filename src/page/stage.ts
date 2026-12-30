@@ -4,7 +4,7 @@
  * come from here, as pictures do. One frame is drawn at a time, and of those that wait only the newest is.
  */
 import type { SoundTrack } from '../clipkit/mp4';
-import { seenAt, type Seen, type Shown } from '../core/at';
+import { captionShown, seenAt, type Seen, type Shown } from '../core/at';
 import { cardOf, filesOfCards } from '../core/cards';
 import { packOf, USUAL_PACK } from '../core/pack';
 import type { CardShown } from '../draw/card';
@@ -20,6 +20,9 @@ import { createPlayers, type Wanted } from './players';
 
 /** How long before it is seen a video or a picture is made ready, in frames. */
 const SOON = 2 * RATE;
+/** The same of a caption, which is only words, and how often it is looked for in that. */
+const SOON_SAID = RATE;
+const LOOKS = 5;
 /** How long before it is seen a video sets off, so that it is already going when it is, in seconds. */
 const AHEAD = 0.5;
 /**
@@ -147,7 +150,9 @@ export function createStage(
     const coming = project.layers.flatMap(({ kind, items }) =>
       kind === 'picture' ? items.filter(({ at }) => at > frame && at <= frame + SOON) : [],
     );
-    return coming.flatMap(({ id, at }) => shownIn(seenAt(project!, at)).filter(({ item }) => item === id));
+    const shown = coming.flatMap(({ id, at }) => shownIn(seenAt(project!, at)).filter(({ item }) => item === id));
+    for (let by = LOOKS; by <= SOON_SAID; by += LOOKS) shown.push(...[captionShown(project, frame + by) ?? []].flat());
+    return shown;
   };
 
   /** Has a video that is not seen yet stand where it will set off from. */
