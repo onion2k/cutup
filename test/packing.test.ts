@@ -178,6 +178,9 @@ describe('what is changed of its cards', () => {
   it('is what one begins with', () => {
     const set = packing.setStart(pack, 'title', { text: 'Hello', picture: 'n1002' });
     expect(set.cards!.title).toEqual({ text: 'Hello', picture: 'n1002' });
+    // The same again is no change, though its picture was named before its words.
+    const first = { ...pack, cards: { ...pack.cards, title: { picture: 'n1002', text: 'Hello' } } };
+    expect(packing.setStart(first, 'title', { picture: 'n1002' })).toBe(first);
     expect(packing.setStart(set, 'title', { picture: '' }).cards!.title).toEqual({ text: 'Hello' });
     expect(packing.setStart(pack, 'title', { picture: 'n1001' })).toBe(pack);
     expect(packing.setStart(pack, 'none', { text: 'x' })).toBe(pack);

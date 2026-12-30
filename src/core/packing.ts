@@ -138,9 +138,10 @@ export function setStart(
   const all = cardsOf(pack);
   const was = Object.hasOwn(all, id) ? all[id]! : undefined;
   if (!was || (changes.picture && !has(pack, changes.picture, 'image'))) return pack;
-  const { picture: before, ...rest } = was;
-  const picture = changes.picture ?? before;
-  const next = { ...rest, text: cutShort(changes.text ?? was.text), ...(picture ? { picture } : {}) };
+  const { picture } = changes;
+  // What is there stays in its order, or one that was changed to what it was would be taken for another.
+  const said = { ...was, text: cutShort(changes.text ?? was.text), ...(picture ? { picture } : {}) };
+  const next = picture === '' ? without(said, 'picture') : said;
   return but(pack, { cards: { ...all, [id]: next } });
 }
 /** The look of a card as it is, as one of its own. */
