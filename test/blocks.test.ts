@@ -95,7 +95,8 @@ describe('pasting', () => {
 
 it('gives the look alone, of which a sound has only how loud it is', () => {
   const { project, long, short, song } = files();
-  const one = add(project, PICTURES, { media: long });
+  const film = add(project, PICTURES, { media: long });
+  const one = change(film, idOf(film), { fit: 'whole' });
   const three = add(one, PICTURES, { media: short });
   const all = add(three, SOUNDS, { media: song }, 0);
   const [a, b, c] = [idOf(one), idOf(three), idOf(all)];

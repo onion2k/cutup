@@ -34,8 +34,9 @@ pinned to a version whose browser is on this machine.
   - `reading.ts`: a project from text that anyone could have written. What it cannot read it leaves out and names. A new key has its
     default here. `look.ts` reads what a card looks like, and `loose.ts` has what both go by.
   - `edits.ts`: every change, from one project to a new one. What cannot be done gives back the very same project.
+    A new video fills the frame, by `fitFor`, unless all others of its project go in it whole.
   - `blocks.ts`: several items moved, copied or pasted, on any layers, and as they are to each other after it. It puts them in by `among` in `edits.ts`.
-  - `tools.ts`: fades, the sound taken off its picture, punching in, and a layer that goes quieter under speech. `silences.ts`: finds what is quiet in an item
+  - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture. `silences.ts`: finds what is quiet in an item
     and cuts it out. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
   - `shapes.ts`: where an item is in each shape. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
@@ -50,6 +51,7 @@ pinned to a version whose browser is on this machine.
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
+    A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -120,12 +122,13 @@ pinned to a version whose browser is on this machine.
     persisted as `project.ts` is, and read as if anyone had written it.
   - `face.ts`: draws that picture by a `stage.ts` of its own, 160 wide, 1.5 s after the last change, and only where `lookOf` says it would be another. It is a
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
+  - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
     their own, as the clips of the library are in another, with their files among those of the projects. **Whatever lets go of files has to count those of packs and
     of the library too.**
   - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
-    file lies, and one of the pack that is on comes by `take` in `packs.ts`.
+    file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -184,6 +187,7 @@ wrote it, and is never written again.
 - **Speed:** a very short item, which could go past the end of its file; one all spent in transitions; two points that come to one frame.
 - **Points:** outside the item; minus nought, which is saved as nought.
 - **Reading:** a newer version; anything at all in any place; an id twice; `__proto__`; three at once.
+- **Music:** longer than the picture, or shorter; with nothing to see yet; beside voices; a second one; no sound layer; in one lot with the clips.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
 - **Transitions:** its first and last frame; every setting at its limits, past them, and no number; one unknown; clear edges, half-clear PNGs;
   one of the two not at hand; one with both from the same file.
@@ -219,13 +223,14 @@ wrote it, and is never written again.
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
+- **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
 - **The address:** of a project that is gone, newer, or open in another tab; no address at all; one with nothing done in it yet; back, and on again before the
   page is ready; a browser that keeps nothing.
 - **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
   same one; the first shot only a player can read; it plays, or is being saved, meanwhile.
 - **Scripts:** none; one shot; a shot that says nothing; 100 of them; pasted in whole, or with no room for all of it, which is refused; cut in the middle of an
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
-- **Voices:** a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
+- **Voices:** a shot whose clip is heard, or was, or whose sound was taken off; one with nothing filmed, at the end or between two; a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
   letters in it, another language, a sentence longer than the model has room for, called off, words it does not know.
 - **Captions:** none; a shot with no words, or that is gone; a word cut in half; an item with no volume, or some of the time; one file twice, for two shots or for one;
@@ -293,6 +298,9 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A project over some megabytes has not been exported or opened in a test, nor has one near 4 GB. Safari and Firefox may keep less, or ask first.
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
+- Music is cut to the picture as it is added. It does not grow with a video that grows after, nor is it known from a voiceover that was made elsewhere.
+- Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
+- A shot with a voice and nothing filmed is heard over black.
 - Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.

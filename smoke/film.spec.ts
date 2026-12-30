@@ -56,7 +56,8 @@ test('clips dropped on their shots stand in the order of the script, between a t
   const { layers } = await project(page);
   const items = layers.find(({ kind }) => kind === 'picture')!.items;
   expect(items.map(({ shot }) => shot)).toEqual([undefined, 'n3', 'n3', 'n5', undefined]);
-  expect(items.slice(1).every(({ transition }) => transition?.id === 'Fade')).toBe(true);
+  // A cut beside what is heard, as nobody is to be faded out of a word.
+  expect(items.map(({ transition }) => transition?.id)).toEqual([undefined, 'Fade', undefined, undefined, 'Fade']);
   expect(items[0]!.what).toMatchObject({ text: 'Two days in Rome' });
   await expect(press(page, 'Line up the video')).toBeDisabled();
   // Both that were dropped at once are one step back, and the first and its cards are another.
@@ -82,7 +83,7 @@ test('a clip is picked from the device, or from the project, and gone to', async
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
   await press(page, 'Go to thirty, shot 1').click();
   const item = (await project(page)).layers[1]!.items[1]!;
-  await expect.poll(() => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30 + 1e-6))).toBe(item.at + 30);
+  await expect.poll(() => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30 + 1e-6))).toBe(item.at + 12);
   await expect(page.getByRole('combobox', { name: 'Shot', exact: true })).toHaveValue('n3');
 });
 

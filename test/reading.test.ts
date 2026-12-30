@@ -1,7 +1,7 @@
 /** Projects read as if anyone had written them. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { add, addLayer, change, idOf, setEffects, setSpeed, setTransition } from '../src/core/edits';
+import { add, addLayer, change, setEffects, setSpeed, setTransition } from '../src/core/edits';
 import { USUAL_PACK } from '../src/core/pack';
 import type { Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
@@ -20,7 +20,9 @@ function full(): Project {
   all = change(all, first!.id, { opacity: [{ at: 0, value: 0, ease: 'soft' }, { at: 15, value: 1, ease: 'hold' }] }); // prettier-ignore
   all = setEffects(all, first!.id, [{ id: 'Blur', settings: { radius: 0.2 }, strength: 0.5 }]);
   all = setTransition(all, second!.id, { id: 'WhipPan', settings: { blur: 0.3 } });
-  return setSpeed(all, idOf(all), 150);
+  // As it was written before a video filled the frame by itself.
+  for (const { id } of [first!, second!]) all = change(all, id, { fit: 'whole' });
+  return setSpeed(all, `n${all.made}`, 150);
 }
 const read = (value: unknown) => {
   const got = readProject(value);

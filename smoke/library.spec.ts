@@ -208,6 +208,22 @@ test('a pack that is deleted takes along only what was not kept', async ({ page 
   await expect(page.locator('#library-clips .soft')).toHaveText('Picture, wide');
 });
 
+test('music out of it goes under what there is, as a file of it would', async ({ page }) => {
+  await add(page, picture('leaves.svg', LEAVES));
+  await expect(page.locator('#bin')).toContainText('leaves.svg');
+  await page.locator('.item').first().click();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.locator('#details-panel').getByRole('spinbutton', { name: 'Length' }).fill('0.5');
+  await page.keyboard.press('Enter');
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await library(page);
+  await put(page, film('sound.mp4'));
+  await press(page, 'Add sound.mp4 to the timeline');
+  await expect(said(page)).toHaveText('sound.mp4 is at the start of the timeline.');
+  const [sounds] = (await project(page)).layers;
+  expect(sounds).toMatchObject({ under: 0.25, items: [{ at: 0, lasts: 15, fades: { out: 7 } }] });
+});
+
 test('one is played where it is found, and one at a time', async ({ page }) => {
   await add(page, 'smoke/clips/thirty.mp4');
   await library(page);

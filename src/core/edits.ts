@@ -259,6 +259,16 @@ function whatOf(project: Project, given: Given, kind: Layer['kind']): What | und
 }
 
 /**
+ * How something new lies in the frame. A video covers it, or each other shape would have bars beside it, but one goes in whole
+ * where all the others of the project do, as a video is not to be half the one and half the other.
+ */
+export function fitFor({ layers }: Project, what: What): Pick<Item, 'fit'> {
+  if (what.kind !== 'video') return {};
+  const others = layers.flatMap(({ items }) => items.filter((one) => one.what.kind === 'video'));
+  return others.length && others.every(({ fit }) => fit !== 'fill') ? {} : { fit: 'fill' };
+}
+
+/**
  * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it. One that is too
  * long for what is left of the video is cut short.
  */
@@ -289,6 +299,7 @@ export function add(project: Project, layerId: string, given: Given, at?: number
     opacity: 1,
     volume: 1,
     effects: [],
+    ...fitFor(project, what),
   };
   const next = put({ ...project, made }, { [layerId]: withItem(items, item) });
   return findItem(next, item.id) ? next : project;

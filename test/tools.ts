@@ -2,7 +2,7 @@
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
 import { cutAway, cuttable, withPair } from '../src/core/silences';
-import { punch, setFades, setUnder, soundApart } from '../src/core/tools';
+import { addSound, punch, setFades, setUnder, soundApart } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
 import { heardAt, onAt } from './rules';
@@ -30,7 +30,7 @@ function together(before: Project, after: Project, mine: readonly Item[], now: r
 }
 
 /** The names of all of them, which are to have been done often. */
-export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences', 'under'];
+export const TOOLS = ['moveAll', 'paste', 'duplicate', 'look', 'fades', 'apart', 'punch', 'silences', 'under', 'music'];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   const some = items.filter(() => random() < 0.4);
@@ -93,6 +93,28 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       const next = setUnder(project, id, to);
       const check = () => (same(all(project), all(next)) ? undefined : 'an item was changed');
       return { name: `under ${id} ${to}`, next, check };
+    }
+    case 'music': {
+      const songs = project.media.filter(({ kind }) => kind === 'sound').map(({ id }) => id);
+      const id = oneOf(random, songs.length ? songs : ['none']);
+      const next = addSound(project, id);
+      const check = () => {
+        if (next === project) return undefined;
+        const [one, more] = fresh(next);
+        if (
+          !one ||
+          more ||
+          !same(
+            items,
+            all(next).filter((its) => its !== one),
+          )
+        )
+          return 'more came than the sound';
+        const ends = Math.max(0, ...project.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(-1).map((its) => its.at + its.lasts) : []))); // prettier-ignore
+        const layer = next.layers.find(({ items }) => items.includes(one))!;
+        return ends && layer.items.length === 1 && !items.some(({ what }) => what.kind === 'sound') && one.at + one.lasts > ends ? 'it goes on after the picture' : undefined; // prettier-ignore
+      };
+      return { name: `music ${id}`, next, check };
     }
     case 'silences': {
       const [{ lasts, at }] = mine as [Item];

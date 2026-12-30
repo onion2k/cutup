@@ -7,7 +7,7 @@ import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
 import { add, idOf } from '../core/edits';
 import { newPack } from '../core/packing';
 import { hadFrom, type Packed } from '../core/pack';
-import { PARTS, type Media } from '../core/project';
+import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS } from '../draw/transitions';
@@ -26,6 +26,8 @@ export interface Packs {
   open(): void;
   /** Keeps one that came as a file, and has the project wear it. */
   bring(file: File): Promise<void>;
+  /** The project, wearing the pack of this id, for one to begin with. Nothing where that is not kept here any more. */
+  worn(project: Project, id: string): Promise<Project | undefined>;
   /** Shows the pack that is worn, beside the files. */
   show(): void;
   /** The images of the pack that is worn, by their ids there. */
@@ -338,6 +340,10 @@ export function createPacks({
       show();
     },
     bring,
+    async worn(project, id) {
+      const held = all.get(id);
+      return held && wear(project, held.pack, (await reach(held, neededBy(held.pack))).ids);
+    },
     show,
     pictures: () => (mine()?.pack.media ?? []).filter(({ kind }) => kind === 'image'),
     take,

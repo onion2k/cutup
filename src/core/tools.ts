@@ -1,8 +1,8 @@
 /** The tools that are each a few edits in one: a fade, the sound taken off its picture, and closer in from the line on. */
 import { heardIn, type Heard } from './at';
-import { addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
+import { add, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
 import { fading } from './fades';
-import { endOf, LONGEST_FADE, type Item, type Place, type Project } from './project';
+import { endOf, LONGEST_FADE, RATE, type Item, type Place, type Project } from './project';
 import type { Varying } from './varying';
 
 /** Whether there is any sound in what an item shows. */
@@ -79,6 +79,33 @@ export function setUnder(project: Project, layerId: string, to: number | undefin
   const { id, kind, items } = layer;
   const next = { id, kind, items, ...(under === undefined ? {} : { under }) };
   return { ...project, layers: project.layers.map((one) => (one === layer ? next : one)) };
+}
+
+/** How long music takes to go where it is cut off with the picture, in frames. */
+const GOES = 2 * RATE;
+/**
+ * Puts a sound file on the timeline. The first that comes to a video with something to see is taken for its music: it is on a
+ * layer by itself from the start, ends with the picture, and makes way for speech. Any other goes after what there is.
+ */
+export function addSound(project: Project, media: string): Project {
+  const sounds = project.layers.filter(({ kind }) => kind === 'sound');
+  const pictures = project.layers.filter(({ kind }) => kind === 'picture');
+  const ends = Math.max(0, ...pictures.flatMap(({ items }) => items.slice(-1).map(endOf)));
+  const files = new Map(project.media.map((one) => [one.id, one]));
+  const isMusic = ({ what }: Item) => {
+    const file = 'media' in what ? files.get(what.media) : undefined;
+    return file?.kind === 'sound' && !file.voice;
+  };
+  const from = sounds.some(({ items }) => !items.length) ? project : addLayer(project, 'sound');
+  const layer = from.layers.find(({ kind, items }) => kind === 'sound' && !items.length);
+  if (!ends || !layer || sounds.some(({ items }) => items.some(isMusic)))
+    return sounds[0] ? add(project, sounds[0].id, { media }) : project;
+  const next = add(from, layer.id, { media }, 0);
+  if (next === from) return project;
+  const [item] = next.layers.find(({ id }) => id === layer.id)!.items;
+  const cut = item!.lasts > ends ? put(next, { [layer.id]: [{ ...item!, lasts: ends }] }) : next;
+  const faded = cut === next ? next : setFades(cut, item!.id, { out: Math.min(GOES, ends >> 1) });
+  return setUnder(faded, layer.id, USUAL_UNDER);
 }
 
 /** How much larger a picture is once it is gone in to. */

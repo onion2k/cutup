@@ -3,9 +3,10 @@
  * list that is searched. Its code is fetched only once it is wanted. What it says of a clip is read anew each time that it is
  * opened, as another tab may have changed it.
  */
-import { add, addMediaAs, idOf } from '../core/edits';
+import { add, addMediaAs, findItem, idOf } from '../core/edits';
 import { clipOf, gather, LONGEST_CLIP_WORDS, MOST_CLIPS, readClip, sameAs, seek, shapeOf, tidied, type Clip, type Found } from '../core/library'; // prettier-ignore
 import { PARTS, type Media } from '../core/project';
+import { addSound } from '../core/tools';
 import { cover, layerFor } from './bin';
 import type { Editor } from './editor';
 import { Unreadable } from './files';
@@ -176,7 +177,7 @@ export function createLibrary({
     };
   };
 
-  /** Puts one at the end of the timeline, by the file of the project where it is in there already. */
+  /** Puts one at the end of the timeline, or as music under it, by the file of the project where it is in there already. */
   const put = async (one: Its): Promise<string> => {
     const { project } = editor;
     const no = `There is no room for ${one.name}.`;
@@ -185,7 +186,9 @@ export function createLibrary({
     // As a pack that is on has its clips by an account of its own.
     if (!there && its) there = await packs.take(its.media);
     const onto = (from: typeof project, id: string) =>
-      add(from, layerFor({ project: from, chosen: editor.chosen }, { ...one.media, id }), { media: id });
+      one.media.kind === 'sound'
+        ? addSound(from, id)
+        : add(from, layerFor({ project: from, chosen: editor.chosen }, { ...one.media, id }), { media: id });
     const choose = (next: typeof project) => ({ kind: 'item', id: idOf(next) }) as const;
     if (there) {
       const id = there;
@@ -207,7 +210,9 @@ export function createLibrary({
         return no;
       }
     }
-    return `${one.name} is at the end of the timeline.`;
+    // Music goes under all that is there.
+    const at = editor.chosen?.kind === 'item' ? findItem(editor.project, editor.chosen.id)?.item.at : 0;
+    return `${one.name} is at the ${one.media.kind === 'sound' && !at ? 'start' : 'end'} of the timeline.`;
   };
 
   /** Has a file be in the library, and says so. `had` is where it lies already. */

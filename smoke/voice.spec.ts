@@ -208,3 +208,21 @@ test('reading is called off, and says what the voice cannot', async ({ page }) =
     timeout: 20_000,
   });
 });
+
+test('what is left to read is what no clip says, and it comes where its shot does', async ({ page }) => {
+  await write(page, 'Hello there.', 'Goodbye.');
+  await page.getByLabel('Add a clip for shot 1').setInputFiles('smoke/clips/heard.mp4');
+  await expect(page.getByRole('group', { name: 'Clips of shot 1', exact: true })).toContainText('heard');
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Record again, shot 2')).toBeVisible({ timeout: 20_000 });
+  await expect(press(page, 'Read aloud what is left')).toBeDisabled();
+  await expect(press(page, 'Record, shot 1')).toBeVisible();
+  const [clip, credits] = (await project(page)).layers[1]!.items.slice(1);
+  const voice = (await heard(page))[0]![0]!;
+  expect(voice.at).toBe(clip!.at + clip!.lasts);
+  expect(credits!.at).toBe(voice.at + voice.lasts + 12);
+  await expect(press(page, 'Line up the video')).toBeDisabled();
+  // One that is asked for by itself is read all the same, and it is said that both are heard.
+  await press(page, 'Read shot 1 aloud').click();
+  await expect(page.locator('#script-said')).toContainText('so both are heard', { timeout: 20_000 });
+});

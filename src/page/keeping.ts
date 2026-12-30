@@ -3,7 +3,7 @@
  * copied in one after another as they come, and a project names only those that have been.
  */
 import type { Project } from '../core/project';
-import { nameOf, titleOf, type Kept, type KeptFile, type KeptPicture } from './kept';
+import { isBlank, nameOf, titleOf, type Kept, type KeptFile, type KeptPicture } from './kept';
 import type { Store } from './store';
 
 /** How long after a change it is kept, with all that came since, in milliseconds. */
@@ -14,6 +14,8 @@ export interface Keeping {
   /** As its owner calls it, or nothing. */
   name: string;
   readonly title: string;
+  /** Whether it is new, and not one that was kept. */
+  readonly fresh: boolean;
   /** The project may have changed. */
   changed(): void;
   /** Copies in a file that is known to the project by this id, or names the copy that there is of it already. */
@@ -77,7 +79,7 @@ export function createKeeping({
     else trouble('');
   };
   /** Whether there is anything in it that somebody put there. */
-  const begun = () => project().media.length > 0 || project().script !== undefined;
+  const begun = () => !isBlank(project());
   const alike = () => was.project === project() && was.name === name && was.came === came;
   const same = () => alike() && was.picture === picture;
   const write = async () => {
@@ -116,6 +118,7 @@ export function createKeeping({
   let copied: Promise<unknown> = Promise.resolve();
   return {
     id,
+    fresh: !there,
     get name() {
       return name;
     },
