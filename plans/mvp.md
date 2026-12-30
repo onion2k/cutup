@@ -34,7 +34,7 @@ It is done when a video can be written, filmed or voiced, cut, captioned and sav
 - [ ] **1. Pack and card editor.** _Check: criteria 1 and 2; each action by mouse and by keyboard; the fuzzer changing packs; every card in every shape with the longest words, by `test/lines.test.ts`._
 - [x] **2. Script.** _Check: criterion 4; each action by mouse and by keyboard; the fuzzer writing and moving shots._
 - [ ] **3. Editing tools.** _Check: each by its key and its button, one undo each, the fuzzer doing them, and the sound held to by numbers worked out by hand._
-- [ ] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
+- [x] **4. Finding your way.** _Check: criterion 3; an address opened in a second tab, reloaded, and of a project that is gone._
 
 **Round 2,** each once what it leans on is on main
 - [ ] **5. Every size.** Leans on 3. _Check: criterion 6, in the preview and in the files._
@@ -132,5 +132,15 @@ Captions from speech with no script; movement by points and effects that come an
 - What is pasted, and what is joined, is refused where there is no room for all of it, so that no words are lost.
 - A split at the very start of a shot puts an empty one before it, so that the words go on being the shot they were. Joining takes the items of the second along.
 - A project with no name goes by how its script begins, before the name of its first file.
-- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet. Part 8 does.
+- An item's `shot` is read, kept and carried along by every edit, but nothing sets it yet but part 7, for a voice. Part 8 does for clips.
 - The teleprompter goes at one speed throughout, by how long the whole script takes. Its speed and size are kept until the page is loaded again.
+
+**4. Finding your way**
+- `faceOf` in `src/core/face.ts` picks the moment, passing over what lies under a card with a ground, and `src/page/face.ts` draws it by a stage of its own once nothing has changed for 1.5 s. `Kept` has `picture`, with `of`, which says what it was made from.
+- A new picture does not make a project newer in the list. One is not made while a file of it is missing, so the one from before stays.
+- A project gets its address once it is first kept, as that of an empty one would lead nowhere. Going back and on in the browser goes between projects.
+- What it costs on a graphics card has not been measured.
+
+**7. Voiceover: recording alone.** Its box is ticked once a shot can be read aloud too.
+- Recorded again, a shot has its old file taken out of the project, unless it is on the timeline elsewhere. Undo brings it back.
+- A shorter one leaves the shots after it where they are, as pictures may have been laid by them.

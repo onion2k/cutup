@@ -19,6 +19,7 @@ import { createCardButtons } from './carding';
 import { createDresser } from './dresser';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
+import { createFaces } from './face';
 import { createGuide } from './guide';
 import { createHandles } from './handles';
 import { createInspector } from './inspector';
@@ -38,6 +39,7 @@ import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
+import { createWearing } from './wearing';
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = find<HTMLCanvasElement>('stage');
@@ -109,6 +111,13 @@ const saver = createSaver({
 });
 const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media));
+const faces = createFaces({
+  ...{ project: () => editor.project, fileOf },
+  busy: () => plays() || saver.on || editor.busy,
+  had: () => keeping?.pictured,
+  made: async (picture) => keeping?.picture(picture),
+});
+const worn = createWearing(find<HTMLButtonElement>('wearing'));
 const showCards = createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
 
 /** All there is of packs is fetched once somebody wants one, or has one on. */
@@ -177,6 +186,8 @@ function show(): void {
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
   find<HTMLButtonElement>('delete').disabled = !own;
+  if (keeping) projects?.show();
+  worn.show(project);
   saver.show();
   guide.show();
   find('add').classList.toggle('strong', !project.media.length);
@@ -209,6 +220,7 @@ function later(): void {
 function changed(): void {
   void playing.set(editor.project, editor.busy);
   keeping?.changed();
+  faces.changed();
   show();
 }
 /** Told with each frame as it plays, so it does no more than it has to. */
@@ -344,13 +356,14 @@ document.addEventListener('drop', (event) => {
 
 play.addEventListener('click', playPause);
 const press = (id: string, by: () => void) => find(id).addEventListener('click', by);
-press(
-  'packs',
-  () =>
-    void withPacks()
-      .then((packs) => packs.open())
-      .catch(noPacks),
-);
+for (const id of ['packs', 'wearing'])
+  press(
+    id,
+    () =>
+      void withPacks()
+        .then((packs) => packs.open())
+        .catch(noPacks),
+  );
 press('undo', () => editor.undo());
 press('redo', () => editor.redo());
 press('split', () => timeline.split());
@@ -402,7 +415,7 @@ async function start(): Promise<void> {
     return undefined;
   });
   projects = createProjects({
-    ...{ store, say, fileOf, takeUp, project: () => editor.project },
+    ...{ store, say, fileOf, takeUp, project: () => editor.project, pictured: () => faces.now() },
     saving: () => saver.on,
     blank: () => !files.size && !lengthOf(editor.project) && !editor.project.script,
     trouble: (words) => (find('trouble').textContent = words),
@@ -414,6 +427,7 @@ async function start(): Promise<void> {
   }
   // One that it has on already.
   later();
+  faces.changed();
   giveApi(
     {
       open: async (all) => (await open(all)).ids,

@@ -1,18 +1,22 @@
 /**
  * The projects that are kept: the list of them, and going from one to another. To open one the page is loaded again, so that
- * nothing is left of the one before, whose files go by the same ids. Which one a tab has open is remembered by the tab.
+ * nothing is left of the one before, whose files go by the same ids. Which one that is stands in the address once it is kept,
+ * and is remembered by the tab.
  */
 import type { Project } from '../core/project';
+import { addressed, addressOf } from './address';
 import { createKeeping, type Keeping } from './keeping';
-import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, type KeptFile, type Listed } from './kept';
+import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
 import { clock } from './scale';
 import type { Store } from './store';
+import { wearing } from './wearing';
 
 /** What the tab remembers: the project it has open, and what is to be said once that is. */
 const [OPEN, NOTE] = ['cutup', 'cutup note'] as const;
 /** How long a file that was made is there to be downloaded, in milliseconds. */
 const LINGERS = 60_000;
+const GONE = 'That project is not in this browser. It was deleted, or it is in another one.';
 
 export const isBundle = ({ name }: File): boolean => /\.cutup$/i.test(name);
 
@@ -31,6 +35,8 @@ export interface Projects {
   begin(): Promise<Keeping>;
   /** Opens a project that was exported. */
   bring(file: File): void;
+  /** Says what the one that is open is called, which can go by what is in it. */
+  show(): void;
 }
 
 const sizeOf = (bytes: number) => (bytes < 1e9 ? `${Math.ceil(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
@@ -40,6 +46,7 @@ export function createProjects({
   project,
   fileOf,
   takeUp,
+  pictured,
   blank,
   saving,
   trouble,
@@ -50,6 +57,8 @@ export function createProjects({
   readonly fileOf: (media: string) => Blob | undefined;
   /** Goes on with a project, its files, and what there is to say of it. */
   readonly takeUp: (project: Project, files: ReadonlyMap<string, File>, more: readonly string[]) => Promise<void>;
+  /** Has the picture of what is open made, if there is to be another, and waits for it. */
+  readonly pictured: () => Promise<void>;
   /** Whether nothing has been done here yet. */
   readonly blank: () => boolean;
   /** Whether a video is being saved. */
@@ -65,27 +74,38 @@ export function createProjects({
     find('kept-room'),
   ];
   const input = find<HTMLInputElement>('bundle');
+  const called = find('called');
   let keeping: Keeping;
   /** What cannot be kept is only gone on without once that was said. */
   let warned = false;
   let busy = false;
 
-  /** Loads the page again with this one open. */
-  const go = async (id: string, note = '') => {
+  /** Whose address stands there. */
+  let standing = addressed();
+  const stand = (id: string | undefined) => {
+    standing = id;
+    history.replaceState(null, '', addressOf(id));
+  };
+  /** Loads the page again with this one open, and says whether it does. One that is new has no address yet. */
+  const go = async (id: string, { note = '', fresh = false } = {}): Promise<boolean> => {
     if (saving()) {
       said.textContent = 'A video is being saved. Wait for it, or cancel it first.';
-      return;
+      return false;
     }
     if (!(await keeping.flush()) && !warned) {
       warned = true;
       said.textContent = 'What is open now could not all be kept, and would be lost. Export it, or press again to go on without it.'; // prettier-ignore
-      return;
+      return false;
     }
     keeping.stop();
     sessionStorage.setItem(OPEN, id);
     if (note) sessionStorage.setItem(NOTE, note);
+    // It is there already where it was what asked for this.
+    if (fresh || addressed() !== id) history.pushState(null, '', addressOf(fresh ? undefined : id));
     location.reload();
+    return true;
   };
+  const goNew = () => go(crypto.randomUUID(), { fresh: true });
   /** One thing at a time, with what went wrong said. */
   const doing = (words: string, work: () => Promise<unknown>) => () => void does(words, work);
   const does = async (words: string, work: () => Promise<unknown>) => {
@@ -137,6 +157,20 @@ export function createProjects({
     return !free;
   };
 
+  /** The picture of one, or its place where there is none. */
+  const faceOf = ({ picture }: Listed): HTMLElement => {
+    const box = document.createElement('span');
+    box.className = 'face';
+    if (picture)
+      void store?.file(picture, 'picture').then((file) => {
+        if (!file) return;
+        const image = new Image();
+        image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
+        [image.alt, image.src] = ['', URL.createObjectURL(file)];
+        box.append(image);
+      });
+    return box;
+  };
   const row = (one: Listed): HTMLElement => {
     const { id, title, changed, lasts, refused } = one;
     const [held, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -179,7 +213,7 @@ export function createProjects({
         keeping.stop();
       }
       await store!.remove(id);
-      if (own) return go(crypto.randomUUID());
+      if (own) return goNew();
       await show();
       say(`${title} was deleted`);
       (list.querySelector('button') ?? find('new')).focus();
@@ -190,6 +224,7 @@ export function createProjects({
     });
     const buttons = group(...usual);
     if (own) {
+      held.className = 'own';
       const [label, words, box] = [document.createElement('label'), document.createElement('span'), document.createElement('input')]; // prettier-ignore
       words.textContent = 'Name';
       Object.assign(box, { type: 'text', maxLength: LONGEST_NAME, value: keeping.name, placeholder: title });
@@ -198,19 +233,27 @@ export function createProjects({
         entitle();
       });
       label.append(words, box);
-      held.append(label, about, buttons);
-    } else held.append(name, about, buttons);
+      held.append(label);
+    } else held.append(name);
+    const pack = document.createElement('span');
+    pack.className = 'worn';
+    pack.append(...wearing(one.pack));
+    held.prepend(faceOf(one));
+    held.append(about, ...(refused ? [] : [pack]), buttons);
     return held;
   };
   const entitle = () => {
     document.title = keeping.name ? `${keeping.name} - Cutup` : 'Cutup';
+    const { title } = keeping;
+    if (called.textContent !== title) called.textContent = called.title = title;
   };
   const show = async () => {
     const all = store ? await store.list() : [];
     const mine = all.find(({ id }) => id === keeping.id);
     // It is there to be named and exported before it is kept, or where it cannot be.
+    const pack = wornBy(project().pack);
     if (!mine && !blank())
-      all.unshift({ id: keeping.id, title: keeping.title, changed: Date.now(), lasts: Math.max(0, ...project().layers.flatMap(({ items }) => items.map(({ at, lasts }) => at + lasts))) }); // prettier-ignore
+      all.unshift({ ...(pack ? { pack } : {}), id: keeping.id, title: keeping.title, changed: Date.now(), lasts: Math.max(0, ...project().layers.flatMap(({ items }) => items.map(({ at, lasts }) => at + lasts))) }); // prettier-ignore
     all.sort((a, b) => Number(b.id === keeping.id) - Number(a.id === keeping.id));
     list.replaceChildren(...all.map(row));
     const { used, left } = store ? await store.room() : { used: 0, left: 0 };
@@ -222,6 +265,29 @@ export function createProjects({
     await keeping.flush();
     await show();
     if (!dialog.open) dialog.showModal();
+    // It can take a while, so the list is there before it, and nothing else in that is made again.
+    const had = keeping.pictured;
+    void pictured().then(async () => {
+      if (!store || keeping.pictured === had || !(await keeping.flush())) return;
+      const mine = (await store.list()).find(({ id }) => id === keeping.id);
+      if (mine) list.querySelector('.own .face')?.replaceWith(faceOf(mine));
+    });
+  };
+  /** Goes to what the address asks for, as it was typed there or gone back to. Where that cannot be, it is what is open. */
+  const follow = async () => {
+    const id = addressed();
+    if (id === keeping.id) return;
+    let goes = false;
+    if (id !== undefined) {
+      await open();
+      await does('Opening…', async () => {
+        const one = store && (await store.list()).find((one) => one.id === id);
+        if (!one) said.textContent = GONE;
+        else if (one.refused) said.textContent = `${one.title} cannot be opened here.`;
+        else goes = !(await elsewhere(one)) && (await go(id));
+      });
+    }
+    if (!goes) stand(standing);
   };
 
   /** Keeps one that came as a file, and goes on with it. */
@@ -243,7 +309,7 @@ export function createProjects({
           // There is nothing here that it would be taken for, and it is better seen than not.
           return unkept(project, files, called, problems);
         }
-        await go(id, problems.join(' '));
+        await go(id, { note: problems.join(' ') });
         if (dialog.open) await show();
         return;
       }
@@ -268,7 +334,7 @@ export function createProjects({
   find('kept-close').addEventListener('click', () => dialog.close());
   find('new').addEventListener('click', () => {
     if (blank()) dialog.close();
-    else void does('', () => go(crypto.randomUUID()));
+    else void does('', goNew);
   });
   input.addEventListener('change', () => {
     const [file] = input.files ?? [];
@@ -277,18 +343,35 @@ export function createProjects({
   });
 
   const make = (from: Parameters<typeof createKeeping>[0]['from']) => {
-    keeping = createKeeping({ store, from, project, trouble });
-    sessionStorage.setItem(OPEN, keeping.id);
+    const { id } = from;
+    const wrote = () => {
+      if (standing !== id) stand(id);
+    };
+    keeping = createKeeping({ store, from, project, trouble, wrote });
+    sessionStorage.setItem(OPEN, id);
+    // One that was never kept has no address, as it would lead nowhere.
+    const its = 'project' in from ? id : undefined;
+    const moved = addressed() !== standing;
+    if (moved) standing = its;
+    else stand(its);
+    window.addEventListener('hashchange', () => void follow());
+    // Somebody went on to another before this one was there.
+    if (moved) void follow();
     entitle();
     return keeping;
   };
   return {
     async begin() {
-      const had = sessionStorage.getItem(OPEN);
+      const asked = standing;
+      const had = asked ?? sessionStorage.getItem(OPEN);
       const note = sessionStorage.getItem(NOTE);
       sessionStorage.removeItem(NOTE);
       const fresh = crypto.randomUUID();
-      if (!store) return make({ id: fresh });
+      if (!store) {
+        make({ id: fresh });
+        if (asked) await open(GONE);
+        return keeping;
+      }
       let words = '';
       const free = had ? await store.hold(had) : undefined;
       if (had && !free) words = 'That project is open in another tab.';
@@ -300,7 +383,6 @@ export function createProjects({
         });
         if (!read) {
           // It stays as it was, and is there to be tried again.
-          free?.();
           words = 'That project could not be opened. There may be no room.';
         } else if ('kept' in read) {
           const { kept, problems } = read;
@@ -308,13 +390,18 @@ export function createProjects({
           return make(kept);
         }
         // Nothing was ever done in it. But one that cannot be read is not to be written over by a new one.
-        if (read && !(await store.list()).some(({ id }) => id === had)) return make({ id: had });
+        if (read && !(await store.list()).some(({ id }) => id === had)) {
+          if (!asked) return make({ id: had });
+          words = GONE;
+        }
+        free?.();
       }
       await store.hold(fresh);
       make({ id: fresh });
       if (words || (await store.list()).length) await open(words);
       return keeping;
     },
+    show: entitle,
     bring(file) {
       void keeping.flush().then(async () => {
         await open();
