@@ -1,5 +1,5 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
-import { add, addLayer, addMedia, setFrame } from '../core/edits';
+import { add, addLayer, addMediaAs, setFrame } from '../core/edits';
 import {
   FRAMES,
   lengthOf,
@@ -28,7 +28,8 @@ import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
 import type { Keeping } from './keeping';
-import { fileNameOf, isBlank } from './kept';
+import { fileNameOf, isBlank, type KeptFile } from './kept';
+import type { Library } from './library';
 import type { Packs } from './packs';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
@@ -88,7 +89,10 @@ const frame = () => Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.floo
 const go = (to: number) => void playing.go(to);
 const playPause = () => {
   if (playing.on) void playing.pause();
-  else playing.play();
+  else {
+    library?.quiet();
+    playing.play();
+  }
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
@@ -132,7 +136,11 @@ const saver = createSaver({
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),
 });
 const guide = createGuide(() => editor.project);
-const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media));
+const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media), (media) => {
+  withLibrary()
+    .then((library) => library.keep(media))
+    .then(tell, noLibrary);
+}); // prettier-ignore
 const faces = createFaces({
   ...{ project: () => editor.project, fileOf },
   busy: () => plays() || saver.on || editor.busy,
@@ -142,6 +150,14 @@ const faces = createFaces({
 const worn = createWearing(find<HTMLButtonElement>('wearing'));
 const showCards = createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
 
+/** Makes a file known everywhere by the id it is to have, before the project has it. */
+async function ready(id: string, { kind, heard, lasts }: Omit<Media, 'id'>, file: File, had: KeptFile | undefined) {
+  if (heard) await sound.open(id, file, lasts / PARTS / RATE);
+  if (kind === 'video') await stage.open(id, file);
+  files.set(id, file);
+  keeping?.add(id, file, had);
+}
+
 /** All there is of packs is fetched once somebody wants one, or has one on. */
 let packs: Packs | undefined;
 let packing: Promise<Packs> | undefined;
@@ -149,15 +165,10 @@ let store: Store | undefined;
 const withPacks = (): Promise<Packs> =>
   (packing ??= import('./packs').then(async ({ createPacks }) => {
     const made = createPacks({
-      ...{ store, editor, fileOf, download, tell, say },
+      ...{ store, editor, fileOf, download, tell, say, changed: later },
       // It is listened to under a name that no file of a project has, and let go of.
       look: (file) => look(file, (lasts) => sound.open('a pack', file, lasts)).finally(() => sound.close('a pack')),
-      async ready(id, { kind, heard, lasts }, file, had) {
-        if (heard) await sound.open(id, file, lasts / PARTS / RATE);
-        if (kind === 'video') await stage.open(id, file);
-        files.set(id, file);
-        keeping?.add(id, file, had);
-      },
+      ready,
     });
     await made.begin();
     packs = made;
@@ -167,6 +178,31 @@ const withPacks = (): Promise<Packs> =>
 const noPacks = (error: unknown) => {
   console.warn(error);
   tell('Packs could not be opened.');
+};
+
+/** The library, once it is opened, or something is to be kept in it. It has the clips of all packs too. */
+let library: Library | undefined;
+let shelved: Promise<Library> | undefined;
+const withLibrary = (): Promise<Library> =>
+  (shelved ??= Promise.all([import('./library'), withPacks()]).then(([{ createLibrary }, packs]) => {
+    library = createLibrary({
+      ...{ store, editor, packs, fileOf, ready, say, busy: plays },
+      keeping: () => keeping,
+      forget(id) {
+        sound.close(id);
+        files.delete(id);
+      },
+      look: (file) =>
+        look(file, (lasts) => sound.open('the library', file, lasts)).finally(() => sound.close('the library')),
+      hush: () => void playing.pause(),
+    });
+    return library;
+  }));
+const noLibrary = (error: unknown) => {
+  console.warn(error);
+  // Only where it never came, or there would be two of it.
+  if (!library) shelved = undefined;
+  tell('The library could not be opened. Reload the page to try again.');
 };
 
 /**
@@ -275,6 +311,7 @@ function show(): void {
   timeline.show();
   if (project.pack?.from && keeping && !packing) withPacks().catch(noPacks);
   packs?.show();
+  library?.show();
   showCards();
   bin.show();
   picker.show();
@@ -373,11 +410,10 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
       if (about.kind === 'video') await stage.open(id, file);
       files.set(id, file);
       const done = editor.edit((from) => {
-        const next = addMedia({ ...from, made: Number(id.slice(1)) - 1 }, about);
+        const next = addMediaAs(from, about, id);
         const media = next.media.find((one) => one.id === id);
         if (!media) return from;
-        const all = { ...next, made: Math.max(from.made, next.made) };
-        return after ? (after(all, media) ?? from) : all;
+        return after ? (after(next, media) ?? from) : next;
       }, { doing: 'open' }); // prettier-ignore
       if (!done) throw new Unreadable(`There is no room for ${file.name}.`);
       keeping?.add(id, file);
@@ -444,6 +480,8 @@ for (const id of ['packs', 'wearing'])
         .then((packs) => packs.open())
         .catch(noPacks),
   );
+press('to-library', () => void withLibrary().then((library) => library.open(true)).catch(noLibrary)); // prettier-ignore
+press('these', () => void library?.open(false));
 press('undo', () => editor.undo());
 press('redo', () => editor.redo());
 press('split', () => timeline.split());

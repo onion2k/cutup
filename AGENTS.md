@@ -57,6 +57,8 @@ pinned to a version whose browser is on this machine.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A pack can have a look of its own for any card, and cards of its own,
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
+  - `library.ts`: a clip that is kept for any video, the one list of those and of the clips of all packs, and what a search finds in it. A clip is persisted
+    as a project is.
   - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
@@ -123,7 +125,10 @@ pinned to a version whose browser is on this machine.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
-    their own, with their files among those of the projects. **Whatever lets go of files has to count those of packs too.**
+    their own, as the clips of the library are in another, with their files among those of the projects. **Whatever lets go of files has to count those of packs and
+    of the library too.**
+  - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
+    file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -212,6 +217,8 @@ wrote it, and is never written again.
   system takes.
 - **Packs:** none; with a transition or a card not known here; newer; short of a file; older than the one that is kept; deleted while a project has it on;
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
+- **The library:** none; nothing found; one twice, by where it lies or by all that is known of it; called something else since; in several packs; a pack brought or deleted while it is
+  on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
@@ -239,6 +246,7 @@ wrote it, and is never written again.
 | what version 1 is read as     | none: exact | `test/shapes/`   | none      | `test/reading.test.ts`  |
 | what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`     |
 | what a pack was written as    | none: exact | `test/packs/`    | none      | `test/packfile.test.ts` |
+| what a clip was kept as       | none: exact | `test/clips/`    | none      | `test/library.test.ts`  |
 | what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`         |
 | rules broken by random edits  | 0           | none             | none      | `test/*fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`    |
@@ -294,6 +302,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - A shot with a voice and nothing filmed is heard over black.
 - Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.
+- The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
+  changes to it only as it is opened again.
 - Undo does not go back past a reload.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - How a voice says names and rare words, which it guesses. It speaks American English alone.

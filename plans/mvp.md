@@ -150,7 +150,7 @@ _Edge cases:_ a shot with no words; a word cut in half; one item with no volume,
 
 ## After it
 
-Captions from speech with no script; movement by points and effects that come and go; more effects and transitions, which are one file each and can be added at any time; a library of clips; one pack, set of cuts and set of transitions put on many videos.
+Captions from speech with no script; movement by points and effects that come and go; more effects and transitions, which are one file each and can be added at any time; a library of clips, which is in `clip-library.md`; one pack, set of cuts and set of transitions put on many videos.
 
 ## Not known
 

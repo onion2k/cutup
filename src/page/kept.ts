@@ -81,6 +81,12 @@ const loose = (value: unknown): Loose => (typeof value === 'object' && value !==
 export const typeOf = (value: unknown): string =>
   typeof value === 'string' && /^(image|video|audio|font)\/[\w.+-]{1,60}$/.test(value) ? value : '';
 
+/** Where a file is, from what anyone could have written, or nothing where that cannot be told. */
+export function keptFile(value: unknown): KeptFile | undefined {
+  const { key, type, size } = loose(value);
+  return typeof key === 'string' && Number.isInteger(size) ? { key, type: typeOf(type), size: size as number } : undefined; // prettier-ignore
+}
+
 const about = (value: unknown) => {
   const { id, name, changed } = loose(value);
   return { id: String(id), name: nameOf(name), changed: Number.isFinite(changed) ? (changed as number) : 0 };
@@ -99,9 +105,8 @@ export function readKept(
   const files: Record<string, KeptFile> = {};
   const given = loose(loose(value).files);
   for (const { id } of read.project.media) {
-    const { key, type, size } = loose(Object.hasOwn(given, id) ? given[id] : undefined);
-    if (typeof key === 'string' && Number.isInteger(size))
-      files[id] = { key, type: typeOf(type), size: size as number };
+    const its = keptFile(Object.hasOwn(given, id) ? given[id] : undefined);
+    if (its) files[id] = its;
   }
   return { kept: { ...about(value), project: read.project, files, ...pictureOf(value) }, problems: read.problems };
 }

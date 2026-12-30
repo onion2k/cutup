@@ -188,18 +188,50 @@
             </button>
           </div>
           <section id="files-panel" role="tabpanel" aria-labelledby="tab-files">
-            <div id="pack">
-              <h2>Pack</h2>
-              <p id="worn" role="status">No pack, so all there is is on show.</p>
-              <div class="choices">
-                <button id="packs" type="button" aria-haspopup="dialog">Packs</button>
-                <button id="update" type="button" hidden>Update to what the pack is now</button>
-              </div>
+            <div class="choices" role="group" aria-label="Which files">
+              <button id="these" type="button" aria-pressed="true">This video</button>
+              <button id="to-library" type="button" aria-pressed="false">Library</button>
             </div>
-            <div id="cards"><h2>Cards</h2></div>
-            <ul id="clips" aria-label="Clips of the pack"></ul>
-            <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
-            <ul id="bin"></ul>
+            <div id="library" hidden>
+              <label
+                >Search your clips and those of all packs<input
+                  id="seek"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  enterkeyhint="search"
+              /></label>
+              <div id="kinds" class="choices" role="group" aria-label="Kind">
+                <button type="button" data-kind="" aria-pressed="true">All</button>
+                <button type="button" data-kind="video" aria-pressed="false">Video</button>
+                <button type="button" data-kind="image" aria-pressed="false">Pictures</button>
+                <button type="button" data-kind="sound" aria-pressed="false">Sound</button>
+              </div>
+              <label class="button"
+                >Put files in the library<input
+                  id="library-files"
+                  type="file"
+                  accept="image/*,video/*,audio/*"
+                  multiple
+              /></label>
+              <p id="library-said" role="status"></p>
+              <ul id="library-clips" aria-label="Library"></ul>
+              <button id="library-more" type="button" hidden>Show more</button>
+            </div>
+            <div id="this-video">
+              <div id="pack">
+                <h2>Pack</h2>
+                <p id="worn" role="status">No pack, so all there is is on show.</p>
+                <div class="choices">
+                  <button id="packs" type="button" aria-haspopup="dialog">Packs</button>
+                  <button id="update" type="button" hidden>Update to what the pack is now</button>
+                </div>
+              </div>
+              <div id="cards"><h2>Cards</h2></div>
+              <ul id="clips" aria-label="Clips of the pack"></ul>
+              <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
+              <ul id="bin"></ul>
+            </div>
           </section>
           <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
             <p id="script-about"></p>

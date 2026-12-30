@@ -126,7 +126,8 @@ const lacking = (value: unknown, { name, captions = [] }: Omit<Media, 'id'>): st
   const many = listOf(loose(value)?.captions).length - captions.length;
   return many > 0 ? [`${many === 1 ? 'A caption' : `${many} captions`} of ${name} could not be read.`] : [];
 };
-function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
+/** What a file is, or nothing where it cannot be told. */
+export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   const { kind, name, lasts = 0, width = 0, height = 0, heard } = loose(value) ?? {};
   if (kind !== 'video' && kind !== 'image' && kind !== 'sound' && kind !== 'font') return undefined;
   const still = kind === 'image' || kind === 'font';

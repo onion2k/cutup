@@ -18,11 +18,12 @@ export interface Thumbs {
   at(media: string, seconds: number): ImageBitmap | undefined;
 }
 
-/** `made` is told as each comes. */
+/** `made` is told as each comes. Of one video there are no more than `most`. */
 export function createThumbs(
   fileOf: (media: string) => Blob | undefined,
   busy: () => boolean,
   made: () => void,
+  most = MOST,
 ): Thumbs {
   const all = new Map<string, { readonly at: number; readonly picture: ImageBitmap }[]>();
   let before: Promise<void> = Promise.resolve();
@@ -50,7 +51,7 @@ export function createThumbs(
       player.src = url;
       await ready;
       const seconds = lasts / PARTS / RATE;
-      const count = Math.max(1, Math.min(MOST, Math.ceil(seconds)));
+      const count = Math.max(1, Math.min(most, Math.ceil(seconds)));
       // The whole of it roughly first, and then what lies between.
       const order = [...Array(count).keys()].sort((a, b) => rank(b) - rank(a) || a - b);
       for (const i of order) {
