@@ -261,6 +261,19 @@ function edit(project: Project, random: Random): Done {
       const next = edits.addMedia(project, { kind: what, name: what, lasts, width: 160, height: 96, heard });
       return { name: `addMedia ${what} ${lasts}`, next };
     }
+    if (layer && random() < 0.1) {
+      // From the library: a file by an id that was given out before, and on a layer in the same step.
+      const id = `n${project.made + between(random, 1, 3)}`;
+      const has = edits.addMediaAs(project, { kind: 'video', name: 'clip', lasts: between(random, 100, 60_000), width: 160, height: 96, heard: true }, id); // prettier-ignore
+      const next = has === project ? project : edits.add(has, layer.id, { media: id });
+      const check = () => {
+        if (next === project || next === has) return undefined;
+        const [one, ...more] = all(next).filter((its) => !items.some((other) => other.id === its.id));
+        if (more.length || !one || !('media' in one.what) || one.what.media !== id) return 'it is not what came';
+        return next.media.length === project.media.length + 1 ? undefined : 'not one file more';
+      };
+      return { name: `clip ${id} on ${layer.id}`, next: next === has ? project : next, check };
+    }
     if (!layer) return { name: 'addLayer', next: edits.addLayer(project, 'picture') };
     const given = random() < 0.15 ? { text: 'Hello', style: 'plain' } : { media: oneOf(random, project.media).id };
     const at = random() < 0.5 ? undefined : Math.max(0, near());
@@ -421,7 +434,7 @@ function edit(project: Project, random: Random): Done {
   if (kind < 0.98 && project.media.length)
     return { name: 'removeMedia', next: edits.removeMedia(project, oneOf(random, project.media).id) };
   if (kind < 0.99 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
-  if (random() < 0.7) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
+  if (random() < 0.6) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
   return { name: 'removeLayer', next: edits.removeLayer(project, layer.id) };
 }
 

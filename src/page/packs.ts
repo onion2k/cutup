@@ -32,6 +32,8 @@ export interface Packs {
   pictures(): readonly { readonly id: string; readonly name: string }[];
   /** Has the project have a file of the pack, and gives the id of it, or nothing where it is not to be had. */
   take(id: string): Promise<string | undefined>;
+  /** All that are kept, with where the files of each are. */
+  every(): readonly { readonly pack: Packed; readonly files: Readonly<Record<string, KeptFile>> }[];
   /** Whether a file of the project is among the clips on show here, and so need not be listed twice. */
   lists(media: string): boolean;
   /** Whether one is being made that is not kept yet. */
@@ -53,6 +55,7 @@ export function createPacks({
   download,
   tell,
   say,
+  changed,
 }: {
   readonly store: Store | undefined;
   readonly editor: Editor;
@@ -64,6 +67,8 @@ export function createPacks({
   readonly download: (file: Blob, name: string) => void;
   readonly tell: (words: string) => void;
   readonly say: (words: string) => void;
+  /** Told as one came, was kept again or went, for whoever else shows them. */
+  readonly changed: () => void;
 }): Packs {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [dialog, list, said, clips] = [find<HTMLDialogElement>('packing'), find('all-packs'), find('packs-said'), find('clips')]; // prettier-ignore
@@ -141,6 +146,7 @@ export function createPacks({
     }
     const held: Held = { pack, kept: its, files: store ? new Map() : files };
     all.set(pack.from.id, held);
+    changed();
     return held;
   };
 
@@ -237,6 +243,7 @@ export function createPacks({
       await store?.packs.remove(from.id);
       all.delete(from.id);
       show();
+      changed();
       say(`${from.name} was deleted. Videos made with it stay as they are.`);
       find('packs-close').focus();
     })); // prettier-ignore
@@ -334,6 +341,7 @@ export function createPacks({
     show,
     pictures: () => (mine()?.pack.media ?? []).filter(({ kind }) => kind === 'image'),
     take,
+    every: () => [...all.values()].map(({ pack, kept }) => ({ pack, files: kept })),
     lists(media) {
       const held = mine();
       return !!held && Object.values(hadFrom(editor.project, held.pack.from.id)).includes(media);

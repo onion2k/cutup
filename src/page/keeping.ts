@@ -18,6 +18,10 @@ export interface Keeping {
   changed(): void;
   /** Copies in a file that is known to the project by this id, or names the copy that there is of it already. */
   add(media: string, file: File, had?: KeptFile): void;
+  /** Where the copy of a file is, once it is copied, or nothing where there is none. */
+  copyOf(media: string): Promise<KeptFile | undefined>;
+  /** The file of the project whose copy this is, if any. */
+  mediaBy(key: string): string | undefined;
   /** What the picture that is kept with it is of. */
   readonly pictured: string | undefined;
   /** Keeps another picture with it, or none. That is no change to the project. */
@@ -142,6 +146,11 @@ export function createKeeping({
         changed();
       });
     },
+    async copyOf(media) {
+      await copied;
+      return files.get(media);
+    },
+    mediaBy: (key) => project().media.find(({ id }) => files.get(id)?.key === key)?.id,
     get pictured() {
       return picture?.of;
     },

@@ -1,0 +1,20 @@
+{
+  "id": "5f0c",
+  "clip": {
+    "version": 1,
+    "id": "5f0c",
+    "added": 1798662000000,
+    "name": "Office walk",
+    "words": "b-roll desk",
+    "media": {
+      "kind": "video",
+      "name": "IMG_1.mov",
+      "lasts": 9000,
+      "width": 1080,
+      "height": 1920,
+      "heard": true,
+      "captions": [{ "says": "Good morning", "from": 0, "to": 4500 }]
+    }
+  },
+  "files": { "file": { "key": "c0ffee", "type": "video/quicktime", "size": 123456 } }
+}

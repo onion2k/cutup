@@ -373,24 +373,75 @@ main {
 }
 
 /* Files, transitions and effects. */
-#bin {
+#bin,
+#library-clips {
   list-style: none;
   padding: 0;
   display: grid;
   gap: 12px;
 }
-#bin li {
+#bin li,
+#library-clips li {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 2px 12px;
   align-items: center;
 }
-#bin canvas {
+#bin canvas,
+#library-clips canvas {
   grid-row: span 3;
   width: 96px;
   height: 54px;
   background: var(--item);
   cursor: grab;
+}
+/* The library, in the place of the files of the video. */
+#this-video,
+#library {
+  margin-top: 16px;
+}
+#library:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+#library > label:first-child {
+  display: grid;
+  gap: 4px;
+}
+#library > .button,
+#library-more {
+  justify-self: start;
+}
+/* Or its input, which nobody sees, would make the page as long as the panel is scrolled. */
+#library > .button {
+  position: relative;
+}
+#library-said:empty,
+#library-clips:empty {
+  display: none;
+}
+#library-clips canvas {
+  cursor: default;
+}
+#library-clips .soft {
+  overflow-wrap: anywhere;
+}
+#library-clips :is(video, audio, .words) {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+#library-clips video {
+  max-height: 240px;
+  background: var(--night);
+}
+#library-clips .words {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+}
+/* Three beside each other. */
+#bin .choices {
+  gap: 6px;
 }
 #pack {
   display: grid;
@@ -425,7 +476,8 @@ main {
   gap: 8px;
   margin-top: 16px;
 }
-#bin .name {
+#bin .name,
+#library-clips .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

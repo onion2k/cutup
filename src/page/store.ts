@@ -3,7 +3,7 @@
  * One project is open in one tab at a time, or each tab would undo what the other did. A file belongs to every project
  * that names it, and goes with the last of them.
  */
-import { openPackStore, type PackStore } from './packstore';
+import { openClipStore, openPackStore, type ClipStore, type PackStore } from './packstore';
 import { isBeside, keysOf, listedOf, readKept, type Kept, type KeptFile, type Listed } from './kept';
 
 const [DATABASE, PROJECTS, FILES] = ['cutup', 'projects', 'files'];
@@ -14,6 +14,8 @@ const PATIENCE = 1000;
 
 export interface Store {
   readonly packs: PackStore;
+  /** Those of the library. */
+  readonly clips: ClipStore;
   /** The newest first. */
   list(): Promise<Listed[]>;
   /** What is kept under this id, with what could not be read of it. It fails where there is no room to make one of now of it. */
@@ -62,8 +64,9 @@ export async function openStore(): Promise<Store> {
   const asked = indexedDB.open(DATABASE);
   asked.onupgradeneeded = () => asked.result.createObjectStore(PROJECTS, { keyPath: 'id' });
   const database = await answer(asked);
-  // Before any file is let go of, as those of packs lie among them.
-  const packs = await openPackStore();
+  // Before any file is let go of, as those of packs and of the library lie among them.
+  const [packs, clips] = await Promise.all([openPackStore(), openClipStore()]);
+  const apart = async () => (await Promise.all([packs.all(), clips.all()])).flat();
   const files = await (await navigator.storage.getDirectory()).getDirectoryHandle(FILES, { create: true });
   const begin = (mode: IDBTransactionMode) => {
     const work = database.transaction(PROJECTS, mode);
@@ -130,7 +133,7 @@ export async function openStore(): Promise<Store> {
   const alone = await hold(HERE, { ifAvailable: true });
   if (alone) {
     try {
-      const named = new Set([...(await everything()), ...(await packs.all())].flatMap(keysOf));
+      const named = new Set([...(await everything()), ...(await apart())].flatMap(keysOf));
       const there: string[] = [];
       for await (const key of (files as unknown as { keys(): AsyncIterable<string> }).keys()) there.push(key);
       await away(there.filter((key) => !named.has(key)));
@@ -143,6 +146,7 @@ export async function openStore(): Promise<Store> {
 
   return {
     packs,
+    clips,
     async list() {
       return (await everything()).map(listedOf).sort((a, b) => b.changed - a.changed);
     },
@@ -168,9 +172,9 @@ export async function openStore(): Promise<Store> {
       await done;
     },
     async remove(id) {
-      const packed = await packs.all();
+      const named = await apart();
       const { all, done } = begin('readwrite');
-      const [own, others] = [new Set<string>(), new Set(packed.flatMap(keysOf))];
+      const [own, others] = [new Set<string>(), new Set(named.flatMap(keysOf))];
       for (const one of await answer<unknown[]>(all.getAll()))
         for (const key of keysOf(one)) ((one as { id: unknown }).id === id ? own : others).add(key);
       all.delete(id);
