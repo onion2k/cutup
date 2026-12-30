@@ -286,17 +286,25 @@ export function createProjects({
       const fresh = crypto.randomUUID();
       if (!store) return make({ id: fresh });
       let words = '';
-      if (had && !(await store.hold(had))) words = 'That project is open in another tab.';
+      const free = had ? await store.hold(had) : undefined;
+      if (had && !free) words = 'That project is open in another tab.';
       else if (had) {
         // Not before it is this tab's own, as the page before may only now have kept the last of it.
-        const read = await store.read(had);
-        if ('kept' in read) {
+        const read = await store.read(had).catch((error: unknown) => {
+          console.warn(error);
+          return undefined;
+        });
+        if (!read) {
+          // It stays as it was, and is there to be tried again.
+          free?.();
+          words = 'That project could not be opened. There may be no room.';
+        } else if ('kept' in read) {
           const { kept, problems } = read;
           await takeUp(kept.project, await filesOf(kept), [...(note ? [note] : []), ...problems]);
           return make(kept);
         }
         // Nothing was ever done in it. But one that cannot be read is not to be written over by a new one.
-        if (!(await store.list()).some(({ id }) => id === had)) return make({ id: had });
+        if (read && !(await store.list()).some(({ id }) => id === had)) return make({ id: had });
       }
       await store.hold(fresh);
       make({ id: fresh });
