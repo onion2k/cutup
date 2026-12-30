@@ -47,6 +47,18 @@ export function broken(project: Project): string[] {
     say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
   for (const { id, shot } of project.layers.flatMap(({ items }) => items))
     say(shot === undefined || Number(shot.slice(1)) <= project.made, `${id} is of a shot that is yet to be`);
+  for (const { id, kind, lasts, captions } of project.media) {
+    if (!captions) continue;
+    say(kind === 'video' || kind === 'sound', `${id} has captions and no time for them`);
+    say(captions.length > 0 && captions.length <= 1000, `${id} has no captions and says so, or too many`);
+    captions.forEach(({ says, from, to }, i) => {
+      say(
+        Number.isInteger(from) && Number.isInteger(to) && from < to && to <= lasts,
+        `a caption of ${id} is never there`,
+      );
+      say(from >= (captions[i - 1]?.to ?? 0) && says.length <= 200, `a caption of ${id} is over another, or too long`);
+    });
+  }
   const varies = (varying: Varying, of: string) => {
     const [least, most] = RANGES[of]!;
     const points = typeof varying === 'number' ? [{ at: 0, value: varying }] : varying;
@@ -190,6 +202,18 @@ export function heardAt(project: Project, frame: number): string[] {
     else if (next > 0) loud *= rises(off / next);
     return its?.heard && loud > 1e-9 ? [`${what.media} at ${what.from + on * what.speed} by ${loud.toFixed(9)}`] : [];
   }).sort(); // prettier-ignore
+}
+/** The captions that could be on show at a frame: what is said then in each file that is heard, or that has no sound to hear. */
+export function saidAt(project: Project, frame: number): string[] {
+  return project.layers.flatMap(({ items }) =>
+    items.flatMap(({ at, lasts, what, volume }) => {
+      const file = 'speed' in what ? project.media.find(({ id }) => id === what.media) : undefined;
+      if (!file || !('speed' in what) || at > frame || at + lasts <= frame) return [];
+      if (file.heard && !(valueAt(volume, frame - at) > 0)) return [];
+      const place = what.from + (frame - at) * what.speed + what.speed / 2;
+      return (file.captions ?? []).filter((one) => one.from <= place && one.to > place && one.says.trim()).map((one) => one.says); // prettier-ignore
+    }),
+  );
 }
 /** It frozen through and through, so that whatever changes it throws. */
 export function frozen<T>(value: T): T {

@@ -100,6 +100,14 @@ export const CARDS = {
     ],
     asks: {},
   },
+  // Under the name strip, so that both can be there at once.
+  captions: {
+    name: 'Captions',
+    text: 'What is said, as it is said',
+    marks: [],
+    lines: [{ name: 'text', font: 'body', most: 54, least: 34, colour: 'ink', block: 'second', at: all([112, 884, 1696, 164], [80, 892, 920, 164], [80, 1120, 920, 164], [80, 1084, 920, 164]) }], // prettier-ignore
+    asks: {},
+  },
 } as const satisfies Record<string, Card & { /** What it is to say before anyone has typed. */ readonly text: string }>;
 export type CardId = keyof typeof CARDS;
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
@@ -115,11 +123,18 @@ export const startOf = (style: string, pack: Pack | undefined): Pick<CardStart, 
   if (!its) return { text: Object.hasOwn(CARDS, style) ? CARDS[style as CardId].text : '' };
   return { text: its.text, ...(its.picture ? { picture: its.picture } : {}) };
 };
+/** The card that every caption is on, which nobody puts in by hand. */
+export const CAPTIONS: CardId = 'captions';
+/** A caption as a title. */
+export const captionCard = (text: string, pack: Pack | undefined): Title => {
+  const { picture } = startOf(CAPTIONS, pack);
+  return { kind: 'title', text, style: CAPTIONS, ...(picture ? { picture } : {}) };
+};
 /** Every card that can be put in: those that are here, but for what the pack leaves out, and those that only it has. */
 export function cardsIn(project: Project): readonly string[] {
   const { cards } = offered(project);
   const own = Object.entries(project.pack?.cards ?? {}).flatMap(([id, { look }]) => (look && !Object.hasOwn(CARDS, id) ? [id] : [])); // prettier-ignore
-  return [...CARD_IDS.filter((id) => !cards || cards.has(id)), ...own];
+  return [...CARD_IDS.filter((id) => id !== CAPTIONS && (!cards || cards.has(id))), ...own];
 }
 /** What a line of a card says, which can be nothing. */
 export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): string {
@@ -152,6 +167,7 @@ export function asked(lines: readonly Line[], words: Readonly<Record<string, unk
 /** The files that the cards of a project are drawn from: its fonts, and the pictures on them. */
 export function filesOfCards(project: Project): readonly string[] {
   const titles = project.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what] : []))); // prettier-ignore
+  if (project.media.some(({ captions }) => captions)) titles.push(captionCard('', project.pack));
   if (!titles.length) return [];
   return [...new Set([...Object.values(packOf(project).fonts), ...titles.flatMap(({ picture }) => picture ?? [])])];
 }

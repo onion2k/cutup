@@ -25,8 +25,10 @@ import {
   fits,
   FRAMES,
   LONGEST,
+  LONGEST_CAPTION,
   LONGEST_FADE,
   LONGEST_SAID,
+  MOST_CAPTIONS,
   MOST_EFFECTS,
   MOST_ITEMS,
   MOST_LAYERS,
@@ -39,6 +41,7 @@ import {
   USUAL_PLACE,
   USUAL_TRANSITION,
   VERSION,
+  type Caption,
   type Effect,
   type FrameId,
   type Item,
@@ -118,6 +121,11 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
   return { kind, media: its.id, from, speed };
 }
 
+/** What of a file was left out though the rest of it was read, in words. */
+const lacking = (value: unknown, { name, captions = [] }: Omit<Media, 'id'>): string[] => {
+  const many = listOf(loose(value)?.captions).length - captions.length;
+  return many > 0 ? [`${many === 1 ? 'A caption' : `${many} captions`} of ${name} could not be read.`] : [];
+};
 function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   const { kind, name, lasts = 0, width = 0, height = 0, heard } = loose(value) ?? {};
   if (kind !== 'video' && kind !== 'image' && kind !== 'sound' && kind !== 'font') return undefined;
@@ -128,7 +136,19 @@ function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
   return {
     ...{ kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still },
     ...(voice ? { voice } : {}),
+    ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
   };
+}
+/** Each by itself, as one that cannot be read says nothing of the others. */
+function captionsOf(value: unknown, lasts: number): Pick<Media, 'captions'> {
+  const all: Caption[] = [];
+  for (const one of listOf(value)) {
+    const { says, from, to } = loose(one) ?? {};
+    if (typeof says !== 'string' || !wholeIn(from, all.at(-1)?.to ?? 0, lasts) || !wholeIn(to, from + 1, lasts))
+      continue;
+    if (all.length < MOST_CAPTIONS) all.push({ says: cutShort(says, LONGEST_CAPTION), from, to });
+  }
+  return all.length ? { captions: all } : {};
 }
 /** All of what it says or none, as the times of some alone would be wrong. */
 function voiceOf(value: unknown, lasts: number): Voice | undefined {
@@ -228,8 +248,10 @@ export function readProject(value: unknown): Read {
   listOf(given.media).forEach((one, i) => {
     const its = media.length < MOST_MEDIA ? mediaOf(one) : undefined;
     const id = its && idOf(one);
-    if (id) media.push({ id, ...its });
-    else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
+    if (id) {
+      media.push({ id, ...its });
+      problems.push(...lacking(one, its));
+    } else problems.push(`File ${i + 1}${its?.name ? `, ${its.name},` : ''} could not be read.`);
   });
 
   const pack = packOf(given.pack, media, problems);

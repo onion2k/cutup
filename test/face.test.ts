@@ -1,6 +1,6 @@
 /** Which moment a project is known by, each worked out by hand. */
 import { expect, it } from 'vitest';
-import { seenAt } from '../src/core/at';
+import { layersAt } from '../src/core/at';
 import { add, addCard, addLayer, findItem, idOf, remove, setTitle } from '../src/core/edits';
 import { CARDS } from '../src/core/cards';
 import { without } from '../src/core/packing';
@@ -55,7 +55,7 @@ it('has only what is in sight, and is the same until that is changed', () => {
   const start = add(add(empty, PICTURES, { media: image }), PICTURES, { media: long });
   const face = faceOf(start)!;
   expect(face.project.layers.map(({ items }) => items.length)).toEqual([0, 1]);
-  expect(seenAt(face.project, face.frame)).toEqual(seenAt(start, face.frame));
+  expect(layersAt(face.project, face.frame)).toEqual(layersAt(start, face.frame));
   const look = (project: Project) => lookOf(faceOf(project)!);
   // What comes after it is nothing to it, nor how the cards look where none is there.
   const [, second] = findItem(start, idOf(start))!.layer.items;

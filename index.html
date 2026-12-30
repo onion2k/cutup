@@ -147,6 +147,16 @@
               Script
             </button>
             <button
+              id="tab-captions"
+              type="button"
+              role="tab"
+              aria-controls="captions-panel"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Captions
+            </button>
+            <button
               id="tab-transitions"
               type="button"
               role="tab"
@@ -202,6 +212,16 @@
             <div class="choices">
               <button id="line-up" type="button" disabled>Line up the video</button>
               <span id="out-of-order" role="status" hidden>The video is not in the order of the script.</span>
+            </div>
+          </section>
+          <section id="captions-panel" role="tabpanel" aria-labelledby="tab-captions">
+            <p id="captions-about"></p>
+            <ol id="captions" aria-label="All captions"></ol>
+            <p id="captions-said" role="status"></p>
+            <div class="choices">
+              <button id="begin-captions" type="button" disabled>Begin from the script</button>
+              <button id="add-caption" type="button">Add one at the line</button>
+              <button id="clear-captions" type="button" hidden>Take all out</button>
             </div>
           </section>
           <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">

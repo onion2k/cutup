@@ -248,7 +248,7 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) auto / 304px minmax(0, 1fr) 280px;
+  grid-template: minmax(0, 1fr) auto / 340px minmax(0, 1fr) 280px;
 }
 #panels {
   display: contents;
@@ -331,7 +331,7 @@ main {
   align-self: start;
   padding: 12px 12px 0;
 }
-/* All four beside each other over the files. */
+/* All of them beside each other over the files. */
 .tabs {
   gap: 6px;
 }
@@ -343,6 +343,7 @@ main {
 }
 #files-panel,
 #script-panel,
+#captions-panel,
 #transitions-panel,
 #effects-panel {
   grid-area: 1 / 1;
@@ -350,6 +351,7 @@ main {
 }
 #files-panel,
 #script-panel,
+#captions-panel,
 #transitions-panel,
 #effects-panel,
 #details-panel {
@@ -362,8 +364,9 @@ main {
   padding-top: 12px;
   border-left: 1px solid var(--rule);
 }
-#panels:is([data-tab='script'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
+#panels:is([data-tab='script'], [data-tab='captions'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
 #panels:not([data-tab='script']) #script-panel,
+#panels:not([data-tab='captions']) #captions-panel,
 #panels:not([data-tab='transitions']) #transitions-panel,
 #panels:not([data-tab='effects']) #effects-panel {
   display: none;
@@ -576,6 +579,56 @@ main {
   display: none;
 }
 #script-panel > .choices {
+  margin-top: 12px;
+}
+
+/* The captions: when each is there, and its words. */
+#captions-panel {
+  overflow-x: hidden;
+}
+#captions {
+  list-style: none;
+  padding: 0;
+}
+#captions:not(:empty) {
+  margin-top: 12px;
+}
+#captions li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+#captions li > button {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+/* What is on the picture now. */
+#captions [aria-current] > button {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+#captions textarea {
+  width: 100%;
+  padding: 5px 8px;
+  field-sizing: content;
+  resize: none;
+}
+#captions .choices {
+  grid-column: 1 / -1;
+}
+#captions .choices button {
+  flex: auto;
+  padding: 0 8px;
+}
+#captions-said:empty {
+  display: none;
+}
+#captions-panel > .choices,
+#captions-said {
   margin-top: 12px;
 }
 
@@ -1343,6 +1396,7 @@ button.head[aria-pressed='true'] {
   }
   #files-panel,
   #script-panel,
+  #captions-panel,
   #transitions-panel,
   #effects-panel,
   #details-panel {
@@ -1352,6 +1406,7 @@ button.head[aria-pressed='true'] {
   }
   #panels:not([data-tab='files']) #files-panel,
   #panels:not([data-tab='script']) #script-panel,
+  #panels:not([data-tab='captions']) #captions-panel,
   #panels:not([data-tab='transitions']) #transitions-panel,
   #panels:not([data-tab='effects']) #effects-panel,
   #panels:not([data-tab='details']) #details-panel {
@@ -1406,5 +1461,12 @@ button.head[aria-pressed='true'] {
   header button,
   header .button {
     padding: 0 8px;
+  }
+}
+/* Six beside each other would be cut short here, and are two rows of three. */
+@media (max-width: 359px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
   }
 }
