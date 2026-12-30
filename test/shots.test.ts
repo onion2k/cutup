@@ -187,6 +187,25 @@ describe('lining up', () => {
     expect(line(clips, SOUNDS)).toBe('90-240');
     expect(line(clips)).toBe('0-120 90-150 252-552 522-642');
   });
+  it('holds the last still until all is said, though nothing comes after it', () => {
+    const { project, image, one } = begun();
+    const still = film(project, one, image);
+    const bare = remove(still, layer(still).filter(({ what }) => what.kind === 'title').map(({ id }) => id), true); // prettier-ignore
+    const said = good(lineUp(say(move(bare, lastOf(bare, one), 0), one, 3), { cards: false }));
+    expect([line(said), line(said, SOUNDS)]).toEqual(['0-90', '0-90']);
+  });
+  it('keeps the pieces of a voice as far from each other where music has them come later', () => {
+    const { project, long, one, two } = begun();
+    const said = say(film(film(project, one, long), two, long), two, 2);
+    const cut = split(said, layer(said, SOUNDS)[0]!.id, 380);
+    const pieces = move(cut, idOf(cut), 470);
+    expect(line(pieces, SOUNDS)).toBe('360-380 470-510');
+    const jingle = addMedia(pieces, { kind: 'sound', name: 'j', lasts: 10_000, width: 0, height: 0, heard: true });
+    const music = add(jingle, SOUNDS, { media: idOf(jingle) }, 80);
+    // The clip goes to 90, where the music is until 180.
+    const next = good(lineUp(moveShot(music, two, 0)));
+    expect(line(next, SOUNDS)).toBe('80-180 180-200 290-330');
+  });
   it('takes each voice along with its shot, though none of its pictures is there', () => {
     const { project, long, one, two, three } = begun();
     let said = [one, two, three].reduce((so, shot) => say(so, shot, 1), project);

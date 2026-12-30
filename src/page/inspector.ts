@@ -6,6 +6,7 @@
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
+import { inOrder, setShot } from '../core/shots';
 import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
   endOf,
@@ -20,6 +21,7 @@ import {
   type Item,
   type Look,
   type Project,
+  type Shot,
 } from '../core/project';
 import { valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
@@ -33,7 +35,7 @@ import type { Tools } from './tools';
 import { dressed } from './dresser';
 import type { Drag, Editor } from './editor';
 import { withSetting } from './picker';
-import { button, choiceRow, group, heading, numberRow, switchRow, type Row } from './rows';
+import { button, choiceRow, group, heading, numberRow, selectRow, switchRow, type Row } from './rows';
 import { settingRows } from './settings';
 
 export interface Inspector {
@@ -115,6 +117,15 @@ export function createInspector(
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
     row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
     row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
+    if (project.script) {
+      const named = ({ says, sees }: Shot, i: number) => `${i + 1}. ${(says || sees).replace(/\s+/g, ' ').trim().slice(0, 40)}`; // prettier-ignore
+      const set = (shot: string) => {
+        editor.edit((from) => setShot(from, id, shot || undefined));
+        if (shot && !inOrder(editor.project))
+          say('It stays where it is until the video is lined up, under the script.');
+      };
+      row(selectRow('Shot', set), ({ script = [], ...from }) => ({ now: script.find((one) => one.id === now(from).shot)?.id ?? '', all: [['', 'None'], ...script.map((one, i) => [one.id, named(one, i)] as [string, string])] as [string, string][] })); // prettier-ignore
+    }
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
       row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => change(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : now(from).place[key], 0)); // prettier-ignore
     if ('speed' in what) {
@@ -309,7 +320,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];

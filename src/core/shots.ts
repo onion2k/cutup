@@ -48,6 +48,13 @@ function mainOf(project: Project): Layer | undefined {
   );
 }
 
+/** Whether what there is of the shots comes in the order of the script. */
+export function inOrder(project: Project): boolean {
+  const shots = numbers(project);
+  const all = (mainOf(project)?.items ?? []).flatMap(({ shot }) => shots.get(shot ?? '') ?? []);
+  return all.every((one, i) => !i || one >= all[i - 1]!);
+}
+
 /** What is given, as an item by itself that is on no layer yet. */
 function loose(project: Project, given: Parameters<typeof add>[2]): [Project, Item | undefined] {
   const empty = { ...project, layers: [{ id: 'n0', kind: 'picture', items: [] }] } as Project;
