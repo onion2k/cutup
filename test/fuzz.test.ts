@@ -11,6 +11,7 @@ import { did, historyOf, redone, undone } from '../src/core/history';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { newProject, type Effect, type Item, type Project } from '../src/core/project';
+import * as scripts from '../src/core/script';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
@@ -67,7 +68,65 @@ const packed = (id: string, made: number, transitions: string[]): Packed => ({
 });
 const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];
 
+/** What is pasted: nothing, part of a line, a few shots, one that is too long, and more than there is room for. */
+const PASTED = [' \n', 'more', 'One.\n\nTwo.\r\n\r\nThree', 'long '.repeat(700), 'a\n\n'.repeat(60)];
+
+function write(project: Project, random: Random): Done {
+  const { script = [] } = project;
+  const shot = script.length ? oneOf(random, script) : undefined;
+  const kind = random();
+  const text = (one: Project) => (one.script ?? []).map(({ says }) => says).join('').replace(/\s/g, ''); // prettier-ignore
+  /** All that was said is said still, in order, and nothing on the timeline was touched. */
+  const told =
+    (next: Project, words = text(project)) =>
+    () => {
+      if (!same(next.layers, project.layers)) return 'an item was changed';
+      return text(next) === words ? undefined : 'it does not say what it ought to';
+    };
+  if (!shot || kind < 0.2) {
+    const next = scripts.addShot(project, { says: oneOf(random, ['', 'Two words. More']) }, random() < 0.5 ? shot?.id : undefined); // prettier-ignore
+    return { name: `addShot after ${shot?.id}`, next, check: () => next.script?.length === script.length + 1 ? undefined : 'not one more' }; // prettier-ignore
+  }
+  const { id, says } = shot;
+  /** Between two letters, as whoever types has it, but for a split, which is anywhere. */
+  const letters = [...says];
+  const place = () => letters.slice(0, between(random, 0, letters.length)).join('').length;
+  const [from, to] = [place(), place()].sort((a, b) => a - b) as [number, number];
+  if (kind < 0.35) {
+    const next = scripts.changeShot(project, id, { [oneOf(random, ['says', 'sees'])]: oneOf(random, [...WORDS, 'x '.repeat(1500)]) }); // prettier-ignore
+    return { name: `changeShot ${id}`, next, check: () => same(next.layers, project.layers) ? undefined : 'an item was changed' }; // prettier-ignore
+  }
+  if (kind < 0.5) {
+    const place = between(random, -2, script.length + 2);
+    const next = scripts.moveShot(project, id, place);
+    const rest = (one: Project) => one.script!.filter((other) => other.id !== id);
+    const check = () => {
+      if (!same(rest(project), rest(next)) || !next.script!.some((one) => same(one, shot))) return 'another was moved';
+      return next.script![Math.max(0, Math.min(script.length - 1, place))]!.id === id ? undefined : 'it is not there';
+    };
+    return { name: `moveShot ${id} to ${place}`, next, check };
+  }
+  if (kind < 0.65) {
+    const at = between(random, 0, says.length);
+    const next = scripts.splitShot(project, id, at);
+    return { name: `splitShot ${id} at ${at}`, next, check: told(next) };
+  }
+  if (kind < 0.8) {
+    const next = scripts.joinShot(project, id);
+    return { name: `joinShot ${id}`, next, check: told(next) };
+  }
+  if (kind < 0.93) {
+    const words = oneOf(random, PASTED);
+    const next = scripts.pasteShots(project, id, from, to, words);
+    const all = script.map((one) => (one === shot ? says.slice(0, from) + words + says.slice(to) : one.says)).join('');
+    return { name: `pasteShots ${id} ${from} to ${to}`, next, check: told(next, all.replace(/\s/g, '')) };
+  }
+  const next = scripts.removeShot(project, id);
+  return { name: `removeShot ${id}`, next, check: () => next.script?.some((one) => one.id === id) ? 'it is there still' : undefined }; // prettier-ignore
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.12) return write(project, random);
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
   const layer = project.layers.length ? oneOf(random, project.layers) : undefined;
@@ -201,7 +260,7 @@ function edit(project: Project, random: Random): Done {
     const check = () => (next.frame === frame && same(next.layers, project.layers) ? undefined : 'it is not the same in another shape'); // prettier-ignore
     return { name: `frame ${frame}`, next, check };
   }
-  if (kind < 0.95) {
+  if (kind < 0.94) {
     const [least, most, of] = oneOf(random, [[-3, 4, 'x'], [0, 12, 'size'], [-0.5, 1.5, 'opacity'], [0, 3, 'volume']] as const); // prettier-ignore
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
@@ -350,6 +409,13 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'addLayer',
       'moveLayer',
       'removeLayer',
+      'addShot',
+      'changeShot',
+      'moveShot',
+      'splitShot',
+      'joinShot',
+      'pasteShots',
+      'removeShot',
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);

@@ -19,6 +19,7 @@
       <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12" /></symbol>
       <symbol id="i-split" viewBox="0 0 20 20"><path d="M10 3v14M6.500 7 3.500 10l3 3M13.500 7l3 3-3 3" /></symbol>
       <symbol id="i-delete" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.500 6l1 10h7l1-10" /></symbol>
+      <symbol id="i-grip" viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12" /></symbol>
       <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></symbol>
       <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4 10h12" /></symbol>
     </svg>
@@ -120,6 +121,16 @@
               Files
             </button>
             <button
+              id="tab-script"
+              type="button"
+              role="tab"
+              aria-controls="script-panel"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Script
+            </button>
+            <button
               id="tab-transitions"
               type="button"
               role="tab"
@@ -163,6 +174,15 @@
             <ul id="clips" aria-label="Clips of the pack"></ul>
             <p id="no-files">Add images, videos or sounds, or drop them here. They stay on your device.</p>
             <ul id="bin"></ul>
+          </section>
+          <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
+            <p id="script-about"></p>
+            <ol id="shots" aria-label="Shots"></ol>
+            <p id="script-said" role="status"></p>
+            <div class="choices">
+              <button id="add-shot" type="button">Add a shot</button>
+              <button id="read" type="button" aria-haspopup="dialog" disabled>Teleprompter</button>
+            </div>
           </section>
           <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">
             <p id="for"></p>

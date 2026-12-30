@@ -12,6 +12,8 @@
   --edge: #767676;
   --rule: #cfcfcf;
   --on-ink: #ffffff;
+  --night: #141414;
+  --day: #f3f3f3;
   --corner: 3px;
   --control: 32px;
   --gap: 8px;
@@ -26,6 +28,8 @@
     --edge: #8a8a8a;
     --rule: #454545;
     --on-ink: #1b1b1b;
+    --night: #141414;
+    --day: #f3f3f3;
   }
 }
 * {
@@ -244,7 +248,7 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) auto / 272px minmax(0, 1fr) 280px;
+  grid-template: minmax(0, 1fr) auto / 304px minmax(0, 1fr) 280px;
 }
 #panels {
   display: contents;
@@ -295,20 +299,25 @@ main {
   align-self: start;
   padding: 12px 12px 0;
 }
-/* All three beside each other over the files. */
+/* All four beside each other over the files. */
+.tabs {
+  gap: 6px;
+}
 .tabs button {
-  padding: 0 8px;
+  padding: 0 7px;
 }
 #tab-details {
   display: none;
 }
 #files-panel,
+#script-panel,
 #transitions-panel,
 #effects-panel {
   grid-area: 1 / 1;
   margin-top: calc(var(--control) + 20px);
 }
 #files-panel,
+#script-panel,
 #transitions-panel,
 #effects-panel,
 #details-panel {
@@ -321,7 +330,8 @@ main {
   padding-top: 12px;
   border-left: 1px solid var(--rule);
 }
-#panels:is([data-tab='transitions'], [data-tab='effects']) #files-panel,
+#panels:is([data-tab='script'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
+#panels:not([data-tab='script']) #script-panel,
 #panels:not([data-tab='transitions']) #transitions-panel,
 #panels:not([data-tab='effects']) #effects-panel {
   display: none;
@@ -420,6 +430,160 @@ main {
 }
 .grid button:disabled {
   color: var(--soft);
+}
+
+/* The script. */
+#script-panel {
+  overflow-x: hidden;
+}
+#shots {
+  list-style: none;
+  padding: 0;
+}
+#shots:empty {
+  display: none;
+}
+#shots li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 12px;
+  border-top: 1px solid var(--rule);
+}
+#shots li:first-child {
+  margin-top: 12px;
+}
+#shots .held {
+  background: var(--field);
+}
+#shots .top {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+#shots .top button {
+  border-color: transparent;
+}
+#shots .handle {
+  cursor: grab;
+  touch-action: none;
+}
+#shots label {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: baseline;
+}
+#shots label span {
+  color: var(--soft);
+}
+/* As tall as what is in it, or with a bar to scroll by in a browser that cannot do that. */
+#shots textarea {
+  width: 100%;
+  padding: 5px 8px;
+  field-sizing: content;
+  resize: none;
+}
+#script-said:empty {
+  display: none;
+}
+#script-panel > .choices {
+  margin-top: 12px;
+}
+
+/* The script to be read from while filming: light on dark whatever the page is, as it stands beside a lens. */
+#prompter {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  gap: 0;
+  background: var(--night);
+  color: var(--day);
+}
+#prompter[open] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#prompt {
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: size;
+  scrollbar-width: none;
+}
+#prompter :focus-visible {
+  outline-color: var(--day);
+}
+#prompt:focus-visible {
+  outline-offset: -3px;
+}
+/* Where it is read is as far from the top as its first line begins, and its last one ends there. */
+#lines {
+  position: relative;
+  max-width: 24em;
+  margin: 30cqh auto 70cqh;
+  padding: 0 0.8em;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#lines.mirrored {
+  transform: scaleX(-1);
+}
+#lines p {
+  color: inherit;
+  white-space: pre-wrap;
+}
+#lines section {
+  padding-bottom: 0.9em;
+}
+#lines .about {
+  font-size: max(0.4em, 0.875rem);
+  font-weight: 500;
+}
+#prompt,
+#here {
+  grid-area: 1 / 1;
+}
+#here {
+  position: relative;
+  pointer-events: none;
+}
+#here::before {
+  content: '';
+  position: absolute;
+  top: 30%;
+  left: 0;
+  border: 10px solid transparent;
+  border-left-color: var(--day);
+}
+#prompt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap) 20px;
+  padding: var(--gap) 12px;
+  border-top: 1px solid var(--day);
+}
+#prompt-bar button {
+  border-color: var(--day);
+  background: var(--night);
+  color: var(--day);
+}
+#prompt-bar :is(.strong, [aria-pressed='true']) {
+  background: var(--day);
+  color: var(--night);
+}
+#prompt-bar label {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+#prompt-bar input {
+  accent-color: var(--day);
 }
 
 /* What is laid over the page: the projects that are kept, and the shapes to save in. */
@@ -900,11 +1064,15 @@ button.head[aria-pressed='true'] {
   #tab-details {
     display: inline-flex;
   }
+  .tabs {
+    gap: 4px;
+  }
   .tabs button {
     flex: auto;
-    padding: 0 4px;
+    padding: 0 2px;
   }
   #files-panel,
+  #script-panel,
   #transitions-panel,
   #effects-panel,
   #details-panel {
@@ -913,6 +1081,7 @@ button.head[aria-pressed='true'] {
     border: 0;
   }
   #panels:not([data-tab='files']) #files-panel,
+  #panels:not([data-tab='script']) #script-panel,
   #panels:not([data-tab='transitions']) #transitions-panel,
   #panels:not([data-tab='effects']) #effects-panel,
   #panels:not([data-tab='details']) #details-panel {
@@ -927,6 +1096,15 @@ button.head[aria-pressed='true'] {
   textarea,
   .row input[type='number'] {
     font-size: 1rem;
+  }
+  #prompt-bar {
+    row-gap: 0;
+  }
+  #prompt-bar button {
+    padding: 0 8px;
+  }
+  #prompter.going #prompt-bar label {
+    display: none;
   }
   #handles .grip {
     width: 44px;

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { add, removeMedia } from '../src/core/edits';
 import { USUAL_PACK } from '../src/core/pack';
+import { addShot, removeShot } from '../src/core/script';
 import { newProject, type Project } from '../src/core/project';
 import { addressed } from '../src/page/address';
 import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
@@ -237,6 +238,26 @@ describe('keeping it as it is worked on', () => {
     const { length } = written;
     await vi.advanceTimersByTimeAsync(5000);
     expect(written.length).toBe(length);
+  });
+  it('is kept where it is a script and nothing else, and goes on being once that is taken out', async () => {
+    const { keeping, written, set, now } = setUp();
+    set(newProject());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written).toEqual([]);
+    set(addShot(now(), { says: 'Three things I learned. The first' }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written.at(-1)!.project).toBe(now());
+    expect(keeping.title).toBe('Three things I learned');
+    set(removeShot(now(), 'n3'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written.at(-1)!.project).toBe(now());
+  });
+  it('is risky as a script alone, where nothing is kept', () => {
+    const said: string[] = [];
+    const project = addShot(newProject(), { says: 'a' });
+    const keeping = createKeeping({ store: undefined, from: { id: 'a' }, project: () => project, trouble: (words) => said.push(words) }); // prettier-ignore
+    keeping.changed();
+    expect([keeping.risky, said.at(-1)]).toEqual([true, expect.stringContaining('keeps nothing')]);
   });
   it('names a file once it is copied, and is risky until then', async () => {
     let done = () => {};
