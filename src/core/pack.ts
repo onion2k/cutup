@@ -30,12 +30,14 @@ export interface Pack {
   readonly fonts: Readonly<Partial<Record<Font, string>>>;
   /** Words by name, that every card can use: `series`, `name`, `role` and `link`. */
   readonly always: Readonly<Record<string, string>>;
-  /** Where it came from. A project that never had a pack has none of this, nor of the next two. */
+  /** Where it came from. A project that never had a pack has none of this, nor of the next three. */
   readonly from?: From;
   /** The cards that are offered, by which they are. All are where nothing is said. */
   readonly cards?: Readonly<Record<string, CardStart>>;
   /** The transitions that are offered, of which the first is the usual one. */
   readonly transitions?: readonly Look[];
+  /** The effects that are offered, and how each is set as it is put on. */
+  readonly effects?: readonly Look[];
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {
@@ -85,13 +87,17 @@ export const hadFrom = ({ pack, media }: Project, id: string): Ready =>
 /** What the panels show of all there is: what the pack has, and what is used here all the same. Nothing where all is. */
 export function offered(project: Project): {
   readonly transitions?: ReadonlySet<string>;
+  readonly effects?: ReadonlySet<string>;
   readonly cards?: ReadonlySet<string>;
 } {
   // prettier-ignore
-  const { transitions, cards } = packOf(project);
+  const { transitions, effects, cards } = packOf(project);
   const items = project.layers.flatMap(({ items }) => items);
   return {
     ...(transitions ? { transitions: new Set([...transitions, ...items.flatMap(({ transition }) => transition ?? [])].map(({ id }) => id)) } : {}), // prettier-ignore
+    ...(effects
+      ? { effects: new Set([...effects, ...items.flatMap(({ effects }) => effects)].map(({ id }) => id)) }
+      : {}),
     ...(cards ? { cards: new Set([...Object.keys(cards), ...items.flatMap(({ what }) => (what.kind === 'title' ? what.style : []))]) } : {}), // prettier-ignore
   };
 }

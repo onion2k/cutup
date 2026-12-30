@@ -7,6 +7,7 @@ import type { CardFile, CardShown } from './card';
 import type { Upright } from './compositor';
 import type { Size } from './passes';
 import type { Film } from './reels';
+import type { Shader } from './shader';
 
 /** A picture on its way to be drawn, by the name in `sourceOf`. It is handed over, and closed at the other end. */
 export interface Given {
@@ -18,7 +19,8 @@ export type ToDraw =
   | { readonly type: 'start'; readonly canvas: OffscreenCanvas }
   /** A video, to find out if its frames can be had here, and to have them from then on. */
   | { readonly type: 'open'; readonly id: number; readonly media: string; readonly file: Blob }
-  | { readonly type: 'ready'; readonly id: number; readonly transitions: readonly string[] }
+  /** Transitions and effects, to be made before they are seen. The first is to be the plain one that stands in for others. */
+  | { readonly type: 'ready'; readonly id: number; readonly shaders: readonly Shader[] }
   /** Before the first frame that is to have it. */
   | ({ readonly type: 'card' } & CardFile)
   | {

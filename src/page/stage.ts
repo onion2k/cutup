@@ -7,12 +7,14 @@ import type { SoundTrack } from '../clipkit/mp4';
 import { seenAt, type Seen, type Shown } from '../core/at';
 import { cardOf, filesOfCards } from '../core/cards';
 import { packOf, USUAL_PACK } from '../core/pack';
-import { FRAMES, lengthOf, RATE, SPEEDS, type Project } from '../core/project';
 import type { CardShown } from '../draw/card';
+import { FRAMES, lengthOf, RATE, SPEEDS, USUAL_TRANSITION, type Look, type Project } from '../core/project';
 import type { FromDraw, Given, ToDraw } from '../draw/messages';
 import { sourceOf, type Size } from '../draw/passes';
 import type { Film } from '../draw/reels';
-import { transitionsIn } from '../draw/transitions';
+import { EFFECTS } from '../draw/effects';
+import type { Shader } from '../draw/shader';
+import { transitionBy } from '../draw/transitions';
 import { pictureOf } from './files';
 import { createPlayers, type Wanted } from './players';
 
@@ -35,7 +37,7 @@ const PATIENCE = 10_000;
 export interface Stage {
   /** Has a video ready to be shown. To be waited for before a project has it. */
   open(media: string, file: Blob): Promise<void>;
-  /** Makes a project the one that is shown. Its transitions are made ready, and once they are, it says so. */
+  /** Makes a project the one that is shown. Its transitions and effects are made ready, and once they are, it says so. */
   set(project: Project): Promise<void>;
   /** Shows a frame exactly, and waits until it is drawn. Where another is asked for meanwhile, it is that one's. */
   still(frame: number): Promise<void>;
@@ -230,6 +232,15 @@ export function createStage(
     // Those that somebody else had sent off as well.
     await Promise.all(carded.values());
   };
+  /** What the worker was already asked to make. The plain one is always first. */
+  const readied = new Set<Shader>();
+  const ready = async (transitions: readonly Look[], effects: readonly Look[]) => {
+    const all = [USUAL_TRANSITION, ...transitions].map(({ id }) => transitionBy(id));
+    const fresh = [...new Set([...all, ...effects.flatMap(({ id }) => EFFECTS.get(id) ?? [])])].filter((one) => !readied.has(one)); // prettier-ignore
+    if (!fresh.length) return;
+    for (const one of fresh) readied.add(one);
+    await ask({ type: 'ready', id: ++ids, shaders: fresh });
+  };
 
   let drawing = false;
   const draw = async (
@@ -349,7 +360,7 @@ export function createStage(
       waiting.get(data.id)?.(data);
       waiting.delete(data.id);
       if (data.type === 'ready' && data.refused.length)
-        said(`This browser cannot make ${data.refused.join(', ')}, so there is a fade in its place.`);
+        said(`This browser cannot make ${data.refused.join(', ')}, so it goes without.`);
       return;
     }
     if (data.type === 'broken') {
@@ -375,15 +386,10 @@ export function createStage(
       if (answer.type === 'opened' && answer.reads) films.add(media);
     },
     async set(next) {
-      const before = project;
       project = next;
       await handOver(next);
-      // One that is not known has a fade in its place, which is to be made ready too.
-      const all = (one: Project) => Object.values(transitionsIn(one)).flat();
-      const [was, used] = [before ? all(before) : [], all(next)];
-      if (used.some((id) => !was.includes(id)) || !before) {
-        await ask({ type: 'ready', id: ++ids, transitions: used });
-      }
+      const items = next.layers.flatMap(({ items }) => items);
+      await ready(items.flatMap(({ transition }) => transition ?? []), items.flatMap(({ effects }) => effects)); // prettier-ignore
     },
     still(frame) {
       playing = false;
@@ -442,6 +448,7 @@ export function createStage(
     },
     async see(seen) {
       playing = false;
+      await ready(seen.flatMap((one) => ('one' in one ? [] : one.transition)), shownIn(seen).flatMap(({ effects }) => effects)); // prettier-ignore
       const answer = await show(seen, [], 'read');
       return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray() };
     },

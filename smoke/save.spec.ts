@@ -31,7 +31,7 @@ const frameOf = (media: string, frame: number): readonly Seen[] => [
 test('each frame of the file is the one the preview shows', async ({ page }) => {
   const [thirty, leaves] = (await open(page, 'thirty.mp4', LEAVES)) as [string, string];
   const ink = { transition: { id: 'InkBleed', settings: {} } };
-  const corner = { place: { x: 0.85, y: 0.8, size: 0.2, turn: 20 }, opacity: 0.7 };
+  const corner = { place: { x: 0.85, y: 0.8, size: 0.2, turn: 20 }, opacity: 0.7, effects: [{ id: 'Glitch', settings: {}, strength: 1 }, { id: 'Duotone', settings: {}, strength: 0.7 }] }; // prettier-ignore
   await lay(
     page,
     // A cut to another place, another speed, and a video still going through a transition.

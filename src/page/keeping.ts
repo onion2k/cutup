@@ -41,8 +41,10 @@ export function createKeeping({
   const { id } = from;
   let name = 'name' in from ? from.name : '';
   const files = new Map<string, KeptFile>('files' in from ? Object.entries(from.files) : []);
+  /** How many were copied in, as one can take the place of one that is gone. */
+  let came = 0;
   /** What is kept, or was open to begin with. */
-  let was = { project: 'project' in from ? from.project : undefined, name, files: files.size };
+  let was = { project: 'project' in from ? from.project : undefined, name, came };
   let there = 'project' in from;
   let failed = false;
   let stopped = false;
@@ -61,13 +63,13 @@ export function createKeeping({
       trouble(`${lost.join(', ')} could not be kept, and will be missing once the page is closed. There may be no room.`); // prettier-ignore
     else trouble('');
   };
-  const same = () => was.project === project() && was.name === name && was.files === files.size;
+  const same = () => was.project === project() && was.name === name && was.came === came;
   const write = async () => {
     if (!store || stopped || same()) return;
     const now = project();
     // One with nothing in it is not worth a place in the list, unless it was there.
     if (!there && !now.media.length && !name) return;
-    const next = { project: now, name, files: files.size };
+    const next = { project: now, name, came };
     const its = Object.fromEntries(now.media.flatMap((one) => (files.has(one.id) ? [[one.id, files.get(one.id)!]] : []))); // prettier-ignore
     try {
       await store.write({ id, name, changed: Date.now(), project: now, files: its });
@@ -117,6 +119,7 @@ export function createKeeping({
       copied = copied.then(async () => {
         try {
           files.set(media, await store.keep(file));
+          came++;
         } catch (error) {
           console.warn(error);
           without.set(media, file.name);

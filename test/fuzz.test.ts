@@ -61,6 +61,7 @@ const packed = (id: string, made: number, transitions: string[]): Packed => ({
   ...{ colours: USUAL_PACK.colours, fonts: { heading: 'n1' }, always: { series: id } },
   ...{ cards: { title: { text: id }, credits: { text: id, picture: 'n2' } } },
   transitions: transitions.map((id) => ({ id, settings: {} })),
+  ...(made > 1 ? {} : { effects: [{ id: 'Grain', settings: {} }] }),
   media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
 });
 const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];

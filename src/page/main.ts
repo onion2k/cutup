@@ -11,10 +11,12 @@ import {
   type Media,
   type Project,
 } from '../core/project';
-import { transitionsIn } from '../draw/transitions';
+import { unknownEffects } from '../draw/effects';
+import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
 import { createCardButtons } from './carding';
+import { createDresser } from './dresser';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createGuide } from './guide';
@@ -26,6 +28,7 @@ import type { Packs } from './packs';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
+import { createPreviews } from './previews';
 import { clock } from './scale';
 import { createSaver } from './saver';
 import { createSound } from './sound';
@@ -85,10 +88,15 @@ const timeline = createTimeline({
     return its && sound.loud(media, Math.ceil(its.lasts / 100));
   },
 });
-const tabs = createTabs(() => picker.show());
-const picker = createPicker({ editor, thumbs, frame, go, plays, say });
+const tabs = createTabs(() => {
+  picker.show();
+  dresser.show();
+});
+const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
+const picker = createPicker(around);
+const dresser = createDresser(around);
 const inspector = createInspector(editor, {
-  ...{ fresh: () => tabs.go('transitions'), say },
+  ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
   more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
 });
@@ -154,6 +162,7 @@ function show(): void {
   showCards();
   bin.show();
   picker.show();
+  dresser.show();
   inspector.show();
   moved();
 }
@@ -188,12 +197,13 @@ function moved(): void {
 
 /** Goes on with a project from elsewhere, and says what of it is not here, after `more`. */
 async function use(next: Project, more: readonly string[] = []): Promise<void> {
-  const { unknown } = transitionsIn(next);
+  const [unknown, odd] = [unknownTransitions(next), unknownEffects(next)];
   const lost = next.media.filter(({ id }) => !files.has(id)).map(({ name }) => name);
   const words = [
     ...more,
     unknown.length ? `${unknown.join(', ')} is not known here, so there is a fade in its place.` : '',
-    lost.length ? `${lost.join(', ')} is not here, and is left out.` : '',
+    odd.length ? `${odd.join(', ')} is not known here, and is left out.` : '',
+    lost.length ? `${lost.join(', ')} is not here, and is left out. Add it again to have it back.` : '',
   ];
   tell(words.filter(Boolean).join(' '));
   editor.load(next);
@@ -219,9 +229,22 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
   const [ids, wrong]: string[][] = [[], []];
   for (const file of all) {
     // It is asked for in many places by this id before the project has it, and others may be given out meanwhile.
-    const id = editor.reserve();
+    // One that is missing from the project comes back to its place.
+    const lost = editor.project.media.find((one) => !files.has(one.id) && one.name === file.name);
+    const id = lost?.id ?? editor.reserve();
     try {
       const about = await look(file, (lasts) => sound.open(id, file, lasts));
+      if (lost) {
+        const same = (['kind', 'lasts', 'width', 'height', 'heard'] as const).every((key) => about[key] === lost[key]);
+        if (!same) throw new Unreadable(`${file.name} is not the one that is missing. Give it another name to add it.`);
+        if (about.kind === 'video') await stage.open(id, file);
+        files.set(id, file);
+        keeping?.add(id, file);
+        playing.renew();
+        changed();
+        ids!.push(id);
+        continue;
+      }
       if (about.kind === 'video') await stage.open(id, file);
       files.set(id, file);
       const done = editor.edit((from) => {

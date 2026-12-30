@@ -6,12 +6,25 @@
 import { cardOf } from '../core/cards';
 import { usualIn } from '../core/pack';
 import { change, findItem, move, moveLayer, remove, removeLayer, setJoin, setLength } from '../core/edits';
-import { endOf, LIMITS, LONGEST, LONGEST_TRANSITION, overlapAt, RATE, type Item, type Project } from '../core/project';
+import {
+  endOf,
+  LIMITS,
+  LONGEST,
+  LONGEST_TRANSITION,
+  overlapAt,
+  RATE,
+  type Effect,
+  type Item,
+  type Look,
+  type Project,
+} from '../core/project';
 import { valueAt } from '../core/varying';
+import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import { valuesOf, type Setting } from '../draw/shader';
 import { itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
+import { dressed } from './dresser';
 import type { Editor } from './editor';
 import { withSetting } from './picker';
 import { button, choiceRow, colourRow, group, heading, numberRow, switchRow, type Row } from './rows';
@@ -22,7 +35,7 @@ export interface Inspector {
 type Refresh = (project: Project) => void;
 
 /** How the library says some words, and how they are said here. */
-const WORDS: Record<string, string> = { center: 'Centre', color: 'Colour', chroma: 'Colour split', Seed: 'Pattern', seed: 'Pattern', smoothness: 'Softness' }; // prettier-ignore
+const WORDS: Record<string, string> = { center: 'Centre', color: 'Colour', chroma: 'Colour split', card: 'Card', wave: 'Wave size', often: 'Changes a second', share: 'Slipping', coloured: 'In colour', Seed: 'Pattern', seed: 'Pattern', smoothness: 'Softness' }; // prettier-ignore
 const wordFor = (name: string) => WORDS[name] ?? name[0]!.toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1').toLowerCase(); // prettier-ignore
 
 /** Which ways there are, as a shader has them: up is up. */
@@ -48,12 +61,12 @@ const KEYS = [
 export function createInspector(
   editor: Editor,
   {
-    fresh,
+    open,
     say,
     small,
     more,
   }: {
-    fresh: () => void;
+    open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
     /** Whether the words of a card are smaller than they are meant to be read at. */
     small: (id: string) => boolean;
@@ -65,9 +78,13 @@ export function createInspector(
   const box = document.getElementById('details-panel')!;
   const settle = () => editor.settle();
   let made = '';
+  /** How many effects what it was last made for had. */
+  let worn: { readonly id: string | undefined; readonly many: number } = { id: undefined, many: 0 };
   let refresh: Refresh[] = [];
 
-  const add = (...all: HTMLElement[]) => box.append(...all);
+  /** Where rows are put as it is made. */
+  let room: HTMLElement = box;
+  const add = (...all: HTMLElement[]) => room.append(...all);
   /** A row, and how it finds what it is to show. */
   const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
     // prettier-ignore
@@ -109,20 +126,79 @@ export function createInspector(
       if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => now(from).fit ?? 'whole'); // prettier-ignore
     }
     if (sound || (what.kind === 'video' && file?.heard)) part('Volume', 'volume', ...LIMITS.volume, parts);
+    if (!sound) {
+      now(project).effects.forEach((_, at) => showEffect(project, id, at));
+      add(button('Add an effect', () => open('effects')));
+    }
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
         editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
         editor.choose({ kind: 'join', id });
-        fresh();
+        open('transitions');
       })); // prettier-ignore
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
   };
 
-  const showSetting = (id: string, setting: Setting) => {
+  /** One of the effects of an item, in the order they are put on: how strong it is, and all it has to choose. */
+  const showEffect = (project: Project, id: string, at: number) => {
+    const all = (from: Project) => findItem(from, id)!.item.effects;
+    const its = all(project)[at]!;
+    const shader = EFFECTS.get(its.id);
+    const name = shader?.name ?? its.id;
+    const part = document.createElement('div');
+    part.className = 'part';
+    part.setAttribute('role', 'group');
+    part.setAttribute('aria-label', name);
+    const title = document.createElement('h3');
+    title.textContent = name;
+    part.append(title);
+    box.append(part);
+    room = part;
+    const write = (to: Partial<Effect>, doing: string) =>
+      editor.edit((from) => dressed(from, id, (effects) => effects.map((one, i) => (i === at ? { ...one, ...to } : one))), { doing: `${id} ${at} ${doing}` }); // prettier-ignore
+    if (shader) {
+      row(numberRow('Strength', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => write({ strength: to }, 'strength') }), (from) => valueAt(all(from)[at]!.strength, 0)); // prettier-ignore
+      const settings = (from: Project) => all(from)[at]!.settings;
+      for (const setting of shader.settings)
+        showSetting(setting, settings, (changes) => write({ settings: { ...settings(editor.project), ...changes } }, Object.keys(changes).join())); // prettier-ignore
+    } else add(heading('', `${its.id} is not known here, and is left out.`));
+    const named = (words: string, label: string, press: () => void) => {
+      const one = button(words, press);
+      one.setAttribute('aria-label', label);
+      return one;
+    };
+    const swap = (by: -1 | 1) => () => {
+      editor.edit((from) => dressed(from, id, (effects) => {
+        const next = [...effects];
+        [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+        return next;
+      })); // prettier-ignore
+      say(`${name} is number ${at + by + 1} of ${all(editor.project).length}`);
+    };
+    const count = all(project).length;
+    add(
+      group(
+        ...(at > 0 ? [named('Earlier', `${name} earlier`, swap(-1))] : []),
+        ...(at < count - 1 ? [named('Later', `${name} later`, swap(1))] : []),
+        named('Remove', `Remove ${name}`, () => {
+          editor.edit((from) => dressed(from, id, (effects) => effects.filter((_, i) => i !== at)));
+          say(`${name} taken off`);
+        }),
+      ),
+    );
+    room = box;
+  };
+
+  /** What can be chosen of a shader, by what it says of itself. */
+  const showSetting = (
+    setting: Setting,
+    settings: (from: Project) => Look['settings'],
+    write: (changes: Record<string, number>) => void,
+  ) => {
     const { name, kind, keys, least, most, step, words } = setting;
-    const now = (from: Project) => valuesOf(setting, findItem(from, id)!.item.transition?.settings ?? {});
-    const set = (values: readonly number[]) => withSetting(editor, id, Object.fromEntries(values.map((value, i) => [keys[i]!, value]))); // prettier-ignore
+    const now = (from: Project) => valuesOf(setting, settings(from));
+    const set = (values: readonly number[]) => write(Object.fromEntries(values.map((value, i) => [keys[i]!, value]))); // prettier-ignore
     const word = wordFor(name);
     switch (kind) {
       case 'switch':
@@ -136,12 +212,12 @@ export function createInspector(
         return;
       case 'spot':
         // Its second number goes up from the bottom, and everything else here down from the top.
-        row(numberRow(`${word} across`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => withSetting(editor, id, { [keys[0]!]: to }) }), (from) => now(from)[0]!); // prettier-ignore
-        row(numberRow(`${word} down`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => withSetting(editor, id, { [keys[1]!]: 1 - to }) }), (from) => 1 - now(from)[1]!); // prettier-ignore
+        row(numberRow(`${word} across`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => write({ [keys[0]!]: to }) }), (from) => now(from)[0]!); // prettier-ignore
+        row(numberRow(`${word} down`, { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, words, settle, set: (to) => write({ [keys[1]!]: 1 - to }) }), (from) => 1 - now(from)[1]!); // prettier-ignore
         return;
       case 'number':
       case 'whole': {
-        const parts = kind === 'number' && least >= 0 && most <= 1;
+        const parts = kind === 'number' && least >= -1 && most <= 1;
         // In steps that are fine enough for the least of them, as some go no farther than a twentieth.
         const by = step ?? (parts ? (most <= 0.1 ? 0.001 : 0.01) : kind === 'whole' ? 1 : 0.05);
         row(numberRow(word, { least, most, step: by, ...(parts ? { unit: '%', shown: 100 } : {}), words, settle, set: (to) => set([to]) }), (from) => now(from)[0]!); // prettier-ignore
@@ -171,10 +247,12 @@ export function createInspector(
         return overlapAt(found.items, found.i) / RATE;
       },
     );
-    if (!sound && known) for (const setting of shader.settings) showSetting(id, setting);
+    if (!sound && known) 
+      for (const setting of shader.settings)
+        showSetting(setting, (from) => findItem(from, id)!.item.transition?.settings ?? {}, (changes) => withSetting(editor, id, changes)); // prettier-ignore
     add(
       group(
-        ...(sound ? [] : [button('Pick another', fresh)]),
+        ...(sound ? [] : [button('Pick another', () => open('transitions'))]),
         button('Remove', () => {
           editor.edit((from) => setJoin(from, id, 0), { choose: () => ({ kind: 'item', id }) });
           say('A cut, with no transition');
@@ -217,9 +295,11 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, found && [found.item.transition?.id, found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, count, chosen && layerName(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
+        const [was, many] = [worn, found?.item.effects.length ?? 0];
+        worn = { id: chosen?.id, many };
         refresh = [];
         const held = box.contains(document.activeElement);
         box.replaceChildren();
@@ -227,6 +307,8 @@ export function createInspector(
         else if (chosen.kind === 'layer') showLayer(project, chosen.id);
         else if (chosen.kind === 'join') showJoin(project, chosen.id);
         else showItem(project, found!.item);
+        // One that was just put on is not to be out of sight, with all there is to set above it.
+        if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
         // What the keyboard was at is gone, and it is not to be sent back to the top of the page.
         if (held) {
           box.tabIndex = -1;

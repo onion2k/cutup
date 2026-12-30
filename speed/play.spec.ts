@@ -1,4 +1,4 @@
-/** Criterion 4: four layers at 1080p, two of them in a transition, at 30 frames a second or better, with no stall. */
+/** Criterion 4: four layers at 1080p, each with an effect and two of them in a transition, at 30 frames a second or better, with no stall. */
 import type { Page } from '@playwright/test';
 import { expect, item, test, video } from '../smoke/app';
 import { bring, load } from './bring';
@@ -41,22 +41,29 @@ async function play(page: Page, ms: number) {
   return { ...rest, rate: Math.round(got.rate), work: by(works), waits: by(waits), late: by(late) };
 }
 
-test('four layers of 1080p and 4K, two in heavy transitions', async ({ page }) => {
+test('four layers of 1080p and 4K, each with an effect and two in heavy transitions', async ({ page }) => {
   const ids = await bring(page, 'hd1.mp4', 'hd2.mp4', 'hd3.mp4', 'hd4.mp4', 'hd5.mp4', 'uhd.mp4');
   const [a, b, c, d, e, uhd] = ids as [string, string, string, string, string, string];
   const some = { opacity: 0.6 };
+  const on = (id: string) => ({ effects: [{ id, settings: {}, strength: 1 }] });
   const over = (id: string) => ({ ...some, transition: { id, settings: {} } });
   const problems = await load(page, [
-    { kind: 'picture', items: [item('n110', 0, 200, video(a))] },
+    { kind: 'picture', items: [item('n110', 0, 200, video(a), on('Blur'))] },
     {
       kind: 'picture',
-      items: [item('n111', 0, 170, video(b), some), item('n112', 20, 180, video(c), over('BokehDissolve'))],
+      items: [
+        item('n111', 0, 170, video(b), { ...some, ...on('Colour') }),
+        item('n112', 20, 180, video(c), { ...over('BokehDissolve'), ...on('Bend') }),
+      ],
     },
     {
       kind: 'picture',
-      items: [item('n113', 0, 170, video(d), some), item('n114', 20, 180, video(uhd), over('CrossZoom'))],
+      items: [
+        item('n113', 0, 170, video(d), { ...some, ...on('Glitch') }),
+        item('n114', 20, 180, video(uhd), { ...over('CrossZoom'), ...on('Duotone') }),
+      ],
     },
-    { kind: 'picture', items: [item('n115', 0, 200, video(e), some)] },
+    { kind: 'picture', items: [item('n115', 0, 200, video(e), { ...some, ...on('Grain') })] },
   ]);
   expect(problems).toEqual([]);
   const got = await play(page, 5500);

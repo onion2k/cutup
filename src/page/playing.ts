@@ -21,6 +21,8 @@ export interface Playing {
   /** Goes to a frame, and shows it exactly where it is not playing. */
   go(frame: number): Promise<void>;
   mute(is: boolean): void;
+  /** Another file is at hand, so all is to be mixed again. */
+  renew(): void;
   readonly on: boolean;
   readonly seconds: number;
   /** How far the picture was from the sound with each of the last frames, in seconds, less what was made up. */
@@ -134,6 +136,9 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
       await stage.still(frameNow());
     },
     mute: (is) => speaker.mute(is),
+    renew() {
+      mixedFor = '';
+    },
     get on() {
       return on;
     },

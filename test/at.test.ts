@@ -14,6 +14,11 @@ it('goes from one to the next evenly, being all the one before and all the other
   expect(all[1]).toMatchObject({ from: { item: ids[0], seconds: 96 / 30 }, to: { item: ids[1], seconds: 0 }, transition: look }); // prettier-ignore
 });
 
+it('says how far into the video it is, whichever item is seen, so that an effect goes on through a cut', () => {
+  const { project } = laid([10, 100], [100, 200]);
+  expect([10, 99, 100].map((frame) => (seenAt(project, frame)[0] as { one: { clock: number } }).one.clock)).toEqual([10 / 30, 99 / 30, 100 / 30]); // prettier-ignore
+});
+
 it('has both videos going on through a transition, each at its own place in its file', () => {
   const { project, long } = files();
   const both = add(add(project, PICTURES, { media: long }), PICTURES, { media: long });

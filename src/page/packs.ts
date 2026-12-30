@@ -8,6 +8,7 @@ import { add, idOf } from '../core/edits';
 import { hadFrom, type Packed } from '../core/pack';
 import { PARTS, type Media } from '../core/project';
 import { readPack, writePack } from '../core/reading';
+import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS } from '../draw/transitions';
 import { layerFor } from './bin';
 import { readPackFile, writePackFile } from './bundle';
@@ -105,7 +106,10 @@ export function createPacks({
     const { pack } = held;
     const { ids, missing } = await reach(held, neededBy(pack));
     editor.edit((from) => wear(from, pack, ids));
-    const unknown = (pack.transitions ?? []).filter(({ id }) => !TRANSITIONS.has(id)).map(({ id }) => id);
+    const unknown = [
+      ...(pack.transitions ?? []).filter(({ id }) => !TRANSITIONS.has(id)),
+      ...(pack.effects ?? []).filter(({ id }) => !EFFECTS.has(id)),
+    ].map(({ id }) => id);
     const words = [
       `${pack.from.name || 'The pack'} is on.`,
       ...more,

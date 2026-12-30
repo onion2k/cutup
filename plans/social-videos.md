@@ -150,9 +150,9 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 - [ ] **12. The pass.** **Stop: you write, film and post one.**
 
 **Stage C**
-- [ ] **13. Effects.** One file each, as transitions are, and in packs. _Check: each drawn at 0, 0.5 and 1 and looked at, with 0 the shot untouched._
+- [ ] **13. Effects.** The six are built and drawn, from part 8 of `first-version.md`. What is left is having them in packs. _Check: each drawn at 0, 0.5 and 1 and looked at, with 0 the shot untouched._
 - [ ] **14. Movement.** Points over time, with a push in as one press, and as something a pack can put on every still. _Check: criterion 11 of `first-version.md`._
-- [ ] **15. Speed, and more transitions.** _Check: criteria 1 and 5 of `first-version.md` at 0.25×, 1.5× and 4×._
+- [ ] **15. Speed, and more transitions.** Twenty more are built already, from part 8 of `first-version.md`; which of them stay is still to be picked for the packs. _Check: criteria 1 and 5 of `first-version.md` at 0.25×, 1.5× and 4×._
 - [ ] **16. The pass.** **Stop: you try it.**
 
 **Stage D,** planned in a file of its own when it is reached, as by then you will have made videos with this
@@ -162,7 +162,7 @@ Two names are close: `Look` in `project.ts` is already a shader with its setting
 
 | In `first-version.md` | Now |
 | --- | --- |
-| 8. Effects and some twenty more transitions | parts 13 and 15, with fewer transitions |
+| 8. Effects and some twenty more transitions | built, and joined in on 2026-12-30: parts 13 and 15 have what is left |
 | 9. Projects | built |
 | 10. Points over time | part 14 |
 | 11. Titles | part 3, as cards, and first |

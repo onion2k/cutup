@@ -3,9 +3,9 @@
  * the way is multiplied by how solid it is, so that a clear edge does not darken, and what a shader wants otherwise is
  * made so for it and back again.
  */
-import type { Pass, Size, Target } from './passes';
+import { SHOT, type Pass, type Size, type Target } from './passes';
+import type { Look } from '../core/project';
 import { valuesOf, type Shader } from './shader';
-import { transitionBy } from './transitions';
 
 export interface Upright extends Size {
   /** How far what is given is to be turned clockwise to stand upright. The size is that once it does. */
@@ -22,8 +22,12 @@ export interface Compositor {
   /** Takes a picture in, in place of the last by that name. Whoever gave it closes it. */
   take(key: string, picture: Picture, as: Upright): void;
   forget(key: string): void;
-  /** Makes these ready, so that nothing is made as they are first seen. Those that this browser cannot make are given back. */
-  ready(transitions: readonly string[]): string[];
+  /**
+   * Makes these ready, so that nothing is made as they are first seen, and gives back the names of those that this browser
+   * cannot make. A transition that was never made ready is the first one that was, which is to be a plain one, and an effect
+   * that was not does nothing.
+   */
+  ready(shaders: readonly Shader[]): string[];
   /** The passes are in pixels of this frame, which is the project's, whatever size it is drawn at. */
   draw(passes: readonly Pass[], frame: Size): void;
   /** What was drawn, from the top left. To be asked for before anything else is awaited. */
@@ -58,6 +62,7 @@ void main() {
   if (quarter == 1) uv = vec2(uv.y, 1.0 - uv.x);
   else if (quarter == 2) uv = 1.0 - uv;
   else if (quarter == 3) uv = vec2(1.0 - uv.y, uv.x);
+  else if (quarter == 4) uv.y = 1.0 - uv.y;
   vec2 inside = half_ - abs(at);
   colour = texture(source, uv) * opacity * clamp(min(inside.x, inside.y) / dot_ + 0.5, 0.0, 1.0);
 }`;
@@ -67,20 +72,35 @@ void main() {
   cut_uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
   gl_Position = vec4(cut_uv * 2.0 - 1.0, 0.0, 1.0);
 }`;
-/** What the contract gives a transition, round its own code. */
-const joinFragment = ({ source, straight }: Shader) => `${START}
+/** What a transition is given by its contract. */
+const FOR_TRANSITION = `uniform float progress, ratio;
+vec4 getFromColor(vec2 uv) { return cut_given(texture(cut_from, uv)); }
+vec4 getToColor(vec2 uv) { return cut_given(texture(cut_to, uv)); }`;
+/**
+ * And an effect: the picture as the pass before left it, and as it was before the first; the average of so many of its dots
+ * about a place; how strong it is, over 0 and up to 1; how far into the video it is; how much wider than high the picture
+ * is, and how many dots it has each way.
+ */
+const FOR_EFFECT = `uniform float strength, seconds, ratio;
+uniform vec2 dots;
+uniform int pass;
+vec4 getColor(vec2 uv) { return cut_given(texture(cut_from, uv)); }
+vec4 getFirst(vec2 uv) { return cut_given(texture(cut_to, uv)); }
+vec4 getSoft(vec2 uv, float across) { return cut_given(textureLod(cut_from, uv, log2(max(across, 1.0)))); }`;
+const fragmentOf = ({ kind, source, straight }: Shader) => `${START}
 uniform sampler2D cut_from, cut_to;
-uniform float progress, ratio;
 in vec2 cut_uv;
 out vec4 cut_colour;
 vec4 cut_given(vec4 c) { return ${straight ? 'c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0)' : 'c'}; }
-vec4 getFromColor(vec2 uv) { return cut_given(texture(cut_from, uv)); }
-vec4 getToColor(vec2 uv) { return cut_given(texture(cut_to, uv)); }
+${kind === 'effect' ? FOR_EFFECT : FOR_TRANSITION}
 ${source}
 void main() {
-  vec4 c = transition(cut_uv);
+  vec4 c = ${kind}(cut_uv);
   cut_colour = ${straight ? 'c.a > 0.0 ? vec4(clamp(c.rgb, 0.0, 1.0) * c.a, c.a) : vec4(0.0)' : 'c'};
 }`;
+
+/** How many dots the longer side of a picture can have on its way through effects. */
+const MOST_DOTS = 4096;
 
 interface Program {
   readonly program: WebGLProgram;
@@ -131,18 +151,28 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     return texture;
   }
-  /** A picture to draw in, of the size of the canvas. */
-  function aside() {
+  /** A picture to draw in, of the size of the canvas if no other is said. */
+  function aside({ width, height }: Size = canvas) {
     const its = texture();
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     const buffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, its, 0);
     return { texture: its, buffer };
   }
+  const away = ({ texture, buffer }: ReturnType<typeof aside>) => {
+    gl.deleteFramebuffer(buffer);
+    gl.deleteTexture(texture);
+  };
 
   const place = programOf(PLACE_VERTEX, PLACE_FRAGMENT);
-  const joins = new Map<string, Program>();
+  const looks = new Map<string, { readonly shader: Shader; readonly program: Program }>();
+  /**
+   * What effects are drawn in, three for each size: one to read, one to write, and what there was before the first pass. They
+   * are kept from frame to frame while there is anything of that size.
+   */
+  const rooms = new Map<string, { readonly sides: ReturnType<typeof aside>[]; used: boolean }>();
+  let shot: (Size & { readonly room: ReturnType<typeof aside>[]; now: ReturnType<typeof aside> }) | undefined;
   let sent: WebGLSync | undefined;
   const pictures = new Map<
     string,
@@ -150,15 +180,13 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   >();
   let frame: Size = { width: canvas.width, height: canvas.height };
   let sides = { from: aside(), to: aside() };
+  /** Something to read where there is nothing yet. */
+  const blank = aside({ width: 1, height: 1 }).texture;
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  const joinBy = (id: string): { shader: Shader; program: Program } => {
-    const shader = transitionBy(id);
-    const program = joins.get(shader.id) ?? programOf(JOIN_VERTEX, joinFragment(shader));
-    joins.set(shader.id, program);
-    return { shader, program };
-  };
+  const keyOf = ({ kind, id }: Pick<Shader, 'kind' | 'id'>) => `${kind} ${id}`;
+  const first = () => [...looks.values()].find(({ shader }) => shader.kind === 'transition');
   /** A clear one to draw on, or the screen as it is, over which it is laid. */
   const onto = (to: Target) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to === 'screen' ? null : sides[to].buffer);
@@ -175,17 +203,33 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   };
 
   function lay({ source, to, middle, half, turn, opacity }: Pass & { kind: 'place' }): void {
-    const picture = pictures.get(source)!;
+    const made = source === SHOT ? shot : undefined;
+    const picture = made ? undefined : pictures.get(source)!;
     onto(to);
-    gl.useProgram(place.program);
-    bind(0, picture.texture);
-    // One far larger than it is seen is averaged down, or it would shimmer as it moves.
+    bind(0, made ? made.now.texture : picture!.texture);
+    // One far larger than it is seen is averaged down, or it would shimmer as it moves. A shot is as large as it is laid.
     const dot = frame.width / canvas.width;
-    const small = (half[0] * 4) / dot < picture.width;
+    const small = !!picture && (half[0] * 4) / dot < picture.width;
     if (small && !picture.levels) {
       gl.generateMipmap(gl.TEXTURE_2D);
       picture.levels = true;
     }
+    rectangle({ small, dot, frame, middle, half, turn, opacity, quarter: picture ? picture.turn / 90 : 4 });
+  }
+  /** What is bound, as a rectangle in a frame. */
+  function rectangle(its: {
+    small: boolean;
+    dot: number;
+    frame: Size;
+    middle: readonly [number, number];
+    half: readonly [number, number];
+    turn: number;
+    opacity: number;
+    quarter: number;
+  }): void {
+    // prettier-ignore
+    const { small, dot, frame, middle, half, turn, opacity, quarter } = its;
+    gl.useProgram(place.program);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.uniform1i(place.at('source'), 0);
     gl.uniform1f(place.at('dot_'), dot);
@@ -194,22 +238,83 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.uniform2f(place.at('half_'), ...half);
     gl.uniform2f(place.at('turn'), Math.cos(turn), Math.sin(turn));
     gl.uniform1f(place.at('opacity'), opacity);
-    gl.uniform1i(place.at('quarter'), picture.turn / 90);
+    gl.uniform1i(place.at('quarter'), quarter);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  /** One of its own to draw in, all of it, with nothing under it. */
+  const into = ({ buffer }: ReturnType<typeof aside>, { width, height }: Size) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.BLEND);
+  };
+  const outOf = () => gl.viewport(0, 0, canvas.width, canvas.height);
+
+  function take({ source, width: across, height: down }: Pass & { kind: 'take' }): void {
+    const picture = pictures.get(source)!;
+    // As many dots as it is seen with, but no more than there are in it or on the canvas, whichever are more.
+    const seen = canvas.width / frame.width;
+    const most = Math.min(MOST_DOTS, Math.max(picture.width, picture.height, canvas.width, canvas.height));
+    const by = Math.min(seen, most / Math.max(across, down));
+    const size = { width: Math.max(1, Math.round(across * by)), height: Math.max(1, Math.round(down * by)) };
+    const key = `${size.width} ${size.height}`;
+    gl.activeTexture(gl.TEXTURE0);
+    const its = rooms.get(key) ?? { sides: [aside(size), aside(size), aside(size)], used: true };
+    its.used = true;
+    rooms.set(key, its);
+    shot = { ...size, room: its.sides, now: its.sides[0]! };
+    into(shot.now, size);
+    bind(0, picture.texture);
+    const small = size.width * 2 < picture.width;
+    if (small && !picture.levels) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      picture.levels = true;
+    }
+    const half = [size.width / 2, size.height / 2] as const;
+    rectangle({ small, dot: 1, frame: size, middle: half, half, turn: 0, opacity: 1, quarter: picture.turn / 90 });
+    outOf();
+  }
+
+  function effect({ look, strength, seconds }: Pass & { kind: 'effect' }): void {
+    const its = looks.get(keyOf({ kind: 'effect', id: look.id }));
+    if (!its || !shot) return;
+    const { shader, program } = its;
+    const first = shot.now;
+    for (let pass = 0; pass < shader.passes; pass++) {
+      const from = shot.now;
+      const to = shot.room.find((one) => one !== from && one !== first)!;
+      into(to, shot);
+      gl.useProgram(program.program);
+      bind(1, first.texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      bind(0, from.texture);
+      if (shader.levels) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, shader.levels ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.uniform1f(program.at('strength'), Math.min(1, strength));
+      gl.uniform1f(program.at('seconds'), seconds);
+      gl.uniform1f(program.at('ratio'), shot.width / shot.height);
+      gl.uniform2f(program.at('dots'), shot.width, shot.height);
+      gl.uniform1i(program.at('pass'), pass);
+      run(shader, program, look.settings);
+      shot.now = to;
+    }
+    outOf();
   }
 
   function join({ transition, progress }: Pass & { kind: 'join' }): void {
-    const { shader, program } = joinBy(transition.id);
+    const { shader, program } = looks.get(keyOf({ kind: 'transition', id: transition.id })) ?? first()!;
     onto('screen');
     gl.useProgram(program.program);
-    bind(0, sides.from.texture);
     bind(1, sides.to.texture);
-    gl.uniform1i(program.at('cut_from'), 0);
-    gl.uniform1i(program.at('cut_to'), 1);
+    bind(0, sides.from.texture);
     gl.uniform1f(program.at('progress'), progress);
     gl.uniform1f(program.at('ratio'), frame.width / frame.height);
     // One put in place of another that is not known has its own settings, and not those meant for that.
-    const chosen = shader.id === transition.id ? transition.settings : {};
+    run(shader, program, shader.id === transition.id ? transition.settings : {});
+  }
+  /** Over all there is to draw on, by what was chosen. */
+  function run(shader: Shader, program: Program, chosen: Look['settings']): void {
+    gl.uniform1i(program.at('cut_from'), 0);
+    gl.uniform1i(program.at('cut_to'), 1);
     for (const setting of shader.settings) {
       const at = program.at(setting.name);
       const values = valuesOf(setting, chosen);
@@ -231,10 +336,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       if (canvas.width === width && canvas.height === height) return;
       canvas.width = width;
       canvas.height = height;
-      for (const { texture, buffer } of Object.values(sides)) {
-        gl.deleteFramebuffer(buffer);
-        gl.deleteTexture(texture);
-      }
+      Object.values(sides).forEach(away);
       gl.activeTexture(gl.TEXTURE0);
       sides = { from: aside(), to: aside() };
     },
@@ -253,23 +355,27 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       if (picture) gl.deleteTexture(picture.texture);
       pictures.delete(key);
     },
-    ready(transitions) {
-      const refused = transitions.filter((id) => {
-        if (joins.has(transitionBy(id).id)) return false;
+    ready(shaders) {
+      const refused = shaders.filter((shader) => {
+        if (looks.has(keyOf(shader))) return false;
         try {
+          const program = programOf(JOIN_VERTEX, fragmentOf(shader));
+          looks.set(keyOf(shader), { shader, program });
           // Some drivers put off the most of it until it is first drawn, so it is drawn, small and out of sight.
-          joinBy(id);
-          gl.viewport(0, 0, 1, 1);
-          join({ kind: 'join', transition: { id, settings: {} }, progress: 0.5 });
+          into(sides.from, { width: 1, height: 1 });
+          gl.useProgram(program.program);
+          bind(1, blank);
+          bind(0, blank);
+          run(shader, program, {});
           return false;
         } catch (error) {
-          console.warn(id, error);
-          joins.set(id, joinBy('Fade').program);
+          console.warn(shader.id, error);
           return true;
         }
       });
+      outOf();
       gl.finish();
-      return refused;
+      return refused.map(({ name }) => name);
     },
     draw(passes, whole) {
       frame = whole;
@@ -279,8 +385,17 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (const pass of passes) {
         if (pass.kind === 'place') lay(pass);
+        else if (pass.kind === 'take') take(pass);
+        else if (pass.kind === 'effect') effect(pass);
         else if (pass.kind === 'clear') onto(pass.to);
         else join(pass);
+      }
+      for (const [key, room] of rooms) {
+        if (!room.used) {
+          room.sides.forEach(away);
+          rooms.delete(key);
+        }
+        room.used = false;
       }
       if (sent) gl.deleteSync(sent);
       sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined;

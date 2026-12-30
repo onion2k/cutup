@@ -23,6 +23,7 @@ const PACK: Packed = {
     { id: 'WhipPan', settings: { blur: 0.3 } },
     { id: 'Fade', settings: {} },
   ],
+  effects: [{ id: 'Duotone', settings: { odd: 0.3 } }],
   media: [file('n1', 'font', 'blocks.ttf'), file('n2', 'image', 'leaves.svg'), file('n3', 'image', 'bricks.svg'), file('n4', 'video', 'sting.mp4', 9000)], // prettier-ignore
 };
 const packed = async (more: Partial<Packed> = {}, without: string[] = []) => ({
@@ -74,6 +75,14 @@ test('a pack is opened, has only what is in it on show, and is one step back', a
   await page.getByRole('tab', { name: 'Transitions' }).click();
   await expect(page.locator('#picks button').filter({ visible: true })).toHaveText(['Fade', 'Whip pan']);
 
+  await page.getByRole('tab', { name: 'Effects' }).click();
+  const effects = page.locator('#effects button').filter({ visible: true });
+  await expect(effects).toHaveText(['Duotone']);
+  await effects.click();
+  expect((await project(page)).layers[1]!.items[0]!.effects).toEqual([
+    { id: 'Duotone', settings: { odd: 0.3 }, strength: 1 },
+  ]);
+  await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('tab', { name: 'Files' }).click();

@@ -138,13 +138,15 @@ function packOf(value: unknown, media: readonly Media[]): Pack | undefined {
     return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}) }]];
   });
   const from = fromOf(given.from, media);
+  const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
     colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
     fonts: Object.fromEntries(FONTS.flatMap((name) => (has(fonts[name], 'font') ? [[name, fonts[name]]] : []))),
     always: wordsFrom(loose(given.always) ?? {}),
     ...(from ? { from } : {}),
     ...(cards ? { cards: Object.fromEntries(starts.slice(0, MOST_LOOKS)) } : {}),
-    ...(Array.isArray(given.transitions) ? { transitions: given.transitions.slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}), // prettier-ignore
+    ...looks('transitions'),
+    ...looks('effects'),
   };
 }
 

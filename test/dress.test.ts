@@ -8,6 +8,7 @@ import {
   findItem,
   idOf,
   removeMedia,
+  setEffects,
   setJoin,
   setPack,
   setTitle,
@@ -31,6 +32,7 @@ const PACK: Packed = {
     { id: 'WhipPan', settings: { blur: 0.2 } },
     { id: 'Fade', settings: {} },
   ],
+  effects: [{ id: 'Blur', settings: { reach: 0.1 } }],
   media: [media('n1', 'font'), media('n2', 'image'), media('n3', 'video')],
 };
 const { project, long, short, image } = files();
@@ -49,6 +51,7 @@ describe('a pack that is put on', () => {
       always: { series: 'The guide' },
       cards: { title: { text: 'What is it?' }, credits: { text: 'Read it', picture: 'n21' } },
       transitions: PACK.transitions,
+      effects: PACK.effects,
     });
     expect(worn.made).toBe(21);
     expect(worn.layers).toBe(project.layers);
@@ -136,6 +139,9 @@ describe('what is offered', () => {
     expect([...offered(worn).transitions!]).toEqual(['WhipPan', 'Fade']);
     const strip = addCard(worn, 'strip', 0);
     expect([...offered(strip).cards!]).toEqual(['title', 'credits', 'strip']);
+    expect([...offered(worn).effects!]).toEqual(['Blur']);
+    const grain = setEffects(strip, idOf(strip), [{ id: 'Grain', settings: {}, strength: 1 }]);
+    expect([...offered(grain).effects!]).toEqual(['Blur', 'Grain']);
   });
 });
 
@@ -172,12 +178,14 @@ describe('a pack as text', () => {
     expect(readPack({ ...PACK, version: 2 })).toEqual({ refused: 'newer' });
     for (const odd of [null, [], {}, { version: 1 }, { version: 1, ...PACK, from: { id: '../x', made: 1 } }])
       expect(readPack(odd)).toEqual({ refused: 'not a pack' });
-    const odd = { version: 1, ...PACK, media: [...PACK.media, media('n1', 'image'), 4], cards: { title: 4, strip: { text: 'x', picture: 'n3' } }, transitions: [4, { id: 'Nothing known' }, { id: 'Later' }] }; // prettier-ignore
+    const odd = { version: 1, ...PACK, media: [...PACK.media, media('n1', 'image'), 4], cards: { title: 4, strip: { text: 'x', picture: 'n3' } }, transitions: [4, { id: 'Nothing known' }, { id: 'Later' }], effects: 'all' }; // prettier-ignore
     const got = readPack(odd);
     expect(got).toMatchObject({ pack: { cards: { strip: { text: 'x' } }, transitions: [{ id: 'Later', settings: {} }] }, problems: ['File 4, n1 of the pack, could not be read.', 'File 5 could not be read.'] }); // prettier-ignore
   });
   it('says nothing new of a project that never had one', () => {
     const plain: Project = setTitle(addCard(project, 'title', 0), 'n8', { picture: image });
-    expect(writeProject(setPack(plain, { always: { name: 'Ada' } }))).not.toMatch(/"from"|"cards"|"transitions"/);
+    expect(writeProject(setPack(plain, { always: { name: 'Ada' } }))).not.toMatch(
+      /"from"|"cards"|"transitions"|"effects":\[\{"id"/,
+    );
   });
 });

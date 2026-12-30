@@ -1,10 +1,13 @@
 /**
- * A transition as it is written in its file: a shader by the contract of gl-transitions, `vec4 transition(vec2 uv)`, with
- * what can be chosen for it said in the comments that library uses. A settled shader is so one file, and nothing beside it.
+ * A transition or an effect as it is written in its file. A transition is by the contract of gl-transitions, `vec4
+ * transition(vec2 uv)`, and an effect by one like it, `vec4 effect(vec2 uv)`; `compositor.ts` has what each is given. What
+ * can be chosen is said in the comments that library uses, so that each is one file, and nothing beside it.
  *
  *     // Name: Whip pan
  *     // Author: gre
  *     // Alpha: straight       where it works on colours not yet multiplied by how solid they are
+ *     // Passes: 2             for an effect that is run again on what it made, with `pass` 0 and then 1
+ *     // Levels: on            for one that asks `getSoft` for the average of what lies about a place
  *     // @range(0, 1) Length of the motion blur at full speed
  *     uniform float blur; // = 0.4
  *
@@ -32,10 +35,13 @@ export interface Setting {
   readonly usual: readonly number[];
 }
 export interface Shader {
+  readonly kind: 'transition' | 'effect';
   readonly id: string;
   readonly name: string;
   readonly by: string;
   readonly straight: boolean;
+  readonly passes: number;
+  readonly levels: boolean;
   readonly settings: readonly Setting[];
   readonly source: string;
 }
@@ -50,7 +56,7 @@ const MARKS: Record<string, Kind> = { switch: 'switch', direction: 'direction', 
 const UNIFORM = /^\/\/ @(\w+)(?:\(([^)]*)\))? (.+)\nuniform (\w+) (\w+); *\/\/ *= *(.+)$/gm;
 
 /** Throws where a file is not written so, which a test finds before anybody else does. */
-export function shaderFrom(id: string, source: string): Shader {
+export function shaderFrom(id: string, source: string, kind: Shader['kind'] = 'transition'): Shader {
   const said = (what: string) => new RegExp(`^// ${what}: (.+)$`, 'm').exec(source)?.[1]?.trim();
   const [name, by] = [said('Name'), said('Author')];
   if (!name || !by) throw new Error(`${id} does not say its name and author.`);
@@ -69,7 +75,9 @@ export function shaderFrom(id: string, source: string): Shader {
   });
   const uniforms = source.match(/^\s*uniform /gm)?.length ?? 0;
   if (uniforms !== settings.length) throw new Error(`${id} has a uniform that says nothing of what it can be.`);
-  return { id, name, by, straight: said('Alpha') === 'straight', settings, source };
+  const passes = Number(said('Passes') ?? 1);
+  if (!new RegExp(`vec4 ${kind}\\s*\\(`).test(source)) throw new Error(`${id} is no ${kind}.`);
+  return { kind, id, name, by, straight: said('Alpha') === 'straight', passes, levels: said('Levels') === 'on', settings, source }; // prettier-ignore
 }
 
 /** What a shader is given for one of its settings, whatever a project says: within its limits, and never no direction. */

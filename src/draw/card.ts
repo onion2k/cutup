@@ -110,7 +110,8 @@ export function createCards(): Cards {
       context.textAlign = right ? 'right' : 'left';
       const high = leading * laid.size;
       if (block) {
-        const across = Math.max(...laid.lines.map(wide)) * laid.size + 2 * pad;
+        const across =
+          Math.min(room.width, Math.max(...laid.lines.map((one) => context.measureText(one).width))) + 2 * pad;
         context.fillStyle = colours[block];
         context.fillRect(right ? x + w - across : x, y, across, laid.lines.length * high + pad);
       }
@@ -118,7 +119,8 @@ export function createCards(): Cards {
       // Each in the middle of its line, whatever its font makes of how high that is.
       const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('x');
       laid.lines.forEach((one, i) => {
-        context.fillText(one, right ? x + w - pad : x + pad, y + pad / 2 + i * high + (high + up - down) / 2);
+        // A system's own font can have wider letters when small than when measured, as Apple's has, so no line goes past its room.
+        context.fillText(one, right ? x + w - pad : x + pad, y + pad / 2 + i * high + (high + up - down) / 2, room.width); // prettier-ignore
       });
     }
     return { picture: canvas.transferToImageBitmap(), small };
