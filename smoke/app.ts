@@ -77,6 +77,16 @@ export function lay(page: Page, ...layers: (readonly Item[])[]): Promise<readonl
 }
 export const project = (page: Page): Promise<Project> => page.evaluate(() => window.cutup.project());
 export const mediaOf = async (page: Page): Promise<readonly Media[]> => (await project(page)).media;
+/** Holds back a part of the page's code that comes only when it is wanted, as a slow line does, until what this gives is called. */
+export async function late(page: Page, name: string): Promise<() => void> {
+  let come = () => {};
+  const waits = new Promise<void>((done) => (come = done));
+  await page.route(new RegExp(`assets/${name}-.*\\.js`), async (route) => {
+    await waits;
+    await route.continue();
+  });
+  return come;
+}
 export const go = (page: Page, frame: number) => page.evaluate((frame) => window.cutup.go(frame), frame);
 
 export const shown = (item: string, what: What, more: Partial<Shown> = {}): Shown => ({
