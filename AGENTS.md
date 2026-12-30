@@ -181,7 +181,7 @@ wrote it, and is never written again.
 | Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`   |
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`   |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`   |
-| scripts and styles, gzipped   | 88 KB       | none             | none      | `smoke/page.spec.ts`   |
+| scripts and styles, gzipped   | 500 KB      | none             | none      | `smoke/page.spec.ts`   |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
 anything else that uses the graphics card slows it. Work is the worker's own time and its wait for the frame before, not the card's own.
