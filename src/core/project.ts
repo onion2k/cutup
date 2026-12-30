@@ -3,6 +3,7 @@
  * shape that is saved, so a key, a kind or an id that has been given out is kept, and what is added has a default in
  * `reading.ts`. Everything in it is counted in whole numbers where it can be, or a cut would drift a little with each edit.
  */
+import type { Pack } from './pack';
 import type { Varying } from './varying';
 
 export const VERSION = 1;
@@ -46,11 +47,12 @@ export type Limited = keyof typeof LIMITS;
 
 export interface Media {
   readonly id: string;
-  readonly kind: 'video' | 'image' | 'sound';
+  /** A font is on no layer. It is for the words of cards. */
+  readonly kind: 'video' | 'image' | 'sound' | 'font';
   readonly name: string;
-  /** How long it is, in hundredths of a frame. An image has no length, and says 0. */
+  /** How long it is, in hundredths of a frame. An image or a font has no length, and says 0. */
   readonly lasts: number;
-  /** In pixels, and 0 for a sound. */
+  /** In pixels, and 0 for a sound or a font. */
   readonly width: number;
   readonly height: number;
   /** Whether there is sound in it. */
@@ -66,7 +68,15 @@ interface Part {
 export type What =
   | ({ readonly kind: 'video' | 'sound' } & Part)
   | { readonly kind: 'image'; readonly media: string }
-  | { readonly kind: 'title'; readonly text: string; readonly style: string };
+  | {
+      readonly kind: 'title';
+      readonly text: string;
+      /** Which card it is. */
+      readonly style: string;
+      /** What else it says, by name, and a picture on it, where there are any. */
+      readonly words?: Readonly<Record<string, string>>;
+      readonly picture?: string;
+    };
 
 /** A shader and what is chosen for it. Which there are is not known here, and one that is not is said by who draws. */
 export interface Look {
@@ -119,6 +129,8 @@ export interface Project {
   readonly media: readonly Media[];
   /** From the back to the front. */
   readonly layers: readonly Layer[];
+  /** How its cards look, where that was ever said. */
+  readonly pack?: Pack;
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

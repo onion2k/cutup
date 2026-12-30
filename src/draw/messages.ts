@@ -1,6 +1,9 @@
 /** What passes between the page and the worker that draws. */
 import type { SoundTrack } from '../clipkit/mp4';
 import type { Seen } from '../core/at';
+import type { Pack } from '../core/pack';
+import type { FrameId } from '../core/project';
+import type { CardFile, CardShown } from './card';
 import type { Upright } from './compositor';
 import type { Size } from './passes';
 import type { Film } from './reels';
@@ -16,16 +19,22 @@ export type ToDraw =
   /** A video, to find out if its frames can be had here, and to have them from then on. */
   | { readonly type: 'open'; readonly id: number; readonly media: string; readonly file: Blob }
   | { readonly type: 'ready'; readonly id: number; readonly transitions: readonly string[] }
+  /** Before the first frame that is to have it. */
+  | ({ readonly type: 'card' } & CardFile)
   | {
       readonly type: 'draw';
       readonly id: number;
       /** How large it is drawn, and the frame of the project, which it is drawn from. */
       readonly size: Size;
       readonly frame: Size;
+      readonly shape: FrameId;
       readonly seen: readonly Seen[];
       /** The videos in sight whose frames are had here, and those that soon will be. */
       readonly films: readonly Film[];
       readonly soon: readonly Film[];
+      /** The cards in sight, and those that soon will be, and how they look. */
+      readonly cards: readonly CardShown[];
+      readonly pack: Pack;
       /** Pictures, and the frames of videos that only a player can read. */
       readonly given: readonly Given[];
       /** What will not be wanted again soon. */
@@ -54,6 +63,8 @@ export type FromDraw =
       readonly made: number;
       /** Files whose frames cannot be had here after all. */
       readonly failed: readonly string[];
+      /** Of the cards that were asked for, those with words that are smaller than they are meant to be read at. */
+      readonly small: readonly string[];
       readonly pixels?: Uint8ClampedArray<ArrayBuffer>;
       /** Whether it is in the video now. It is not where a file failed or the graphics card is gone, and is to be drawn again. */
       readonly kept: boolean;

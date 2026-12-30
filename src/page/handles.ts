@@ -42,7 +42,9 @@ export function createHandles(
     return seen.flatMap((shown) => {
       const { what } = shown;
       const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;
-      const sizes = new Map(file ? [[sourceOf(shown)!, file]] : []);
+      // A card is as large as the frame.
+      const size = what.kind === 'title' ? FRAMES[project.frame] : file;
+      const sizes = new Map(size ? [[sourceOf(shown)!, size]] : []);
       const [pass] = passesFor([{ layer: '', one: shown }], sizes, FRAMES[project.frame]);
       return pass?.kind === 'place' ? [{ shown, pass }] : [];
     });

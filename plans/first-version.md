@@ -1,6 +1,6 @@
 # Cutup: images and videos, joined by shaders
 
-State: parked, as part 9 is not on main yet. Parts 8 and 10 to 13 are in social-videos.md now.
+State: parked, as the parts of it that were left are in social-videos.md now.
 
 Agreed 2026-12-30. Facts hold on imgsvg2 `82a09bf`. The name is Cutup.
 

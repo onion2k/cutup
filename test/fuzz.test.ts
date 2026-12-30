@@ -51,6 +51,9 @@ const others = (a: Project, b: Project, id: string) => {
   return isDeepStrictEqual(rest(a), rest(b));
 };
 
+/** What can be typed, and some of what should not be. */
+const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300), 'שלום'];
+
 function edit(project: Project, random: Random): Done {
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
@@ -64,8 +67,8 @@ function edit(project: Project, random: Random): Done {
   const kind = random();
   if (!item || kind < 0.16) {
     if (project.media.length < 3 || random() < 0.1) {
-      const what = oneOf(random, ['video', 'image', 'sound'] as const);
-      const lasts = what === 'image' ? 0 : between(random, 100, 60_000);
+      const what = oneOf(random, ['video', 'image', 'sound', 'font'] as const);
+      const lasts = what === 'image' || what === 'font' ? 0 : between(random, 100, 60_000);
       const heard = what === 'sound' || (what === 'video' && random() < 0.7);
       const next = edits.addMedia(project, { kind: what, name: what, lasts, width: 160, height: 96, heard });
       return { name: `addMedia ${what} ${lasts}`, next };
@@ -190,6 +193,31 @@ function edit(project: Project, random: Random): Done {
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
   }
+  if (kind < 0.96) {
+    const words = oneOf(random, WORDS);
+    const file =
+      project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
+    if (random() < 0.4) {
+      const changes = oneOf(random, [{ always: { name: words } }, { fonts: { heading: file } }, { colours: { ink: oneOf(random, ['#123456', 'red']) } }]); // prettier-ignore
+      const next = edits.setPack(project, changes);
+      const check = () => (same(next.layers, project.layers) ? undefined : 'an item was changed');
+      return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
+    }
+    const title = items.find(({ what }) => what.kind === 'title');
+    if (!title || random() < 0.3) {
+      const style = oneOf(random, ['title', 'credits', 'strip'] as const);
+      const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
+      const check = () => {
+        const made = all(next).find((one) => one.id === edits.idOf(next));
+        return made?.what.kind === 'title' && made.what.style === style ? undefined : 'it is not the card';
+      };
+      return { name: `card ${style}`, next, check };
+    }
+    const changes = oneOf(random, [{ text: words }, { words: { topic: words } }, { picture: file }, { style: 'credits' }]); // prettier-ignore
+    const next = edits.setTitle(project, title.id, changes);
+    const check = () => (others(project, next, title.id) ? undefined : 'another was changed');
+    return { name: `title ${title.id} ${JSON.stringify(changes).slice(0, 60)}`, next, check };
+  }
   if (kind < 0.97) {
     const effects: Effect[] = [{ id: 'Blur', settings: { radius: random() }, strength: varying(random, 0, 1) }];
     return { name: `effects of ${id}`, next: edits.setEffects(project, id, effects) };
@@ -290,6 +318,9 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'fit',
       'frame',
       'effects',
+      'card',
+      'title',
+      'pack',
       'removeMedia',
       'addLayer',
       'moveLayer',

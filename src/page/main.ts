@@ -14,6 +14,7 @@ import {
 import { transitionsIn } from '../draw/transitions';
 import { giveApi } from './api';
 import { createBin } from './bin';
+import { createCardButtons } from './carding';
 import { createEditor } from './editor';
 import { look, Unreadable } from './files';
 import { createGuide } from './guide';
@@ -61,7 +62,12 @@ const sound = createSound(
   },
   () => later(),
 );
-const stage = createStage(canvas, fileOf, tell);
+/** The cards whose words are smaller than they are meant to be read at. */
+let small: readonly string[] = [];
+const stage = createStage(canvas, fileOf, tell, (items) => {
+  small = items;
+  later();
+});
 const playing = createPlaying(stage, sound, moved);
 const plays = () => playing.on;
 const frame = () => Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.floor(playing.seconds * RATE + 1e-6)));
@@ -80,7 +86,10 @@ const timeline = createTimeline({
 });
 const tabs = createTabs(() => picker.show());
 const picker = createPicker({ editor, thumbs, frame, go, plays, say });
-const inspector = createInspector(editor, { fresh: () => tabs.go('transitions'), say });
+const inspector = createInspector(editor, {
+  ...{ fresh: () => tabs.go('transitions'), say },
+  small: (id) => small.includes(id),
+});
 const handles = createHandles(editor, { frame, plays });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say },
@@ -88,6 +97,7 @@ const saver = createSaver({
 });
 const guide = createGuide(() => editor.project);
 const bin = createBin(editor, timeline, thumbs, say);
+createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
@@ -217,6 +227,7 @@ function bring(all: readonly File[]): void {
     tell('Opening…');
     const first = !lengthOf(editor.project);
     const { wrong } = await open(all, (project, media) => {
+      if (media.kind === 'font') return project;
       const kind = media.kind === 'sound' ? 'sound' : 'picture';
       return add(project, project.layers.find((layer) => layer.kind === kind)!.id, { media: media.id });
     });

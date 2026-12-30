@@ -28,9 +28,9 @@ export type Pass =
   /** What is in `from` becoming what is in `to`, laid on the screen. */
   | { readonly kind: 'join'; readonly transition: Look; readonly progress: number };
 
-/** What its picture is known by. A video is one for each item, as two can be at different places in the same file. */
+/** What its picture is known by. A video is one for each item, as two can be at different places in the same file, and so is a card. */
 export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string | undefined =>
-  what.kind === 'image' ? what.media : what.kind === 'video' ? item : undefined;
+  what.kind === 'image' ? what.media : what.kind === 'sound' ? undefined : item;
 
 function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass | undefined {
   const source = sourceOf(shown);

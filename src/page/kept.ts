@@ -38,9 +38,9 @@ export const nameOf = (name: unknown): string =>
   typeof name === 'string'
     ? name.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).replace(/[\uD800-\uDBFF]$/, '') // prettier-ignore
     : '';
-/** What a project is called: its own name, or that of its first file. */
+/** What a project is called: its own name, or that of its first file that is not a font. */
 export const titleOf = (name: string, project?: Project): string =>
-  name || nameOf(project?.media[0]?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
+  name || nameOf(project?.media.find(({ kind }) => kind !== 'font')?.name.replace(/\.\w{1,5}$/, '')) || 'Untitled';
 /** A name that any system takes for a file. */
 export const fileNameOf = (title: string, ending: string): string =>
   `${title.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').replace(/^[. ]+|[. ]+$/g, '') || 'Cutup'}.${ending}`;
