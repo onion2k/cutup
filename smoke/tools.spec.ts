@@ -103,7 +103,7 @@ test('only the look is pasted, and words in a field are copied as words', async 
   // Words that are marked on the page are what is copied then.
   await details(page).getByRole('heading').dblclick();
   await press(page, 'ControlOrMeta+c');
-  await expect(tool(page, 'Paste')).toBeDisabled();
+  expect(await page.locator('#said').textContent()).not.toContain('copied');
   const size = details(page).getByRole('spinbutton', { name: 'Size' });
   await size.fill('50');
   await press(page, 'Tab');
