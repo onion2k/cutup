@@ -327,7 +327,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How far a ready-made movement goes at first is a guess. One of a thing that is ten times as large as the frame cannot get larger, and is points from then on. Something turned past half way round between two points turns back the
   other way. Points of volume have no control, and marks on the timeline are not dragged by a finger.
 - The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
-- How the 24 looks by `Cutup` do as they play has been seen in stills alone, and not measured on a graphics card.
+- How the 48 looks by `Cutup` do on a graphics card has not been measured, nor on anything filmed. The heaviest are Oil paint, Shatter, Blocks in 3D, Relief and Neon edges. What finds its
+  strokes or lines in the picture may flicker over grain.
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.
 - How fast is too fast to read, of credits that roll and a line that runs along, is a guess. A card has room for 500 letters, which is some 20 lines of credits.
