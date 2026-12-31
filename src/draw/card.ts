@@ -24,6 +24,8 @@ export interface CardShown {
   readonly arriving?: Arriving;
   /** Which of its words is said, where it goes by that. */
   readonly following?: Following;
+  /** Whether it is not seen yet, and is only to be ready by then. */
+  readonly waits?: true;
 }
 /** A file that cards are drawn from: one that is new, or neither of the two where it is not wanted any more. */
 export interface CardFile {
@@ -647,11 +649,11 @@ export function createCards(): Cards {
       }
       const size = FRAMES[shape];
       for (const one of all) {
-        const { key, title, card, arriving, following } = one;
+        const { key, title, card, arriving, following, waits } = one;
         const from = JSON.stringify([title, card, pack, shape, title.picture !== undefined && drawer.has(title.picture), Object.values(pack.fonts).map((font) => drawer.has(font))]); // prettier-ignore
         const was = drawn.get(key);
         const now = JSON.stringify([arriving, following]);
-        if (was?.from === from && was.now === now) continue;
+        if (was?.from === from && (waits || was.now === now)) continue;
         const its = was?.from === from ? was : { from, laid: drawer.lay(one, pack, shape), now };
         its.now = now;
         drawn.set(key, its);

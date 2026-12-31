@@ -177,5 +177,30 @@ describe('words with their times', () => {
       { says: 'This is the first of them, and it is long.', from: 1000, to: 5000 },
       { says: 'Then more.', from: 5000, to: 5700 + 1500 },
     ]);
+    // Where next to nothing is quiet between two sentences, nothing is seen to blink there: this ends at 4,900 and no later than its part.
+    const soon = begun({ ...read, media: read.media.map((one) => ({ ...one, voice: { by: 'heart', parts: [{ ...parts[0]!, ends: 4950 }, parts[1]!] } })) }, () => undefined); // prettier-ignore
+    expect(soon.media[0]!.captions![0]).toMatchObject({ from: 1000, to: 5000 });
+  });
+  it('have captions at their own times though the last of them goes on past the last whole frame, with no blink between', () => {
+    // As the voice says it, to the hundredth of a frame: 166 whole frames, and the last word up to 16,657.
+    const parts = [
+      { says: 'This puzzle game was made with AI.', ends: 6064 },
+      { says: "It has a hundred and sixty-two levels, and it isn't much fun.", ends: 16_698 },
+    ];
+    const words = said(parts.map(({ says }) => says).join(' '), [259, 709], [859, 1759], [1909, 2734], [2884, 3259], [3409, 4009], [4084, 4459], [4609, 6034], [6232, 6532], [6682, 7057], [7132, 7207], [7357, 8482], [8632, 8857], [9082, 10_432], [10_582, 12_307], [12_682, 12_907], [12_982, 13_132], [13_282, 14_032], [14_182, 14_857], [15_082, 16_657]); // prettier-ignore
+    const { project } = readProject({
+      ...newProject(),
+      made: 900,
+      script: [{ id: 'n104', says: parts.map(({ says }) => says).join(' '), shows: '' }],
+      media: [
+        { id: 'n101', kind: 'sound', name: 'v', lasts: 16_698, heard: true, voice: { by: 'heart', parts }, words },
+      ],
+      layers: [{ id: 'n102', kind: 'sound', items: [{ id: 'n103', at: 0, lasts: 166, shot: 'n104', what: { kind: 'sound', media: 'n101' } }] }], // prettier-ignore
+    }) as { project: Project };
+    expect(begun(project, () => undefined).media[0]!.captions).toEqual([
+      { says: 'This puzzle game was made with AI.', from: 259, to: 6232 },
+      { says: 'It has a hundred and sixty-two levels,', from: 6232, to: 12_682 },
+      { says: "and it isn't much fun.", from: 12_682, to: 16_600 },
+    ]);
   });
 });

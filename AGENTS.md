@@ -110,7 +110,7 @@ pinned to a version whose browser is on this machine.
 - `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `heart.ts` is the one there is, from the files in `mesm/`,
   which are as they came and are held to their checksums. They come as scripts, by `?bytes` in `vite.config.ts`, as the page may open no connection. `tidy.ts`: how loud, and how long a pause.
   `engine.ts`: runs the model in place of its makers' own code, to the same sound bit for bit, and reads out of its memory how long it gave each sound, which nothing else tells. It is checked against a second list there, and
-  where the two differ, as they might in another version of the model, no times are given.
+  where the two differ, as they might in another version of the model, no times are given. `lettered.ts`: names that are said by their letters, as AI is, by a list of those there are.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
   that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `model` in `vite.config.ts` fetches it into `models/` once, holds it to its
   checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
@@ -275,7 +275,8 @@ wrote it, and is never written again.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
 - **Captions that follow the voice:** no times at all, or for some of the words; a word typed in, put right or taken out since; one said twice; begun in the middle of a word; at another speed; before the first
-  word; two lines; Arabic; no letters, or no spaces; a way not known here; `none` over a pack that has one; undone as a voice is read again; an older voice whose words have changed since.
+  word; two lines; Arabic; no letters, or no spaces; a way not known here; `none` over a pack that has one; undone as a voice is read again; an older voice whose words have changed since;
+  what is made ready for the frames after it, which goes by the same name; a last word that goes on past the last whole frame of its item.
 - **Cards that move throughout:** cut, once or twice, and made longer since; too brief to be read; no part at all, or one; no room to be longer; over a video, where what is behind the
   words goes along; credits before or after a clip that is put in later; a time or a link with a colon in it; 250 lines; a pack from before there were such cards.
 - **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
@@ -386,7 +387,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
-- How a voice says names and rare words, which it guesses. It speaks American English alone.
+- How a voice says names and rare words, which it guesses. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` It speaks American English alone.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and
