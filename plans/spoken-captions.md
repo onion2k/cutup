@@ -16,6 +16,7 @@ Agreed 2026-12-31, in all four ways. Facts hold on `2c54599`. A caption can go b
 - `core/following.ts` matches the words of a caption to those that were heard. One that was typed since shares the time that is left with those beside it, by letters. So every caption can follow, one with no times by a guess.
 - It takes the place of the text animation of captions. The two ways in which words come use the way that is chosen there, or else rise and pop.
 - Captions begun from a script begin just as their first word does, where that is known.
+- Captions written down from speech keep when each word was said, so they follow in the same way.
 
 ## Out of scope
 
@@ -26,4 +27,8 @@ Words of a card. Colours for it of its own, which are the pack's. How long a wor
 - [x] 1. The times, out of the voice and kept. Check: `test/heart.test.ts`, whose sound is as it was bit for bit.
 - [x] 2. Which word is said, reading, the fuzzer. Check: `test/following.test.ts`.
 - [x] 3. Drawing, the panel, and packs. Check: `smoke/following.spec.ts`.
-- [ ] 4. The pass, and landing.
+- [x] 4. The pass, and landing.
+
+## As measured
+
+On the graphics card of the Mac it is meant for, over a 1080p video, with a new word five times a second: 30 frames a second and no stall in the three ways that were measured. Work at the 95th percentile, of 16 ms: 1.4 ms as words arrive, 1.7 ms with a box, 2.4 ms one word at a time. The word in colour was not measured, and is drawn just as the box is but for the box.
