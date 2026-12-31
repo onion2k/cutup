@@ -116,6 +116,8 @@ export interface Appearing {
   readonly lasts: number;
   /** How much of that was over before the item begins, where it was cut in the middle of it. */
   readonly gone?: number;
+  /** How long the card was before it was cut, by which one that goes on throughout goes on in each of the two. */
+  readonly whole?: number;
 }
 export type By = 'letter' | 'word' | 'all';
 

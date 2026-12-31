@@ -98,7 +98,15 @@ export function numberRow(
 /** Words, over several lines or in one. Each letter is there at once. */
 export function textRow(
   name: string,
-  { lines = false, set, settle }: { lines?: boolean; set: (text: string) => void; settle: () => void },
+  {
+    lines = 0,
+    set,
+    settle,
+  }: {
+    /** How many are in sight, where it can say several. */ lines?: number;
+    set: (text: string) => void;
+    settle: () => void;
+  },
 ): Row<string> {
   const element = document.createElement('label');
   element.className = 'row typed';
@@ -106,7 +114,7 @@ export function textRow(
   label.textContent = name;
   box.maxLength = LONGEST_TEXT;
   if (box instanceof HTMLInputElement) box.type = 'text';
-  else box.rows = 3;
+  else box.rows = lines;
   box.addEventListener('input', () => set(box.value));
   box.addEventListener('change', settle);
   element.append(label, box);
@@ -123,7 +131,7 @@ export function textRow(
 export function selectRow(
   name: string,
   set: (value: string) => void,
-): Row<{ readonly now: string; readonly all: readonly (readonly [value: string, words: string])[] }> {
+): Row<{ readonly now: string; readonly all: readonly (readonly [value: string, words: string, under?: string])[] }> {
   const element = document.createElement('label');
   element.className = 'row typed';
   const [label, box] = [document.createElement('span'), document.createElement('select')];
@@ -134,7 +142,16 @@ export function selectRow(
   return {
     element,
     show({ now, all }) {
-      if (made !== (made = JSON.stringify(all))) box.replaceChildren(...all.map(([value, words]) => new Option(words, value))); // prettier-ignore
+      if (made !== (made = JSON.stringify(all))) {
+        box.replaceChildren();
+        for (const [value, words, under] of all) {
+          // Those that say what they stand under are in a group of that name, with those just before them that do too.
+          const last = box.lastElementChild;
+          const held = under && last instanceof HTMLOptGroupElement && last.label === under ? last : under ? document.createElement('optgroup') : box; // prettier-ignore
+          if (held instanceof HTMLOptGroupElement && held !== last) box.append(Object.assign(held, { label: under }));
+          held.append(new Option(words, value));
+        }
+      }
       box.value = now;
     },
   };

@@ -94,6 +94,24 @@ test('two cards over a video, with all their words on their way letter by letter
   expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
 });
 
+test('credits that roll and a strip that slides, over a video', async ({ page }) => {
+  const [hd] = (await bring(page, 'hd1.mp4')) as [string];
+  const by = { by: 'word', lasts: 30 } as const;
+  const words = { name: 'Somebody with a name', role: 'Whoever does this kind of thing' };
+  const text = 'Filmed by: Somebody\n'.repeat(24);
+  const problems = await load(page, [
+    { kind: 'picture', items: [item('n110', 0, 200, video(hd))] },
+    { kind: 'picture', items: [item('n111', 0, 200, { kind: 'title', text, style: 'list', appears: { id: 'roll', ...by } }, { opacity: 0.6 })] }, // prettier-ignore
+    { kind: 'picture', items: [item('n112', 0, 200, { kind: 'title', text: '', style: 'strip', words, appears: { id: 'across', ...by } })] }, // prettier-ignore
+  ]);
+  expect(problems).toEqual([]);
+  const got = await play(page, 4800);
+  console.log(JSON.stringify(got));
+  expect(got.rate).toBeGreaterThanOrEqual(29);
+  expect(got.work[1]).toBeLessThan(16);
+  expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
+});
+
 test('five minutes of sound', async ({ page }) => {
   const [hd, long] = (await bring(page, 'hd1.mp4', 'long.mp4')) as [string, string];
   await load(page, [

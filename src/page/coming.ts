@@ -1,5 +1,5 @@
 /** The rows that say how words come on, which a card has in its details and all captions have in their panel. */
-import { COMING, wayOf, WAYS } from '../core/appearing';
+import { COMING, isThroughout, wayOf, WAYS } from '../core/appearing';
 import { RATE, type Appearing, type By, type Project } from '../core/project';
 import { choiceRow, numberRow, selectRow, type Row } from './rows';
 
@@ -10,6 +10,7 @@ export function comingRows({
   set,
   settle,
   row,
+  throughout = false,
 }: {
   now: (project: Project) => Appearing | undefined;
   /** `doing` is what makes many changes of one drag one step back. */
@@ -17,8 +18,15 @@ export function comingRows({
   settle: () => void;
   /** Puts a row in, with how it finds what it is to show. */
   row: <T>(row: Row<T>, value: (project: Project) => T) => void;
+  /** Whether those are on offer that go on for as long as the words are there. */
+  throughout?: boolean;
 }): void {
-  const ways = [['', 'None'], ...Object.entries(WAYS).map(([id, { name }]) => [id, name])] as [string, string][];
+  const some = (all: boolean) => Object.entries(WAYS).filter(([id]) => isThroughout(id) === all);
+  const ways: [string, string, string?][] = [
+    ['', 'None'],
+    ...some(false).map(([id, { name }]): [string, string, string?] => throughout ? [id, name, 'As it comes in'] : [id, name]), // prettier-ignore
+    ...(throughout ? some(true).map(([id, { name }]): [string, string, string] => [id, name, 'For as long as it is there']) : []), // prettier-ignore
+  ];
   row(
     selectRow('Text animation', (id) => set(id ? { id } : 'none')),
     (from) => {
@@ -33,8 +41,9 @@ export function comingRows({
       {
         element,
         show(one) {
-          element.hidden = !one;
-          if (!one) return;
+          // What goes on throughout moves all of the words as one, for as long as the card is.
+          element.hidden = !one || isThroughout(one.id);
+          if (!one || element.hidden) return;
           show(value(one));
           then?.(one);
         },

@@ -6,7 +6,7 @@ A new project says what to do next, step by step: write a script, add the clips,
 
 It is being built. So far images, videos and sounds can be put together on a timeline: moved, trimmed, split, copied, sped up,
 placed and layered, one or several at a time, with 56 transitions between them and 30 effects on them, by mouse or by keyboard. Silences are found and cut out, sound fades
-and is taken off its picture, and music goes quieter under speech. A title card, credits and a name strip are made from what you type, with fonts of your own. A pack has
+and is taken off its picture, and music goes quieter under speech. A title card, credits, rolling or still, a name strip and a running line are made from what you type, with fonts of your own, and their words can fly in, type themselves or slide across the screen. A pack has
 all of that in one file, with clips and the transitions and effects to use, and with one on only what is in it is on show. It is made and changed on a page of its own, by hand or from an assistant's
 answer. All of it plays,
 and is saved as an MP4, or as one for each of four shapes, which are seen side by side and in each of which a thing can be placed by itself. A script can be written before any of it, shot by shot, and read from in large type while filming, recorded shot by shot as a voiceover, or read aloud by a voice that runs in the browser.

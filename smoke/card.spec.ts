@@ -78,7 +78,7 @@ test('credits go last and a name strip over the rest, and both are what they say
   await page.getByLabel('Add files').setInputFiles('smoke/clips/thirty.mp4');
   await expect(page.locator('#bin li')).toHaveCount(1);
   const cards = page.locator('#cards');
-  await cards.getByRole('button', { name: 'Credits' }).click();
+  await cards.getByRole('button', { name: 'Credits', exact: true }).click();
   await page.getByRole('tab', { name: 'Files' }).click();
   await go(page, 10);
   await cards.getByRole('button', { name: 'Name strip' }).click();

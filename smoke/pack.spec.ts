@@ -54,7 +54,7 @@ const picture = (page: Page) => page.evaluate(() => window.cutup.go(0).then(() =
 
 test('a pack is opened, has only what is in it on show, and is one step back', async ({ page }) => {
   await expect(worn(page)).toHaveText('No pack, so all there is is on show.');
-  await expect(cards(page)).toHaveText(['Title', 'Credits', 'Name strip']);
+  await expect(cards(page)).toHaveText(['Title', 'Credits', 'Name strip', 'Rolling credits', 'Running line']);
   await page.getByRole('button', { name: 'Packs' }).click();
   await page
     .getByRole('dialog', { name: 'Packs' })
@@ -63,12 +63,19 @@ test('a pack is opened, has only what is in it on show, and is one step back', a
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(status(page)).toHaveText('Field guide is on.');
   await expect(worn(page)).toHaveText('Field guide is on. Only what is in it is on show.');
-  await expect(cards(page).filter({ visible: true })).toHaveText(['Title', 'Credits']);
+  await expect(cards(page).filter({ visible: true })).toHaveText([
+    'Title',
+    'Credits',
+    'Rolling credits',
+    'Running line',
+  ]);
   await expect(page.locator('#clips button')).toHaveText(['leaves', 'bricks', 'sting.mp4, 3.0 s']);
   // Its font is no clip, and is not among the files either.
   await expect(page.locator('#bin li')).toHaveCount(0);
 
-  await cards(page).filter({ hasText: 'Credits' }).click();
+  await cards(page)
+    .filter({ hasText: /^Credits$/ })
+    .click();
   const { layers, pack, media } = await project(page);
   expect(layers[1]!.items[0]!.what).toEqual({ kind: 'title', text: 'Read it', style: 'credits', picture: pack!.from!.files.n2 }); // prettier-ignore
   expect(media.map(({ name }) => name)).toEqual(['blocks.ttf', 'leaves.svg']);
@@ -186,7 +193,9 @@ test('one that has changed changes nothing until Update is pressed, which is one
 
 test('exported and opened in a fresh browser it gives the same cards', async ({ page, browser }) => {
   await wear(page);
-  await cards(page).filter({ hasText: 'Credits' }).click();
+  await cards(page)
+    .filter({ hasText: /^Credits$/ })
+    .click();
   const before = await picture(page);
   await page.getByRole('tab', { name: 'Files' }).click();
   await page.getByRole('button', { name: 'Packs' }).click();
@@ -201,7 +210,9 @@ test('exported and opened in a fresh browser it gives the same cards', async ({ 
   await other.waitForFunction(() => 'cutup' in window);
   await add(other, { name: 'x.cutuppack', mimeType: '', buffer });
   await expect(worn(other)).toHaveText(/^Field guide is on/);
-  await cards(other).filter({ hasText: 'Credits' }).click();
+  await cards(other)
+    .filter({ hasText: /^Credits$/ })
+    .click();
   expect(await picture(other)).toBe(before);
   await expect(other.locator('#clips button')).toHaveCount(3);
   await other.context().close();
@@ -240,6 +251,6 @@ test('it is taken off, and deleted for good, with videos made by it as they were
   await page.getByRole('button', { name: 'Packs' }).click();
   await dialog.getByRole('button', { name: 'Take off Field guide' }).click();
   await dialog.getByRole('button', { name: 'Close' }).click();
-  await expect(cards(page).filter({ visible: true })).toHaveCount(3);
+  await expect(cards(page).filter({ visible: true })).toHaveCount(5);
   expect(await picture(page)).toBe(before);
 });
