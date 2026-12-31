@@ -23,6 +23,7 @@ import { voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
+import { later, longer, quicker, variesAs } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
@@ -228,9 +229,10 @@ function shoot(project: Project, random: Random): Done {
     const [was, is] = [all(project), all(next)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
+      const still = (its: Item) => ({ ...its, at: 0, transition: 0 });
+      // An image is held for longer where it has to be, and goes on moving all the while.
       const lasts = one.what.kind === 'image' ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
-      const still = (its: Item) => ({ ...its, at: 0, lasts, transition: 0 });
-      if (!now || !isDeepStrictEqual(still(now), still(one)) || now.lasts < one.lasts) return `${one.id} was changed`;
+      if (!now || !isDeepStrictEqual(still(now), still(longer(one, lasts)))) return `${one.id} was changed`;
     }
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
     if (more.filter((one) => one.what.kind !== 'title').length !== (films ? 1 : 0)) return 'not one more';
@@ -254,7 +256,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
-  if (item && random() < 0.18) return useTool(project, items, random);
+  if (item && random() < 0.35) return useTool(project, items, random);
   // More often where one lies by itself in some shape, as what comes after that is what goes wrong.
   if (item && random() < (items.some(({ shapes }) => shapes) ? 0.2 : 0.08)) return shape(project, item, random);
   const kind = random();
@@ -322,6 +324,7 @@ function edit(project: Project, random: Random): Done {
         if (start ? endOf(now) !== endOf(item) : now.at !== item.at) return 'its other end was moved';
         const [was, is] = start ? [item.at, now.at] : [endOf(item), endOf(now)];
         if ((is - was) * (at - was) < 0 || Math.abs(is - was) > Math.abs(at - was)) return 'it went the wrong way';
+        if (!variesAs(now, start ? later(item, is - was) : longer(item, now.lasts))) return 'it moves otherwise';
         return keeps(item, now) ?? (others(project, next, id) ? undefined : 'another was changed');
       },
     };
@@ -335,12 +338,14 @@ function edit(project: Project, random: Random): Done {
       check: () => {
         if (next === project) return undefined;
         if (all(next).length !== items.length + 1) return 'it is not in two';
+        const held = item.what.kind === 'image' || item.what.kind === 'title';
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
-          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/"from":\d+/g, ''); // prettier-ignore
-          if (item.what.kind !== 'image' && item.what.kind !== 'title' && plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`; // prettier-ignore
+          // How long a picture or a card has been there begins again, and that alone.
+          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
+          if (plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`;
         }
         return undefined;
       },
@@ -368,11 +373,22 @@ function edit(project: Project, random: Random): Done {
   if (kind < 0.85) {
     const lasts = between(random, 0, 400);
     const next = edits.setLength(project, id, lasts);
-    return { name: `length of ${id} ${lasts}`, next, check: () => (its(next).at === item.at ? keeps(item, its(next)) : 'it was moved') }; // prettier-ignore
+    return { name: `length of ${id} ${lasts}`, next, check: () => {
+      if (its(next).at !== item.at) return 'it was moved';
+      return variesAs(its(next), longer(item, its(next).lasts)) ? keeps(item, its(next)) : 'it moves otherwise';
+    } }; // prettier-ignore
   }
   if (kind < 0.9) {
     const speed = between(random, 10, 450);
-    return { name: `speed of ${id} ${speed}`, next: edits.setSpeed(project, id, speed) };
+    const next = edits.setSpeed(project, id, speed);
+    const check = () => {
+      const [was, is] = [item.what, its(next).what];
+      if (!('speed' in was) || !('speed' in is)) return 'it has no speed';
+      return variesAs(its(next), quicker(item, its(next).lasts, was.speed / is.speed))
+        ? undefined
+        : 'it moves otherwise';
+    };
+    return { name: `speed of ${id} ${speed}`, next, check };
   }
   if (kind < 0.908) {
     const fit = oneOf(random, ['whole', 'fill'] as const);
@@ -400,7 +416,7 @@ function edit(project: Project, random: Random): Done {
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
   }
-  if (kind < 0.96) {
+  if (kind < 0.965) {
     const words = oneOf(random, WORDS);
     const file =
       project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
@@ -418,7 +434,7 @@ function edit(project: Project, random: Random): Done {
       return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
     }
     const title = items.find(({ what }) => what.kind === 'title');
-    if (!title || random() < 0.2) {
+    if (!title || random() < 0.1) {
       const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
@@ -433,7 +449,9 @@ function edit(project: Project, random: Random): Done {
     return { name: `title ${title.id} ${JSON.stringify(changes).slice(0, 60)}`, next, check };
   }
   if (kind < 0.97) {
-    const effects: Effect[] = [{ id: 'Blur', settings: { radius: random() }, strength: varying(random, 0, 1) }];
+    const effects: Effect[] = [
+      { id: 'Blur', settings: { radius: varying(random, -3, 3) }, strength: varying(random, 0, 1) },
+    ];
     return { name: `effects of ${id}`, next: edits.setEffects(project, id, effects) };
   }
   if (kind < 0.98 && project.media.length)
