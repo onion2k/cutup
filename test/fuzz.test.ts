@@ -10,6 +10,7 @@ import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
 import { cardOf, type Card } from '../src/core/cards';
+import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
@@ -72,6 +73,51 @@ const packed = (id: string, made: number, transitions: string[]): Packed => ({
   media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
 });
 const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];
+
+/** They say how long it takes as well, between nothing and more than there is room for. */
+const CUT: Packed[] = [{ shots: 0, cards: 12 }, { shots: 45 }, { cards: 0 }, { shots: 8, cards: 90 }].map((joins, i) => ({ ...packed('two', i + 2, i % 2 ? ['InkBleed', 'WhipPan'] : ['Fade']), joins })); // prettier-ignore
+
+/** Puts a pack on with its cuts, by which nothing is lost, no words are said over by others, and once more does nothing. */
+function together(project: Project, random: Random): Done {
+  const pack = oneOf(random, CUT);
+  const ids = Object.fromEntries(pack.media.map(({ id }, i) => [id, `n${project.made + 1 + i}`]));
+  const joins = random() < 0.9;
+  const { project: next, full, transitions, lengths, longer } = alike(project, pack, ids, { joins });
+  const check = () => {
+    if (next.pack?.from?.made !== pack.from.made) return same(next, project) ? undefined : 'it is not on, and yet something changed'; // prettier-ignore
+    if (!joins) return same(next.layers, project.layers) ? undefined : 'an item was changed';
+    if (alike(next, pack, ids, { joins }).project !== next) return 'once more changes it again';
+    const ends = (one: Project) => Math.max(0, ...all(one).map(endOf));
+    if (longer !== ends(next) - ends(project)) return 'it says the wrong length';
+    const lined = !!project.script && lineUp(project, { cards: false }) === project;
+    if (lined && lineUp(next, { cards: false }) !== next) return 'it is not lined up any more';
+    let [looks, cuts] = [0, 0];
+    for (const [l, layer] of project.layers.entries()) {
+      const now = next.layers[l]!.items;
+      const [music, still] = [layer.under !== undefined, (one: Item) => lined && one.what.kind === 'image'];
+      const bare = (one: Item) => ({ ...one, at: 0, transition: 0, lasts: music || still(one) ? 0 : one.lasts });
+      const whole = [...layer.items].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map(bare);
+      if (!isDeepStrictEqual([...now].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map(bare), whole)) return `something on ${layer.id} is another`; // prettier-ignore
+      if (layer.kind !== 'picture') continue;
+      for (const [i, one] of now.entries()) {
+        const was = layer.items.findIndex(({ id }) => id === one.id);
+        const over = (items: readonly Item[], i: number) => (i > 0 ? endOf(items[i - 1]!) - items[i]!.at : -1);
+        const [before, after] = [over(layer.items, was), over(now, i)];
+        const old = layer.items[was]!.transition;
+        if (old && one.transition && !isDeepStrictEqual(old, one.transition)) looks++;
+        if (Math.max(0, before) !== Math.max(0, after)) cuts++;
+        if (one.transition && !pack.transitions!.some((its) => same(its, one.transition))) return `${one.id} comes by a transition of another pack`; // prettier-ignore
+        const [a, b] = [now[i - 1], one];
+        const heard = (its: Item) => 'speed' in its.what && its.volume !== 0 && next.media.some((file) => file.id === (its.what as { media: string }).media && file.heard); // prettier-ignore
+        const card = [a, b].some((its) => its?.what.kind === 'title');
+        if (a && layer.items[was - 1]?.id === a.id && (heard(a) || heard(b)) && after > Math.max(before, card ? 12 : 0)) return `${one.id} is said over`; // prettier-ignore
+        if (full && before !== after) return 'it was too long, and yet it was cut';
+      }
+    }
+    return looks === transitions && cuts === lengths ? undefined : `it says ${transitions} and ${lengths}, and it is ${looks} and ${cuts}`; // prettier-ignore
+  };
+  return { name: `alike ${pack.from.made} ${joins}`, next, check };
+}
 
 /** What is pasted: nothing, part of a line, a few shots, one that is too long, and more than there is room for. */
 const PASTED = [' \n', 'more', 'One.\n\nTwo.\r\n\r\nThree', 'long '.repeat(700), 'a\n\n'.repeat(60)];
@@ -241,6 +287,7 @@ function shoot(project: Project, random: Random): Done {
 }
 
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.025) return together(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
@@ -400,7 +447,7 @@ function edit(project: Project, random: Random): Done {
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
   }
-  if (kind < 0.96) {
+  if (kind < 0.964) {
     const words = oneOf(random, WORDS);
     const file =
       project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
@@ -418,7 +465,7 @@ function edit(project: Project, random: Random): Done {
       return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
     }
     const title = items.find(({ what }) => what.kind === 'title');
-    if (!title || random() < 0.2) {
+    if (!title || random() < 0.1) {
       const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
@@ -547,6 +594,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'title',
       'pack',
       'wear',
+      'alike',
       'removeMedia',
       'addLayer',
       'moveLayer',

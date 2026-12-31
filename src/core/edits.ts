@@ -44,9 +44,9 @@ import { shifted, stretched, type Varying } from './varying';
 
 /** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
 export const STILL = 120;
-export const JOIN = 30;
+const JOIN = 30;
 /** The same, or what a pack says of it, for a card and what is beside it or for two shots. Neither says there is room. */
-const joinOf = ({ pack }: Project, a: What, b: What, usual = JOIN): number =>
+export const joinOf = ({ pack }: Project, a: What, b: What, usual = JOIN): number =>
   pack?.joins?.[a.kind === 'title' || b.kind === 'title' ? 'cards' : 'shots'] ?? usual;
 
 /** With 0 added there is no nought below nought, which is not kept as one when it is saved. */
