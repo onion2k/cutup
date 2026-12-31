@@ -53,7 +53,12 @@ export function createSpeaker(
     tell('');
     put(hears, 'One moment…');
     const its = project.script?.find(speaks);
-    const reading = await reads.read(readerFor(project).how, its ? sentencesOf(its.says).slice(0, 2) : SAMPLE, signal);
+    const reading = await reads.read(
+      readerFor(project).how,
+      its ? sentencesOf(its.says).slice(0, 2) : SAMPLE,
+      signal,
+      (part) => put(hears, part < 1 ? `Fetching, ${Math.floor(part * 100)}%` : 'One moment…'),
+    );
     if (!reading || signal.aborted) return;
     const url = URL.createObjectURL(new Blob([writeWav(reading.sound, reading.rate)], { type: 'audio/wav' }));
     const player = new Audio(url);
@@ -87,7 +92,11 @@ export function createSpeaker(
   const both = document.createElement('div');
   both.className = 'choices';
   both.append(hears, again);
-  element.append(by.element, speed.element, pause.element, both);
+  const large = document.createElement('p');
+  large.className = 'soft';
+  large.textContent =
+    'The first time, some 70 MB is fetched for it. It takes longer over a script than the others do, and its words are timed by listening to it afterwards, for which another 60 MB is fetched.';
+  element.append(by.element, large, speed.element, pause.element, both);
   document.getElementById('read-all')!.parentElement!.after(element);
 
   return {
@@ -99,6 +108,7 @@ export function createSpeaker(
       put(summary, `Voice: ${readerFor(project).voice.name}`);
       const all = VOICES.map(({ id, name, who, like }) => [id, `${name}, ${like}`, who] as const);
       by.show({ now: now.by, all: voiceBy(now.by) ? all : [...all, [now.by, `${now.by}, not known here`]] });
+      large.hidden = !voiceBy(now.by)?.full;
       speed.show(now.speed);
       pause.show(now.pause);
       const some = toReadAgain(project).length > unread(project).length;

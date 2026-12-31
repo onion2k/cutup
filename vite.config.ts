@@ -70,14 +70,23 @@ interface Model {
   readonly size: number;
   readonly sha256: string;
 }
-/** What hears words, 57 MB. */
+/** What hears words, 57 MB. Those that are as large have a name, by which `models` gives them out. */
 const MODEL = {
+  name: 'ears',
   does: 'hears words',
   path: 'models/ggml-base.en-q5_1.bin',
   url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin',
   size: 59_721_011,
   sha256: '4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f',
-  part: 4_000_000,
+};
+/** What says all of the full voices, 65 MB, as Gradium gives it out. */
+const FULL = {
+  name: 'full',
+  does: 'says the full voices',
+  path: 'models/phonon-31m-en.q8.gguf',
+  url: 'https://huggingface.co/gradium/phonon-31m-en/resolve/a924866d9e6e2ad91fc3c797d3ef28587f021026/model.q8.gguf',
+  size: 64_512_352,
+  sha256: 'a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae',
 };
 /** The voices beside Heart, some 6 MB each. */
 const SPEAK: Readonly<Record<string, readonly [sha256: string, size: number]>> = {
@@ -91,13 +100,35 @@ const SPEAK: Readonly<Record<string, readonly [sha256: string, size: number]>> =
   edwin: ['504402db4acb29f69e73247a8782b13d9ef22a881de94f53c2f6802c51f5d38c', 6914412],
   hugh: ['4d6e7ec992c973ef097fbc08b838367160708f6f1a1ce0ddc31eef086f94e328', 5753308],
 };
-const voiceModel = (name: string): Model => ({
-  does: `has the voice ${name}`,
-  path: `models/${name}.pdn`,
-  url: `https://huggingface.co/mesmertech/mesm-tts/resolve/ddaed5ab13f595e2913afa1915325c9ee3c14ed0/web/voices/${name}.pdn`,
-  sha256: SPEAK[name]![0],
-  size: SPEAK[name]![1],
-});
+/** What the full voices go by beside that: how each sounds, a quarter of a megabyte, and what is the same for all. */
+const [ALL, EACH] = [
+  'gradium/phonon-31m-en/resolve/a924866d9e6e2ad91fc3c797d3ef28587f021026',
+  'gradium/phonon-voices/resolve/48cc4f312168a83651a71485b58640f09ad4bc36/voices',
+];
+const FULLS: Readonly<Record<string, readonly [from: string, sha256: string, size: number]>> = {
+  'full-config': [`${ALL}/config.json`, 'b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85', 4634],
+  'full-letters': [
+    `${ALL}/tokenizer.json`,
+    '691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936',
+    277_967,
+  ],
+  'hadley-full': [`${EACH}/bXwrkHhURL1VFJdG.safetensors`, 'a879938aa9a2df0a8220bdadef88137929f71e887bd91e7db205bd5fa11661d2', 256_136], // prettier-ignore
+  'harper-full': [`${EACH}/4SZHfMpw-p46Ywgs.safetensors`, '6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123', 256_136], // prettier-ignore
+  'easton-full': [`${EACH}/LMDIYE0Oa377Qh6Z.safetensors`, '45c582673cb20edb04ddcca2b5a8865ddfb0a82599efadb269021e87d20fbdd4', 256_136], // prettier-ignore
+  'miles-full': [`${EACH}/d9XCyhjo4JhkHF1d.safetensors`, 'eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8', 256_136], // prettier-ignore
+  'tilly-full': [`${EACH}/4rdlkbxRv4m3UQTW.safetensors`, '1825368996affd46d115dc77a8e3b0b07dbc375e86109f8e3db44897d842c079', 256_136], // prettier-ignore
+};
+function voiceModel(name: string): Model | undefined {
+  const [does, one, full] = [`has the voice ${name}`, SPEAK[name], FULLS[name]];
+  if (full) {
+    const [from, sha256, size] = full;
+    return { does, path: `models/${name}${/\.\w+$/.exec(from)![0]}`, url: `https://huggingface.co/${from}`, sha256, size }; // prettier-ignore
+  }
+  if (!one) return undefined;
+  const [sha256, size] = one;
+  const url = `https://huggingface.co/mesmertech/mesm-tts/resolve/ddaed5ab13f595e2913afa1915325c9ee3c14ed0/web/voices/${name}.pdn`;
+  return { does, path: `models/${name}.pdn`, url, sha256, size };
+}
 
 /** Has a model where it is looked for, fetched if it never was. It is by curl, which goes by the proxies there are. */
 async function fetched({ does, path, url, size, sha256 }: Model): Promise<void> {
@@ -130,28 +161,31 @@ function modelHere(model: Model): Promise<void> {
   return is;
 }
 
+/** How much of a large model is in each script of it. */
+const PART = 4_000_000;
 /**
- * That model as scripts of 4 MB, as the page may open no connection to fetch it by, and as one script of all of it would take
+ * A large model as scripts of 4 MB, as the page may open no connection to fetch it by, and as one script of all of it would take
  * a browser, and the build, more than there is room for. It is not squeezed, as that would save a tenth and take long.
  */
-const model: Plugin = {
-  name: 'model',
+const models: Plugin = {
+  name: 'models',
   enforce: 'pre',
   // The last of its name is what the build calls the script.
-  resolveId: (id) => (/^virtual:ears-model(\/ears-\d+)?$/.test(id) ? `\0${id}` : undefined),
+  resolveId: (id) => (/^virtual:model\/(ears|full)(\/\1-\d+)?$/.test(id) ? `\0${id}` : undefined),
   async load(id) {
-    if (!id.startsWith('\0virtual:ears-model')) return undefined;
-    await modelHere(MODEL);
+    if (!id.startsWith('\0virtual:model/')) return undefined;
+    const its = [MODEL, FULL].find(({ name }) => name === id.split('/')[1])!;
+    await modelHere(its);
     const which = /\d+$/.exec(id);
     if (!which) {
-      const parts = Array.from({ length: Math.ceil(MODEL.size / MODEL.part) }, (_, i) => {
-        return `{ at: ${i * MODEL.part}, get: () => import('virtual:ears-model/ears-${i}') }`;
+      const parts = Array.from({ length: Math.ceil(its.size / PART) }, (_, i) => {
+        return `{ at: ${i * PART}, get: () => import('virtual:model/${its.name}/${its.name}-${i}') }`;
       });
-      return { code: `export const size = ${MODEL.size};\nexport const parts = [${parts.join(', ')}];`, map: null };
+      return { code: `export const size = ${its.size};\nexport const parts = [${parts.join(', ')}];`, map: null };
     }
-    const bytes = Buffer.alloc(MODEL.part);
-    const file = openSync(MODEL.path, 'r');
-    const length = readSync(file, bytes, 0, MODEL.part, Number(which[0]) * MODEL.part);
+    const bytes = Buffer.alloc(PART);
+    const file = openSync(its.path, 'r');
+    const length = readSync(file, bytes, 0, PART, Number(which[0]) * PART);
     closeSync(file);
     return { code: `export default '${bytes.toString('base64', 0, length)}'`, map: null };
   },
@@ -161,23 +195,35 @@ const model: Plugin = {
 const voices: Plugin = {
   name: 'voices',
   enforce: 'pre',
-  resolveId: (id) =>
-    id.startsWith('virtual:voice/') && Object.hasOwn(SPEAK, id.split('/')[1]!) ? `\0${id}` : undefined,
+  resolveId: (id) => (id.startsWith('virtual:voice/') && voiceModel(id.split('/')[1]!) ? `\0${id}` : undefined),
   async load(id) {
     if (!id.startsWith('\0virtual:voice/')) return undefined;
-    const its = voiceModel(id.split('/')[1]!);
+    const its = voiceModel(id.split('/')[1]!)!;
     await modelHere(its);
     return { code: scriptOf(its.path), map: null };
   },
 };
 
+/** Phonon's own way to its engine, which the build would follow, and have 5 MB that nothing asks for: `full.ts` hands it over. */
+const handed: Plugin = {
+  name: 'handed',
+  apply: 'build',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.includes('/phonon-tts/wasm/phonon_tts.js')) return undefined;
+    const less = code.replace("new URL('phonon_tts_bg.wasm', import.meta.url)", 'undefined');
+    if (less === code) throw new Error('Phonon asks for its engine in another way than it did.');
+    return { code: less, map: null };
+  },
+};
+
 export default defineConfig({
-  plugins: [shaders, bytes, noFiles, model, voices],
+  plugins: [shaders, bytes, noFiles, models, voices, handed],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
   build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 8000 }, // A voice is one, fetched as it is wanted.
-  worker: { format: 'es', plugins: () => [bytes, noFiles, model, voices] },
+  worker: { format: 'es', plugins: () => [bytes, noFiles, models, voices, handed] },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {
@@ -187,6 +233,8 @@ export default defineConfig({
       // Those that take a minute are for the full check alone.
       ...(process.env.SLOW ? [] : ['test/**/*.slow.test.ts']),
     ],
+    // Its engine is a file that `bytes` makes a script of, which it does of no package that is left to node.
+    server: { deps: { inline: ['phonon-tts'] } },
     testTimeout: 60_000,
   },
 });

@@ -9,6 +9,7 @@ export type ToReading =
   | { readonly type: 'stop'; readonly id: number };
 export type FromReading =
   | ({ readonly type: 'said'; readonly id: number; readonly rate: number } & Said)
+  | { readonly type: 'fetching'; readonly id: number; readonly part: number }
   | { readonly type: 'done' | 'failed'; readonly id: number };
 
 const scope = self as unknown as {
@@ -20,7 +21,7 @@ const stopped = new Set<number>();
 
 async function read(id: number, { voice, speed, pause }: How, sentences: readonly string[]): Promise<void> {
   if (opened?.voice !== voice) {
-    opened = { voice, reader: OPENERS[voice]() };
+    opened = { voice, reader: OPENERS[voice]((part) => scope.postMessage({ type: 'fetching', id, part })) };
   }
   const reader = await opened.reader;
   for (const [i, sentence] of sentences.entries()) {

@@ -94,4 +94,12 @@ So are the other voices of mesm-tts, from the same place and commit and under th
 Phonon-31m-en, by Gradium, for Wren: https://huggingface.co/gradium/phonon-31m-en
 phonon-voices, by Gradium, for Everly, Hadley, Miles, Trevor, Bryony, Maeve, Edwin and Hugh: https://huggingface.co/gradium/phonon-voices
 
+The full voices are said by Phonon itself, by Gradium, and are under the Apache License 2.0 too:
+
+Phonon-31m-en, its model, at its commit a924866: https://huggingface.co/gradium/phonon-31m-en
+phonon-voices, for Hadley, Harper, Easton, Miles and Tilly, at its commit 48cc4f3: https://huggingface.co/gradium/phonon-voices
+phonon-tts 0.10.2, which runs it, under the MIT License or the Apache License 2.0: https://github.com/gradium-ai/xn-ptts
+
+What phonon-tts is made from is under the MIT, Apache 2.0, Unicode v3 and zlib licences, which are in phonon-tts.txt beside this file.
+
 They are made voices. None is to be used to pass for a real person, or to mislead whoever listens about who is speaking.

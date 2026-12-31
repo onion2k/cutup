@@ -3,7 +3,7 @@ import { captionsIn } from '../core/captions';
 import { filesThatSpeak, stretchesOf, written } from '../core/fromspeech';
 import { PARTS, RATE, type Project } from '../core/project';
 import type { Editor } from './editor';
-import { createHearing } from './hearing';
+import { theHearing } from './hearing';
 import { timesOf } from './timing';
 
 /** How long a file is listened to before its captions are begun without knowing where somebody speaks. */
@@ -28,7 +28,6 @@ export function createWriting(
   { loud, speech }: Heard,
   settle: () => void | Promise<void> = () => editor.settle(),
 ): Writing {
-  const hearing = createHearing();
   const loudness = (media: string) => {
     const its = loud(media);
     return its === 'none' ? undefined : its;
@@ -48,7 +47,7 @@ export function createWriting(
       await known(files, signal);
       const stretches = stretchesOf(editor.project, loudness).filter(({ media }) => files.includes(media));
       let doing = '';
-      const words = await hearing.hear(
+      const words = await theHearing().hear(
         stretches.map(
           ({ media, from, to }) =>
             () =>

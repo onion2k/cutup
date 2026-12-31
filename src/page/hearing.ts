@@ -85,3 +85,7 @@ export function createHearing(): Hearing {
     },
   };
 }
+
+let one: Hearing | undefined;
+/** The one that all of the page asks, as what it hears by takes half a gigabyte. */
+export const theHearing = (): Hearing => (one ??= createHearing());

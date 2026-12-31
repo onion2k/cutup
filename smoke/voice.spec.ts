@@ -322,6 +322,51 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   expect(await page.evaluate(() => window.cutup.project().aloud)).toEqual({ by: 'miles', speed: 80, pause: 130 });
 });
 
+test('a full voice is fetched, is called off, reads, and has its words timed by what hears them', async ({ page }) => {
+  test.setTimeout(240_000);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await write(page, 'Hello there. This is a test.');
+  await page.getByText('Voice: Heart', { exact: true }).click();
+  const more = page.getByText('some 70 MB is fetched for it');
+  await expect(more).toBeHidden();
+  await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Hadley full, calm, American woman' });
+  await expect(more).toBeVisible();
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await more.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${width}.png`, fullPage: true });
+  }
+  await press(page, 'Read aloud what is left').click();
+  await expect(state(page, 1)).toContainText(/Fetching the voice, \d+%…/, { timeout: 20_000 });
+  await press(page, 'Stop reading').click();
+  await expect(press(page, 'Read aloud what is left')).toBeEnabled({ timeout: 60_000 });
+  expect((await project(page)).media).toEqual([]);
+
+  await press(page, 'Read aloud what is left').click();
+  await expect(state(page, 1)).toContainText('Listening to it…', { timeout: 90_000 });
+  await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 90_000 });
+  const { name, voice, words } = (await heard(page))[0]![0]!.file!;
+  expect(name).toBe('Shot 1, Hadley full.wav');
+  expect(voice!.by).toBe('hadley-full');
+  expect(words!.map(({ says }) => says)).toEqual(['Hello', 'there.', 'This', 'is', 'a', 'test.']);
+  // Each word is said in its own sentence, and the last of them well before the end.
+  const [first, all] = voice!.parts.map(({ ends }) => ends);
+  expect(words![1]!.to).toBeLessThanOrEqual(first!);
+  expect(words![2]!.from).toBeGreaterThanOrEqual(first!);
+  expect(words![5]!.from).toBeLessThan(all! - 1000);
+  // Its model is fetched once, though it was called off, and from nowhere else.
+  const parts = asked.filter((one) => /\/full-\d+-/.test(one));
+  expect(parts).toHaveLength(17);
+  const own = new URL(page.url()).origin;
+  for (const one of asked) expect(one).toMatch(new RegExp(`^(blob:)?${own}/`));
+});
+
 test('a video that is laid out stays together as its voice is read again slower', async ({ page }) => {
   await write(page, 'Hello there. This is a test.', 'Goodbye to all of you.');
   await press(page, 'Read aloud what is left').click();

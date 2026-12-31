@@ -332,7 +332,7 @@ export function createAssistant({
     read_aloud: tool(
       'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English. How it reads is kept for the whole project',
       {
-        voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${VOICES.map(({ id, who, like }) => `${id} is ${like}, of the ${who}`).join('; ')}` }, // prettier-ignore
+        voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${VOICES.map((one) => `${one.id} is ${one.like}${'full' in one ? '' : `, of the ${one.who}`}`).join('; ')}. Those that end in -full sound the most like somebody, and take several times as long` }, // prettier-ignore
         speed: { is: 'number', least: TEMPO.least / 100, most: TEMPO.most / 100, words: 'How fast, 1 being as the voice is by itself' }, // prettier-ignore
         pause: { is: 'number', least: PAUSES.least / 100, most: PAUSES.most / 100, words: 'How long it stops between two sentences, in seconds. 0.3 is usual' }, // prettier-ignore
         again: { is: 'flag', words: 'Whether those that a voice read otherwise are read again as well. What somebody recorded never is' }, // prettier-ignore
@@ -345,7 +345,7 @@ export function createAssistant({
         const left = more ? ` ${more} ${more > 1 ? 'were' : 'was'} read otherwise, and ${more > 1 ? 'are' : 'is'} as before. again reads ${more > 1 ? 'them' : 'it'} as well.` : ''; // prettier-ignore
         if (!shots.length) return { done: `Every shot with words is heard already, so none was read.${left}` };
         const number = (id: string) => project().script!.findIndex((one) => one.id === id) + 1;
-        const all = await readShots(editor, reads, shots, new AbortController().signal, ({ id }, i) => (going = `Reading shot ${number(id)}, ${i + 1} of ${shots.length}`)); // prettier-ignore
+        const all = await readShots(editor, reads, shots, new AbortController().signal, ({ id }, doing) => (going = `Shot ${number(id)}: ${doing}`)); // prettier-ignore
         await own(() => keepVoices(editor, take, all!));
         return { done: `${shots.length === 1 ? '1 shot was' : `${shots.length} shots were`} read: ${listed(all!.map(({ id, reading }) => `shot ${number(id)} takes ${seconds((reading.sound.length / reading.rate) * RATE)} s`), MOST_SHOTS)}.${left}` }; // prettier-ignore
       },

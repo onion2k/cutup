@@ -19,8 +19,8 @@ export interface Reading {
   readonly words?: readonly Caption[];
 }
 export interface Reads {
-  /** What a voice makes of a text, or nothing once it is called off. */
-  read(how: How, sentences: readonly string[], signal: AbortSignal): Promise<Reading | undefined>;
+  /** What a voice makes of a text, or nothing once it is called off. A large one says how much of it has come, from 0 to 1. */
+  read(how: How, sentences: readonly string[], signal: AbortSignal, fetching?: (part: number) => void): Promise<Reading | undefined>; // prettier-ignore
 }
 
 /** One sound of many, with where each of them ends in hundredths of a frame, none past the last whole one there is. */
@@ -42,7 +42,7 @@ export function createReads(): Reads {
   let worker: Worker | undefined;
   let ids = 0;
   return {
-    read(how, sentences, signal) {
+    read(how, sentences, signal, fetching = () => {}) {
       worker ??= new Worker(new URL('./reading.worker.ts', import.meta.url), { type: 'module' });
       const its = worker;
       const post = (message: ToReading) => its.postMessage(message);
@@ -57,7 +57,8 @@ export function createReads(): Reads {
         };
         its.addEventListener('message', ({ data }: MessageEvent<FromReading>) => {
           if (data.id !== id) return;
-          if (data.type === 'said') {
+          if (data.type === 'fetching') fetching(data.part);
+          else if (data.type === 'said') {
             all.push(data);
             rate = data.rate;
           } else if (data.type === 'failed') end(() => reject(new Error('The voice could not read it.')));

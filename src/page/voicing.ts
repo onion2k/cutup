@@ -42,7 +42,7 @@ export function createVoicing(
 ): Voicing {
   // prettier-ignore
   const rows = new Set<{ readonly again: () => void }>();
-  /** The shot that is being recorded or read, or is about to be, and how many of how many are read. */
+  /** The shot that is being recorded or read, or is about to be, and what is being done to have it read. */
   let busy: { readonly id: string; readonly began?: number; readonly take?: Pick<Take, 'stop' | 'cancel'>; readonly reads?: string } | undefined; // prettier-ignore
   let timer: ReturnType<typeof setInterval> | undefined;
   const again = () => {
@@ -130,8 +130,8 @@ export function createVoicing(
     during(shots[0]!.id, async () => {
       const off = new AbortController();
       const cancel = () => off.abort();
-      const all = await readShots(editor, reads, shots, off.signal, ({ id }, i) =>
-        set({ id, take: { stop: cancel, cancel }, reads: `${i + 1} of ${shots.length}` }),
+      const all = await readShots(editor, reads, shots, off.signal, ({ id }, doing) =>
+        set({ id, take: { stop: cancel, cancel }, reads: doing }),
       );
       if (!all) {
         say('The reading was called off');
@@ -194,7 +194,7 @@ export function createVoicing(
         aloud.disabled = !speaks(shot) || (!!busy && !mine);
         aloud.setAttribute('aria-disabled', String(!!mine));
         off.setAttribute('aria-label', `Call off recording shot ${i + 1}`);
-        if (mine?.reads) write(state, `Reading ${mine.reads}…`);
+        if (mine?.reads) write(state, `${mine.reads}…`);
         else if (mine)
           write(state, mine.began === undefined ? 'One moment…' : clock(((performance.now() - mine.began) / 1000) * RATE).slice(0, -3)); // prettier-ignore
         else if (there)
