@@ -2,8 +2,9 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Title } from '../src/core/cards';
+import { seenAt } from '../src/core/at';
 import type { Following } from '../src/core/following';
-import { apart, colourAt, expect, go, open, project, see, shown, test, type Drawn } from './app';
+import { apart, colourAt, expect, go, item, lay, open, project, see, shown, test, video, type Drawn } from './app';
 
 const title = (text: string): Title => ({ kind: 'title', text, style: 'captions' });
 const spoken = (text: string, following?: Following) => [
@@ -169,6 +170,42 @@ test('a script is read aloud, and its captions follow the voice, by its own time
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: `${process.env.SHOTS}/panel-${width}.png`, fullPage: true });
   } // prettier-ignore
+});
+
+test('each frame has the words that are said by then, whatever is made ready for the frames after it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, 'heard.mp4');
+  await lay(page, [item('n110', 0, 60, video((await project(page)).media[0]!.id))]);
+  const was = await project(page);
+  const media = was.media.find(({ heard }) => heard)!;
+  // Four words in the second that the file is sure to have, a quarter of one from each to the next, and four in the one after it.
+  const words = ['One', 'two', 'three', 'four'].map((says, i) => ({ says, from: i * 700, to: i * 700 + 600 }));
+  const captions = [
+    { says: 'One two', from: 0, to: 1400 },
+    { says: 'three four', from: 1400, to: 2900 },
+  ];
+  const its = (more: object) => ({ ...was, media: was.media.map((one) => (one === media ? { ...one, words, captions } : one)), ...more }); // prettier-ignore
+  for (const more of [
+    { follows: 'arrive' },
+    { follows: 'single' },
+    { appears: { id: 'rise', by: 'letter', lasts: 14 } },
+  ]) {
+    expect(await page.evaluate((next) => window.cutup.load(next), its(more))).toEqual([]);
+    const now = await project(page);
+    // As words come, between two of them, and just before the next caption.
+    for (const frame of [1, 4, 8, 12, 15, 17, 22]) {
+      expect(seenAt(now, frame).at(-1)?.layer).toBe('captions');
+      const most = await page.evaluate(async ([frame, seen]) => {
+        await window.cutup.go(frame);
+        const { data } = await window.cutup.pixels();
+        const alone = await window.cutup.stage.see(seen);
+        return data.reduce((most, one, i) => Math.max(most, Math.abs(one - alone.data[i]!)), 0);
+      }, [frame, seenAt(now, frame)] as const); // prettier-ignore
+      expect(most, `${JSON.stringify(more)} at ${frame}`).toBeLessThan(3);
+    }
+  }
 });
 
 test('a pack says how its captions follow the voice', async ({ page }) => {

@@ -141,6 +141,15 @@ export function createStage(
       ({ item, what, arriving, following }) =>
       what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack), ...(arriving ? { arriving } : {}), ...(following ? { following } : {}) }] : [], // prettier-ignore
     );
+  /**
+   * What is seen as it is now, and only then what soon will be, each once. A caption has one name for as long as it is there,
+   * so that what it says in a moment would be seen already, were it to go before what it says now.
+   */
+  const cardsFor = (shown: readonly Shown[], soon: readonly Shown[]): CardShown[] => {
+    const all = new Map(cardsOf(shown).map((card) => [card.key, card]));
+    for (const card of cardsOf(soon)) if (!all.has(card.key)) all.set(card.key, { ...card, waits: true });
+    return [...all.values()];
+  };
   const sizeOf = (media: string): Size | undefined => {
     const its = project?.media.find(({ id }) => id === media);
     return its && { width: its.width, height: its.height };
@@ -267,7 +276,7 @@ export function createStage(
       seen,
       films: filmsOf(shownIn(seen)),
       soon: filmsOf(soon),
-      cards: [...new Map(cardsOf([...shownIn(seen), ...soon]).map((card) => [card.key, card])).values()],
+      cards: cardsFor(shownIn(seen), soon),
       pack: project ? packOf(project) : USUAL_PACK,
       given,
       shape: project?.frame ?? 'wide',
