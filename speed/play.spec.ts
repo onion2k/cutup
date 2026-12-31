@@ -113,22 +113,28 @@ test('credits that roll and a strip that slides, over a video', async ({ page })
 });
 
 test('captions whose words come as they are said, five to a second, over a video', async ({ page }) => {
-  await bring(page, 'long.mp4');
+  const [hd] = (await bring(page, 'hd1.mp4')) as [string];
+  await load(page, [{ kind: 'picture', items: [item('n110', 0, 160, video(hd))] }]);
   for (const follows of ['arrive', 'box', 'single'] as const) {
-    const problems = await page.evaluate(async (follows) => {
+    const seen = await page.evaluate(async (follows) => {
       const was = window.cutup.project();
-      const [file] = was.media;
-      const words = Array.from({ length: 25 }, (_, i) => ({ says: `word${i}`, from: i * 600, to: i * 600 + 500 }));
-      const captions = [0, 1, 2].map((nth) => {
-        const its = words.slice(nth * 8, nth * 8 + 8);
+      const words = Array.from({ length: 24 }, (_, i) => ({ says: `word${i}`, from: i * 600, to: i * 600 + 500 }));
+      const captions = [0, 8, 16].map((first) => {
+        const its = words.slice(first, first + 8);
         return { says: its.map(({ says }) => says).join(' '), from: its[0]!.from, to: its.at(-1)!.to };
       });
-      const lies = { x: 0, y: 0, size: 1, turn: 0, opacity: 1, volume: 1 };
-      const one = { id: 'n110', at: 0, lasts: 160, ...lies, content: { kind: 'video' as const, media: file!.id, from: 0, speed: 100 } }; // prettier-ignore
-      const media = [{ ...file!, captions, words }];
-      return window.cutup.load({ ...was, follows, media, layers: [{ id: 'n900', kind: 'picture', items: [one] }] });
+      const at = async () => (await window.cutup.go(60), (await window.cutup.pixels()).data);
+      const put = (more: object) => window.cutup.load({ ...was, follows, media: was.media.map((one) => ({ ...one, ...more })) }); // prettier-ignore
+      await put({ captions: [], words: [] });
+      const without = await at();
+      const problems = await put({ captions, words });
+      const data = await at();
+      await window.cutup.go(0);
+      return { problems, dots: data.reduce((sum, one, i) => sum + (Math.abs(one - without[i]!) > 60 ? 1 : 0), 0) };
     }, follows);
-    expect(problems).toEqual([]);
+    expect(seen.problems).toEqual([]);
+    // They are there to be drawn at all.
+    expect(seen.dots).toBeGreaterThan(1000);
     const got = await play(page, 4600);
     console.log(follows, JSON.stringify(got));
     expect(got.rate).toBeGreaterThanOrEqual(29);
