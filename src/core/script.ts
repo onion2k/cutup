@@ -3,16 +3,57 @@
  * function from one project to a new one, and what cannot be done gives back the very same project. No words are ever lost
  * by one: where there is no room for all of them, nothing is changed.
  */
-import { cutShort, LONGEST_SAID, MOST_SHOTS, type Project, type Shot } from './project';
+import { cutShort, LONGEST_NAME, LONGEST_SAID, MOST_SHOTS, type Project, type Shot } from './project';
 
 /** How fast somebody is taken to read aloud, and how long they stop for at the end of a sentence. Both are guesses. */
 export const WORDS_A_MINUTE = 150;
 const PAUSE = 0.4;
 
-type Words = Partial<Omit<Shot, 'id'>>;
+/** Where in a script it can be, by what it is for: the hook, then the chapters, then the close. */
+const rankOf = ({ part }: Pick<Shot, 'part'>): number => (part === 'hook' ? 0 : part === 'close' ? 2 : 1);
+const PARTS = [{ part: 'hook' }, {}, { part: 'close' }] as const;
+/** The same shot for something else. Only in the chapters does one begin with it. */
+export function asPart({ part: was, chapter, ...shot }: Shot, part: Shot['part']): Shot {
+  if (part === was) return { ...shot, ...(was ? { part: was } : {}), ...(chapter === undefined ? {} : { chapter }) };
+  return part ? { ...shot, part } : shot;
+}
+/** The same that begins a chapter by this name, or none. */
+export function asChapter(shot: Shot, name: string | undefined): Shot {
+  if (name !== undefined)
+    return shot.part ? shot : { ...shot, chapter: cutShort(name.replace(/\s+/g, ' '), LONGEST_NAME) };
+  const next: { chapter?: string } & Omit<Shot, 'chapter'> = { ...shot };
+  delete next.chapter;
+  return next;
+}
+/** Without one, whose chapter goes on being one where there is more of it. */
+export function lifted(all: readonly Shot[], i: number): [Shot, readonly Shot[]] {
+  const [one, next] = [all[i]!, all[i + 1]];
+  const left = all.toSpliced(i, 1);
+  if (one.chapter === undefined || !next || next.part || next.chapter !== undefined) return [one, left];
+  return [asChapter(one, undefined), left.with(i, asChapter(next, one.chapter))];
+}
+/**
+ * With one put in at a place, where it is for what those beside it are for if it cannot be for its own. Before the first
+ * chapter it is the first of that, or whatever was put there would have the chapter be the second.
+ */
+export function placedIn(all: readonly Shot[], at: number, one: Shot): readonly Shot[] {
+  const [before, next] = [all[at - 1], all[at]];
+  let rank = rankOf(one);
+  if (before) rank = Math.max(rank, rankOf(before));
+  if (next) rank = Math.min(rank, rankOf(next));
+  const its = asPart(one, (PARTS[rank] as Pick<Shot, 'part'>).part);
+  const first = rank === 1 && (!before || rankOf(before) === 0) && its.chapter === undefined;
+  if (first && next && !next.part && next.chapter !== undefined)
+    return [...all.slice(0, at), asChapter(its, next.chapter), asChapter(next, undefined), ...all.slice(at + 1)];
+  return all.toSpliced(at, 0, its);
+}
+/** What another is for that is begun after this one. A hook is one shot, unless somebody makes it more. */
+const following = (one: Shot | undefined): Pick<Shot, 'part'> => (one?.part === 'close' ? { part: 'close' } : {});
+
+type Words = Partial<Pick<Shot, 'says' | 'sees'>>;
 
 /** The project with this for its script, which is not there at all where it has no shots. */
-function put(project: Project, script: readonly Shot[]): Project {
+export function withScript(project: Project, script: readonly Shot[]): Project {
   if (script.length) return { ...project, script };
   const next: { script?: unknown } & Omit<Project, 'script'> = { ...project };
   delete next.script;
@@ -33,7 +74,8 @@ export function addShot(project: Project, { says = '', sees = '' }: Words = {}, 
   const i = all.findIndex(({ id }) => id === after);
   const made = project.made + 1;
   const shot = { id: `n${made}`, says: cutShort(says, LONGEST_SAID), sees: cutShort(sees, LONGEST_SAID) };
-  return put({ ...project, made }, all.toSpliced(i < 0 ? all.length : i + 1, 0, shot));
+  const at = i < 0 ? all.length : i + 1;
+  return withScript({ ...project, made }, placedIn(all, at, { ...shot, ...following(all[at - 1]) }));
 }
 
 export function changeShot(project: Project, id: string, changes: Words): Project {
@@ -43,7 +85,7 @@ export function changeShot(project: Project, id: string, changes: Words): Projec
   const says = cutShort(changes.says ?? shot.says, LONGEST_SAID);
   const sees = cutShort(changes.sees ?? shot.sees, LONGEST_SAID);
   if (says === shot.says && sees === shot.sees) return project;
-  return put(project, all.map((one) => (one === shot ? { id, says, sees } : one))); // prettier-ignore
+  return withScript(project, all.map((one) => (one === shot ? { ...one, says, sees } : one))); // prettier-ignore
 }
 
 /** Puts a shot so many from the first. */
@@ -52,14 +94,15 @@ export function moveShot(project: Project, id: string, to: number): Project {
   const from = all.findIndex((one) => one.id === id);
   const place = Math.max(0, Math.min(all.length - 1, Math.round(to)));
   if (from < 0 || place === from) return project;
-  return put(project, all.toSpliced(from, 1).toSpliced(place, 0, all[from]!));
+  const [one, left] = lifted(all, from);
+  return withScript(project, placedIn(left, place, one));
 }
 
 /** What was filmed for it stays where it is, and is of no shot that there is. */
 export function removeShot(project: Project, id: string): Project {
   const all = shotsOf(project);
-  const left = all.filter((one) => one.id !== id);
-  return left.length === all.length ? project : put(project, left);
+  const i = all.findIndex((one) => one.id === id);
+  return i < 0 ? project : withScript(project, lifted(all, i)[1]);
 }
 
 /** Has another shot begin at a place in what is said, without the words up to `to`. What is seen stays with the first words. */
@@ -69,21 +112,17 @@ export function splitShot(project: Project, id: string, at: number, to = at): Pr
   const shot = all[i];
   if (!shot || all.length >= MOST_SHOTS) return project;
   const [first, last] = around(shot.says, at, to);
-  const [before, after] = [first.trimEnd(), last.trimStart()];
+  const [before, rest] = [first.trimEnd(), last.trimStart()];
   const made = project.made + 1;
   const other = { id: `n${made}`, sees: '' };
+  const { part } = shot;
   // At its very start it is an empty one that is put before it.
-  const two =
-    !before && after
-      ? [
-          { ...other, says: '' },
-          { ...shot, says: after },
-        ]
-      : [
-          { ...shot, says: before },
-          { ...other, says: after },
-        ];
-  return put({ ...project, made }, all.toSpliced(i, 1, ...two));
+  if (!before && rest) {
+    const two = [asChapter({ ...other, says: '', ...(part ? { part } : {}) }, shot.chapter), asChapter({ ...shot, says: rest }, undefined)]; // prettier-ignore
+    return withScript({ ...project, made }, all.toSpliced(i, 1, ...two));
+  }
+  const its = rest && part ? { part } : following(shot);
+  return withScript({ ...project, made }, placedIn(all.with(i, { ...shot, says: before }), i + 1, { ...other, says: rest, ...its })); // prettier-ignore
 }
 
 /** Makes a shot one with that before it, and what was filmed for either is of both. */
@@ -99,7 +138,8 @@ export function joinShot(project: Project, id: string): Project {
       ? { ...layer, items: layer.items.map((item) => (item.shot === id ? { ...item, shot: before.id } : item)) }
       : layer,
   );
-  return put({ ...project, layers }, all.toSpliced(i - 1, 2, { id: before.id, says, sees }));
+  const left = lifted(all, i)[1];
+  return withScript({ ...project, layers }, left.with(i - 1, { ...before, says, sees }));
 }
 
 /** Text as the shots it is: one for each part that has an empty line after it. */
@@ -136,8 +176,12 @@ export function pasteShots(project: Project, id: string, from: number, to: numbe
   const [first, ...rest] = parts.flatMap(inShots);
   if (all.length + rest.length > MOST_SHOTS) return project;
   const { made } = project;
-  const more = rest.map((says, k) => ({ id: `n${made + 1 + k}`, says, sees: '' }));
-  return put({ ...project, made: made + more.length }, all.toSpliced(i, 1, { ...shot, says: first! }, ...more));
+  const more = rest.map((says, k) => ({ id: `n${made + 1 + k}`, says, sees: '', ...following(shot) }));
+  const script = more.reduce<readonly Shot[]>(
+    (so, one, k) => placedIn(so, i + 1 + k, one),
+    all.with(i, { ...shot, says: first! }),
+  );
+  return withScript({ ...project, made: made + more.length }, script);
 }
 
 /** About how long it takes to say, in seconds. Of a shot in which nothing is said nothing is known, and it counts for none. */

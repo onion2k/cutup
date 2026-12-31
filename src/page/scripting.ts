@@ -5,6 +5,7 @@
  */
 import { idOf } from '../core/edits';
 import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Shot } from '../core/project';
+import { planOf, type Section } from '../core/plan';
 import * as core from '../core/script';
 import type { Editor } from './editor';
 import { createFilming } from './filming';
@@ -22,7 +23,8 @@ export interface Scripting {
 interface Row {
   readonly element: HTMLElement;
   readonly says: HTMLTextAreaElement;
-  show(shot: Shot, i: number): void;
+  /** `section` is the part of the plan that begins with it, where one does and there is more than one. */
+  show(shot: Shot, i: number, section: Section | undefined): void;
 }
 
 const icon = (name: string) => {
@@ -32,7 +34,11 @@ const icon = (name: string) => {
   return held!;
 };
 
-export function createScripting(editor: Editor, say: (words: string) => void, around: Around): Scripting {
+export function createScripting(
+  editor: Editor,
+  say: (words: string) => void,
+  around: Around & { /** Goes to a part of the plan. */ readonly part: (id: string) => void },
+): Scripting {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [list, about, said] = [find('shots'), find('script-about'), find('script-said')];
   const [adds, reads] = [find<HTMLButtonElement>('add-shot'), find<HTMLButtonElement>('read')];
@@ -118,7 +124,10 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     };
     const [says, sees] = [field('says'), field('sees')];
     const [voice, film] = [voicing.row(id), filming.row(id, element)];
-    element.append(top, says.label, sees.label, voice.element, film.element);
+    const part = document.createElement('button');
+    [part.type, part.className] = ['button', 'its-part'];
+    part.addEventListener('click', () => begins && around.part(begins));
+    element.append(part, top, says.label, sees.label, voice.element, film.element);
     element.addEventListener('focusin', () => openUp(id));
     element.addEventListener('click', () => openUp(id));
     const where = () => script().findIndex((one) => one.id === id);
@@ -212,10 +221,22 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
     });
 
     let shown: Shot | undefined;
+    let begins: string | undefined;
     return {
       element,
       says: says.box,
-      show(shot, i) {
+      show(shot, i, section) {
+        begins = section?.id;
+        part.hidden = !section;
+        if (section) {
+          const words = `${section.name}\n${Math.round(section.seconds)} s${section.long ? ', long' : ''}`;
+          if (part.dataset.says !== words) {
+            part.dataset.says = words;
+            const [name, lasts] = words.split('\n').map((one) => Object.assign(document.createElement('span'), { textContent: one })); // prettier-ignore
+            lasts!.className = 'soft';
+            part.replaceChildren(name!, lasts!);
+          }
+        }
         const name = `Shot ${i + 1}`;
         if (title.textContent !== name) {
           title.textContent = name;
@@ -261,9 +282,12 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
       filming.show();
       const all = script();
       voicing.show();
+      // Without a word of any of it there is nothing to tell apart.
+      const parts = all.some(({ part, chapter }) => part || chapter !== undefined) ? planOf(editor.project) : [];
+      const partOf = ({ id }: Shot) => parts.find(({ shots }) => shots[0]?.id === id);
       if (all === shown || (shown && !all.length && !shown.length)) {
         // What is heard for them may have changed all the same.
-        all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i));
+        all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i, partOf(shot)));
         return;
       }
       const had = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
@@ -275,7 +299,7 @@ export function createScripting(editor: Editor, say: (words: string) => void, ar
         }
       const inOrder = all.map((shot, i): [string, Row] => {
         const row = rows.get(shot.id) ?? make(shot.id);
-        row.show(shot, i);
+        row.show(shot, i, partOf(shot));
         return [shot.id, row];
       });
       rows.clear();

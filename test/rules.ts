@@ -45,6 +45,22 @@ export function broken(project: Project): string[] {
   say(!('script' in project) || (script!.length > 0 && script!.length <= 100), 'a script has no shots, or too many');
   for (const { id, says, sees } of script ?? [])
     say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
+  const ranks = (script ?? []).map(({ part }) => ['hook', undefined, 'close'].indexOf(part));
+  say(
+    ranks.every((rank, i) => rank >= (ranks[i - 1] ?? 0)),
+    'the hook is not first, or the close not last',
+  );
+  for (const { id, part, chapter } of script ?? [])
+    say(
+      chapter === undefined || (!part && chapter.length <= 60),
+      `${id} begins a chapter where there is none, or a long one`,
+    );
+  const { without } = project;
+  say(
+    !without || (without.length > 0 && new Set(without).size === without.length),
+    'it does without nothing, and says so',
+  );
+  say(!without?.some((part) => script?.some((one) => one.part === part)), 'it does without what it has');
   for (const { id, shot } of project.layers.flatMap(({ items }) => items))
     say(shot === undefined || Number(shot.slice(1)) <= project.made, `${id} is of a shot that is yet to be`);
   for (const { id, heard, lasts, words } of project.media) {

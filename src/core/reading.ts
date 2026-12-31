@@ -9,6 +9,7 @@ import { limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
 import { fading } from './fades';
 import { lookFrom } from './look';
+import { asPart } from './script';
 import { ACROSS, DOWN } from './sitting';
 import { listOf, loose, nameOf, textOf } from './loose';
 import {
@@ -32,6 +33,7 @@ import {
   LONGEST,
   LONGEST_CAPTION,
   LONGEST_FADE,
+  LONGEST_NAME,
   LONGEST_SAID,
   MOST_CAPTIONS,
   MOST_EFFECTS,
@@ -42,6 +44,7 @@ import {
   overlapAt,
   PARTS,
   PAUSES,
+  SPARED,
   SPEEDS,
   suits,
   TEMPO,
@@ -373,10 +376,13 @@ export function readProject(value: unknown): Read {
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
   const aloud = aloudFrom(given.aloud);
+  const parts = inParts(script);
+  const spared = SPARED.filter((one) => listOf(given.without).includes(one) && !parts.some(({ part }) => part === one));
   const project = {
     ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
     ...(pack ? { pack } : {}),
-    ...(script.length ? { script } : {}),
+    ...(script.length ? { script: parts } : {}),
+    ...(spared.length ? { without: spared } : {}),
     ...(aloud && (aloud.by !== FIRST || Object.keys(mannerOf(aloud)).length) ? { aloud } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
@@ -386,10 +392,20 @@ export function readProject(value: unknown): Read {
 }
 
 function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
-  const { says, sees } = loose(value) ?? {};
+  const { says, sees, part, chapter } = loose(value) ?? {};
   if (typeof says !== 'string' && typeof sees !== 'string') return undefined;
+  const its = part === 'hook' || part === 'close' ? { part } : typeof chapter === 'string' ? { chapter: cutShort(chapter.replace(/\s+/g, ' '), LONGEST_NAME) } : {}; // prettier-ignore
   const text = (one: unknown) => (typeof one === 'string' ? cutShort(one.replace(/\r\n?/g, '\n'), LONGEST_SAID) : '');
-  return { says: text(says), sees: text(sees) };
+  return { says: text(says), sees: text(sees), ...its } as Omit<Shot, 'id'>;
+}
+/** A hook that is not first is none, and so with a close that is not last. The words of either are there all the same. */
+function inParts(script: readonly Shot[]): readonly Shot[] {
+  const hooks = script.findIndex(({ part }) => part !== 'hook');
+  const closes = script.findLastIndex(({ part }) => part !== 'close');
+  return script.map((one, i) => {
+    const stays = one.part === 'hook' ? hooks < 0 || i < hooks : i > closes;
+    return !one.part || stays ? one : asPart(one, undefined);
+  });
 }
 
 function placeOf(value: unknown): Place | undefined {

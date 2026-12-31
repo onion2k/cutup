@@ -16,6 +16,8 @@ import {
 } from '../core/project';
 import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { captionsIn } from '../core/captions';
+import { CLOSING, isTitleOf } from '../core/cards';
+import { keptInLine, planOf } from '../core/plan';
 import { film, nextToFilm } from '../core/shots';
 import { addSound, withMusic, addCards, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
@@ -23,7 +25,7 @@ import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import type { Assistant } from './assistant';
 import type { Heard } from './writing';
-import { idsOf } from './choosing';
+import { idsOf, isOn } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
@@ -38,6 +40,8 @@ import { createGuiding } from './guiding';
 import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
+import { createPlanning } from './planning';
+import { HIDDEN } from './planrow';
 import { createPointing } from './pointing';
 import type { Keeping } from './keeping';
 import { fileNameOf, isBlank, type KeptFile } from './kept';
@@ -153,6 +157,7 @@ const timeline = createTimeline({
     )
       go(whole);
   },
+  part: (id) => toPart(id),
   caption(which) {
     tabs.go('captions');
     void captioned?.then(() => captioning?.choose(which));
@@ -176,23 +181,26 @@ const picker = createPicker(around);
 const dresser = createDresser(around);
 const clipboard = createClipboard(editor, { frame, go, say, changed: () => later() });
 const shaping = createShaping(editor, { fileOf, frame, plays, say, tell });
+/** Puts in the title and the credits, or whichever is not there. */
+function addThem(): void {
+  const [first] = missing(editor.project);
+  const its = (project: Project) =>
+    project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title' && what.style === first)?.id;
+  const done = editor.edit((from) => keptInLine(from, addCards(from)), {
+    choose: (next) => ({ kind: 'item', id: its(next)! }),
+  });
+  say(done ? 'Added. What the first of them says is in the details.' : 'There is no room for them.');
+  const item = done && findItem(editor.project, its(editor.project)!);
+  if (!item) return;
+  go(item.item.at + overlapAt(item.items, item.i));
+  tabs.go('details');
+  // What is there is to be typed over at once. On a phone the keyboard would come up over the card.
+  const says = find('details-panel').querySelector('textarea');
+  if (matchMedia('(min-width: 900px)').matches) says?.select();
+}
 const guiding = createGuiding(() => editor.project, {
   silences: () => hushing.all(),
-  cards() {
-    const [first] = missing(editor.project);
-    const its = (project: Project) =>
-      project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title' && what.style === first)
-        ?.id;
-    const done = editor.edit(addCards, { choose: (next) => ({ kind: 'item', id: its(next)! }) });
-    say(done ? 'Added. What the first of them says is in the details.' : 'There is no room for them.');
-    const item = done && findItem(editor.project, its(editor.project)!);
-    if (!item) return;
-    go(item.item.at + overlapAt(item.items, item.i));
-    tabs.go('details');
-    // What is there is to be typed over at once. On a phone the keyboard would come up over the card.
-    const says = find('details-panel').querySelector('textarea');
-    if (matchMedia('(min-width: 900px)').matches) says?.select();
-  },
+  cards: () => addThem(),
   music: () => find('music').click(),
   prompter: () => {
     tabs.go('script');
@@ -222,11 +230,34 @@ const guiding = createGuiding(() => editor.project, {
     if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
 });
+/** Goes on with a shot where the script is written. */
+const toShot = (id: string) => {
+  tabs.go('script');
+  void written?.then(() => {
+    const i = (editor.project.script ?? []).findIndex((one) => one.id === id);
+    find('shots').children[i]?.querySelector('textarea')?.focus();
+    find('shots').children[i]?.scrollIntoView({ block: 'nearest' });
+  });
+};
+/** Goes to a part of the plan. A card that is there is chosen itself, as all there is to say of it is said of that. */
+const toPart = (id: string) => {
+  const part = planOf(editor.project).find((one) => one.id === id);
+  if (!part) return;
+  const { kind, spans } = part;
+  if (spans[0]) go(spans[0].from);
+  const styles: readonly string[] = kind === 'title' ? ['title'] : kind === 'credits' ? CLOSING : [];
+  const card = editor.project.layers.flatMap(({ items }) => items).find(({ what }) => styles.some((style) => isTitleOf(what, style))); // prettier-ignore
+  editor.choose(card ? { kind: 'item', id: card.id } : { kind: 'part', id });
+  tabs.go('details');
+  // On a phone the details are under the timeline, and what is still to do is done there.
+  if (!spans.length) find('panels').scrollIntoView({ block: 'nearest' });
+};
+const planning = createPlanning(editor, { say, toShot, cards: () => addThem() });
 const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing, shaping, guiding, pointing, frame },
+  ...{ clipboard, tools, hushing, shaping, guiding, planning, pointing, frame },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
@@ -371,6 +402,7 @@ function withScript(): void {
         go,
         quiet: () => void playing.pause(),
         take: takeFiles,
+        part: toPart,
       });
       scripting.show();
       done(true);
@@ -418,7 +450,7 @@ function show(): void {
   shape.value = project.frame;
   find<HTMLButtonElement>('undo').disabled = !editor.canUndo;
   find<HTMLButtonElement>('redo').disabled = !editor.canRedo;
-  const own = editor.chosen !== undefined && editor.chosen.kind !== 'layer';
+  const own = isOn(editor.chosen);
   find<HTMLButtonElement>('delete').disabled = !own;
   // It is about placing something, so there has to be something to place.
   const only = find('only');
@@ -649,6 +681,14 @@ press('snap', () => {
   timeline.snaps = !timeline.snaps;
   find('snap').setAttribute('aria-pressed', String(timeline.snaps));
 });
+const showPlan = () => find('plan').setAttribute('aria-pressed', String(!isOpen(HIDDEN)));
+press('plan', () => {
+  setOpen(HIDDEN, !isOpen(HIDDEN));
+  if (editor.chosen?.kind === 'part') editor.choose(undefined);
+  showPlan();
+  timeline.show();
+});
+showPlan();
 press('several', () => {
   timeline.several = !timeline.several;
   find('several').setAttribute('aria-pressed', String(timeline.several));

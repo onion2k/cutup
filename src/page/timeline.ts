@@ -8,9 +8,22 @@ import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits
 import { allMarks, movePoints } from '../core/motion';
 import { endOf, lengthOf, LONGEST, overlapAt, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
-import { allOf, along, beside, idsOf, isAmong, itemName, layerName, listed, toggled, type Chosen } from './choosing';
+import {
+  allOf,
+  along,
+  beside,
+  idsOf,
+  isAmong,
+  isOn,
+  itemName,
+  layerName,
+  listed,
+  toggled,
+  type Chosen,
+} from './choosing';
 import type { Drag, Editor } from './editor';
 import { CATCHES, caught, clock, edgesIn, fitting, lasting, marksAlong, NEAREST, spoken, stepFor } from './scale';
+import { createPlanRow } from './planrow';
 import { drawStrip, type Drawn } from './strip';
 
 export interface Timeline {
@@ -42,6 +55,8 @@ export interface Around extends Drawn {
   readonly tool: (key: string, shift: boolean) => boolean;
   /** Has an item that was pressed in sight. */
   see(id: string): void;
+  /** Goes to a part of the plan, or to what is to be done for there to be one. */
+  part(id: string): void;
   /** Goes on with a caption where captions are worked on. */
   caption(which: Which): void;
   /** Says what came of something to someone who does not see it. */
@@ -50,6 +65,8 @@ export interface Around extends Drawn {
 
 /** How far a pointer goes before it is a drag and not a press, in pixels. */
 const STIRS = 4;
+/** How much of what is to come before the video is in sight on a phone, in pixels. */
+const PEEPS = 16;
 /** So near the edge of what is in sight a drag has it go on, by so many pixels each time. */
 const BRINK = 28;
 const CREEP = 14;
@@ -77,6 +94,10 @@ export function createTimeline(around: Around): Timeline {
   /** Each head, lane, item and join, by what it shows, so that one that has the keyboard keeps it. */
   const shown = new Map<string, HTMLElement>();
 
+  /** How far to the right of the heads the video begins, where something is still to come before it. */
+  let lead = 0;
+  /** How much of the video, in pixels, is out of sight to the left. Less than none is where it has not begun. */
+  const gone = () => scroll.scrollLeft - lead;
   const headWide = () => rows.querySelector<HTMLElement>('.corner')!.offsetWidth;
   const wide = () => Math.max(1, scroll.clientWidth - headWide());
   const frameAt = (x: number) => (x - ruler.getBoundingClientRect().left) / scale;
@@ -218,6 +239,7 @@ export function createTimeline(around: Around): Timeline {
     window.addEventListener('pointercancel', () => finish('cancel'), { signal });
   };
 
+  const plan = createPlanRow(rows);
   const narrow = () => matchMedia('(max-width: 899px)').matches;
   /** Where a join lies along its layer, wide enough to be pressed, however short it is. */
   const joinAt = (items: readonly Item[], i: number) => {
@@ -270,7 +292,7 @@ export function createTimeline(around: Around): Timeline {
   const draw = () => {
     asked ||= requestAnimationFrame(() => {
       asked = 0;
-      const [left, right] = [scroll.scrollLeft, scroll.scrollLeft + wide()];
+      const [left, right] = [gone(), gone() + wide()];
       for (const { items } of editor.project.layers)
         for (const item of items) {
           const canvas = shown.get(`item ${item.id}`)?.querySelector('canvas');
@@ -283,9 +305,11 @@ export function createTimeline(around: Around): Timeline {
 
   const showRuler = () => {
     const step = stepFor(scale, APART);
-    const from = Math.floor(scroll.scrollLeft / scale / step) * step;
+    const from = Math.floor(Math.max(0, gone()) / scale / step) * step;
     const times: HTMLElement[] = [];
-    for (let at = from; at * scale < scroll.scrollLeft + wide() && at <= LONGEST; at += step) {
+    // With nothing there yet there is no time, and the plan is only in its order.
+    if (!lengthOf(editor.project) && plan.on) return fill(ruler, times);
+    for (let at = from; at * scale < gone() + wide() && at <= LONGEST; at += step) {
       const one = element(`time ${times.length}`, () => document.createElement('span'));
       // Whole seconds need no frames said with them.
       one.textContent = step % RATE ? clock(at) : clock(at).slice(0, -3);
@@ -315,12 +339,26 @@ export function createTimeline(around: Around): Timeline {
     const { project, chosen } = editor;
     const length = lengthOf(project);
     // Nothing is made larger or smaller under a pointer that drags it.
-    if (fits && !editor.busy) scale = fitting(length, wide());
-    rows.style.setProperty('--long', `${Math.max(wide(), Math.ceil((length + 5 * RATE) * scale))}px`);
+    const room = plan.room(project, wide(), narrow());
+    const led = lead;
+    lead = room.before;
+    rows.style.setProperty('--lead', `${lead}px`);
+    // A phone has no width to spare for what is not there yet: all of the video is in sight there, and large enough for a finger.
+    if (fits && !editor.busy) scale = fitting(length, wide() - (narrow() ? 0 : lead + room.after));
+    const long = Math.max(wide() - (narrow() ? 0 : lead), Math.ceil((length + 5 * RATE) * scale), Math.ceil(length * scale) + room.after, room.all); // prettier-ignore
+    rows.style.setProperty('--long', `${long}px`);
+    // What is to come before it is a swipe away, and its edge says so.
+    if (narrow() && lead !== led) scroll.scrollLeft += lead - led - (led ? 0 : PEEPS);
     // What the keyboard is at may be moved to another row, which would let go of it.
     const held = document.activeElement;
     marks.clear();
-    const all: HTMLElement[] = [rows.querySelector<HTMLElement>('.corner')!, ruler, ...showCaptions(project)];
+    const planned = plan.show(project, editor.chosen, scale);
+    const all: HTMLElement[] = [
+      rows.querySelector<HTMLElement>('.corner')!,
+      ruler,
+      ...planned.row,
+      ...showCaptions(project),
+    ];
     for (const { id, items } of listed(project)) {
       const words = layerName(project, id);
       const head = element(`head ${id}`, () => button('head'));
@@ -347,7 +385,8 @@ export function createTimeline(around: Around): Timeline {
       }
       all.push(head, lane);
     }
-    fill(rows, [...all, line, ...(box ? [box] : [])]);
+    fill(rows, [...all, ...planned.over, line, ...(box ? [box] : [])]);
+    plan.lie();
     for (const [key, one] of shown) if (!one.isConnected && !key.startsWith('time')) shown.delete(key);
     // The keyboard comes to one of them, and goes on from there by the arrows.
     const every = [...rows.querySelectorAll<HTMLElement>('.item, .join')];
@@ -360,14 +399,14 @@ export function createTimeline(around: Around): Timeline {
   };
 
   const zoomTo = (next: number, at = frame) => {
-    const middle = at * scale - scroll.scrollLeft;
+    const middle = at * scale - gone();
     const [least, was] = [fitting(LONGEST, wide()), scale];
     scale = Math.max(least, Math.min(NEAREST, next));
     fits = false;
     if (scale === was) return;
     show();
     // What it goes closer to stays where it was, or comes to the middle if it was out of sight.
-    scroll.scrollLeft = at * scale - (middle >= 0 && middle <= wide() ? middle : wide() / 2);
+    scroll.scrollLeft = lead + at * scale - (middle >= 0 && middle <= wide() ? middle : wide() / 2);
     draw();
   };
 
@@ -401,7 +440,8 @@ export function createTimeline(around: Around): Timeline {
     dragged = false;
     if (event.button || ruler.contains(target)) return;
     const chosen = chosenOf(target);
-    if (!chosen && target.closest('.lane') && event.pointerType === 'mouse') return drawBox(event);
+    // A place for what is to come is as good as nothing under the mouse, until it is let go of right there.
+    if (event.pointerType === 'mouse' && (target.closest('.place') || (!chosen && target.closest('.lane')))) return drawBox(event); // prettier-ignore
     // It is chosen with the others as it is let go of, and moves nothing.
     if (adds(event)) return;
     // A finger goes over the timeline to move it, and has to choose something first to move that.
@@ -424,7 +464,7 @@ export function createTimeline(around: Around): Timeline {
 
     const goMark = (from: number) => {
       // No farther than what is in sight, or the line would have the timeline jump to it.
-      const [first, last] = [Math.ceil(scroll.scrollLeft / scale), Math.floor((scroll.scrollLeft + wide()) / scale)];
+      const [first, last] = [Math.ceil(gone() / scale), Math.floor((gone() + wide()) / scale)];
       const seen = Math.max(first, Math.min(last, item.at + from + Math.round(frameAt(inSight(x)) - grabbed)));
       const to = Math.max(0, Math.min(item.lasts - 1, seen - item.at));
       drag!.to((project) => {
@@ -498,6 +538,7 @@ export function createTimeline(around: Around): Timeline {
     if (dragged || ruler.contains(event.target as Element)) return;
     const chosen = chosenOf(event.target);
     const mark = markOf(event.target);
+    if (chosen?.kind === 'part') return around.part(chosen.id);
     if (!adds(event)) {
       if (chosen && mark !== undefined) return goTo(findItem(editor.project, chosen.id)!.item.at + mark);
       editor.choose(chosen);
@@ -542,7 +583,7 @@ export function createTimeline(around: Around): Timeline {
       const { top } = rows.getBoundingClientRect();
       const [start, end] = [from.x, frameAt(inSight(move.clientX))].sort((a, b) => a - b) as [number, number];
       const [high, low] = [from.y, move.clientY - top].sort((a, b) => a - b) as [number, number];
-      Object.assign(box.style, { left: `${headWide() + Math.max(0, start) * scale}px`, width: `${(end - Math.max(0, start)) * scale}px`, top: `${high}px`, height: `${low - high}px` }); // prettier-ignore
+      Object.assign(box.style, { left: `${headWide() + lead + Math.max(0, start) * scale}px`, width: `${(end - Math.max(0, start)) * scale}px`, top: `${high}px`, height: `${low - high}px` }); // prettier-ignore
       const lanes = [...rows.querySelectorAll<HTMLElement>('.lane')].filter((lane) => lane.offsetTop < low && lane.offsetTop + lane.offsetHeight > high); // prettier-ignore
       const under = lanes.flatMap((lane) => editor.project.layers.find(({ id }) => id === lane.dataset.layer)?.items ?? []);
       const ids = under.filter((one) => one.at < end && endOf(one) > start).map(({ id }) => id);
@@ -602,9 +643,9 @@ export function createTimeline(around: Around): Timeline {
     const one = chosen && [...rows.querySelectorAll<HTMLElement>('[data-kind]')].find((one) => one.dataset.kind === chosen.kind && one.dataset.id === chosen.id); // prettier-ignore
     one?.focus({ preventScroll: true });
     // Beside the heads, which lie over what is under them.
-    if (!one || chosen.kind === 'layer') return;
+    if (!one || !isOn(chosen)) return;
     const [left, right] = [one.offsetLeft, one.offsetLeft + one.offsetWidth];
-    if (left < scroll.scrollLeft || right > scroll.scrollLeft + wide()) scroll.scrollLeft = left - 24;
+    if (left < gone() || right > gone() + wide()) scroll.scrollLeft = lead + left - 24;
     one.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   const edit = (change: (project: Project) => Project, ids: readonly string[], no: string) => {
@@ -614,7 +655,7 @@ export function createTimeline(around: Around): Timeline {
   const splitNow = () => {
     const { chosen, project } = editor;
     const there = ({ items }: { items: readonly Item[] }) => items.find((one) => one.at < frame && frame < endOf(one));
-    const id = chosen && chosen.kind !== 'layer' ? chosen.id : listed(project).map(there).find(Boolean)?.id;
+    const id = isOn(chosen) ? chosen.id : listed(project).map(there).find(Boolean)?.id;
     if (!id) return say('There is nothing here to split.');
     const done = editor.edit((from) => split(from, id, frame), { choose: (next) => ({ kind: 'item', id: `n${next.made}` }) }); // prettier-ignore
     say(
@@ -625,7 +666,7 @@ export function createTimeline(around: Around): Timeline {
   };
   const removeNow = (close = false) => {
     const { chosen } = editor;
-    if (!chosen || chosen.kind === 'layer') return say('Nothing is chosen.');
+    if (!isOn(chosen)) return say('Nothing is chosen.');
     const { project } = editor;
     const ids = chosen.kind === 'join' ? [chosen.id] : idsOf(chosen);
     const stays = (way: 'before' | 'after') => {
@@ -663,7 +704,7 @@ export function createTimeline(around: Around): Timeline {
   };
   rows.addEventListener('keydown', (event) => {
     const chosen = chosenOf(event.target);
-    if (!chosen || chosen.kind === 'layer' || event.altKey) return;
+    if (!isOn(chosen) || event.altKey) return;
     const { key, shiftKey } = event;
     if (event.ctrlKey || event.metaKey) {
       if (chooseBy(chosen, key, shiftKey)) event.preventDefault();
@@ -713,17 +754,12 @@ export function createTimeline(around: Around): Timeline {
   });
   // A button is pressed by the space bar as it is let go of, which here has played it already.
   rows.addEventListener('keyup', (event) => {
-    if (event.key === ' ' && chosenOf(event.target)?.kind !== 'layer') event.preventDefault();
+    if (event.key === ' ' && isOn(chosenOf(event.target))) event.preventDefault();
   });
   rows.addEventListener('focusin', (event) => {
     const chosen = chosenOf(event.target);
     // Come to by the keyboard. A pointer that comes down chooses by itself.
-    if (
-      chosen &&
-      chosen.kind !== 'layer' &&
-      (event.target as Element).matches(':focus-visible') &&
-      !isAmong(editor.chosen, chosen)
-    )
+    if (isOn(chosen) && (event.target as Element).matches(':focus-visible') && !isAmong(editor.chosen, chosen))
       editor.choose(chosen);
   });
 
@@ -748,8 +784,8 @@ export function createTimeline(around: Around): Timeline {
     at(next, plays) {
       if (next === frame && !plays) return showLine();
       frame = next;
-      const at = frame * scale - scroll.scrollLeft;
-      if (at < 0 || at > wide()) scroll.scrollLeft = frame * scale - (plays ? 24 : wide() / 2);
+      const at = frame * scale - gone();
+      if (at < 0 || at > wide()) scroll.scrollLeft = lead + frame * scale - (plays ? 24 : wide() / 2);
       showLine();
     },
     under,
@@ -758,7 +794,7 @@ export function createTimeline(around: Around): Timeline {
     fit() {
       fits = true;
       show();
-      scroll.scrollLeft = 0;
+      scroll.scrollLeft = narrow() ? Math.max(0, lead - PEEPS) : 0;
     },
     focus,
     split: splitNow,

@@ -1363,7 +1363,7 @@ dd {
   user-select: none;
   position: relative;
   display: grid;
-  grid-template-columns: var(--head) var(--long, 100%);
+  grid-template-columns: var(--head) calc(var(--lead, 0px) + var(--long, 100%));
   grid-auto-rows: auto;
   grid-template-rows: 32px;
   gap: 4px 0;
@@ -1432,6 +1432,99 @@ button.head[aria-pressed='true'] {
 .lane.over {
   background: var(--item);
 }
+#ruler,
+.lane,
+#rows .plan:not(.head) {
+  margin-left: var(--lead, 0px);
+}
+
+/* The plan: names under the times, a line where each part begins, and a place for what is still to come. */
+#rows .head.plan {
+  display: flex;
+  align-items: center;
+  padding-left: 13px;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+#rows .plan {
+  height: var(--plan, 26px);
+}
+#rows .plan:not(.head) {
+  position: relative;
+}
+#rows :is(.section, .place) {
+  position: absolute;
+  left: var(--at);
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 2px;
+  min-height: 0;
+  height: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  justify-content: flex-start;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--tint);
+  font-size: 0.75rem;
+}
+#rows .section > span {
+  flex: none;
+}
+#rows .away {
+  background: none;
+}
+#rows .place {
+  left: calc(var(--head) + var(--lead, 0px) + var(--at));
+  border: 1px dashed var(--edge);
+  background: var(--ground);
+  color: var(--soft);
+  text-align: left;
+  white-space: normal;
+  line-height: 1.35;
+}
+#rows .place > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#rows :is(.section, .place)[aria-pressed='true'] {
+  background: var(--item);
+  color: var(--ink);
+}
+#shots .its-part {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0;
+  border-color: transparent;
+}
+.its-shots {
+  display: grid;
+  gap: 2px;
+}
+.its-shots button {
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  border-color: transparent;
+}
+#details-panel > textarea {
+  width: 100%;
+}
+#rows .rule {
+  position: absolute;
+  top: 36px;
+  bottom: 8px;
+  left: calc(var(--head) + var(--lead, 0px) + var(--at));
+  width: 1px;
+  background: var(--edge);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 #timeline .item,
 #timeline .join {
   position: absolute;
@@ -1630,7 +1723,7 @@ button.head[aria-pressed='true'] {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--head);
+  left: calc(var(--head) + var(--lead, 0px));
   z-index: 5;
   width: 1px;
   background: var(--ink);
@@ -1967,6 +2060,7 @@ button.head[aria-pressed='true'] {
   }
   #timeline {
     --head: 72px;
+    --plan: 44px;
     --lane: 72px;
     --join: 44px;
   }

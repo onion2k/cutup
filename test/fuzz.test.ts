@@ -14,7 +14,8 @@ import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
-import { newProject, type Effect, type Item, type Project } from '../src/core/project';
+import { newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
+import * as plan from '../src/core/plan';
 import * as scripts from '../src/core/script';
 import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
@@ -152,9 +153,12 @@ function write(project: Project, random: Random): Done {
   if (kind < 0.5) {
     const place = between(random, -2, script.length + 2);
     const next = scripts.moveShot(project, id, place);
-    const rest = (one: Project) => one.script!.filter((other) => other.id !== id);
+    // What it is for goes by where it is, and a chapter may begin with another.
+    const said = (one: Shot) => ({ id: one.id, says: one.says, sees: one.sees });
+    const rest = (one: Project) => one.script!.filter((other) => other.id !== id).map(said);
     const check = () => {
-      if (!same(rest(project), rest(next)) || !next.script!.some((one) => same(one, shot))) return 'another was moved';
+      if (!same(rest(project), rest(next)) || !next.script!.some((one) => same(said(one), said(shot))))
+        return 'another was moved';
       return next.script![Math.max(0, Math.min(script.length - 1, place))]!.id === id ? undefined : 'it is not there';
     };
     return { name: `moveShot ${id} to ${place}`, next, check };
@@ -301,6 +305,9 @@ function shoot(project: Project, random: Random): Done {
     const place = (one: Item) => script.findIndex((shot) => shot.id === one.shot);
     // Where any were on more than one layer, it is the first of those that is put in order.
     const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
+    const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
+    const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
+    if (title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (places.some((at, i) => i && at < places[i - 1]!)) return `the shots are in the order ${places.join()}`;
     const [was, is] = [all(project), all(next)];
@@ -331,11 +338,45 @@ function readBy(project: Project, random: Random): Done {
   return { name: `aloud ${JSON.stringify(changes)}`, next, check };
 }
 
+/** Has the video be to a plan, with no word and nothing on the timeline lost, and none of the script said twice. */
+function planned(project: Project, random: Random): Done {
+  const { script = [] } = project;
+  const id = script.length ? oneOf(random, script).id : 'n0';
+  const kind = oneOf(random, ['hook', 'chapter', 'close'] as const);
+  const name = oneOf(random, ['', 'The test', 'x'.repeat(90)]);
+  const begun = script.find((shot) => shot.chapter !== undefined)?.id;
+  const ways: Record<string, () => Project> = {
+    addPart: () => plan.addPart(project, kind, 'New words.'),
+    setPart: () => plan.setPart(project, id, kind),
+    setChapter: () => plan.setChapter(project, id, name),
+    joinChapter: () => plan.joinChapter(project, begun ?? id),
+    spare: () => plan.spare(project, kind === 'chapter' ? 'hook' : kind, random() < 0.7),
+  };
+  // Few have a chapter that begins somewhere, so those that do are often without it again.
+  const what = begun && random() < 0.4 ? 'joinChapter' : oneOf(random, Object.keys(ways));
+  const next = ways[what]!();
+  const words = (one: Project) => (one.script ?? []).map((shot) => `${shot.id} ${shot.says} ${shot.sees}`).sort();
+  const check = () => {
+    const more = words(next).filter((one) => !words(project).includes(one));
+    if (more.length !== (what === 'addPart' && next !== project ? 1 : 0) || words(next).length !== script.length + more.length) return 'words were lost, or came'; // prettier-ignore
+    if (all(next).length !== all(project).length) return 'something came to the timeline, or went';
+    const its = next.script?.find((shot) => shot.id === (what === 'addPart' ? `n${next.made}` : id));
+    if (what.endsWith('Part') && next !== project && (its!.part ?? 'chapter') !== kind) return 'it is not of that part';
+    if (lineUp(project, { cards: false }) === project && lineUp(next, { cards: false }) !== next && what === 'setPart') return 'it is not lined up any more'; // prettier-ignore
+    const sections = plan.planOf(next);
+    if (sections.flatMap(({ shots }) => shots.map((shot) => shot.id)).join() !== (next.script ?? []).map((shot) => shot.id).join()) return 'the plan has not all of the shots, in order'; // prettier-ignore
+    const spans = sections.flatMap((one) => one.spans).sort((a, b) => a.from - b.from);
+    return spans.every((span, i) => span.to >= span.from && span.from >= (spans[i - 1]?.to ?? 0)) ? undefined : 'two parts are over each other'; // prettier-ignore
+  };
+  return { name: `${what} ${id} ${kind}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
   if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
+  if (random() < (project.script ? 0.045 : 0.01)) return planned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
   if (project.script && random() < 0.08) return shoot(project, random);
   const items = all(project);
@@ -676,6 +717,11 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'joinShot',
       'pasteShots',
       'removeShot',
+      'addPart',
+      'setPart',
+      'setChapter',
+      'joinChapter',
+      'spare',
       'voice',
       'aloud',
       'film',
