@@ -51,6 +51,9 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
+    Its `part` is what it is for, the hook or the close, and in the chapters it has none. **The hook is always first and the close last,** which `placedIn` and `lifted` see to for whatever puts
+    a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
+  - `plan.ts`: the plan of a video, a hook, the title, chapters, a close and the credits, by `planOf`: where each is, how long, and which are still to come. `without` of a project has those it is to do without.
   - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
     the words that were said and where in it each part of them ends.
@@ -139,6 +142,8 @@ pinned to a version whose browser is on this machine.
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
     The points of what is chosen are marks on it, by `allMarks`, which a press goes to and the mouse drags.
   - `pointing.ts`: the rows for how something moves, and for how an effect comes and goes, with the way from point to point.
+  - `planrow.ts`: the plan in the timeline: its row of names, the line down all layers where each part begins, and the empty places. Those take no time, and what is to come before the video is left of 0:00, by
+    `lead` in `timeline.ts`. `planning.ts`: what the details have for a part of it.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
@@ -259,6 +264,8 @@ wrote it, and is never written again.
   file or picture taken away; pasted at the line in the middle of an item, or at the end; one of them gone by undoing.
 - **Fades:** longer than the item; cut in two inside one; beside a crossfade that is longer, or shorter; on an item that is trimmed or changed in speed.
 - **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
+- **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
+  video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; a box drawn from an empty place; a phone, where all of the video stays in sight.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
@@ -391,6 +398,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
+- How long a hook, a chapter and a close are best is a judgement, and nothing that was measured. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - A shot with a voice and nothing filmed is heard over black.
 - Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.

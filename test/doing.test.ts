@@ -232,6 +232,32 @@ describe('the script', () => {
     expect(refused(project, { do: 'script', shots: [{ id: one }, { id: one }] })).toBe(`${one} is there twice.`);
     expect(refused(project, { do: 'script', shots: [{ says: 1 }] })).toBe('shots, number 1, says is to be text, and not 1.'); // prettier-ignore
   });
+  it('has a hook, chapters and a close, which come where they are to', () => {
+    const parts = [{ says: 'Look!', part: 'hook' }, { says: 'One.', chapter: 'The how' }, { says: 'Why?', part: 'close' }]; // prettier-ignore
+    const { project: next } = done(bare, { do: 'spare', part: 'hook' }, { do: 'script', shots: parts });
+    expect(next.script!.map(({ part, chapter }) => part ?? chapter)).toEqual(['hook', 'The how', 'close']);
+    // One that is there is not to be done without.
+    expect(next.without).toBeUndefined();
+    expect(refused(next, { do: 'spare', part: 'hook' })).toMatch('There is a hook in the script.');
+    expect(refused(bare, { do: 'script', shots: [parts[1], parts[0]] })).toMatch('The hook is to be first');
+    expect(refused(bare, { do: 'script', shots: [{ ...parts[0], chapter: 'x' }] })).toBe('A chapter cannot begin in the hook.'); // prettier-ignore
+    // A shot by its id goes on being for what it was for, and is in the chapters by a word.
+    const [hook] = next.script!;
+    expect(done(next, { do: 'script', shots: [{ id: hook!.id, says: 'Oh!' }] }).project.script).toEqual([{ ...hook, says: 'Oh!' }]); // prettier-ignore
+    expect(done(next, { do: 'script', shots: [{ id: hook!.id, part: 'chapter' }] }).project.script).toEqual([{ id: hook!.id, says: 'Look!', sees: '' }]); // prettier-ignore
+    const none = done(bare, { do: 'spare', part: 'close' });
+    expect([none.project.without, none.said]).toEqual([['close'], 'The video does without a close.']);
+    expect(done(none.project, { do: 'spare', part: 'close', is: false }).project).toEqual(bare);
+    expect((telling(next) as { plan: string[] }).plan).toEqual([
+      'Hook: written, and not in the video yet, best 5 to 10 seconds',
+      'Title: not there, best about 2 seconds',
+      'The how: written, and not in the video yet, best up to 20 seconds',
+      'Chapter 2: not there, best up to 20 seconds',
+      'Chapter 3: not there, best up to 20 seconds',
+      'Close: written, and not in the video yet, best 5 to 10 seconds',
+      'Credits: not there, best about 3 seconds',
+    ]);
+  });
   it('has pictures put on its shots, and is lined up', () => {
     const { project: next } = done(project, { do: 'film', shot: other, file: image }, { do: 'film', shot: one, file: short }); // prettier-ignore
     expect(next.layers[1]!.items.map(({ shot }) => shot)).toEqual([undefined, one, other, undefined]);

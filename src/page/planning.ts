@@ -1,0 +1,165 @@
+/**
+ * What there is to say of a part of the plan that is pressed: what belongs in it, and the quickest way to have it, or how long
+ * it is and what is in it. All of it goes through the script, which is where the parts are kept.
+ */
+import { addPart, joinChapter, KINDS, planOf, setChapter, setPart, spare, type Section } from '../core/plan';
+import { idOf } from '../core/edits';
+import { lengthOf, LONGEST_NAME, LONGEST_SAID, type Project, type Shot } from '../core/project';
+import { lineUp } from '../core/shots';
+import type { Editor } from './editor';
+import { button, group, heading, selectRow, textRow, type Row } from './rows';
+
+export interface Planning {
+  /** What would have the rows be others, and not only say something else. */
+  key(project: Project, id: string): unknown;
+  rows(id: string, add: (...all: HTMLElement[]) => void, row: <T>(one: Row<T>, value: (project: Project) => T) => void, refresh: (by: (project: Project) => void) => void): void; // prettier-ignore
+}
+type Written = 'hook' | 'chapter' | 'close';
+
+/** A shot in a list, by its number and how it begins. */
+const named = ({ says, sees }: Shot, i: number) =>
+  `${i + 1}. ${(says || sees).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Nothing yet'}`;
+const paragraph = (words: string) => Object.assign(document.createElement('p'), { textContent: words });
+
+export function createPlanning(
+  editor: Editor,
+  does: { readonly say: (words: string) => void; /** Goes to a shot in the script. */ readonly toShot: (id: string) => void; readonly cards: () => void }, // prettier-ignore
+): Planning {
+  const find = (project: Project, id: string) => planOf(project).find((one) => one.id === id);
+  const part = (id: string) => ({ kind: 'part', id }) as const;
+  /** How it stands, in a few words. */
+  const stands = ({ kind, seconds, spans, shots }: Section) => {
+    const best = KINDS[kind].best;
+    if (spans.length) return `${Math.round(seconds)} s in the video. Best is ${best}.`;
+    return shots.length ? `About ${Math.round(seconds)} s to say. Best is ${best}.` : `Best is ${best}.`;
+  };
+  const full = 'There is no room for more shots.';
+
+  const missing = ({ kind }: Section, project: Project, add: (...all: HTMLElement[]) => void) => {
+    const box = document.createElement('textarea');
+    [box.rows, box.maxLength, box.placeholder] = [3, LONGEST_SAID, 'What you say'];
+    box.setAttribute('aria-label', `What you say in the ${KINDS[kind].name.toLowerCase()}`);
+    const written = kind as Written;
+    const adds = button(kind === 'chapter' ? 'Add this chapter' : `Add the ${kind}`, () => {
+      const says = box.value.trim();
+      if (!says) return box.focus();
+      const choose = (next: Project) => part(kind === 'chapter' ? idOf(next) : kind);
+      const done = editor.edit((from) => addPart(from, written, says), { choose });
+      does.say(done ? `The ${KINDS[kind].name.toLowerCase()} is in the script` : full);
+    });
+    adds.classList.add('strong');
+    add(box, group(adds));
+    const others = (project.script ?? []).filter((one) => (one.part ?? 'chapter') !== kind);
+    if (others.length) {
+      const pick = selectRow('Or take a shot you have', (id) => {
+        if (!id) return;
+        editor.edit((from) => setPart(from, id, written), { choose: () => part(kind === 'chapter' ? id : kind) });
+        does.say(`It is the ${KINDS[kind].name.toLowerCase()} now`);
+      });
+      const at = (one: Shot) => project.script!.indexOf(one);
+      pick.show({ now: '', all: [['', 'Choose one'], ...others.map((one) => [one.id, named(one, at(one))] as const)] });
+      add(pick.element);
+    }
+    if (kind === 'hook' || kind === 'close')
+      add(
+        group(
+          button(`This video needs no ${kind}`, () => {
+            editor.edit((from) => spare(from, kind, true));
+            does.say(`Nothing asks for a ${kind} any more. Undo brings it back.`);
+          }),
+        ),
+      );
+  };
+
+  return {
+    key(project, id) {
+      const one = find(project, id);
+      const inLine = lineUp(project, { cards: false }) === project;
+      return one && [one.name && one.kind, one.shots, one.spans.length > 0, inLine, !!lengthOf(project), (project.script ?? []).length]; // prettier-ignore
+    },
+    rows(id, add, row, refresh) {
+      const { project } = editor;
+      const section = find(project, id)!;
+      const { kind, shots, spans } = section;
+      const head = heading(section.name, stands(section));
+      add(head);
+      refresh((from) => {
+        const now = find(from, id);
+        if (!now) return;
+        head.querySelector('h2')!.textContent = now.name;
+        head.querySelector('p')!.textContent = stands(now);
+      });
+      if (section.long)
+        add(paragraph(kind === 'chapter' ? 'It is long. Fewer words, or a new chapter partway, would keep it moving.' : 'It is long. Fewer words would keep it moving.')); // prettier-ignore
+      else add(paragraph(KINDS[kind].words));
+
+      if (kind === 'title' || kind === 'credits') {
+        if (lengthOf(project)) add(group(button('Add title and credits', does.cards)));
+        else add(paragraph('It comes by itself with your first clip.'));
+        return;
+      }
+      if (!shots.length) {
+        if (spans.length) add(paragraph('It is of clips that are in no shot of the script.'));
+        else missing(section, project, add);
+        return;
+      }
+      if (kind === 'chapter') {
+        const name = textRow('Name', {
+          set: (to) => editor.edit((from) => setChapter(from, id, to), { doing: `${id} chapter` }),
+          settle: () => editor.settle(),
+        });
+        name.element.querySelector('input')!.maxLength = LONGEST_NAME;
+        name.element.querySelector('input')!.placeholder = section.name;
+        row(name, (from) => from.script?.find((one) => one.id === id)?.chapter ?? '');
+      }
+      const at = (one: Shot) => project.script!.indexOf(one);
+      const list = document.createElement('div');
+      list.className = 'its-shots';
+      list.append(
+        ...shots.map((one) => {
+          const goes = button(named(one, at(one)), () => does.toShot(one.id));
+          goes.title = 'Go to it in the script';
+          return goes;
+        }),
+      );
+      if (kind !== 'chapter') add(list);
+      if (!spans.length) add(paragraph('Nothing was filmed for it yet. Clips are added in the script.'));
+      else if (lineUp(project, { cards: false }) !== project)
+        add(group(button('Line up the video', () => void editor.edit((from) => lineUp(from, { cards: false })))));
+      if (kind !== 'chapter') {
+        add(
+          group(
+            button(`Not the ${kind} any more`, () => {
+              const all = kind === 'hook' ? [...shots].reverse() : shots;
+              editor.edit((from) => all.reduce((so, one) => setPart(so, one.id, 'chapter'), from));
+              does.say(`Its shots are in the ${kind === 'hook' ? 'first' : 'last'} chapter now`);
+            }),
+          ),
+        );
+        return;
+      }
+      if (shots.length > 1) {
+        const begins = selectRow('Begin another chapter at', (to) => {
+          if (to) editor.edit((from) => setChapter(from, to), { choose: () => part(to) });
+        });
+        begins.show({ now: '', all: [['', 'Choose a shot'], ...shots.slice(1).map((one) => [one.id, named(one, at(one))] as const)] }); // prettier-ignore
+        add(begins.element);
+      }
+      const chapters = planOf(project).filter((one) => one.kind === 'chapter' && one.shots.length);
+      const before = chapters[chapters.findIndex((one) => one.id === id) - 1];
+      add(
+        group(
+          button('Add another chapter', () => {
+            if (editor.edit((from) => addPart(from, 'chapter'), { choose: (next) => part(idOf(next)) }))
+              does.toShot(idOf(editor.project)); // prettier-ignore
+            else does.say(full);
+          }),
+          ...(before
+            ? [button('Join it to the one before', () => editor.edit((from) => joinChapter(from, id), { choose: () => part(before.id) }))] // prettier-ignore
+            : []),
+        ),
+        list,
+      );
+    },
+  };
+}

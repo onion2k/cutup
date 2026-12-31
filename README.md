@@ -2,7 +2,7 @@
 
 Takes images and videos and moves between them with shaders, in the browser. Nothing is uploaded.
 
-A new project says what to do next, step by step: write a script, add the clips, cut the silences, add captions, save.
+A new project says what to do next, step by step: write a script, add the clips, cut the silences, add captions, save. The timeline shows where a hook, the title, chapters, a close and the credits go, with an empty place for each that is still to come.
 
 It is being built. So far images, videos and sounds can be put together on a timeline: moved, trimmed, split, copied, sped up,
 placed and layered, one or several at a time, with 56 transitions between them and 30 effects on them, by mouse or by keyboard. Silences are found and cut out, sound fades

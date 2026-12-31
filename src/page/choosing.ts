@@ -1,15 +1,19 @@
 /** What is chosen, what lies beside it, and what a transition that is picked would be for. */
 import { nameOfTitle } from '../core/cards';
 import { findItem, setJoin, setTransition } from '../core/edits';
+import { planOf } from '../core/plan';
 import { endOf, overlapAt, type Item, type Layer, type Look, type Project } from '../core/project';
 
-/** A join goes by the id of the item that is come to. */
+/** A join goes by the id of the item that is come to, and a part of the plan by that of `planOf`. */
 export interface Chosen {
-  readonly kind: 'item' | 'join' | 'layer';
+  readonly kind: 'item' | 'join' | 'layer' | 'part';
   readonly id: string;
   /** The other items that are chosen with it, where there are any. What is for one alone is for the first. */
   readonly also?: readonly string[];
 }
+/** Whether it is something on a layer, which can be moved or taken out. */
+export const isOn = (chosen: Chosen | undefined): chosen is Chosen =>
+  chosen?.kind === 'item' || chosen?.kind === 'join';
 /** Whether it is the same one, whatever is chosen with it. */
 export const same = (a: Chosen | undefined, b: Chosen | undefined) => a?.kind === b?.kind && a?.id === b?.id;
 
@@ -30,6 +34,7 @@ export function toggled(chosen: Chosen | undefined, id: string): Chosen | undefi
 
 /** Whether it is still there. */
 export function isThere(project: Project, { kind, id }: Chosen): boolean {
+  if (kind === 'part') return planOf(project).some((one) => one.id === id);
   if (kind === 'layer') return project.layers.some((layer) => layer.id === id);
   const found = findItem(project, id);
   return !!found && (kind === 'item' || overlapAt(found.items, found.i) > 0);
@@ -95,7 +100,7 @@ export function beside(project: Project, from: Chosen, way: 'before' | 'after' |
 /** The item that is come to in the transition someone means: the one chosen, that of the item chosen, or the nearest. */
 export function meant(project: Project, chosen: Chosen | undefined, frame: number): string | undefined {
   const pictures = project.layers.filter(({ kind }) => kind === 'picture');
-  if (chosen && chosen.kind !== 'layer') {
+  if (isOn(chosen)) {
     const items = pictures.find(({ items }) => items.some(({ id }) => id === chosen.id))?.items ?? [];
     const i = items.findIndex(({ id }) => id === chosen.id);
     return i > 0 ? chosen.id : items[1]?.id;

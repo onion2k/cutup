@@ -153,7 +153,7 @@ test('it is called off at once, by the keyboard, and can be begun again', async 
   const again = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download again' }).click();
   expect((await again).suggestedFilename()).toBe('picture.mp4');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('#saving')).toBeHidden();
   await expect(button(page)).toBeFocused();
 });

@@ -25,6 +25,10 @@ export const LONGEST_TEXT = 500;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
 export const LONGEST_SAID = 2000;
+/** In the name of a chapter. */
+export const LONGEST_NAME = 60;
+export const SPARED = ['hook', 'close'] as const;
+export type Spared = (typeof SPARED)[number];
 /** In one file, and in one of them. */
 export const MOST_CAPTIONS = 1000;
 export const LONGEST_CAPTION = 200;
@@ -215,6 +219,10 @@ export interface Shot {
   readonly id: string;
   readonly says: string;
   readonly sees: string;
+  /** What it is for, where that is not to be in a chapter. The hook is always first in a script, and the close last. */
+  readonly part?: 'hook' | 'close';
+  /** That a chapter begins with it, and what that is called, which can be nothing. The first in no hook begins one anyway. */
+  readonly chapter?: string;
 }
 
 export interface Project {
@@ -229,6 +237,8 @@ export interface Project {
   readonly pack?: Pack;
   /** What is to be said and seen, in order, where any of it was written. */
   readonly script?: readonly Shot[];
+  /** The parts of the plan that somebody has said it is to do without. See `plan.ts`. */
+  readonly without?: readonly Spared[];
   /** How it is read aloud, where that is not as usual. See `aloudOf`. */
   readonly aloud?: Aloud;
   /** How the words of its captions come on, where they are not there at once. */

@@ -4,6 +4,7 @@ import { captionsIn } from '../src/core/captions';
 import { DOINGS, type DoingId, type Known } from '../src/core/doing';
 import type { Project } from '../src/core/project';
 import { marksOf } from '../src/core/motion';
+import { filesToHear } from '../src/core/fromscript';
 import { captionId } from '../src/core/telling';
 import { between, oneOf, type Random } from './random';
 
@@ -103,6 +104,13 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
     const { id, effects } = oneOf(random, own);
     return { id, effect: oneOf(random, effects).id };
   }
+  // In no order it is only ever refused.
+  if (does === 'script') {
+    const its = DOINGS.script.takes.shots!;
+    const rank = (one: Record<string, unknown>) => ['hook', undefined, 'close'].indexOf(one.part as string);
+    const shots = Array.from({ length: between(random, 0, 4) }, () => inputFor(project, does, its.is === 'list' ? its.of : {}, random)); // prettier-ignore
+    return { shots: shots.sort((a, b) => rank(a) - rank(b)) };
+  }
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
     const one = oneOf(random, captions);
@@ -116,7 +124,7 @@ export function askFor(project: Project, random: Random): { readonly do: string 
   const few = project.layers.flatMap(({ items }) => items).length < 5 && random() < 0.5;
   // Few have points, and those that do are soon gone again.
   const pointed = project.layers.some(({ items }) => items.some((one) => marksOf(one, 'place', project.frame).length));
-  const id = pointed && random() < 0.05 ? 'remove_point' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
+  const id = pointed && random() < 0.05 ? 'remove_point' : filesToHear(project).length && random() < 0.04 ? 'begin_captions' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
   return {
     ...inputFor(project, id, DOINGS[id].takes, random),
     ...aimed(project, id, random),

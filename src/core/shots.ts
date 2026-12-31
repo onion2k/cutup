@@ -8,6 +8,7 @@ import { add, addLayer, findItem, fitFor, joinOf, lasting, put, STILL, without }
 import {
   endOf,
   LONGEST_TRANSITION,
+  MOST_SHOTS,
   overlapAt,
   RATE,
   type Caption,
@@ -97,7 +98,8 @@ function withCards(project: Project, items: readonly Item[]): [Project, readonly
   const offered = cardsIn(project);
   for (const style of ['title', 'credits']) {
     if (!offered.includes(style) || there.some(cardOn(style))) continue;
-    const says = style === 'title' ? beginning(project.script) : undefined;
+    // The hook has been said by then.
+    const says = style === 'title' ? beginning(project.script?.filter(({ part }) => part !== 'hook')) : undefined;
     const start = startOf(style, project.pack);
     const [next, card] = loose(now, {
       ...start,
@@ -198,20 +200,29 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
     if (shot === undefined) groups.at(-1)!.items.push(one);
     else groups.push({ shot, items: [one] });
   }
+  // The title comes after the hook, where there is one, however many shots that is.
+  const hooks = new Set((project.script ?? []).flatMap(({ part }, i) => (part === 'hook' ? [i] : [])));
+  for (const { shot, items } of groups) {
+    if (!hooks.has(shot)) continue;
+    const titles = items.filter(cardOn('title'));
+    groups[0]!.items.push(...titles);
+    items.splice(0, items.length, ...items.filter((one) => !titles.includes(one)));
+  }
+  const place = (shot: number) => (hooks.has(shot) ? shot - MOST_SHOTS - 1 : shot);
   const pictured = new Set(groups.map(({ shot }) => shot));
   for (const shot of voices.keys()) if (!pictured.has(shot)) groups.push({ shot, items: [] });
-  groups.sort((a, b) => a.shot - b.shot);
+  groups.sort((a, b) => place(a.shot) - place(b.shot));
   // One that was filmed twice, with something else between, is one again.
   for (let i = groups.length - 1; i > 0; i--)
     if (groups[i]!.shot === groups[i - 1]!.shot) groups[i - 1]!.items.push(...groups.splice(i, 1)[0]!.items);
   groups.push({ shot: Infinity, items: items.slice(end) });
 
   // How far each is over the one before, where those two were beside each other before.
-  const place = new Map(main.items.map((one, i) => [one, i]));
+  const were = new Map(main.items.map((one, i) => [one, i]));
   const all = groups.flatMap((group) => group.items);
   const had = new Map<Item, number>();
   all.forEach((one, i) => {
-    const k = place.get(one);
+    const k = were.get(one);
     const before = all[i - 1];
     if (!k || !before || main.items[k - 1] !== before || endOf(before) < one.at) return;
     had.set(one, overlapAt(main.items, k));

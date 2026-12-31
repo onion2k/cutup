@@ -23,6 +23,7 @@ import {
   LONGEST,
   LONGEST_CAPTION,
   LONGEST_FADE,
+  LONGEST_NAME,
   LONGEST_SAID,
   LONGEST_TEXT,
   LONGEST_TRANSITION,
@@ -33,12 +34,15 @@ import {
   overlapAt,
   SPEEDS,
   suits,
+  SPARED,
   type FrameId,
   type Item,
   type Layer,
   type Project,
   type Shot,
 } from './project';
+import { spare } from './plan';
+import { asChapter, asPart } from './script';
 import { placeIn } from './shapes';
 import { film, inOrder, lineUp, roomFor, setShot } from './shots';
 import { ACROSS, DOWN, setCaptionSits, setSits, sitsOf } from './sitting';
@@ -740,26 +744,51 @@ export const DOINGS = {
           id: { is: 'text', words: 'Of a shot that is there already' },
           says: { is: 'text', most: LONGEST_SAID, words: 'What is said in it' },
           sees: { is: 'text', most: LONGEST_SAID, words: 'What is seen in it, for whoever films it' },
+          part: { is: 'choice', of: ['hook', 'chapter', 'close'], words: 'What it is for in the plan. The hook comes before the title, and is first in the script; the close is last. In a chapter, if it is left out' }, // prettier-ignore
+          chapter: { is: 'text', most: LONGEST_NAME, words: 'The name of the chapter that begins with it, where one does' }, // prettier-ignore
         },
       },
     },
     (project, { shots }) => {
       let { made } = project;
       const had = new Set<string>();
-      const script = shots.map(({ id, says, sees }): Shot => {
+      const script = shots.map(({ id, says, sees, part, chapter }): Shot => {
         const was = id === undefined ? undefined : shotIn(project, id);
         if (id !== undefined && had.has(id)) refuse(`${id} is there twice.`);
         if (id !== undefined) had.add(id);
-        return { id: id ?? `n${++made}`, says: says ?? was?.says ?? '', sees: sees ?? was?.sees ?? '' };
+        const its = part ?? (chapter === undefined ? was?.part : undefined);
+        if (its !== undefined && its !== 'chapter' && chapter !== undefined)
+          refuse(`A chapter cannot begin in the ${its}.`);
+        const begins = chapter ?? (part === undefined || part === 'chapter' ? was?.chapter : undefined);
+        const shot: Shot = { id: id ?? `n${++made}`, says: says ?? was?.says ?? '', sees: sees ?? was?.sees ?? '' };
+        return asChapter(asPart(shot, its === 'chapter' ? undefined : its), begins);
       });
+      const ranks = script.map(({ part }) => (part === 'hook' ? 0 : part === 'close' ? 2 : 1));
+      if (ranks.some((rank, i) => i && rank < ranks[i - 1]!)) refuse('The hook is to be first in the script, and the close last.'); // prettier-ignore
       if (JSON.stringify(script) === JSON.stringify(project.script ?? []))
         return already(project, 'The script says so');
       const { script: before = [], ...rest } = project;
       const left = everything(project).filter(({ shot }) => before.some(({ id }) => id === shot) && !had.has(shot!));
+      const next: Project = { ...rest, made, ...(script.length ? { script } : {}) };
       return {
-        project: { ...rest, made, ...(script.length ? { script } : {}) },
+        project: SPARED.reduce(
+          (so, one) => (script.some(({ part }) => part === one) ? spare(so, one, false) : so),
+          next,
+        ),
         said: `The script has ${script.length} shot${script.length === 1 ? '' : 's'}: ${listed(script.map(({ id }) => id), MOST_SHOTS)}.${left.length ? ` ${listed(left.map(({ id }) => id))} on the timeline ${left.length > 1 ? 'are' : 'is'} of a shot that is gone, and stays there.` : ''}`, // prettier-ignore
       };
+    },
+  ),
+  spare: doing(
+    'Says that the video is to do without a hook or a close, so that nobody is asked for one, or that it is not',
+    {
+      part: { is: 'choice', of: [...SPARED], words: 'Which of the two', needed: true },
+      is: { is: 'flag', words: 'Whether it is to do without, which is usual' },
+    },
+    (project, { part, is = true }) => {
+      if (is && project.script?.some((one) => one.part === part)) refuse(`There is a ${part} in the script. It is left out by writing the script without it.`); // prettier-ignore
+      const next = spare(project, part, is);
+      return next === project ? already(project, 'It is so') : { project: next, said: is ? `The video does without a ${part}.` : `The video is to have a ${part}.` }; // prettier-ignore
     },
   ),
   film: doing(

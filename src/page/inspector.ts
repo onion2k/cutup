@@ -28,10 +28,11 @@ import { settingsAt, valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
-import { idsOf, itemName, joinBy, layerBeside, layerName, listed } from './choosing';
+import { idsOf, isOn, itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
 import type { Hushing } from './hushing';
+import type { Planning } from './planning';
 import type { Pointing } from './pointing';
 import type { Shaping } from './shaping';
 import type { Tools } from './tools';
@@ -83,6 +84,7 @@ export function createInspector(
     hushing,
     shaping,
     guiding,
+    planning,
     pointing,
     frame,
   }: {
@@ -97,6 +99,7 @@ export function createInspector(
     hushing: Hushing;
     shaping: Shaping;
     guiding: Pick<Guiding, 'panel'>;
+    planning: Planning;
     pointing: Pointing;
     frame: () => number;
   },
@@ -414,11 +417,11 @@ export function createInspector(
     show() {
       shownAt = frame();
       const { project, chosen } = editor;
-      const found = chosen && chosen.kind !== 'layer' ? findItem(project, chosen.id) : undefined;
+      const found = isOn(chosen) ? findItem(project, chosen.id) : undefined;
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id), chosen?.kind === 'part' && planning.key(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];
@@ -427,6 +430,7 @@ export function createInspector(
         const held = box.contains(document.activeElement);
         box.replaceChildren();
         if (!chosen) showNothing();
+        else if (chosen.kind === 'part') planning.rows(chosen.id, add, row, (by) => refresh.push(by));
         else if (chosen.kind === 'layer') showLayer(project, chosen.id);
         else if (chosen.kind === 'join') showJoin(project, chosen.id);
         else if (chosen.also) showSeveral(project, idsOf(chosen));

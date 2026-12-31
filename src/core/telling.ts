@@ -19,6 +19,7 @@ import {
   type Media,
   type Project,
 } from './project';
+import { KINDS, planOf } from './plan';
 import { runs } from './script';
 import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
@@ -129,6 +130,8 @@ export function telling(project: Project): Record<string, unknown> {
             id: shot.id,
             says: shot.says,
             ...(shot.sees ? { sees: shot.sees } : {}),
+            ...(shot.part ? { part: shot.part } : {}),
+            ...(shot.chapter === undefined ? {} : { chapter: shot.chapter }),
             about: `${Math.round(runs([shot]))} s to say`,
             heard: heard(shot.id),
             pictures: all.filter((one) => one.shot === shot.id && one.what.kind !== 'sound').length,
@@ -136,6 +139,11 @@ export function telling(project: Project): Record<string, unknown> {
         }
       : {}),
     ...(script.length ? { read_aloud: { voice: aloud.by, speed: aloud.speed / 100, pause: aloud.pause / 100 } } : {}),
+    plan: planOf(project).map(({ name, kind, shots, spans, seconds: lasts, long }) => {
+      const [first] = spans;
+      const is = first ? `at ${seconds(first.from)} s, for ${round(lasts)} s` : shots.length ? 'written, and not in the video yet' : 'not there'; // prettier-ignore
+      return `${name}: ${is}${long || !first ? `, best ${KINDS[kind].best}` : ''}`;
+    }),
     layers: layers.map((layer) => layerOf(project, layer)),
     files: media.map(({ id, name, kind, lasts, width, height, heard, voice }) => ({
       ...{ id, name: cut(name), kind },
@@ -200,6 +208,8 @@ export function differs(before: Project, after: Project): string[] {
   if (before.frame !== after.frame) all.push(`The shape was ${before.frame}, and is ${after.frame}.`);
   if (before.pack !== after.pack) all.push(after.pack ? `The pack that is on is ${after.pack.from?.name || 'one of its own'}, as it is now.` : 'No pack is on.'); // prettier-ignore
   if (before.script !== after.script) all.push('The script was changed.');
+  if (JSON.stringify(before.without) !== JSON.stringify(after.without))
+    all.push('What the video does without was changed.');
   const had = new Map(before.media.map((one) => [one.id, one]));
   const files = after.media.filter(({ id }) => !had.has(id));
   if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);

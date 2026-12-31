@@ -41,10 +41,10 @@ Call `files`. Take a snapshot of the page, and upload to the field “Files for 
 
 ### Told: words that a voice reads, with pictures
 
-1. `write_script`: one shot for each thing said, a sentence or two each, with what is seen in it. The voice says about 3 words in a second, and a title and credits take some 6 s of the whole. The first shot has to make somebody stay. Where a person wrote the script, use their words, and ask before you change any.
+1. `write_script`: one shot for each thing said, a sentence or two each, with what is seen in it. The voice says about 3 words in a second, and a title and credits take some 6 s of the whole. The first shot has to make somebody stay: say the most surprising thing in it, in 5 to 10 s, and give it `part: 'hook'`, which has it come before the title. The first shot of each new thing has a `chapter`, its name, about every 20 s, and the last, `part: 'close'`, is best a question that is easy to answer. `plan` in `state` says how each of those stands. Where a person wrote the script, use their words, and ask before you change any.
 2. `read_aloud`, **before the pictures,** as a picture stays for as long as its voice does.
 3. `film`: which file is for which shot. The first time it puts a title and credits round them.
-4. Set what those say with the edit `words`. The title is the first thing said until you do, and would be read and then heard again.
+4. Set what those say with the edit `words`. The title is the first thing said after the hook until you do, and would be read and then heard again.
 5. `caption` from `script`. With the edit `captions_follow` each word is seen as it is said, which holds whoever watches with no sound. Captions are centred near the bottom. Where they lie over what is to be seen, the edit `captions_place` puts those in `ids`, or all of them, at the top or in the middle, or to a side: `look` at a moment of each shot.
 
 ### Filmed: clips in which somebody speaks
