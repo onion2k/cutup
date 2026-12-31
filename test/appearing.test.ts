@@ -52,18 +52,25 @@ it('has a typewriter write each at once, in even steps from the first frame', ()
 });
 
 it('has every way end at rest, and begin otherwise but for one that is sudden', () => {
-  const rest = { along: 0, down: 0, size: 1, opacity: 1 };
+  const rest = { along: 0, down: 0, size: 1, opacity: 1, far: 0, turn: 0, shown: 1 };
   for (const [id, way] of Object.entries(WAYS)) {
     expect(poseOf(id, 1), id).toEqual(rest);
-    if (!('sudden' in way)) expect(poseOf(id, 0.02), id).not.toEqual(rest);
+    if (!('sudden' in way) && !('throughout' in way)) expect(poseOf(id, 0.02), id).not.toEqual(rest);
     // It comes to rest and does not jump there.
     const near = poseOf(id, 0.999);
-    for (const key of ['along', 'down', 'size', 'opacity'] as const) expect(near[key], `${id} ${key}`).toBeCloseTo(rest[key], 1); // prettier-ignore
+    for (const key of ['along', 'down', 'size', 'opacity', 'far', 'turn', 'shown'] as const) expect(near[key], `${id} ${key}`).toBeCloseTo(rest[key], 1); // prettier-ignore
   }
   expect(poseOf('unheard', 0.5)).toEqual(rest);
   expect(poseOf('drop', 0.1).down).toBeLessThan(-0.4);
   expect(poseOf('rise', 0.1).down).toBeGreaterThan(0.4);
   expect(poseOf('slide', 0.1).along).toBeLessThan(-0.4);
+  expect(poseOf('slideright', 0.1).along).toBeGreaterThan(0.4);
+  // All but as far off as the frame is wide, to either side.
+  expect([poseOf('flyleft', 0.02).far, poseOf('flyright', 0.02).far].map((far) => Math.round(far * 100))).toEqual([
+    -94, 94,
+  ]);
+  expect(poseOf('zoom', 0.1).size).toBeGreaterThan(1.9);
+  expect(poseOf('wipe', 0.25).shown).toBe(0.25);
 });
 
 it('has the words of a card come from its first frame, and be as ever once they are there', () => {

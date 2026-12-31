@@ -300,7 +300,7 @@ export function createCardMaker(box: HTMLElement, bench: Bench, came: () => void
       const start = (pack: Packed) => packing.cardsOf(pack)[chosen] ?? { text: '' };
       row(textRow('Name of the card', { settle, set: (name) => name.trim() && change((from) => ({ ...from, name }), 'name') }), () => card().name); // prettier-ignore
       if (card().lines.some(({ name }) => name === 'text'))
-        row(textRow('Says at first', { lines: true, settle, set: (text) => bench.edit((pack) => packing.setStart(pack, chosen, { text }), `${chosen} text`) }), (pack) => start(pack).text); // prettier-ignore
+        row(textRow('Says at first', { lines: 3, settle, set: (text) => bench.edit((pack) => packing.setStart(pack, chosen, { text }), `${chosen} text`) }), (pack) => start(pack).text); // prettier-ignore
       if (card().picture)
         row(selectRow('Picture at first', (picture) => bench.edit((pack) => packing.setStart(pack, chosen, { picture }))), (pack) => ({ now: start(pack).picture ?? '', all: [['', 'None'] as [string, string], ...pack.media.filter(({ kind }) => kind === 'image').map(({ id, name }): [string, string] => [id, name])] })); // prettier-ignore
       row(selectRow('Behind it', (to) => change((from) => (to ? { ...from, ground: to as Colour } : packing.without(from, 'ground')))), () => ({ now: card().ground ?? '', all: colours('Nothing, so the video is seen') })); // prettier-ignore

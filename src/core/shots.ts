@@ -3,7 +3,7 @@
  * two is the `shot` of an item. Everything here is one sum, `arranged`, so that a clip dropped on its shot lands just where
  * lining all of it up would have it, and doing that once more changes nothing.
  */
-import { startOf, cardsIn } from './cards';
+import { startOf, cardsIn, closingAt, CLOSING, isTitleOf } from './cards';
 import { add, addLayer, findItem, fitFor, joinOf, lasting, put, STILL, without } from './edits';
 import {
   endOf,
@@ -34,6 +34,11 @@ const isPicture = ({ kind }: Layer) => kind === 'picture';
 const fileOf = ({ media }: Project, { what }: Item): Media | undefined =>
   'media' in what ? media.find(({ id }) => id === what.media) : undefined;
 const cardOn = (style: string) => (item: Item) => item.what.kind === 'title' && item.what.style === style;
+/** Where the cards that end the video begin, whatever was put after them, or -1 where there are none. */
+function closingFrom(items: readonly Item[]): number {
+  const last = items.findLastIndex(({ what }) => CLOSING.some((style) => isTitleOf(what, style)));
+  return last < 0 ? last : closingAt(items.slice(0, last + 1), CLOSING);
+}
 const numbers = ({ script = [] }: Project) => new Map(script.map(({ id }, i) => [id, i]));
 
 /** Everything on the timeline that is of a shot, pictures first, each in the order it comes. */
@@ -182,7 +187,7 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
   const voices = voicesOf(project, main.items);
 
   // The credits stay last, with all that was put after them.
-  const last = items.findLastIndex(cardOn('credits'));
+  const last = closingFrom(items);
   const end = last >= 0 && items.slice(last).every((one) => numberOf(one) === undefined) ? last : items.length;
   const groups: Group[] = [{ shot: -1, items: [] }];
   for (const one of items.slice(0, end)) {
@@ -347,7 +352,7 @@ export function film(project: Project, shot: string, media: string): Project {
 
   const put = (lasts: number): Project | undefined => {
     const one = { ...item, lasts };
-    const last = main.items.findLastIndex(cardOn('credits'));
+    const last = closingFrom(main.items);
     const at = last < 0 ? main.items.length : last;
     const more = [...main.items.slice(0, at), one, ...main.items.slice(at)];
     const [from, items] = first ? withCards(made, more) : [made, more];

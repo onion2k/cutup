@@ -209,7 +209,13 @@ test('they are in the look of the pack, in every shape, and are not among the ca
     await expect.poll(async () => near(await block(page, x, y), [0, 255, 0]), shape).toBe(true);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/captions-${shape}.png` });
   }
-  await expect(page.locator('#cards').getByRole('button')).toHaveText(['Title', 'Credits', 'Name strip']);
+  await expect(page.locator('#cards').getByRole('button')).toHaveText([
+    'Title',
+    'Credits',
+    'Name strip',
+    'Rolling credits',
+    'Running line',
+  ]);
 });
 
 for (const [width, height, scheme] of [

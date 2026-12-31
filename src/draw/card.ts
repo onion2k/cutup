@@ -3,9 +3,11 @@
  * or how it looks has changed. From there it is a picture like any other. Fonts are here before any words are drawn, as a
  * browser that has measured with what it uses instead of one goes on doing so.
  */
-import { piecesOf, poseOf, turnOf, wayOf, type Arriving, type Pose } from '../core/appearing';
-import { saidBy, type Card, type Title } from '../core/cards';
+import { isThroughout, piecesOf, poseOf, turnOf, wayOf, type Arriving, type Pose } from '../core/appearing';
+import { saidBy, type Box, type Card, type Line, type Title } from '../core/cards';
+import { ranTo, turnTo, wentTo, type Moved } from '../core/going';
 import { layOut } from '../core/lines';
+import { listOut, partsOf, SIZE, type Kind } from '../core/listing';
 import type { Font, Pack } from '../core/pack';
 import { FRAMES, type FrameId } from '../core/project';
 import type { Compositor } from './compositor';
@@ -56,6 +58,13 @@ interface Run {
   pieces?: { readonly by: string; readonly all: readonly (readonly { readonly text: string; readonly from: number; readonly wide: number }[])[] }; // prettier-ignore
 }
 
+/** All the words of a card, and by themselves the parts of what it says that take turns. */
+interface Arranged {
+  readonly runs: readonly Run[];
+  readonly parts: readonly (readonly Run[])[];
+  readonly small: boolean;
+}
+
 /** Draws one card at a time from the files it was given. The pack editor has one of its own, on the page. */
 export interface Drawer {
   take(file: CardFile): Promise<void>;
@@ -94,12 +103,13 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d')!;
     const { colours } = pack;
-    /** All that is under the words. */
-    const under = () => {
-      if (card.ground) {
-        context.fillStyle = colours[card.ground];
-        context.fillRect(0, 0, width, height);
-      }
+    const ground = () => {
+      if (!card.ground) return;
+      context.fillStyle = colours[card.ground];
+      context.fillRect(0, 0, width, height);
+    };
+    /** What lies on the ground, under the words. */
+    const marks = () => {
       for (const { at, colour, edge } of card.marks) {
         const [x, y, w, h] = at[shape];
         context.fillStyle = colours[edge ?? colour];
@@ -116,48 +126,134 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       context.imageSmoothingQuality = 'high';
       context.drawImage(picture, x + (w - wide) / 2, y + h - high, wide, high);
     };
-    let small = false;
-    const runs = said.map(({ text, font, most, least, colour, block, at }): Run => {
-      const [x, y, w, h] = at[shape];
-      const { else: other, weight, apart, leading } = HOW[font];
+    /** All that is under the words. */
+    const under = () => {
+      ground();
+      marks();
+    };
+    const setAt = (font: Font, size: number) => {
+      const { else: other, weight, apart } = HOW[font];
       const mine = pack.fonts[font];
-      const setAt = (size: number) => {
-        context.font = `${weight} ${size}px ${mine !== undefined && faces.has(mine) ? `${as}-${mine}, ` : ''}${other}`;
-        context.letterSpacing = `${apart * size}px`;
-        context.textRendering = 'geometricPrecision';
-      };
+      context.font = `${weight} ${size}px ${mine !== undefined && faces.has(mine) ? `${as}-${mine}, ` : ''}${other}`;
+      context.letterSpacing = `${apart * size}px`;
+      context.textRendering = 'geometricPrecision';
+    };
+    const known = new Map<string, number>();
+    /** How wide words are at a size of 1. */
+    const wideIn = (font: Font, text: string) => {
+      const name = `${font} ${text}`;
+      let its = known.get(name);
+      if (its === undefined) {
+        setAt(font, MEASURED);
+        known.set(name, (its = context.measureText(text).width / MEASURED));
+      }
+      return its;
+    };
+    const readyAt = (font: Font, size: number, right: boolean) => () => {
+      setAt(font, size);
+      context.direction = right ? 'rtl' : 'ltr';
+      context.textAlign = right ? 'right' : 'left';
+    };
+    /** What the letters of a line stand on that is this high: each in its middle, whatever its font makes of how high that is. */
+    const standsIn = (high: number) => {
+      const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('x');
+      return (high + up - down) / 2;
+    };
+    interface Words extends Line {
+      readonly text: string;
+    }
+    /** The words of a line, and how large they came out. */
+    const laidIn = (
+      { text, font, most, least, colour, block, at }: Words,
+      by = most,
+    ): { readonly runs: readonly Run[]; readonly size: number; readonly small: boolean } => {
+      const [x, y, w, h] = at[shape];
+      const { leading } = HOW[font];
       const pad = block ? PAD : 0;
-      const known = new Map<string, number>();
-      setAt(MEASURED);
-      const wide = (text: string) => {
-        const width = known.get(text) ?? context.measureText(text).width / MEASURED;
-        known.set(text, width);
-        return width;
-      };
-      const room = { width: w - 2 * pad, height: h - pad, most, least, leading };
-      const laid = layOut(text, room, wide);
-      small ||= laid.small;
+      const room = { width: w - 2 * pad, height: h - pad, most: by, least: Math.min(by, least), leading };
+      const laid = layOut(text, room, (words) => wideIn(font, words));
       const right = FROM_RIGHT.test(text);
-      const ready = () => {
-        setAt(laid.size);
-        context.direction = right ? 'rtl' : 'ltr';
-        context.textAlign = right ? 'right' : 'left';
-      };
+      const ready = readyAt(font, laid.size, right);
       ready();
       const high = leading * laid.size;
       const widths = laid.lines.map((one) => context.measureText(one).width);
       const across = Math.min(room.width, Math.max(...widths)) + 2 * pad;
-      // Each in the middle of its line, whatever its font makes of how high that is.
-      const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('x');
-      return {
+      const stands = standsIn(high);
+      const run: Run = {
         ...{ ready, right, high, room: room.width, colour: colours[colour] },
         ...(block ? { block: { colour: colours[block], at: [right ? x + w - across : x, y, across, laid.lines.length * high + pad] as const } } : {}), // prettier-ignore
         lines: laid.lines.map((text, i) => {
           const top = y + pad / 2 + i * high;
-          return { text, wide: widths[i]!, x: right ? x + w - pad : x + pad, top, y: top + (high + up - down) / 2 };
+          return { text, wide: widths[i]!, x: right ? x + w - pad : x + pad, top, y: top + stands };
         }),
       };
-    });
+      return { runs: [run], size: laid.size, small: laid.small };
+    };
+    /** The same of credits, which go on below their box where they roll by. */
+    const listed = (
+      { text, font, most, least, colour, at }: Words,
+      rolls: boolean,
+      by = most,
+    ): ReturnType<typeof laidIn> => {
+      const [x, y, w, h] = at[shape];
+      const fonts: Readonly<Record<Kind, Font>> = { head: 'heading', role: 'label', name: font };
+      const said = (kind: Kind, words: string) => (kind === 'role' ? words.toUpperCase() : words);
+      const room = { width: w, height: rolls ? Infinity : h, most: by, least: Math.min(by, least) };
+      const { pieces, high, size, small } = listOut(text, room, (kind, words) =>
+        wideIn(fonts[kind], said(kind, words)),
+      );
+      const down = rolls ? y : y + (h - high) / 2;
+      const runs = (['head', 'role', 'name'] as const).flatMap((kind) =>
+        [false, true].flatMap((right): Run[] => {
+          const its = pieces.filter((one) => one.kind === kind && FROM_RIGHT.test(one.text) === right);
+          if (!its.length) return [];
+          const ready = readyAt(fonts[kind], size * SIZE[kind], right);
+          ready();
+          const { high } = its[0]!;
+          const stands = standsIn(high);
+          const lines = its.map(({ text, x: from, top, wide }) => ({ text: said(kind, text), wide, x: x + from + (right ? wide : 0), top: down + top, y: down + top + stands })); // prettier-ignore
+          return [
+            {
+              ready,
+              right,
+              high,
+              room: Math.max(...lines.map(({ wide }) => wide)) + 1,
+              colour: colours[colour],
+              lines,
+            },
+          ];
+        }),
+      );
+      return { runs, size, small };
+    };
+    /** All of the words as one way of moving has them: of those that take turns, each part by itself. */
+    const arranged = (id: string | undefined): Arranged => {
+      const [rolls, takes] = [id === 'roll', id === 'turns'];
+      const lay = (line: Words, by?: number) => (line.list ? listed(line, rolls, by) : laidIn(line, by));
+      let small = false;
+      const [runs, parts]: [Run[], Run[][]] = [[], []];
+      for (const line of said) {
+        if (takes && line.name === 'text') {
+          // As large as the largest of them can be, all of them.
+          const all = partsOf(line.text).map((text) => ({ ...line, text }));
+          const size = Math.min(...all.map((one) => lay(one).size));
+          parts.push(...all.map((one) => [...lay(one, size).runs]));
+          small ||= size < line.least;
+          continue;
+        }
+        const its = lay(line);
+        runs.push(...its.runs);
+        small ||= its.small;
+      }
+      return { runs, parts, small };
+    };
+    const ways = new Map<string, Arranged>();
+    const arrangedBy = (id: string | undefined): Arranged => {
+      const name = id === 'roll' || id === 'turns' ? id : '';
+      const its = ways.get(name) ?? arranged(name);
+      ways.set(name, its);
+      return its;
+    };
 
     /** Words as they are for good. */
     const whole = ({ ready, lines, room, colour, block }: Run) => {
@@ -172,17 +268,24 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     };
     /** What is drawn, as it lies on its way about a middle. */
     const posed = (
-      { along, down, size, opacity }: Pose,
+      { along, down, size, opacity, far, turn, shown }: Pose,
       { high, right }: Run,
-      [x, y]: readonly [number, number],
+      /** The middle of it, and half of how wide and how high it is. */
+      [x, y, w, h]: readonly [number, number, number, number],
       draw: () => void,
     ) => {
-      // prettier-ignore
       context.save();
       context.globalAlpha = opacity;
-      context.translate(x + (right ? -along : along) * high, y + down * high);
+      context.translate(x + (right ? -along : along) * high + far * width, y + down * high);
+      context.rotate(turn * 2 * Math.PI);
       context.scale(size, size);
       context.translate(-x, -y);
+      if (shown < 1) {
+        // A little more than it takes up, as letters lean over the edge of it.
+        context.beginPath();
+        context.rect(right ? x + w - 2 * w * shown : x - w - high, y - h - high, 2 * w * shown + high, 2 * (h + high));
+        context.clip();
+      }
       draw();
       context.restore();
     };
@@ -205,9 +308,8 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       const many = by === 'all' ? 1 : apart.reduce((sum, { length }) => sum + length, 0);
       const first = turnOf(arriving, 0, many);
       const all = by === 'all' && first !== undefined ? poseOf(id, first) : undefined;
-      const [widest, tall] = [Math.min(room, Math.max(...lines.map(({ wide }) => wide))), lines.length * high];
-      const { x: edge, top } = lines[0]!;
-      const middle = [edge + (right ? -widest : widest) / 2, top + tall / 2] as const;
+      const { left, right: ends, top, bottom } = extent([run], []);
+      const middle = [(left + ends) / 2, (top + bottom) / 2, (ends - left) / 2, (bottom - top) / 2] as const;
       if (block && first !== undefined) {
         // It comes with all of the words, or fades in under the first of them.
         const pose = all && !way?.behind ? all : { ...poseOf(id, 1), opacity: way?.sudden ? 1 : first };
@@ -231,30 +333,135 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
             context.rect(0, top - 0.1 * high, width, 1.25 * high);
             context.clip();
           }
-          const about = all ? middle : ([begins + ((right ? -wide : wide) * pressed) / 2, top + high / 2] as const);
+          const about = all ? middle : ([begins + ((right ? -wide : wide) * pressed) / 2, top + high / 2, (wide * pressed) / 2, high / 2] as const); // prettier-ignore
           posed(all ?? poseOf(id, turn), run, about, () => context.fillText(text, begins, y, wide * pressed));
           context.restore();
         }
       });
     };
 
-    let kept: OffscreenCanvas | undefined;
+    /** A line that runs along: all that the card itself says, in one, as large as it is meant to be. */
+    const runAlong = ({ text, font, most, colour, block, at }: Words, arriving: Arriving) => {
+      const [x, y, w, h] = at[shape];
+      // Over a video it stays in its box, and otherwise it goes from one side of the frame to the other.
+      const [left, room] = card.ground ? [0, width] : [x, w];
+      const { leading } = HOW[font];
+      const size = Math.min(most, h / leading);
+      const one = text.trim().replace(/\s*\n\s*/g, '   ');
+      const right = FROM_RIGHT.test(one);
+      const wide = wideIn(font, one) * size;
+      readyAt(font, size, right)();
+      const [high, ran] = [leading * size, ranTo(arriving, wide, room)];
+      const top = y + (h - high) / 2;
+      context.save();
+      context.beginPath();
+      context.rect(left, 0, room, height);
+      context.clip();
+      if (block) {
+        context.fillStyle = colours[block];
+        context.fillRect(left, top - PAD / 2, room, high + PAD);
+      }
+      context.fillStyle = colours[colour];
+      context.fillText(one, right ? left + room - ran : left + ran, top + standsIn(high));
+      context.restore();
+    };
+    /** From the left, the top, the right and the bottom, all that these words and what goes with them take up. */
+    const extent = (runs: readonly Run[], more: readonly Box[]): Moved => {
+      const boxes = [
+        ...more,
+        ...runs.flatMap(({ lines, right, high, room, block }) => [
+          ...(block ? [block.at] : []),
+          ...lines.map(({ x, top, wide }) => [right ? x - Math.min(wide, room) : x, top, Math.min(wide, room), high] as const), // prettier-ignore
+        ]),
+      ];
+      return {
+        left: Math.min(width, ...boxes.map(([x]) => x)),
+        top: Math.min(height, ...boxes.map(([, y]) => y)),
+        right: Math.max(0, ...boxes.map(([x, , w]) => x + w)),
+        bottom: Math.max(0, ...boxes.map(([, y, , h]) => y + h)),
+      };
+    };
+    const onCard = [
+      ...card.marks.map(({ at }) => at[shape]),
+      ...(card.picture && title.picture !== undefined ? [card.picture[shape]] : []),
+    ];
+
+    const sheets = new Map<string, OffscreenCanvas>();
+    /** What is the same for each frame, and so drawn once. It is drawn on the card itself, which has to be empty. */
+    const sheet = (name: string, draw: () => void) => {
+      const had = sheets.get(name);
+      if (had) return had;
+      const made = new OffscreenCanvas(width, height);
+      draw();
+      made.getContext('2d')!.drawImage(canvas, 0, 0);
+      context.clearRect(0, 0, width, height);
+      sheets.set(name, made);
+      return made;
+    };
+    /** All of a card that moves for as long as it is there. */
+    const going = (arriving: Arriving) => {
+      const { runs, parts } = arrangedBy(arriving.id);
+      const frame = { width, height };
+      switch (arriving.id) {
+        case 'roll': {
+          const { y } = wentTo(arriving, extent(runs, onCard), frame);
+          ground();
+          context.save();
+          context.translate(0, y);
+          marks();
+          for (const run of runs) whole({ ...run, lines: run.lines.filter(({ top }) => top + y < height && top + 2 * run.high + y > 0) }); // prettier-ignore
+          context.restore();
+          return;
+        }
+        case 'ticker': {
+          const runs = said.find(({ name }) => name === 'text') ?? said[0];
+          context.drawImage(sheet('under', under), 0, 0);
+          for (const line of said) if (line !== runs) laidIn(line).runs.forEach(whole);
+          if (runs) runAlong(runs, arriving);
+          return;
+        }
+        case 'turns': {
+          const { nth, opacity } = turnTo(arriving, parts.length);
+          context.drawImage(sheet('under', under), 0, 0);
+          runs.forEach(whole);
+          context.globalAlpha = opacity;
+          parts[nth]?.forEach(whole);
+          context.globalAlpha = 1;
+          return;
+        }
+        default: {
+          // With nothing behind it what the words lie on goes along. As one picture it moves by less than a dot at a time.
+          const moved = extent(runs, card.ground ? [] : onCard);
+          const front = sheet('front', () => {
+            if (!card.ground) marks();
+            runs.forEach(whole);
+          });
+          if (card.ground) context.drawImage(sheet('under', under), 0, 0);
+          const { x, y, size } = wentTo(arriving, moved, frame);
+          const [across, down] = [(moved.left + moved.right) / 2, (moved.top + moved.bottom) / 2];
+          context.save();
+          context.imageSmoothingQuality = 'high';
+          context.translate(across + x, down + y);
+          context.scale(size, size);
+          context.drawImage(front, -across, -down);
+          context.restore();
+        }
+      }
+    };
+
     return {
-      small,
+      // A line that runs along is as large as it is meant to be, however much it says.
+      small: title.appears?.id !== 'ticker' && arrangedBy(title.appears?.id).small,
       draw(arriving) {
         context.clearRect(0, 0, width, height);
-        if (!arriving) {
+        if (arriving && isThroughout(arriving.id)) going(arriving);
+        else if (arriving) {
+          context.drawImage(sheet('under', under), 0, 0);
+          for (const run of arrangedBy(undefined).runs) partly(run, arriving);
+        } else {
           under();
-          runs.forEach(whole);
-          return canvas.transferToImageBitmap();
+          arrangedBy(undefined).runs.forEach(whole);
         }
-        // The same under the words of each frame, and so drawn once.
-        if (!kept) {
-          under();
-          kept = new OffscreenCanvas(width, height);
-          kept.getContext('2d')!.drawImage(canvas, 0, 0);
-        } else context.drawImage(kept, 0, 0);
-        for (const run of runs) partly(run, arriving);
         return canvas.transferToImageBitmap();
       },
     };

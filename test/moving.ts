@@ -191,8 +191,8 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
           const [from, to] = [numbersOf(item, 'place', frame), numbersOf(now(next), 'place', frame)];
           for (const key of Object.keys(from)) {
             // A piece of what goes all through ends where it is seen to.
-            const last = pointsOf(from[key]!).at(-1);
-            const end = last?.ends && last.at === lasts ? lasts : lasts - 1;
+            const [first, last] = [pointsOf(from[key]!)[0], pointsOf(from[key]!).at(-1)];
+            const end = first?.at === 0 && last?.ends && last.at === lasts ? lasts : lasts - 1;
             if (lasts > 1 && !close(valueAt(to[key]!, lasts - 1), valueAt(from[key]!, end))) return `${key} does not get to its end`; // prettier-ignore
             if (!close(valueAt(to[key]!, 0), valueAt(from[key]!, 0))) return `${key} begins somewhere else`;
           }

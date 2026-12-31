@@ -13,7 +13,7 @@ import {
   type Media,
   type Project,
 } from '../core/project';
-import { comingOf, wayOf } from '../core/appearing';
+import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { captionsIn } from '../core/captions';
 import { film, nextToFilm } from '../core/shots';
 import { addSound, withMusic, addCards, missing } from '../core/tools';
@@ -113,12 +113,16 @@ const watch = (from: number, to: number) => {
     playing.play();
   });
 };
-/** The first frame at which the words of a card are in their place, or the last it has. */
+/**
+ * The first frame at which the words of a card are in their place, or the last it has. Of one that moves for as long as
+ * it is there that is its middle, and it is seen `throughout`.
+ */
 const cardFrom = (id: string) => {
   const { item, items, i } = findItem(editor.project, id)!;
   const from = item.at + overlapAt(items, i);
   const { what } = item;
   const its = what.kind === 'title' ? what.appears : undefined;
+  if (its && isThroughout(its.id)) return { from: item.at, whole: item.at + Math.floor(item.lasts / 2), throughout: true }; // prettier-ignore
   return { from, whole: Math.min(from + (its && wayOf(its.id) ? its.lasts - (its.gone ?? 0) : 0), endOf(item) - 1) };
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
@@ -137,9 +141,13 @@ const timeline = createTimeline({
     const found = findItem(editor.project, id);
     if (!found || plays()) return;
     const { item, layer } = found;
-    const { from, whole } = cardFrom(id);
+    const { from, whole, throughout } = cardFrom(id);
     // Not at a card whose words are not there yet either.
-    if (layer.kind === 'picture' && (frame() < (whole > from ? whole : item.at) || frame() >= endOf(item))) go(whole);
+    if (
+      layer.kind === 'picture' &&
+      (frame() < (whole > from && !throughout ? whole : item.at) || frame() >= endOf(item))
+    )
+      go(whole);
   },
   caption(which) {
     tabs.go('captions');
@@ -220,9 +228,15 @@ const inspector = createInspector(editor, {
     take: async (id) => packs?.take(id),
     say,
     watch(id) {
-      const { from, whole } = cardFrom(id);
+      const { from, whole, throughout } = cardFrom(id);
       // A little more, for it to be seen at rest.
-      watch(from, Math.min(whole + RATE / 2, lengthOf(editor.project) - 1));
+      watch(
+        from,
+        Math.min(
+          throughout ? endOf(findItem(editor.project, id)!.item) - 1 : whole + RATE / 2,
+          lengthOf(editor.project) - 1,
+        ),
+      );
     },
   },
 });
