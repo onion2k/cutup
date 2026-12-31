@@ -23,6 +23,7 @@ import {
   readLink,
   removeLook,
   removePost,
+  savedFrom,
   setEntry,
   setLook,
   setPost,
@@ -202,7 +203,8 @@ describe('two journals', () => {
     const which = between(random, 0, 11);
     if (!entry || which < 2) return put(addPost(newEntry(id(), { name: text() }, now), id(), { at: now }, now));
     if (which === 2) return put(takeOut(entry, now));
-    if (which < 5) return put(setEntry(entry, { name: text(), topic: text() }, now));
+    if (which < 5)
+      return put(setEntry(entry, { name: text(), topic: text(), project: oneOf(random, ['p1', 'p2']) }, now));
     if (!post || which === 5) return put(addPost(entry, id(), { at: now, place: 'x' }, now));
     if (which === 6) return put(removePost(entry, post.id, now));
     if (which === 7) return put(setPost(entry, post.id, { place: oneOf(random, ['x', 'tiktok']) }, now));
@@ -291,6 +293,16 @@ describe('what is on show', () => {
     const [old, late] = [posted('old', 30), posted('late', 1)];
     const both = addPost(posted('both', 40), 'x', { at: NOW }, NOW);
     expect(videosOf([old, late, both]).map(({ id }) => id)).toEqual(['both', 'late', 'old']);
+  });
+  it('knows the video that a project was saved as, the last of them, and none that is deleted', () => {
+    const of = (id: string, ago: number, project: string) => setEntry(posted(id, ago), { project }, NOW);
+    const all = [of('a', 9, 'p'), of('b', 2, 'p'), of('c', 1, 'q'), posted('d', 0)];
+    expect([savedFrom(all, 'p')?.id, savedFrom(all, 'q')?.id, savedFrom(all, 'r')]).toEqual(['b', 'c', undefined]);
+    expect(savedFrom(join(all, [takeOut(all[1]!, NOW)]), 'p')?.id).toBe('a');
+    // It goes through a file, stays as the rest is changed, and is left out where it is no id.
+    expect(readJournal(writeJournal(all))).toEqual({ all, left: 0 });
+    expect(setEntry(all[0]!, { name: 'Other' }, NOW)).toMatchObject({ project: 'p' });
+    expect(newEntry('a', { project: 'no id' }, NOW)).toEqual(newEntry('a', {}, NOW));
   });
   it('has the topics that are used most first, each once', () => {
     const about = (id: string, topic: string) => newEntry(id, { topic }, NOW);
