@@ -1,5 +1,5 @@
 /** What a voice says, made fit to be put after another sentence: as loud as people speak, and with a pause that is not too long. */
-import type { Reader } from './openers';
+import type { Reader, Said } from './openers';
 
 /** Quieter than this is the breath before a word at most. */
 const HUSH = 0.004;
@@ -7,11 +7,14 @@ const HUSH = 0.004;
 const BEFORE = 0.05;
 const AFTER = 0.3;
 
-export function tidied(sound: Float32Array<ArrayBuffer>, { rate, gain }: Pick<Reader, 'rate' | 'gain'>) {
+export function tidied({ sound, words }: Said, { rate, gain }: Pick<Reader, 'rate' | 'gain'>): Said {
   const heard = (one: number) => Math.abs(one) > HUSH;
   const first = sound.findIndex(heard);
-  if (first < 0) return new Float32Array(0);
+  if (first < 0) return { sound: new Float32Array(0) };
   const from = Math.max(0, first - Math.round(BEFORE * rate));
   const to = sound.findLastIndex(heard) + 1 + Math.round(AFTER * rate);
-  return sound.slice(from, to).map((one) => Math.max(-1, Math.min(1, one * gain)));
+  const less = sound.slice(from, to).map((one) => Math.max(-1, Math.min(1, one * gain)));
+  if (!words) return { sound: less };
+  const within = (at: number) => Math.max(0, Math.min(less.length, at - from));
+  return { sound: less, words: words.map((one) => ({ ...one, from: within(one.from), to: within(one.to) })) };
 }

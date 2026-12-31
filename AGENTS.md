@@ -56,7 +56,9 @@ pinned to a version whose browser is on this machine.
   - `captions.ts`: what is said, as words on the picture. A caption belongs to the file it is said in, by its place there, so that an item takes its captions along
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
     `fromspeech.ts`: captions written down from what is heard: which parts of which files are listened to, 27 s at most at once and cut where it is quietest, and words with times
-    made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are not kept.
+    made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are kept as `words` of the file.
+  - `following.ts`: captions that go by the words as they are said: the ways there are, and which word of one is said at a frame. `words` of a file has when each word in it is said, for a voice that
+    reads and any speech that was listened to, by `putWords`. A caption's words are matched to those, and what is not known is shared out by its letters. `follows` of a project goes before that of its pack, and `none` is one.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
@@ -107,6 +109,8 @@ pinned to a version whose browser is on this machine.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
 - `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `heart.ts` is the one there is, from the files in `mesm/`,
   which are as they came and are held to their checksums. They come as scripts, by `?bytes` in `vite.config.ts`, as the page may open no connection. `tidy.ts`: how loud, and how long a pause.
+  `engine.ts`: runs the model in place of its makers' own code, to the same sound bit for bit, and reads out of its memory how long it gave each sound, which nothing else tells. It is checked against a second list there, and
+  where the two differ, as they might in another version of the model, no times are given.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
   that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `model` in `vite.config.ts` fetches it into `models/` once, holds it to its
   checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
@@ -142,6 +146,7 @@ pinned to a version whose browser is on this machine.
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
+    `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
   - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer.
@@ -162,7 +167,7 @@ pinned to a version whose browser is on this machine.
   - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
   - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
-    is kept, in a database of its own, which names no files. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
+    is kept, in a database of its own, which names no files. Each change is held in `localStorage` first, at once, until the database has it, as the page may be gone before that. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -187,6 +192,7 @@ pinned to a version whose browser is on this machine.
   kept once given out, as is the name of each line.
 - **A way for words to come:** `rise` in `WAYS` in `appearing.ts`: from nought to 1, where it is at rest, in heights of a line. The tests and the rows take it up by
   themselves. Its id is kept once given out. One that goes on for as long as the card is there says `throughout`, and where it is then is in `wentTo` in `going.ts`.
+- **A way for captions to follow the voice:** `box` in `FOLLOWS` in `following.ts`, and how it is drawn in `spoken` in `draw/card.ts`. The rows, the packs and the tests take it up by themselves. Its id is kept once given out.
 - **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
   through `setCard`, which refuses what could not be read again.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
@@ -262,12 +268,14 @@ wrote it, and is never written again.
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **The library:** none; nothing found; one twice, by where it lies or by all that is known of it; called something else since; in several packs; a pack brought or deleted while it is
   on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
-- **The journal:** nothing in it; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
+- **The journal:** nothing in it; loaded again right after something was typed; no room; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
   here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
+- **Captions that follow the voice:** no times at all, or for some of the words; a word typed in, put right or taken out since; one said twice; begun in the middle of a word; at another speed; before the first
+  word; two lines; Arabic; no letters, or no spaces; a way not known here; `none` over a pack that has one; undone as a voice is read again; an older voice whose words have changed since.
 - **Cards that move throughout:** cut, once or twice, and made longer since; too brief to be read; no part at all, or one; no room to be longer; over a video, where what is behind the
   words goes along; credits before or after a clip that is put in later; a time or a link with a colon in it; 250 lines; a pack from before there were such cards.
 - **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
@@ -354,6 +362,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
   speech is anything as loud as 0.02 of 1, so a noisy recording holds the music down all through.
 - Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
+- When a word is said is known to about 0.03 s, against another model's hearing of 108 words. Nobody has judged by eye and ear whether captions that follow a voice are in step. Those of a clip that was not listened to go by a guess.
 - How words come on has been looked at by whoever built it alone. How words leave cannot be set, but for a card that goes across or rolls by, nor can a pack say how those of its cards come.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.

@@ -19,12 +19,18 @@ export interface Copy {
   readonly mark: string;
 }
 export interface JournalStore {
+  /** Puts it where it is safe at once, until it is joined by `joinHeld`. The page may be gone before a database gets to it. */
+  hold(more: Journal[number]): void;
+  /** `join`, of all that is held. It stays held where that cannot be. */
+  joinHeld(): ReturnType<JournalStore['join']>;
   /** What there is once this is in it too, and how much lies there that cannot be read. */
   join(more: Journal): Promise<{ readonly journal: Journal; readonly left: number }>;
   copy(): Promise<Copy | undefined>;
   setCopy(copy: Copy): Promise<void>;
 }
 
+/** What is held has a key to each change, so that two tabs do not write over each other's. */
+const HELD = 'cutup journal, ';
 const [VIDEOS, COPY] = ['videos', 'copy'] as const;
 const answer = <T>(asked: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -37,6 +43,23 @@ const finished = (work: IDBTransaction) =>
     work.onabort = work.onerror = () => reject(work.error ?? new Error('Nothing was kept.'));
   });
 
+const held = (): [key: string, text: string][] => {
+  try {
+    return Object.entries(localStorage).filter((one): one is [string, string] => one[0].startsWith(HELD));
+  } catch {
+    // A browser that lets nothing be kept.
+    return [];
+  }
+};
+const read = (text: string): Journal[number] | undefined => {
+  try {
+    const its = JSON.parse(text) as { version?: unknown; video?: unknown } | null;
+    return its?.version === JOURNAL_VERSION ? readEntries([its.video]).all[0] : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export async function openJournalStore(): Promise<JournalStore> {
   const asked = indexedDB.open('cutup journal', 1);
   asked.onupgradeneeded = () => {
@@ -44,7 +67,9 @@ export async function openJournalStore(): Promise<JournalStore> {
     asked.result.createObjectStore(COPY);
   };
   const database = await answer(asked);
-  return {
+  /** What could not even be held. */
+  let loose: Journal = [];
+  const store: JournalStore = {
     async join(more) {
       const work = database.transaction(VIDEOS, more.length ? 'readwrite' : 'readonly');
       const [all, done] = [work.objectStore(VIDEOS), finished(work)];
@@ -69,5 +94,28 @@ export async function openJournalStore(): Promise<JournalStore> {
       work.objectStore(COPY).put(copy, 'last');
       await finished(work);
     },
+    hold(video) {
+      try {
+        localStorage.setItem(`${HELD}${crypto.randomUUID()}`, JSON.stringify({ version: JOURNAL_VERSION, video }));
+      } catch {
+        // It is still in the page, and is said to be lost only if the database has no room for it either.
+        loose = [...loose, video];
+      }
+    },
+    async joinHeld() {
+      const [videos, keys] = [[...loose], [] as string[]];
+      for (const [key, text] of held()) {
+        const video = read(text);
+        // One that is damaged, or of a newer version, is left where it is.
+        if (!video) continue;
+        videos.push(video);
+        keys.push(key);
+      }
+      const joined = await store.join(videos.reduce<Journal>((all, one) => join(all, [one]), []));
+      for (const key of keys) localStorage.removeItem(key);
+      loose = loose.filter((one) => !videos.includes(one));
+      return joined;
+    },
   };
+  return store;
 }

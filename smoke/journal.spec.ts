@@ -296,6 +296,59 @@ test('where a browser writes no files a copy is downloaded, opened again, and go
   await expect(said(page)).toHaveText('mine.json was joined to the journal, which has 4 videos now.');
 });
 
+test('what was typed last is there again though the page goes before it could be kept', async ({ page }) => {
+  await journal(page);
+  await add(page, 'One', NOW - 3 * DAY);
+  await press(page, 'One');
+  // From here on the browser never gets to it, as where the page is loaded again at once.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.getAll = () => ({}) as IDBRequest<unknown[]>;
+  });
+  await box(page, 'Views').fill('61');
+  await box(page, 'Video').fill('Called something else');
+  await page.keyboard.press('Escape');
+  await again(page);
+  await expect(videos(page)).toHaveCount(1);
+  await expect(videos(page)).toContainText('Called something else');
+  await expect(videos(page)).toContainText('61 views, after 3 days');
+  const held = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('cutup journal')));
+  expect(await held()).toEqual([]);
+
+  // With no room it is held as well, and what there is goes on being shown.
+  await page.addInitScript(() => {
+    const its = IDBObjectStore.prototype as { put: (this: IDBObjectStore, ...all: unknown[]) => IDBRequest };
+    const { put } = its;
+    its.put = function (...all) {
+      if (this.name === 'videos' && sessionStorage.getItem('full')) throw new DOMException('', 'QuotaExceededError');
+      return put.apply(this, all);
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem('full', 'yes'));
+  await again(page);
+  await press(page, 'Called something else');
+  await box(page, 'Video').fill('No room for this');
+  await press(page, 'Back to the journal');
+  await expect(said(page)).toHaveText('That could not be kept. There may be no room.');
+  // Pressed again for want of room, it is still there only once.
+  await press(page, 'Add a post');
+  await box(page, 'Video').fill('Pressed twice');
+  for (let i = 0; i < 2; i++) await press(page, 'Add to the journal');
+  await expect(said(page)).toHaveText('That could not be kept. There may be no room.');
+  await again(page);
+  await expect(videos(page)).toContainText('Called something else');
+  await expect(said(page)).toHaveText('That could not be kept. There may be no room.');
+  await page.evaluate(() => {
+    sessionStorage.removeItem('full');
+    localStorage.setItem('cutup journal, damaged', '{"version":1,"video":{"id":');
+    localStorage.setItem('cutup journal, newer', '{"version":9,"video":{}}');
+  });
+  await again(page);
+  await expect(videos(page)).toHaveCount(2);
+  await expect(videos(page)).toContainText(['Pressed twice', 'No room for this']);
+  // What cannot be read is left for a version that can.
+  expect((await held()).sort()).toEqual(['cutup journal, damaged', 'cutup journal, newer']);
+});
+
 test('two tabs that change it do not undo each other', async ({ page, context }) => {
   await journal(page);
   await add(page, 'One', NOW - 3 * DAY);

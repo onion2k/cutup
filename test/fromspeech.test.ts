@@ -100,6 +100,18 @@ describe('what is written down', () => {
     const moved = written(edits.move(start, id, 50), [{ stretch, words: words('Hello 1-1.5', 'there. 1.5-2') }], nothing); // prettier-ignore
     expect(core.captionsIn(moved)).toMatchObject([{ at: 110, ends: 149 }]);
   });
+  it('has when each word was said, and those that were elsewhere before', () => {
+    const its = (project: Project) => project.media.find(({ id }) => id === long)!.words?.map(({ says, from, to }) => `${says} ${from}-${to}`); // prettier-ignore
+    // Six seconds after the first of the file, and one that is said to begin before the last had ended.
+    const had = written(
+      start,
+      [{ stretch: { media: long, from: 0, to: 3000 }, words: words('Well 0.2-0.6') }],
+      nothing,
+    );
+    const done = written(had, [{ stretch, words: words('Hello 1-1.5', 'there. 1.4-2') }], nothing);
+    expect(its(done)).toEqual(['Well 600-1800', 'Hello 6000-7500', 'there. 7500-9000']);
+    expect(its(written(done, [{ stretch, words: words('Hey. 1-1.5') }], nothing))).toEqual(['Well 600-1800', 'Hey. 6000-7500']); // prettier-ignore
+  });
   it('goes on as one sentence from a stretch into the next', () => {
     const next = { media: long, from: 27_000, to: 30_000 };
     const done = written(start, [{ stretch: next, words: words('of it. 0.1-0.5') }, { stretch, words: words('The 7-7.4', 'end 7.5-7.9') }], nothing); // prettier-ignore

@@ -88,7 +88,9 @@ export function momentsOf(project: Project): readonly Moment[] {
           ...{ at, all },
           alone: all.filter((seen) => 'one' in seen && seen.one.item === item.id),
           // As it lies once it has come.
-          ...(one ? { caption: { layer: 'captions', one: { ...one, arriving: undefined } } } : {}),
+          ...(one
+            ? { caption: { layer: 'captions', one: { ...one, arriving: undefined, following: undefined } } }
+            : {}),
         },
       ];
     }),

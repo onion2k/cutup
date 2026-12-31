@@ -47,6 +47,15 @@ export function broken(project: Project): string[] {
     say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
   for (const { id, shot } of project.layers.flatMap(({ items }) => items))
     say(shot === undefined || Number(shot.slice(1)) <= project.made, `${id} is of a shot that is yet to be`);
+  for (const { id, heard, lasts, words } of project.media) {
+    if (!words) continue;
+    say(heard && words.length > 0 && words.length <= 20_000, `${id} has words that nobody says, or none and says so`);
+    words.forEach(({ says, from, to }, i) => {
+      say(Number.isInteger(from) && Number.isInteger(to) && from < to && to <= lasts, `a word of ${id} is never said`);
+      say(from >= (words[i - 1]?.to ?? 0) && !!says.trim() && says.length <= 200, `a word of ${id} is over another`);
+    });
+  }
+  say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
   for (const { id, kind, lasts, captions } of project.media) {
     if (!captions) continue;
     say(kind === 'video' || kind === 'sound', `${id} has captions and no time for them`);

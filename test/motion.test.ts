@@ -161,6 +161,9 @@ describe('a movement that is ready-made', () => {
     // Frame 75 is halfway from the one to the other.
     const next = setMovement(project, id, 'in', 75, 0.2);
     expect(its(next, id)).toMatchObject({ place: { x: 0.4, y: 0.5 }, opacity: 0.5 });
+    // Nor do any stay with one that is as large as can be, whose movement is cut short by that.
+    const large = like({ x: [p(0, 0.2), p(50, 0.6)], size: 99, opacity: [p(0, 0), p(50, 1)] });
+    for (const one of KINDS) expect(its(setMovement(large.project, large.id, one, 75, 0.02), large.id).opacity, one).toBe(0.5); // prettier-ignore
     expect(kind(next, id)).toEqual({ kind: 'in', by: 0.2 });
     // Before it begins it is as at its first frame, and after it as at its last.
     expect([0, 500].map((line) => values(setMovement(project, id, 'still', line), 'x', 60))).toEqual([[0.2], [0.6]]);

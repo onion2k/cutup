@@ -45,7 +45,7 @@ Call `files`. Take a snapshot of the page, and upload to the field “Files for 
 2. `read_aloud`, **before the pictures,** as a picture stays for as long as its voice does.
 3. `film`: which file is for which shot. The first time it puts a title and credits round them.
 4. Set what those say with the edit `words`. The title is the first thing said until you do, and would be read and then heard again.
-5. `caption` from `script`.
+5. `caption` from `script`. With the edit `captions_follow` each word is seen as it is said, which holds whoever watches with no sound.
 
 ### Filmed: clips in which somebody speaks
 

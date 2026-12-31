@@ -4,6 +4,7 @@
  * while its words are said. What hears them is none of this: words come in with their times.
  */
 import { putCaptions } from './captions';
+import { putWords } from './following';
 import { begun, piecesOf } from './fromscript';
 import { MOST_CAPTIONS, PARTS, RATE, type Caption, type Item, type Project } from './project';
 import { ME } from './voice';
@@ -138,7 +139,7 @@ export function written(
 ): Project {
   const known = new Set(speaking(project).flatMap(({ media, known }) => (known ? [media] : [])));
   let next = known.size ? begun(project, loud, known) : project;
-  for (const { id, lasts, captions = [] } of project.media) {
+  for (const { id, lasts, captions = [], words: had = [] } of project.media) {
     const its = heard
       .filter(({ stretch, words }) => stretch.media === id && words.length)
       .sort((a, b) => a.stretch.from - b.stretch.from);
@@ -147,13 +148,22 @@ export function written(
     const words = its.flatMap(({ stretch, words }) =>
       words.map(({ says, from, to }) => ({ says, from: from + stretch.from / SECOND, to: to + stretch.from / SECOND })),
     );
-    const left = captions.filter(({ from, to }) => !its.some(({ stretch }) => stretch.from < to && from < stretch.to));
+    const apartFrom = ({ from, to }: Caption) => !its.some(({ stretch }) => stretch.from < to && from < stretch.to);
+    const left = captions.filter(apartFrom);
     const fresh = captionsFrom(words).map(({ says, from, to }): Caption => ({ says, from: Math.round(from * SECOND), to: Math.min(lasts, Math.round(to * SECOND)) })); // prettier-ignore
     const all = [...left, ...fresh].sort((a, b) => a.from - b.from);
     const apart = all.map((one, i) => ({ ...one, to: Math.min(one.to, all[i + 1]?.from ?? Infinity) }));
     const good = apart.filter(({ from, to }) => to > from);
     if (good.length > MOST_CAPTIONS) return project;
-    next = putCaptions(next, id, good);
+    // When each word was said is kept as well, for captions that go by that. One begins no sooner than the last has ended.
+    const said: Caption[] = had.filter(apartFrom);
+    let ended = 0;
+    for (const { says, from, to } of words) {
+      const begins = Math.max(ended, Math.round(from * SECOND));
+      ended = Math.max(ended, Math.min(lasts, Math.round(to * SECOND)));
+      if (ended > begins) said.push({ says, from: begins, to: ended });
+    }
+    next = putWords(putCaptions(next, id, good), id, said.sort((a, b) => a.from - b.from)); // prettier-ignore
   }
   return next;
 }

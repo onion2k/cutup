@@ -114,7 +114,9 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
 /** One thing to ask for. */
 export function askFor(project: Project, random: Random): { readonly do: string } & Record<string, unknown> {
   const few = project.layers.flatMap(({ items }) => items).length < 5 && random() < 0.5;
-  const id = oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
+  // Few have points, and those that do are soon gone again.
+  const pointed = project.layers.some(({ items }) => items.some((one) => marksOf(one, 'place', project.frame).length));
+  const id = pointed && random() < 0.05 ? 'remove_point' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
   return {
     ...inputFor(project, id, DOINGS[id].takes, random),
     ...aimed(project, id, random),

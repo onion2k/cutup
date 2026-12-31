@@ -6,6 +6,7 @@
  * Times come in seconds and are put on the nearest frame. What was asked for and what was had can differ, as a thing dropped on
  * another is laid beside it, so the words are always of what is there after.
  */
+import { FOLLOWS, NONE, setFollows, type FollowId } from './following';
 import { BYS, isThroughout, WAYS } from './appearing';
 import { given, listed, refuse, Refused, shown, isObject, type Field, type Given, type Takes } from './asking';
 import { addCaption, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
@@ -204,6 +205,8 @@ const spokenOver = (project: Project, { items, i, item }: ReturnType<typeof item
   const lost = i > 0 && over > roomFor(project, items[i - 1]!, item);
   return lost ? ' What is heard in either is heard over the other meanwhile.' : '';
 };
+
+const FOLLOW_IDS = Object.keys(FOLLOWS) as FollowId[];
 
 export const DOINGS = {
   add: doing(
@@ -628,6 +631,14 @@ export const DOINGS = {
       if (itemIn(project, id).item.what.kind !== 'title') refuse(`${id} is no card, and has no words.`);
       const next = edits.setAppears(project, id, to);
       return next === project ? already(project, `Its words come so`) : { project: next, said: `The words of ${id} come by ${way}.` }; // prettier-ignore
+    },
+  ),
+  captions_follow: doing(
+    'How all captions go by the words as they are said, as the pack has them unless it is said here',
+    { way: { is: 'choice', of: [NONE, ...FOLLOW_IDS], words: FOLLOW_IDS.map((id) => `${id}: ${FOLLOWS[id].name}`).join('. '), needed: true } }, // prettier-ignore
+    (project, { way }) => {
+      const next = setFollows(project, way);
+      return next === project ? already(project, 'Captions go so') : { project: next, said: way === NONE ? 'Captions are there whole.' : `Captions go by what is said: ${FOLLOWS[way].name}.` }; // prettier-ignore
     },
   ),
   background: doing(

@@ -1,7 +1,9 @@
 /** Shots read aloud, and what is heard for a shot put in the project and on the timeline, whoever asked for it. */
 import { writeWav } from '../clipkit/wav';
 import { LONGEST, RATE, type Media, type Project, type Shot } from '../core/project';
+import { putWords } from '../core/following';
 import { voicedInLine } from '../core/shots';
+import { sentencesOf } from '../core/voice';
 import type { Editor } from './editor';
 import type { Reading, Reads } from './reading';
 import { Unheard } from './recording';
@@ -40,7 +42,7 @@ export async function keepVoices(editor: Editor, take: TakeFiles, all: readonly 
     const parts = reading.voice.parts.map((one) => ({ ...one, ends: Math.min(one.ends, media.lasts) }));
     parts.push({ ...parts.pop()!, ends: media.lasts });
     const next = voicedInLine(project, id, media.id, { ...reading.voice, parts });
-    return next === project ? undefined : next;
+    return next === project ? undefined : putWords(next, media.id, reading.words ?? []);
   });
   if (wrong) throw new Unheard(`${wrong} A voice needs a sound layer with nothing else on it, and the video can be ${LONGEST / RATE / 60} minutes at most.`); // prettier-ignore
 }
@@ -57,7 +59,7 @@ export async function readShots(
   const all: Spoken[] = [];
   for (const [i, shot] of shots.entries()) {
     next(shot, i);
-    const reading = await reads.read(voice.id, shot.says, signal);
+    const reading = await reads.read(voice.id, sentencesOf(shot.says), signal);
     if (!reading) return undefined;
     // Another language, or marks that are no words to it.
     if (!reading.sound.some((value) => Math.abs(value) > SILENT)) throw new Unheard(`${voice.name} could not say shot ${placeOf(editor.project, shot.id) + 1}. It reads English alone.`); // prettier-ignore

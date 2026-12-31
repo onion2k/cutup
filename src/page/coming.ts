@@ -11,6 +11,7 @@ export function comingRows({
   settle,
   row,
   throughout = false,
+  follows = () => undefined,
 }: {
   now: (project: Project) => Appearing | undefined;
   /** `doing` is what makes many changes of one drag one step back. */
@@ -20,6 +21,8 @@ export function comingRows({
   row: <T>(row: Row<T>, value: (project: Project) => T) => void;
   /** Whether those are on offer that go on for as long as the words are there. */
   throughout?: boolean;
+  /** Of captions that go by what is said: by which way words come where none is chosen, or `none` where they do not come. */
+  follows?: (project: Project) => string | undefined;
 }): void {
   const some = (all: boolean) => Object.entries(WAYS).filter(([id]) => isThroughout(id) === all);
   const ways: [string, string, string?][] = [
@@ -27,13 +30,20 @@ export function comingRows({
     ...some(false).map(([id, { name }]): [string, string, string?] => throughout ? [id, name, 'As it comes in'] : [id, name]), // prettier-ignore
     ...(throughout ? some(true).map(([id, { name }]): [string, string, string] => [id, name, 'For as long as it is there']) : []), // prettier-ignore
   ];
-  row(
-    selectRow('Text animation', (id) => set(id ? { id } : 'none')),
-    (from) => {
-      const id = now(from)?.id ?? '';
-      // One of a newer version is named as it is, or it would look as if there were none.
-      return { now: id, all: id && !wayOf(id) ? [...ways, [id, id] as const] : ways };
+  const way = selectRow('Text animation', (id) => set(id ? { id } : 'none'));
+  row<{ readonly now: string; readonly follows: string | undefined }>(
+    {
+      element: way.element,
+      show({ now, follows }) {
+        // Words that are all there from the first have nothing to come by.
+        way.element.hidden = follows === 'none';
+        const usual = follows && wayOf(follows)?.name;
+        const all = usual ? [['', `As usual, ${usual.toLowerCase()}`] as [string, string], ...ways.slice(1)] : ways;
+        // One of a newer version is named as it is, or it would look as if there were none.
+        way.show({ now, all: now && !wayOf(now) ? [...all, [now, now] as const] : all });
+      },
     },
+    (from) => ({ now: now(from)?.id ?? '', follows: follows(from) }),
   );
   /** What there is to say only of words that do come. */
   const only = <T>({ element, show }: Row<T>, value: (one: Appearing) => T, then?: (one: Appearing) => void) =>
@@ -48,7 +58,8 @@ export function comingRows({
           then?.(one);
         },
       },
-      now,
+      // Each comes as it is said, and neither what comes at once nor for how long is for anyone to choose.
+      (from) => (follows(from) ? undefined : now(from)),
     );
   const bys = choiceRow('Animate by', NAMES, (by) => set({ by }));
   only(bys, ({ by }) => by, ({ id }) => {

@@ -30,7 +30,7 @@ test('dragging, trimming, zooming and picking hold nothing up', async ({ page })
   };
   await drag(0, 100, 200);
   await drag(0, 3, 150);
-  for (const name of ['Zoom out', 'Zoom in', 'Fit']) await page.getByRole('button', { name }).click();
+  for (const name of ['Zoom out', 'Zoom in', 'Fit']) await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('tab', { name: 'Transitions' }).click();
   await page.locator('.join').first().click();
   for (const name of ['Whip pan', 'Ink', 'Bokeh']) await page.getByRole('button', { name, exact: true }).click();

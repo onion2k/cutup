@@ -250,6 +250,15 @@ describe('captions', () => {
     expect(refused(project, { do: 'add_caption', at: 1.5, says: 'x' })).toMatch('there is a caption already');
     expect(refused(project, { do: 'caption', id: `${long}@1`, says: 'x' })).toMatch(`There is: ${long}@3000, ${long}@9000.`); // prettier-ignore
   });
+  it('go by what is said, or are there whole', () => {
+    const { project, said } = done(bare, { do: 'captions_follow', way: 'colour' });
+    expect(project.follows).toBe('colour');
+    expect(said).toBe('Captions go by what is said: Spoken word in colour.');
+    expect(differs(bare, project)).toEqual(['How captions come on was changed.']);
+    expect(telling(project)).toMatchObject({ captions_follow: 'colour' });
+    expect(done(project, { do: 'captions_follow', way: 'none' }).project).toEqual(bare);
+    expect(done(bare, { do: 'captions_follow', way: 'none' }).said).toMatch('already');
+  });
   it('begin with the words of the script', () => {
     const { project: filmed } = done(bare, { do: 'script', shots: [{ says: 'One two three.' }] });
     const { project: next, said: words } = done(filmed, { do: 'film', shot: filmed.script![0]!.id, file: long }, { do: 'begin_captions' }); // prettier-ignore

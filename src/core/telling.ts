@@ -3,6 +3,7 @@
  * different between two of them. It is only told. What an assistant wants done it asks for by `doing.ts`.
  */
 import { captionsIn, type Captioned } from './captions';
+import { followOf } from './following';
 import { cardOf, nameOfTitle } from './cards';
 import { checksOf } from './checks';
 import { comingOf, movementOf } from './motion';
@@ -141,6 +142,7 @@ export function telling(project: Project): Record<string, unknown> {
       ...(voice ? { voice: voice.by } : {}),
       ...(used.has(id) || kind === 'font' ? {} : { used: false }),
     })),
+    ...(followOf(project) ? { captions_follow: followOf(project) } : {}),
     captions: captionsIn(project).map((one) => ({
       id: captionId(project, one),
       says: one.says,
@@ -200,6 +202,7 @@ export function differs(before: Project, after: Project): string[] {
   const files = after.media.filter(({ id }) => !had.has(id));
   if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);
   const captions = after.media.filter(({ id, captions }) => had.has(id) && had.get(id)!.captions !== captions);
+  if (before.follows !== after.follows || JSON.stringify(before.appears) !== JSON.stringify(after.appears)) all.push('How captions come on was changed.'); // prettier-ignore
   if (captions.length) all.push(`The captions of ${captions.map(({ id }) => id).join(', ')} were changed.`);
   const [a, b] = [lengthOf(before), lengthOf(after)];
   const shown = all.length > MOST_SAID ? [...all.slice(0, MOST_SAID), `And ${all.length - MOST_SAID} more.`] : all;

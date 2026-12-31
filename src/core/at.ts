@@ -5,6 +5,7 @@
 import { arrivingAt, comingOf, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
+import { followingAt, type Following } from './following';
 import { fadeAt } from './fades';
 import {
   endOf,
@@ -36,6 +37,8 @@ export interface Shown {
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
+  /** Of a caption that goes by the words as they are said. */
+  readonly following?: Following;
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
 /** What one layer shows: an item, or one that is becoming another. */
@@ -89,7 +92,8 @@ export function captionShown(project: Project, frame: number): Shown | undefined
   const spoken = spokenAt(project, frame);
   if (!spoken) return undefined;
   const { caption, into, lasts } = spoken;
-  const arriving = arrivingAt(project.appears, into, comingOf(project.appears, lasts));
+  const following = followingAt(project, spoken);
+  const arriving = following ? undefined : arrivingAt(project.appears, into, comingOf(project.appears, lasts));
   // By a name of its own, so that the next can be drawn before it is seen.
   const item = `caption ${caption.media} ${caption.i}`;
   const what = captionCard(caption.says, project.pack);
@@ -102,6 +106,7 @@ export function captionShown(project: Project, frame: number): Shown | undefined
     place,
     opacity: 1,
     ...(arriving ? { arriving } : {}),
+    ...(following ? { following } : {}),
     effects: [],
   };
 }

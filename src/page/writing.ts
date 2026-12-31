@@ -4,6 +4,7 @@ import { filesThatSpeak, stretchesOf, written } from '../core/fromspeech';
 import { PARTS, RATE, type Project } from '../core/project';
 import type { Editor } from './editor';
 import { createHearing } from './hearing';
+import { timesOf } from './timing';
 
 /** How long a file is listened to before its captions are begun without knowing where somebody speaks. */
 const PATIENCE = 20_000;
@@ -64,9 +65,10 @@ export function createWriting(
       );
       if (!words) return 'It was stopped, and nothing was changed.';
       const heard = stretches.map((stretch, i) => ({ stretch, words: words[i]! }));
+      const times = await timesOf(editor.project);
       await settle();
       // What came is laid on the project as it is by now.
-      const done = editor.edit((from) => written(from, heard, loudness));
+      const done = editor.edit((from) => written(times(from), heard, loudness));
       const many = captionsIn(editor.project).length;
       if (done)
         return `${many === 1 ? '1 caption' : `${many} captions`}, written down from what is said. Names and rare words may be wrong, so read them through.`;
