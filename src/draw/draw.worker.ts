@@ -106,7 +106,7 @@ async function handle(message: ToDraw): Promise<void> {
       return;
     }
     case 'film':
-      film = await createFilm(message.size);
+      film = await createFilm(message.size, message.bits);
       scope.postMessage({ type: 'filming', id: message.id, able: film !== undefined });
       return;
     case 'finish':

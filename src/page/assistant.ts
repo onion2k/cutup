@@ -28,6 +28,7 @@ import type { Packs } from './packs';
 import { isBundle, type Projects } from './projects';
 import { createReads } from './reading';
 import { Unheard } from './recording';
+import { COVERS, leastFor, UNDER, WORDS } from '../core/saving';
 import type { Saver } from './saver';
 import { drawSheet, MOST_SEEN } from './sheet';
 import { keepVoices, readShots, type TakeFiles } from './speaking';
@@ -442,14 +443,25 @@ export function createAssistant({
       {
         as: { is: 'choice', of: ['video', 'project'], words: 'An MP4, which is usual, or a .cutup, which another browser can open' }, // prettier-ignore
         shapes: { is: 'texts', words: `For a video, one file for each: ${Object.keys(FRAMES).join(', ')}. The one that is worked on, if it is left out` }, // prettier-ignore
+        size: { is: 'choice', of: ['best', 'smaller'], words: 'How large the file is. What is not said here is as the person chose it last' }, // prettier-ignore
+        under: { is: 'number', least: UNDER.least, most: UNDER.most, words: 'In place of size: each file is to stay under so many megabytes' }, // prettier-ignore
+        cover: { is: 'choice', of: COVERS, words: 'A picture beside each video: of its title card, or of what is on show now' }, // prettier-ignore
+        captions: { is: 'choice', of: WORDS, words: 'On the picture, as a file of subtitles beside it, or both' }, // prettier-ignore
       },
-      async ({ as = 'video', shapes }) => {
+      async ({ as = 'video', shapes, size, under, cover, captions }) => {
         if (as === 'project') return { done: await projects.export() };
         if (!lengthOf(project())) refuse('There is nothing on the timeline to save.');
         if (saver.on) refuse(`A video is being saved already. ${saver.words}.`);
         const odd = shapes?.find((one) => !Object.hasOwn(FRAMES, one));
         if (odd !== undefined) refuse(`There is no shape ${shown(odd)}. There is: ${listed(Object.keys(FRAMES))}.`);
-        saver.begin(shapes?.length ? [...new Set(shapes as FrameId[])] : [project().frame]);
+        const frames = lengthOf(project());
+        if (under !== undefined && under < leastFor(frames)) refuse(`It is too long to be a file of ${under} MB. The least it can be is ${leastFor(frames)} MB.`); // prettier-ignore
+        saver.begin(shapes?.length ? [...new Set(shapes as FrameId[])] : [project().frame], {
+          ...(size ? { size } : {}),
+          ...(under === undefined ? {} : { size: 'under', under }),
+          ...(cover ? { cover } : {}),
+          ...(captions ? { words: captions } : {}),
+        });
         return { done: 'It is being saved. Ask state how far it is, under saving, and what the file is called once it is there. Somebody has to watch it and listen to it before it is posted.' }; // prettier-ignore
       },
     ),

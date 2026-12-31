@@ -2,8 +2,12 @@
 import { setFrame } from '../core/edits';
 import { lengthOf, type FrameId, type Project } from '../core/project';
 import { checksOf, type Check } from '../core/checks';
+import { seenAt } from '../core/at';
+import { FRAMES } from '../core/project';
+import { bytesOf, coverOf, hasCaptions, hasTitle, leastFor, makingFor, subtitlesOf, UNDER, USUAL_WISHES, wishesFrom, withoutCaptions, type Wishes } from '../core/saving'; // prettier-ignore
+import { draw } from './face';
 import { checksDrawn } from './checking';
-import { button, switchRow } from './rows';
+import { button, numberRow, selectRow, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
@@ -17,8 +21,11 @@ export interface Saver {
   readonly stage: Stage | undefined;
   /** How far it is, or what came of the last. */
   readonly words: string;
-  /** Saves it as it is now in these shapes, as the button does, for whoever asked nobody anything. */
-  begin(frames: readonly FrameId[]): void;
+  /**
+   * Saves it as it is now in these shapes, as the button does, for whoever asked nobody anything. What is not said of its
+   * files is as it was chosen last.
+   */
+  begin(frames: readonly FrameId[], its?: Partial<Wishes>): void;
 }
 /** Where each shape is at home, for whoever does not know it by its numbers. */
 const FOR: Readonly<Record<FrameId, string>> = {
@@ -32,6 +39,23 @@ const LEADS = { script: 'Go to the script', hook: 'Add a hook', captions: 'Add c
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
+const KEY = 'cutup saves';
+/** What was chosen last in this browser, which the next video is likely to be saved by too. */
+function chosen(): Wishes {
+  try {
+    return wishesFrom(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+  } catch {
+    return USUAL_WISHES;
+  }
+}
+function remember(wishes: Wishes): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(wishes));
+  } catch {
+    // This browser keeps nothing, and the next is as usual.
+  }
+}
+
 const sizeOf = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const leftOf = (seconds: number) => {
   // By fives, as one that changes with every second is no truer.
@@ -41,6 +65,7 @@ const leftOf = (seconds: number) => {
 
 export function createSaver({
   project,
+  frame: onShow,
   name,
   fileOf,
   sound,
@@ -50,8 +75,10 @@ export function createSaver({
   posted,
 }: {
   readonly project: () => Project;
-  /** What the file is to be called, with its shape where there are others. */
-  readonly name: (shape?: FrameId) => string;
+  /** Which frame is on show. */
+  readonly frame: () => number;
+  /** What a file is to be called, with its shape where there are others, and what its name ends in. */
+  readonly name: (shape?: FrameId, ending?: string) => string;
   readonly fileOf: (media: string) => Blob | undefined;
   readonly sound: Sound;
   readonly say: (words: string) => void;
@@ -67,6 +94,7 @@ export function createSaver({
   const [dialog, all, checks] = [find<HTMLDialogElement>('shapes'), find<HTMLButtonElement>('save-all'), find('checks')]; // prettier-ignore
   /** Every shape there is, by what it is called where one is chosen. */
   const shapes = [...find<HTMLSelectElement>('frame').options].map(({ value, text }) => [value as FrameId, text] as const); // prettier-ignore
+  let wishes = chosen();
   let wanted = new Set<FrameId>();
   /** What was saved last, where that was several, as it is likely to be those again. */
   let last: readonly FrameId[] = [];
@@ -86,22 +114,37 @@ export function createSaver({
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
   /** Saves it as it is now, in one shape after another. Those that are made stay, whatever comes of the rest. */
-  const begin = async (frames: readonly FrameId[], from: HTMLElement, takes = true) => {
+  const begin = async (frames: readonly FrameId[], from: HTMLElement, takes = true, how = wishes) => {
     if (going) return;
     const mine = (going = new AbortController());
     forget();
-    const start = performance.now();
+    let start = performance.now();
+    /** Which time the one that is being made is, and how many were done as that was begun. */
+    let [time, since] = [1, 0];
     const many = frames.length > 1;
-    const its = project();
+    const [its, at] = [project(), onShow()];
     const called = frames.map((frame) => name(many ? frame : undefined));
     const done: string[] = [];
     const said = new Set<string>();
-    const tell = (part: number) => {
+    let count = 0;
+    /** Has a file downloaded, and there to be had again. */
+    const give = (file: Blob, called: string, words: string) => {
+      const url = URL.createObjectURL(file);
+      urls.push(url);
+      const link = document.createElement('a');
+      [link.href, link.download, link.className] = [url, called, 'button'];
+      link.textContent = words;
+      links.append(link);
+      link.click();
+    };
+    const tell = (part: number, its = 1) => {
+      const so = (count + part) / frames.length;
+      // Once more from its beginning, of which what went before says nothing.
+      if (its !== time) [time, start, since] = [its, performance.now(), so];
       const gone = performance.now() - start;
-      const so = (done.length + part) / frames.length;
       made.value = so;
-      const left = gone > TELLS && so ? `, ${leftOf(((gone / so) * (1 - so)) / 1000)}` : '';
-      const now = `Saving${many ? ` ${done.length + 1} of ${frames.length}` : ''}, ${Math.floor(so * 100)}%${left}`;
+      const left = gone > TELLS && so > since ? `, ${leftOf(((gone / (so - since)) * (1 - so)) / 1000)}` : '';
+      const now = `Saving${its > 1 ? ' again, as it came out too large' : ''}${many ? ` ${count + 1} of ${frames.length}` : ''}, ${Math.floor(so * 100)}%${left}`;
       if (words.textContent !== now) words.textContent = now;
     };
     tell(0);
@@ -113,17 +156,33 @@ export function createSaver({
     let wrong = '';
     try {
       for (const [i, frame] of frames.entries()) {
-        const { file, notes } = await saveVideo({ project: setFrame(its, frame), fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
-        const url = URL.createObjectURL(file);
-        urls.push(url);
-        const link = document.createElement('a');
-        [link.href, link.download, link.className] = [url, called[i]!, 'button'];
-        link.textContent = many ? `Download ${frame} again` : 'Download again';
-        links.append(link);
-        link.click();
+        const { file, notes } = await saveVideo({ project: setFrame(its, frame), wishes: how, fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
+        give(file, called[i]!, many ? `Download ${frame} again` : 'Download again');
         done.push(`Saved as ${called[i]}, ${sizeOf(file.size)}.`);
+        count++;
         // What is so of each of them is said once.
         said.add(notes);
+        const shaped = setFrame(its, frame);
+        // What is left off the picture of the video is left off its cover as well.
+        const face = coverOf(how.words === 'file' ? withoutCaptions(shaped) : shaped, how.cover, at);
+        if (!face) continue;
+        const cover = name(many ? frame : undefined, 'jpg');
+        const off = new Promise<never>((_, reject) => {
+          mine.signal.addEventListener('abort', () => reject(new DOMException('It was called off.', 'AbortError')));
+        });
+        // The video is there without it, and is not to be taken for lost.
+        const drawn = draw(face, fileOf, FRAMES[frame].width, 0.92, seenAt).catch((error: unknown) => {
+          console.warn(error);
+          return undefined;
+        });
+        const picture = await Promise.race([drawn, off]);
+        if (picture) give(picture, cover, many ? `Cover of ${frame} again` : 'Cover again');
+        done.push(picture ? `Its cover is ${cover}.` : 'Its cover could not be drawn.');
+      }
+      if (how.words !== 'picture' && hasCaptions(its)) {
+        const file = name(undefined, 'srt');
+        give(new Blob([subtitlesOf(its)], { type: 'application/x-subrip' }), file, 'Captions again');
+        done.push(`Its captions are ${file}.`);
       }
     } catch (error) {
       wrong = mine.signal.aborted ? 'Saving was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be saved.'; // prettier-ignore
@@ -148,8 +207,44 @@ export function createSaver({
     }
   });
 
+  const wish = (its: Partial<Wishes>) => {
+    wishes = { ...wishes, ...its };
+    remember(wishes);
+    choose();
+  };
+  const settle = () => {};
+  const size = selectRow('File size', (size) => wish({ size: size as Wishes['size'] }));
+  const under = numberRow('Under', { ...{ least: UNDER.least, most: UNDER.most, step: 1, unit: 'MB', slider: false, settle }, set: (under) => wish({ under }) }); // prettier-ignore
+  const cover = selectRow('Cover image', (cover) => wish({ cover: cover as Wishes['cover'] }));
+  const captions = selectRow('Captions', (words) => wish({ words: words as Wishes['words'] }));
+  find('files-of').append(size.element, under.element, cover.element, captions.element);
+  const even = switchRow('Even loudness', (even) => wish({ even }));
+  even.show(wishes.even);
+  find('settings-saving').append(even.element);
+  /** What there is to choose of the files, and what comes of it. Gives whether they can be made so. */
+  const showFiles = () => {
+    const its = project();
+    const [frame, frames] = [[...wanted][0] ?? its.frame, lengthOf(its)];
+    const each = wanted.size > 1 ? ' each' : '';
+    const about = (size: 'best' | 'smaller') => sizeOf(bytesOf(makingFor(frame, frames, { ...wishes, size })!, frames));
+    size.show({ now: wishes.size, all: [['best', `Best, up to ${about('best')}${each}`], ['smaller', `Smaller, up to ${about('smaller')}${each}`], ['under', 'Under a size I say']] }); // prettier-ignore
+    under.element.hidden = wishes.size !== 'under';
+    under.show(wishes.under);
+    cover.show({ now: wishes.cover, all: [['none', 'None'], ['title', hasTitle(its) ? 'The title card' : 'The first shot'], ['now', 'What is on show now']] }); // prettier-ignore
+    captions.element.hidden = !hasCaptions(its);
+    captions.show({ now: wishes.words, all: [['picture', 'On the picture'], ['both', 'On the picture, and as a file'], ['file', 'As a file alone']] }); // prettier-ignore
+    const making = makingFor(frame, frames, wishes);
+    const { width, height } = FRAMES[frame];
+    const words = !making
+      ? `It is too long for that. The least it can be is ${leastFor(frames)} MB.`
+      : making.width < width
+        ? `To fit, the picture is made ${making.width} by ${making.height}, and not ${width} by ${height}.`
+        : '';
+    if (find('files-said').textContent !== words) find('files-said').textContent = words;
+    return making !== undefined;
+  };
   const choose = () => {
-    all.disabled = !wanted.size;
+    all.disabled = !showFiles() || !wanted.size;
     all.textContent = wanted.size > 1 ? `Save ${wanted.size} videos` : 'Save 1 video';
   };
   const rows = shapes.map(([frame, words]) => {
@@ -206,6 +301,6 @@ export function createSaver({
     get words() {
       return line.hidden ? '' : words.textContent;
     },
-    begin: (frames) => void begin(frames, save, false),
+    begin: (frames, its = {}) => void begin(frames, save, false, { ...wishes, ...its }),
   };
 }

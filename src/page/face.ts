@@ -30,21 +30,31 @@ async function nameOfLook(face: Face): Promise<string> {
   return `${DRAWN}-${start}`;
 }
 
-async function draw({ project, frame }: Face, fileOf: (media: string) => Blob | undefined): Promise<Blob> {
+/** Draws the one moment, so wide, as a JPEG. Of what is said it has only what `seen` has. */
+export async function draw(
+  { project, frame }: Face,
+  fileOf: (media: string) => Blob | undefined,
+  wide = WIDE,
+  quality = 0.8,
+  seen = layersAt,
+): Promise<Blob> {
   const stage = createStage(document.createElement('canvas'), fileOf, () => {});
   const work = async () => {
-    stage.resize(WIDE);
+    stage.resize(wide);
     const whats = project.layers.flatMap(({ items }) => items.map(({ what }) => what));
     const videos = new Set(whats.flatMap((what) => (what.kind === 'video' ? [what.media] : [])));
-    for (const media of videos) await stage.open(media, fileOf(media)!);
+    for (const media of videos) {
+      const file = fileOf(media);
+      if (file) await stage.open(media, file);
+    }
     await stage.set(project);
     // A video that turns out to need a player is only there from the second time on.
     await stage.still(frame);
-    const { width, height, data } = await stage.see(layersAt(project, frame));
+    const { width, height, data } = await stage.see(seen(project, frame));
     if (!data.length) throw new Error('It could not be drawn.');
     const canvas = new OffscreenCanvas(width, height);
     canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
-    return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+    return canvas.convertToBlob({ type: 'image/jpeg', quality });
   };
   try {
     // Without a graphics card it would be waited for for ever.
