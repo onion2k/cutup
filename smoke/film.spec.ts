@@ -1,7 +1,7 @@
 /** From the script to the timeline: clips dropped on their shots, picked for them, and lined up, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, open, project, test, chooser } from './app';
+import { expect, go, open, project, test, chooser } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -170,3 +170,43 @@ for (const width of [1280, 375, 320])
     if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/page-${width}.png` });
     await context.close();
   });
+
+test('a shot that is heard and not filmed has the background of the pack, until a clip is dropped on it', async ({
+  page,
+}) => {
+  await write(page);
+  await drop(page, 1, ['larger.mp4']);
+  await expect(clips(page, 1)).toContainText('larger');
+  await drop(page, 2, ['sound.mp4']);
+  const behind = page.locator('#timeline .backdrop');
+  await expect(behind).toHaveText(['Background']);
+  const voice = async () => (await project(page)).layers.find(({ kind }) => kind === 'sound')!.items[0]!;
+  const { at, lasts } = await voice();
+  /** The colour at the top edge of the frame, and at its middle. */
+  const seen = async (frame: number) => {
+    await go(page, frame);
+    return page.evaluate(async () => {
+      const { width, height, data } = await window.cutup.pixels();
+      return [0, Math.floor(height / 2)].map((y) => [...data.slice((y * width + (width >> 1)) * 4, (y * width + (width >> 1)) * 4 + 3)]); // prettier-ignore
+    });
+  };
+  const colours = [[10, 10, 10], [243, 243, 242]]; // prettier-ignore
+  expect(await seen(at + 5)).toEqual(colours);
+  expect(await seen(at + lasts - 1)).toEqual(colours);
+  // It is over what is on the timeline and no part of it, and a pack that is put on is seen in it.
+  expect(await line(page)).toEqual(['title', 'larger.mp4', 'credits']);
+  await page.evaluate(() => {
+    const { editor } = window.cutup;
+    editor.edit((from) => ({ ...from, pack: { colours: { paper: '#102030', ink: '#405060', accent: '#002fa7', second: '#ffe500', subject: '#ffb0a3' }, fonts: {}, always: {} } })); // prettier-ignore
+  });
+  expect(await seen(at + 5)).toEqual([[64, 80, 96], [16, 32, 48]]); // prettier-ignore
+  await press(page, 'Save video').click();
+  await expect(page.locator('#checks')).not.toContainText('black');
+  await page.keyboard.press('Escape');
+
+  await drop(page, 2, ['thirty.mp4']);
+  await expect(clips(page, 2)).toContainText('thirty');
+  await expect(behind).toHaveCount(0);
+  await press(page, 'Undo').click();
+  await expect(behind).toHaveCount(1);
+});

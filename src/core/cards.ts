@@ -5,7 +5,7 @@
  * Places are in pixels of the whole frame, from the left and the top: how far, how wide and how high.
  */
 import { offered, packOf, type CardStart, type Colour, type Font, type Pack } from './pack';
-import type { Across, FrameId, Project, What } from './project';
+import { FRAMES, type Across, type FrameId, type Project, type What } from './project';
 
 export type Box = readonly [left: number, top: number, width: number, height: number];
 export type Boxes = { readonly [shape in FrameId]: Box };
@@ -156,8 +156,25 @@ export function closingAt(items: readonly { readonly what: What }[], styles: rea
 }
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
+/** What is behind a voice with nothing filmed for it. No card of a pack can be called this, as it is no name. */
+export const BACKDROP = 'no clip';
+/**
+ * The title card with nothing of any one video on it: its ground, the bars that go from one side of the frame to the other,
+ * and whose series it is. A line under a title that is not there would only look as if something were missing.
+ */
+function backdropOf(pack: Pack | undefined): Card {
+  const { ground = 'paper', marks, lines } = cardOf({ style: 'title' }, pack);
+  const crosses = ({ at }: Mark) =>
+    Object.entries(FRAMES).every(([shape, { width, height }]) => {
+      const [, , wide, high] = at[shape as FrameId];
+      return wide === width || high === height;
+    });
+  return { name: 'Background', ground, marks: marks.filter(crosses), lines: lines.filter(({ name }) => name === 'series'), asks: {} }; // prettier-ignore
+}
+
 /** What a title looks like: as its pack says, or as the card of its name here, or as the plainest where there is neither. */
 export function cardOf({ style }: Pick<Title, 'style'>, pack: Pack | undefined): Card {
+  if (style === BACKDROP) return backdropOf(pack);
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]!.look : undefined;
   return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title);
 }
@@ -221,6 +238,8 @@ export function asked(lines: readonly Line[], words: Readonly<Record<string, unk
 export function filesOfCards(project: Project): readonly string[] {
   const titles = project.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what] : []))); // prettier-ignore
   if (project.media.some(({ captions }) => captions)) titles.push(captionCard('', project.pack));
+  // A voice may have nothing filmed for it, and what is behind it then has words too.
+  if (project.media.some(({ voice }) => voice)) titles.push({ kind: 'title', text: '', style: BACKDROP });
   if (!titles.length) return [];
   return [...new Set([...Object.values(packOf(project).fonts), ...titles.flatMap(({ picture }) => picture ?? [])])];
 }

@@ -4,6 +4,7 @@
  * What only a picture of it tells is found by `drawnChecks`, of moments that the page has drawn. None of it is wrong for certain, so it is said and never put right by itself.
  */
 import { heardIn, layersAt, captionShown, type Seen } from './at';
+import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { endOf, lengthOf, overlapAt, RATE, type Project } from './project';
 import { speaks, voiceOf } from './voice';
@@ -19,18 +20,10 @@ const ALL = 0.95;
 /** The most moments that are drawn to be looked at. */
 const MOST = 40;
 
-/** Stretches of the video where there is nothing to see, each from a frame up to another. */
-export function gapsIn(project: Project): readonly { readonly from: number; readonly to: number }[] {
-  const all = project.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : []));
-  const gaps = [];
-  let seen = 0;
-  for (const one of [...all].sort((a, b) => a.at - b.at)) {
-    if (one.at - seen >= BLINK) gaps.push({ from: seen, to: one.at });
-    seen = Math.max(seen, endOf(one));
-  }
-  const ends = lengthOf(project);
-  if (ends - seen >= BLINK) gaps.push({ from: seen, to: ends });
-  return gaps;
+/** Stretches of the video that are black, each from a frame up to another. Where a voice has a background there is that. */
+export function gapsIn(project: Project): readonly Stretch[] {
+  const backed = new Set(backdropsIn(project).map(({ from }) => from));
+  return emptyIn(project).filter(({ from, to }) => to - from >= BLINK && !backed.has(from));
 }
 /** The shots that are written and are nowhere in the video, by their numbers from 1. */
 export function leftOut(project: Project): readonly number[] {

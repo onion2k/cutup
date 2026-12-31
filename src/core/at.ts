@@ -2,6 +2,7 @@
  * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
  * tests all go by these two, so that they cannot differ.
  */
+import { backdropShown } from './backdrop';
 import { arrivingAt, comingOf, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
@@ -115,12 +116,16 @@ export function captionShown(project: Project, frame: number): Shown | undefined
     effects: [],
   };
 }
-/** All there is to see at a frame, from the back to the front: what the layers have, and over it the caption. */
+/** All there is to see at a frame, from the back to the front: what the layers have, behind it what is there where they have nothing, and over it the caption. */
 export function seenAt(project: Project, frame: number): Seen[] {
-  const one = captionShown(project, frame);
-  return [...layersAt(project, frame), ...(one ? [{ layer: 'captions', one }] : [])];
+  const [behind, one] = [backdropShown(project, frame), captionShown(project, frame)];
+  return [
+    ...(behind ? [{ layer: 'backdrop', one: behind }] : []),
+    ...layersAt(project, frame),
+    ...(one ? [{ layer: 'captions', one }] : []),
+  ];
 }
-/** What is on the layers alone. One with nothing on it then is not among them. */
+/** What is on the layers alone, as nothing else can be chosen. One with nothing on it then is not among them. */
 export function layersAt(project: Project, frame: number): Seen[] {
   return project.layers.flatMap(({ id: layer, kind, items }): Seen[] => {
     if (kind !== 'picture') return [];

@@ -50,6 +50,8 @@ pinned to a version whose browser is on this machine.
     all of it for the moment the line is at. **All that varies in a track, its place with how solid it is or one effect, has its points at the same moments.**
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
+  - `backdrop.ts`: the background there is wherever a voice is heard with nothing to see, by `backdropsIn`: the title card of the pack with only its bars and its series, which `cardOf` makes. It is
+    nowhere in the project and cannot be chosen: `seenAt` alone adds it, and it goes as soon as there is a clip.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
     Its `part` is what it is for, the hook or the close, and in the chapters it has none. **The hook is always first and the close last,** which `placedIn` and `lifted` see to for whatever puts
     a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
@@ -317,6 +319,8 @@ wrote it, and is never written again.
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
   letters in it, another language, a sentence longer than the model has room for, called off, also as it is fetched, words it does not know. Read otherwise: a voice
   not known here; its settings changed as it reads, or as it is heard; one sentence, which no pause changes; what was recorded, which is left alone.
+- **A voice with nothing filmed:** first, last, or between two clips, with the quiet round it; filmed since, and undone; no volume; music alone, which stays black; a clip that is over long before its
+  voice, or a moment before; a name strip over it; no pack, or one whose title card has a look of its own; a font still on its way.
 - **Read again in a video that is laid out:** slower, faster, and back; a clip with no more to show, or cut in two; a voice that is cut, moved, louder or faster; two over each other; a card over a word; music to the end;
   no word times; a caption put right by hand; past five minutes, which is refused; a voice at so much another length that a clip cannot go slowly enough, which leaves a gap.
 - **Captions:** none; a shot with no words, or that is gone; a word cut in half; an item with no volume, or some of the time; one file twice, for two shots or for one;
@@ -403,8 +407,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
-- A shot with a voice and nothing filmed is heard over black.
-- Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.
+- The background of a shot with nothing filmed stands still and is cut to and from. It is the same for all of them, and is changed in the title card of the pack alone.
+- Where a clip is shorter than the voice of its shot the background is seen for the rest, or black for less than half a second.
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.
