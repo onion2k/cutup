@@ -1,54 +1,22 @@
 /**
  * The looks that come with Cutup: whole packs, for whoever has none of their own, so that a first video is not left with
  * plain cards. One that is put on is kept among the packs from then on, and is changed, exported and deleted as they are.
- * An id given out is kept. Nothing else in the app knows of these three but `packs.ts`, which offers them.
+ * An id given out is kept. Nothing else in the app knows of them but `packs.ts`, which offers them.
  */
-import { all, type Box, type Card, type Line, type Mark } from '../core/cards';
-import { READY, type Colour, type Font, type Packed } from '../core/pack';
-import type { Look, Media } from '../core/project';
-
-export interface Ready {
-  readonly pack: Packed;
-  /** What it is good for, in a few words. */
-  readonly about: string;
-}
-
-const mark = (colour: Colour, at: Mark['at'], edge?: Colour): Mark => ({ colour, at, ...(edge ? { edge } : {}) });
-const label = (name: string, colour: Colour, at: Line['at'], more: Partial<Line> = {}): Line => ({ name, font: 'label', most: 34, least: 22, colour, at, ...more }); // prettier-ignore
-const looks = (...ids: readonly (string | Look)[]): Look[] =>
-  ids.map((one) => (typeof one === 'string' ? { id: one, settings: {} } : one));
-/** A colour as the settings of a shader have it. */
-const inked = (name: string, colour: string) =>
-  Object.fromEntries(['r', 'g', 'b'].map((part, i) => [`${name}_${part}`, Math.round((parseInt(colour.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) * 1000) / 1000])); // prettier-ignore
-/** The effects that are of use in any video, whatever it looks like. */
-const TOOLS = ['Blur', 'Colour', 'Corners', 'Focus', 'GreenScreen', 'Highlight', 'Sharpen'];
-
-/** One of them, with its fonts by the names of their files in `fonts/`. */
-function ready(
-  id: string,
-  name: string,
-  about: string,
-  fonts: Readonly<Record<Font, string>>,
-  rest: Omit<Packed, 'from' | 'fonts' | 'media' | 'always'>,
-): Ready {
-  const names = [...new Set(Object.values(fonts))];
-  const media = names.map((name, i): Media => ({ id: `n${i + 1}`, kind: 'font', name: `${name}.woff2`, lasts: 0, width: 0, height: 0, heard: false })); // prettier-ignore
-  const its = (font: Font) => `n${names.indexOf(fonts[font]) + 1}`;
-  return {
-    about,
-    pack: {
-      ...rest,
-      from: { id: `${READY}${id}`, name, made: 1, files: {} },
-      fonts: { heading: its('heading'), body: its('body'), label: its('label') },
-      always: {},
-      media,
-    },
-  };
-}
+import { all, type Box, type Card, type Line } from '../core/cards';
+import { centred, duotone, inked, label, looks, mark, ready, saying, TEXTS, TOOLS, type Ready } from './kit';
+import { frontpage } from './frontpage';
+import { receipt } from './receipt';
+import { departures } from './departures';
+import { comic } from './comic';
+import { whiteboard } from './whiteboard';
+import { silent } from './silent';
+import { groove } from './groove';
+import { gallery } from './gallery';
+export type { Ready };
 
 // A poster off a printing press: fat letters in the middle, between bands of ink.
 const POSTER = { paper: '#f9c80e', ink: '#1b100c', accent: '#c0201a', second: '#fff1c9', subject: '#0f6b6b' };
-const centred = { across: 'centre' } as const;
 const posterBand = mark('ink', all([0, 0, 1920, 132], [0, 0, 1080, 116], [0, 0, 1080, 128], [0, 0, 1080, 360]));
 const posterSeries = all([160, 38, 1600, 60], [80, 32, 920, 56], [80, 38, 920, 56], [80, 288, 920, 56]);
 const POSTER_CARDS = {
@@ -251,19 +219,6 @@ const PAGE_CARDS = {
   },
 } as const satisfies Record<string, Card>;
 
-/** What each card says until somebody types, with how it looks. One with no look of its own is as usual, in these colours. */
-const saying = (cards: Readonly<Record<string, Card>>, texts: Readonly<Record<string, string>>): Packed['cards'] =>
-  Object.fromEntries(Object.entries(texts).map(([style, text]) => [style, { text, ...(cards[style] ? { look: cards[style] } : {}) }])); // prettier-ignore
-const TEXTS = {
-  title: 'Your title',
-  credits: 'Thanks for watching',
-  strip: '',
-  captions: 'What is said, as it is said',
-  list: 'Written by: Your name\nFilmed by: Your name\n\nMusic\nName of the song\n\nThanks for watching',
-  ticker: 'What everybody ought to know, running along the top',
-};
-const duotone = (dark: string, light: string): Look => ({ id: 'Duotone', settings: { ...inked('shadows', dark), ...inked('highlights', light) } }); // prettier-ignore
-
 export const LOOKS: readonly Ready[] = [
   ready(
     'playbill',
@@ -320,4 +275,12 @@ export const LOOKS: readonly Ready[] = [
       follows: 'colour',
     },
   ),
+  frontpage,
+  receipt,
+  departures,
+  comic,
+  whiteboard,
+  silent,
+  groove,
+  gallery,
 ];

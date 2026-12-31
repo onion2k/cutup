@@ -7,6 +7,7 @@ import type { Packed } from '../core/pack';
 import { FRAMES } from '../core/project';
 import { createDrawer } from '../draw/card';
 import type { Ready } from '../looks/looks';
+import { pictureOf } from './files';
 import { button } from './rows';
 
 /** How wide each is until it is known how wide it is shown. */
@@ -37,8 +38,17 @@ export function createLooks(
       const font = await fileOf(pack, id);
       if (font) await drawer.take({ media: id, font });
     }
+    const on = pack.cards?.title?.picture;
+    const drawn = on && (await fileOf(pack, on));
+    if (drawn) await drawer.take({ media: on, picture: await pictureOf(drawn) });
     const card = cardOf({ style: 'title' }, pack);
-    const title = { kind: 'title', style: 'title', text: pack.cards?.title?.text ?? '', words: card.asks } as const;
+    const title = {
+      kind: 'title',
+      style: 'title',
+      text: pack.cards?.title?.text ?? '',
+      words: card.asks,
+      ...(on ? { picture: on } : {}),
+    } as const;
     const picture = drawer
       .lay({ key: 'title', title, card }, { ...pack, always: { ...ALWAYS, ...pack.always } }, 'wide')
       .draw();
@@ -56,6 +66,8 @@ export function createLooks(
     canvas.getContext('2d')!.drawImage(from, 0, 0, canvas.width, canvas.height);
     picture.close();
   };
+  /** One after another, as each is as large as a frame while it is drawn. */
+  let before: Promise<unknown> = Promise.resolve();
   const rows = all.map((look) => {
     const press = button('', () => use(look));
     const [canvas, name, about] = [document.createElement('canvas'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -71,7 +83,9 @@ export function createLooks(
       press.setAttribute('aria-pressed', String(on === pack.from.id));
       if (pack === drawn) return;
       drawn = pack;
-      draw(canvas, pack).catch((error: unknown) => {
+      const mine = before.then(() => draw(canvas, pack));
+      before = mine.catch(() => undefined);
+      mine.catch((error: unknown) => {
         // It can be put on all the same, and is drawn when the window next opens.
         console.warn(error);
         if (drawn === pack) drawn = undefined;

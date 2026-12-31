@@ -12,7 +12,7 @@ import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS } from '../draw/transitions';
-import { fontFile } from '../looks/fonts';
+import { lookFile } from '../looks/files';
 import { LOOKS, type Ready } from '../looks/looks';
 import type { Across } from './across';
 import { layerFor } from './bin';
@@ -213,8 +213,8 @@ export function createPacks({
   const heldOf = async ({ pack }: Ready): Promise<Held> => {
     const had = all.get(pack.from.id);
     if (had) return had;
-    const fonts = await Promise.all(pack.media.map(async ({ id, name }) => [id, await fontFile(name)] as const));
-    return keep(pack, new Map(fonts));
+    const files = await Promise.all(pack.media.map(async ({ id, name }) => [id, await lookFile(name)] as const));
+    return keep(pack, new Map(files));
   };
   const heldBy = async (id: string): Promise<Held | undefined> => {
     const look = LOOKS.find(({ pack }) => pack.from.id === id);
@@ -229,7 +229,7 @@ export function createPacks({
         packOf: ({ pack }) => all.get(pack.from.id)?.pack ?? pack,
         fileOf: async (pack, id) => {
           const held = all.get(pack.from.id);
-          return held ? file(held, id) : fontFile(pack.media.find((one) => one.id === id)!.name);
+          return held ? file(held, id) : lookFile(pack.media.find((one) => one.id === id)!.name);
         },
         use: (look) => void does('Opening…', async () => use(await heldOf(look))),
       }),
