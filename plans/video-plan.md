@@ -1,6 +1,6 @@
 # Cutup: the plan of a video, on its timeline
 
-State: building, part 5 of 5.
+State: landed on main at a0469c1, 2026-12-31.
 
 Asked for 2026-12-31. Facts hold on `5238d32`. Three ways to show it were drawn on the real page, and the owner chose all three together. The other choices were made by whoever built it, and are for the owner to judge.
 
@@ -39,8 +39,8 @@ _Edge cases:_ under _The plan_ in `AGENTS.md`.
 - [x] **2. The plan, and the title after the hook.** _Check: `test/plan.test.ts`, by frames worked out by hand._
 - [x] **3. The row, the lines, the places and the details.** _Check: `smoke/plan.spec.ts`, by mouse, keyboard and finger, at 1280 and 375 wide, and looked at at 320 too._
 - [x] **4. The same for an assistant.** _Check: `test/doing.test.ts` and `test/askfuzz.test.ts`._
-- [ ] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+- [x] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
 
 ## As built
 
-The lengths, 5 to 10 seconds for a hook and a close and up to 20 for a chapter, are a judgement. Nothing was measured on a graphics card. Nobody but whoever built it has used it.
+The lengths, 5 to 10 seconds for a hook and a close and up to 20 for a chapter, are a judgement. Nothing was measured on a graphics card. Nobody but whoever built it has used it. In the pass 453 of 455 browser tests passed. The other two, the sound of a saved file and a WebM as it is saved, fail on the machine it was built on without any of this too.
