@@ -155,8 +155,10 @@ function settingsFor(choice: Choice, id: string, settings: Readonly<Record<strin
   }
   return settings;
 }
-function choiceOf(all: ReadonlyMap<string, Choice>, id: string, what: string): Choice {
-  return all.get(id) ?? refuse(`There is no ${what} ${shown(id)}. There is: ${listed([...all.keys()], 200)}.`);
+/** Which of them is meant, whatever its capitals: `fade` can only be `Fade`. */
+function idOf(all: ReadonlyMap<string, Choice>, id: string, what: string): string {
+  const same = (one: string) => one.toLowerCase() === id.toLowerCase();
+  return all.has(id) ? id : ([...all.keys()].find(same) ?? refuse(`There is no ${what} ${shown(id)}. There is: ${listed([...all.keys()], 200)}.`)); // prettier-ignore
 }
 
 const ID = { is: 'text', words: 'The id of an item on the timeline', needed: true } as const;
@@ -512,9 +514,9 @@ export const DOINGS = {
       }
       if (!over) return refuse(`${id} and what is before it have no room to become one another: they are too short, or are spent in other transitions.`); // prettier-ignore
       const look = found.item.transition ?? usualIn(project);
-      const to = transition ?? look.id;
-      if (transition !== undefined || settings)
-        settingsFor(choiceOf(transitions, to, 'transition'), to, settings ?? {});
+      const asked = transition !== undefined || settings !== undefined;
+      const to = asked ? idOf(transitions, transition ?? look.id, 'transition') : look.id;
+      if (asked) settingsFor(transitions.get(to)!, to, settings ?? {});
       const own = packOf(project).transitions?.find((one) => one.id === to)?.settings ?? {};
       const next = edits.setTransition(joined, id, { id: to, settings: { ...(to === look.id ? look.settings : own), ...settings } }); // prettier-ignore
       const now = edits.findItem(next, id)!;
@@ -532,9 +534,10 @@ export const DOINGS = {
       settings: SETTINGS,
       comes: { is: 'choice', of: ['steady', 'on', 'off', 'both'], words: 'Whether it comes on, goes off, or both, as the item plays' }, // prettier-ignore
     },
-    (project, { id, effect, strength, settings = {}, comes }, { effects }) => {
+    (project, { id, effect: asked, strength, settings = {}, comes }, { effects }) => {
       const { item } = pictureIn(project, id, 'an effect is seen, not heard');
-      const choice = choiceOf(effects, effect, 'effect');
+      const effect = idOf(effects, asked, 'effect');
+      const choice = effects.get(effect)!;
       settingsFor(choice, effect, settings);
       const i = item.effects.findIndex((one) => one.id === effect);
       if (i < 0 && item.effects.length >= MOST_EFFECTS) refuse(`${id} has ${MOST_EFFECTS} effects, and there can be no more.`); // prettier-ignore

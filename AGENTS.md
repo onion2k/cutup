@@ -392,7 +392,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and
   can take laughter or a bark for a word. How long it takes has no gate: 21 s for a minute of sound on the machine it was built on, in 700 MB of memory. No phone was tried.
-- An assistant has been tried in a browser with no window alone, with made clips, by assistants like Claude Code and not in it. How long a pause in a spoken shot is too long, and how much of a picture a caption can cover, are guesses.
+- Claude Code has made one video on a Mac, of made clips. How long one call may take is not known. How long a pause in a spoken shot is too long, and how much of a picture a caption can cover, are guesses.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

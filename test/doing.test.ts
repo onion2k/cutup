@@ -145,6 +145,11 @@ describe('how it looks', () => {
     expect(refused(project, { do: 'transition', id: b, transition: 'Nope' })).toBe('There is no transition "Nope". There is: Fade, InkBleed.'); // prettier-ignore
     expect(refused(project, { do: 'transition', id: b, settings: { blur: 2 } })).toBe('blur of Fade goes from 0 to 1, and not to 2.'); // prettier-ignore
   });
+  it('knows a transition and an effect whatever the capitals of their names', () => {
+    const { project, a, b } = two();
+    const next = done(project, { do: 'transition', id: b, transition: 'inkbleed' }, { do: 'effect', id: a, effect: 'BLUR' }).project; // prettier-ignore
+    expect([item(next, b).transition?.id, item(next, a).effects[0]?.id]).toEqual(['InkBleed', 'Blur']);
+  });
   it('says where words would be lost in a transition', () => {
     const { project } = done(bare, { do: 'add', file: image }, { do: 'add', file: long });
     expect(done(project, { do: 'transition', id: 'n8', seconds: 0.5 }).said).toMatch(/heard over the other meanwhile\.$/); // prettier-ignore
