@@ -2,7 +2,7 @@
  * A project as an assistant is told of it: in seconds, by names and by ids, with what is as usual left out, and what is
  * different between two of them. It is only told. What an assistant wants done it asks for by `doing.ts`.
  */
-import { captionsIn, type Captioned } from './captions';
+import { captionOf, captionsIn, type Captioned } from './captions';
 import { followOf } from './following';
 import { cardOf, nameOfTitle } from './cards';
 import { checksOf } from './checks';
@@ -20,6 +20,7 @@ import {
   type Project,
 } from './project';
 import { runs } from './script';
+import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
 import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
@@ -145,12 +146,11 @@ export function telling(project: Project): Record<string, unknown> {
       ...(used.has(id) || kind === 'font' ? {} : { used: false }),
     })),
     ...(followOf(project) ? { captions_follow: followOf(project) } : {}),
-    captions: captionsIn(project).map((one) => ({
-      id: captionId(project, one),
-      says: one.says,
-      from: seconds(one.at),
-      to: seconds(one.ends),
-    })),
+    ...(project.media.some(({ captions }) => captions) ? { captions_place: sitsOf(project) } : {}),
+    captions: captionsIn(project).map((one) => {
+      const { sits } = captionOf(project, one)!;
+      return { id: captionId(project, one), says: one.says, from: seconds(one.at), to: seconds(one.ends), ...(sits ? { place: sitsOf(project, sits) } : {}) }; // prettier-ignore
+    }),
     steps: stepsOf(project).map(({ id, done, state }) => `${id}: ${done ? 'done' : 'to do'}, ${state}`),
     next: step.id,
     checks: checksOf(project).map(({ words, at }) => (at === undefined ? words : `At ${seconds(at)} s: ${words}`)),
@@ -205,6 +205,7 @@ export function differs(before: Project, after: Project): string[] {
   if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);
   const captions = after.media.filter(({ id, captions }) => had.has(id) && had.get(id)!.captions !== captions);
   if (before.follows !== after.follows || JSON.stringify(before.appears) !== JSON.stringify(after.appears)) all.push('How captions come on was changed.'); // prettier-ignore
+  if (JSON.stringify(before.sits) !== JSON.stringify(after.sits)) all.push('Where captions are was changed.');
   if (captions.length) all.push(`The captions of ${captions.map(({ id }) => id).join(', ')} were changed.`);
   const [a, b] = [lengthOf(before), lengthOf(after)];
   const shown = all.length > MOST_SAID ? [...all.slice(0, MOST_SAID), `And ${all.length - MOST_SAID} more.`] : all;

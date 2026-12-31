@@ -246,6 +246,28 @@ describe('captions', () => {
   const { project: clip } = done(bare, { do: 'add', file: long });
   const project = putCaptions(clip, long, [{ says: 'One', from: 3000, to: 6000 }, { says: 'Two', from: 9000, to: 12000 }]); // prettier-ignore
   const said = (project: Project) => captionsIn(project).map(({ says, at, ends }) => `${says} ${at}-${ends}`);
+  it('are put somewhere else, all of them or some', () => {
+    const [one, two] = [`${long}@3000`, `${long}@9000`];
+    const top = done(project, { do: 'captions_place', down: 'top' });
+    expect(top.said).toBe('Captions are at the top, centre.');
+    const right = done(top.project, { do: 'captions_place', ids: [two], across: 'right', down: 'middle' });
+    expect(right.said).toBe(`${two}: middle, right.`);
+    expect(telling(right.project)).toMatchObject({ captions_place: { across: 'centre', down: 'top' }, captions: [{ id: one }, { place: { across: 'right', down: 'middle' } }] }); // prettier-ignore
+    expect(done(right.project, { do: 'captions_place', across: 'left' }).said).toMatch('top, left, but for 1 with');
+    expect(differs(project, right.project).join(' ')).toMatch('Where captions are was changed');
+    expect(done(right.project, { do: 'captions_place', ids: [two], as_all: true }).project).toEqual(top.project);
+    expect(done(project, { do: 'captions_place', down: 'bottom' }).said).toMatch('already');
+    for (const wrong of [
+      {},
+      { as_all: true },
+      { ids: [], down: 'top' },
+      { ids: [one], as_all: true, down: 'top' },
+      { down: 'up' },
+      { ids: ['n1@1'], down: 'top' },
+    ])
+      // prettier-ignore
+      refused(project, { do: 'captions_place', ...wrong });
+  });
   it('are put right, put in and taken out, by where they are in their file', () => {
     expect(said(done(project, { do: 'caption', id: `${long}@3000`, says: 'Uno', to: 2.5 }).project)).toEqual(['Uno 30-75', 'Two 90-120']); // prettier-ignore
     expect(done(project, { do: 'caption', id: `${long}@9000`, from: 3.5 }).said).toBe(`${long}@10500 says “Two” from 3.5 to 4 s.`); // prettier-ignore

@@ -60,6 +60,8 @@ pinned to a version whose browser is on this machine.
     made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are kept as `words` of the file.
   - `following.ts`: captions that go by the words as they are said: the ways there are, and which word of one is said at a frame. `words` of a file has when each word in it is said, for a voice that
     reads and any speech that was listened to, by `putWords`. A caption's words are matched to those, and what is not known is shared out by its letters. `follows` of a project goes before that of its pack, and `none` is one.
+  - `sitting.ts`: where captions are: how their lines lie, and how far down they are. One goes by its own `sits`, then by that of the project, then by its pack, whose `across` is how lines
+    lie and whose card is how far down. `sat` moves that card. With nothing said they are centred, near the bottom.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
@@ -279,7 +281,8 @@ wrote it, and is never written again.
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
 - **Captions that follow the voice:** no times at all, or for some of the words; a word typed in, put right or taken out since; one said twice; begun in the middle of a word; at another speed; before the first
   word; two lines; Arabic; no letters, or no spaces; a way not known here; `none` over a pack that has one; undone as a voice is read again; an older voice whose words have changed since;
-  what is made ready for the frames after it, which goes by the same name; a last word that goes on past the last whole frame of its item.
+  where they lie at a side or in the middle, which no word may move for as it comes; what is made ready for the frames after it, which goes by the same name; a last word that goes on past the last whole frame of its item.
+- **Where captions are:** one by itself, then all of them moved; cut in two, joined, or written down again, which forgets it; a pack whose card has them at the top; beside a running line; only one of the two said; a tall video, whose bottom is above what apps lay over it.
 - **Cards that move throughout:** cut, once or twice, and made longer since; too brief to be read; no part at all, or one; no room to be longer; over a video, where what is behind the
   words goes along; credits before or after a clip that is put in later; a time or a link with a colon in it; 250 lines; a pack from before there were such cards.
 - **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
@@ -368,6 +371,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - When a word is said is known to about 0.03 s, against another model's hearing of 108 words. Nobody has judged by eye and ear whether captions that follow a voice are in step. Those of a clip that was not listened to go by a guess.
+- A caption by itself is put elsewhere one at a time, and by no more than nine places. A pack whose captions have a box that is not in the middle has them lie in that box.
 - How words come on has been looked at by whoever built it alone. How words leave cannot be set, but for a card that goes across or rolls by, nor can a pack say how those of its cards come.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.

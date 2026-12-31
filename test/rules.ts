@@ -61,6 +61,10 @@ export function broken(project: Project): string[] {
     say(!!by.trim() && Number.isInteger(speed) && speed >= 70 && speed <= 140 && speed !== 100 && Number.isInteger(pause) && pause >= 10 && pause <= 150 && pause !== 30, 'it is read as nothing can, or as usual and says so'); // prettier-ignore
   say(!aloud || aloud.by !== 'heart' || Object.keys(aloud).length > 1, 'it is read as usual, and says so');
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
+  const placed = (sits: Project['sits'], of: string) =>
+    say(!sits || (Object.keys(sits).length > 0 && (Object.values(sits) as string[]).every((one) => ['left', 'centre', 'right', 'top', 'middle', 'bottom'].includes(one))), `${of} are nowhere that is known`); // prettier-ignore
+  placed(project.sits, 'its captions');
+  for (const { id, captions = [] } of project.media) for (const { sits } of captions) placed(sits, `captions of ${id}`);
   for (const { id, kind, lasts, captions } of project.media) {
     if (!captions) continue;
     say(kind === 'video' || kind === 'sound', `${id} has captions and no time for them`);

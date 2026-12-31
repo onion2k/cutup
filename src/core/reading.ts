@@ -9,6 +9,7 @@ import { limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
 import { fading } from './fades';
 import { lookFrom } from './look';
+import { ACROSS, DOWN } from './sitting';
 import { listOf, loose, nameOf, textOf } from './loose';
 import {
   COLOURS,
@@ -64,6 +65,7 @@ import {
   type Shot,
   type Voice,
   type What,
+  type Sits,
 } from './project';
 import { EASES, type Point, type Varying } from './varying';
 
@@ -140,6 +142,13 @@ const followsOf = (value: unknown): { readonly follows?: string } => {
   return follows ? { follows } : {};
 };
 
+/** Either of the two, without the other where that cannot be read. */
+const sitsFrom = (value: unknown): { readonly sits?: Sits } => {
+  const { across, down } = loose(value) ?? {};
+  const [its, far] = [ACROSS.find((one) => one === across), DOWN.find((one) => one === down)];
+  return its || far ? { sits: { ...(its ? { across: its } : {}), ...(far ? { down: far } : {}) } } : {};
+};
+
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
   const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture, appears } = loose(value) ?? {};
   if (kind === 'title') {
@@ -186,10 +195,10 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
 function captionsOf(value: unknown, lasts: number): Pick<Media, 'captions'> {
   const all: Caption[] = [];
   for (const one of listOf(value)) {
-    const { says, from, to } = loose(one) ?? {};
+    const { says, from, to, sits } = loose(one) ?? {};
     if (typeof says !== 'string' || !wholeIn(from, all.at(-1)?.to ?? 0, lasts) || !wholeIn(to, from + 1, lasts))
       continue;
-    if (all.length < MOST_CAPTIONS) all.push({ says: cutShort(says, LONGEST_CAPTION), from, to });
+    if (all.length < MOST_CAPTIONS) all.push({ says: cutShort(says, LONGEST_CAPTION), from, to, ...sitsFrom(sits) });
   }
   return all.length ? { captions: all } : {};
 }
@@ -254,6 +263,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
   });
   const from = fromOf(given.from, media);
   const joins = joinsFrom(loose(given.joins) ?? {});
+  const across = ACROSS.find((one) => one === given.across);
   const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
     colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
@@ -265,6 +275,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...looks('effects'),
     ...(joins ? { joins } : {}),
     ...followsOf(given.follows),
+    ...(across ? { across } : {}),
   };
 }
 
@@ -369,6 +380,7 @@ export function readProject(value: unknown): Read {
     ...(aloud && (aloud.by !== FIRST || Object.keys(mannerOf(aloud)).length) ? { aloud } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
+    ...sitsFrom(given.sits),
   };
   return { project, problems };
 }

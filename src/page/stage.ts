@@ -6,6 +6,7 @@
 import type { SoundTrack } from '../clipkit/mp4';
 import { captionShown, seenAt, type Seen, type Shown } from '../core/at';
 import { cardOf, filesOfCards } from '../core/cards';
+import { sat } from '../core/sitting';
 import { packOf, USUAL_PACK } from '../core/pack';
 import type { CardShown } from '../draw/card';
 import { FRAMES, lengthOf, RATE, SPEEDS, USUAL_TRANSITION, type Look, type Project } from '../core/project';
@@ -138,8 +139,8 @@ export function createStage(
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
     shown.flatMap(
-      ({ item, what, arriving, following }) =>
-      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack), ...(arriving ? { arriving } : {}), ...(following ? { following } : {}) }] : [], // prettier-ignore
+      ({ item, what, arriving, following, sits }) =>
+      what.kind === 'title' ? [{ key: item, title: what, card: sits ? sat(cardOf(what, project?.pack), sits) : cardOf(what, project?.pack), ...(arriving ? { arriving } : {}), ...(following ? { following } : {}) }] : [], // prettier-ignore
     );
   /**
    * What is seen as it is now, and only then what soon will be, each once. A caption has one name for as long as it is there,

@@ -32,3 +32,8 @@ Words of a card. Colours for it of its own, which are the pack's. How long a wor
 ## As measured
 
 On the graphics card of the Mac it is meant for, over a 1080p video, with a new word five times a second: 30 frames a second and no stall in the three ways that were measured. Work at the 95th percentile, of 16 ms: 1.4 ms as words arrive, 1.7 ms with a box, 2.4 ms one word at a time. The word in colour was not measured, and is drawn just as the box is but for the box.
+
+## Where captions are, added later
+
+Captions are centred, near the bottom, unless it is said otherwise: for all of a project, for one by itself, and by a pack for how
+their lines lie. `src/core/sitting.ts` has it, `test/sitting.test.ts` and `smoke/sitting.spec.ts` hold it, and the fuzzer does it by `sit`.

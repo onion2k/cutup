@@ -13,6 +13,7 @@ import {
 import { begun } from '../src/core/fromscript';
 import { stretchesOf, written, type Said } from '../src/core/fromspeech';
 import { lengthOf, type Project } from '../src/core/project';
+import { ACROSS, DOWN, setCaptionSits, setSits, sitsOf } from '../src/core/sitting';
 import { between, oneOf, type Random } from './random';
 import type { Done } from './tools';
 
@@ -30,6 +31,7 @@ export const CAPTIONING = [
   'clear',
   'hear',
   'follow',
+  'sit',
 ];
 
 /** What all captions of a project say, one after another. */
@@ -167,6 +169,19 @@ export function captioned(project: Project, random: Random): Done {
         return undefined;
       });
       return { name: `follow ${id}`, next, check };
+    }
+    case 'sit': {
+      const sits = { ...(random() < 0.7 ? { across: oneOf(random, ACROSS) } : {}), ...(random() < 0.7 ? { down: oneOf(random, DOWN) } : {}) }; // prettier-ignore
+      const its = (next: Project) => sitsOf(next, at(next, one!)!.sits);
+      const has = (now: ReturnType<typeof its>) => Object.entries(sits).every(([key, value]) => now[key as keyof typeof now] === value); // prettier-ignore
+      if (random() < 0.5) {
+        const next = setSits(project, sits);
+        const own = (one: Project) => one.media.flatMap(({ captions = [] }) => captions.map(({ sits }) => sits));
+        return { name: `sit ${JSON.stringify(sits)}`, next, check: told(next, (next) => (has(sitsOf(next)) && same(own(next), own(project)) ? undefined : 'they are somewhere else')) }; // prettier-ignore
+      }
+      const back = random() < 0.2;
+      const next = setCaptionSits(project, one!, back ? undefined : sits);
+      return { name: `sit ${one!.i} of ${one!.media} ${JSON.stringify(sits)}`, next, check: told(next, (next) => ((back ? same(its(next), sitsOf(next)) : has(its(next))) && same(next.sits, project.sits) ? undefined : 'it is somewhere else')) }; // prettier-ignore
     }
     default: {
       const next = random() < 0.5 ? core.clearCaptions(project) : project;

@@ -3,7 +3,15 @@
  * own copy, so that nothing it was not told of can change how it looks. One that carries none goes by `USUAL_PACK`.
  */
 import type { Card } from './cards';
-import { LONGEST_TEXT, LONGEST_TRANSITION, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
+import {
+  LONGEST_TEXT,
+  LONGEST_TRANSITION,
+  USUAL_TRANSITION,
+  type Across,
+  type Look,
+  type Media,
+  type Project,
+} from './project';
 
 export const COLOURS = ['paper', 'ink', 'accent', 'second', 'subject'] as const;
 export type Colour = (typeof COLOURS)[number];
@@ -51,6 +59,8 @@ export interface Pack {
   readonly joins?: Joins;
   /** How captions go by the words as they are said, in a video that says nothing of it itself. */
   readonly follows?: string;
+  /** How the lines of captions lie in such a one. How far down they are is for their card to say. */
+  readonly across?: Across;
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {

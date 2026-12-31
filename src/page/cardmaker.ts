@@ -2,13 +2,14 @@
  * The cards of a pack as they are worked on: which there are, and what is on the one that is chosen, dragged about on the
  * card itself or set by its rows. All four shapes are on show, drawn by the same code as those in a video.
  */
-import { ALWAYS, cardOf, CARDS, type Card, type Line, type Title } from '../core/cards';
+import { ALWAYS, CAPTIONS, cardOf, CARDS, type Card, type Line, type Title } from '../core/cards';
 import { clearOf } from '../core/clear';
 import { SHAPES, SIZES } from '../core/look';
 import { COLOURS, FONTS, type Colour, type Font, type Packed } from '../core/pack';
 import * as packing from '../core/packing';
 import type { Part } from '../core/packing';
 import { FRAMES, type FrameId } from '../core/project';
+import { downOf, sat, USUAL_ACROSS } from '../core/sitting';
 import { createDrawer } from '../draw/card';
 import { createPanel, type Bench, type Panel } from './bench';
 import { pictureOf } from './files';
@@ -98,7 +99,15 @@ export function createCardMaker(box: HTMLElement, bench: Bench, came: () => void
     drawn.set(canvas, from);
     const whole = FRAMES[to];
     [canvas.width, canvas.height] = [width, Math.round((width * whole.height) / whole.width)];
-    const laid = drawer.lay({ key: style, title, card: look }, pack, to);
+    const laid = drawer.lay(
+      {
+        key: style,
+        title,
+        card: style === CAPTIONS ? sat(look, { across: pack.across ?? USUAL_ACROSS, down: downOf(pack, to) }) : look,
+      },
+      pack,
+      to,
+    );
     const picture = laid.draw();
     const context = canvas.getContext('2d')!;
     context.imageSmoothingQuality = 'high';

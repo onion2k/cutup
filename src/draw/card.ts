@@ -172,7 +172,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     }
     /** The words of a line, and how large they came out. */
     const laidIn = (
-      { name, says, text, font, most, least, colour, block, at }: Words,
+      { name, says, text, font, most, least, colour, block, at, across: lies, middle }: Words,
       by = most,
     ): { readonly runs: readonly Run[]; readonly size: number; readonly small: boolean } => {
       const [x, y, w, h] = at[shape];
@@ -187,13 +187,20 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       const widths = laid.lines.map((one) => context.measureText(one).width);
       const across = Math.min(room.width, Math.max(...widths)) + 2 * pad;
       const stands = standsIn(high);
+      const all = laid.lines.length * high + pad;
+      const begins = middle ? y + Math.max(0, (h - all) / 2) : y;
+      const side = lies ?? (right ? 'right' : 'left');
+      /** From the left of its box to something this wide in it. */
+      const from = (wide: number) => (side === 'left' ? 0 : side === 'right' ? w - wide : (w - wide) / 2);
       const run: Run = {
         ...{ ready, right, high, room: room.width, colour: colours[colour] },
         ...(name === 'text' && says === undefined ? { main: true } : {}),
-        ...(block ? { block: { colour: colours[block], at: [right ? x + w - across : x, y, across, laid.lines.length * high + pad] as const } } : {}), // prettier-ignore
+        ...(block ? { block: { colour: colours[block], at: [x + from(across), begins, across, all] as const } } : {}), // prettier-ignore
         lines: laid.lines.map((text, i) => {
-          const top = y + pad / 2 + i * high;
-          return { text, wide: widths[i]!, x: right ? x + w - pad : x + pad, top, y: top + stands };
+          const top = begins + pad / 2 + i * high;
+          const wide = Math.min(widths[i]!, room.width);
+          const left = x + from(wide + 2 * pad) + pad;
+          return { text, wide: widths[i]!, x: right ? left + wide : left, top, y: top + stands };
         }),
       };
       return { runs: [run], size: laid.size, small: laid.small };
@@ -412,29 +419,33 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
           return { text, i, begins: x + (right ? -from : from) * pressed, wide: wide * pressed, top, y, first, last: wordAt(letter - 1) }; // prettier-ignore
         });
       });
-      const under = (across: number, high: number) => {
-        if (!block) return;
-        const [x, y, w] = block.at;
-        context.fillStyle = block.colour;
-        context.fillRect(right ? x + w - across : x, y, across, high);
-      };
       if (style === 'arrive') {
         const there = pieces.filter(({ first }) => first <= word);
         if (!there.length) return;
         const turnAt = (nth: number) => turns[nth - (word + 1 - turns.length)] ?? 1;
-        // What is behind them grows with them, and has all of its lines but those that are still to come.
-        const reach = (all: typeof there) => Math.max(0, ...all.map(({ begins, wide }) => (right ? lines[0]!.x - begins : begins - lines[0]!.x) + wide)); // prettier-ignore
-        const newest = turnAt(word);
-        const [was, now] = [reach(there.filter(({ first }) => first < word)), reach(there)];
-        under(
-          Math.min(room, was + (now - was) * (1 - (1 - newest) ** 3)) + 2 * PAD,
-          (there.at(-1)!.i + 1) * high + PAD,
-        );
+        if (block) {
+          // What is behind them grows with them to either side, and has all of its lines but those that are still to come.
+          const reach = (all: typeof there) => {
+            const lefts = all.map(({ begins, wide }) => (right ? begins - wide : begins));
+            return [Math.min(...lefts), Math.max(...all.map(({ wide }, i) => lefts[i]! + wide))] as const;
+          };
+          const now = reach(there);
+          const before = there.filter(({ first }) => first < word);
+          // The first of all grows from the side that it is read from.
+          const was = before.length ? reach(before) : right ? ([now[1], now[1]] as const) : ([now[0], now[0]] as const);
+          const part = 1 - (1 - turnAt(word)) ** 3;
+          const [from, to] = [0, 1].map((k) => was[k]! + (now[k]! - was[k]!) * part) as [number, number];
+          context.fillStyle = block.colour;
+          context.fillRect(from - PAD, block.at[1], to - from + 2 * PAD, (there.at(-1)!.i + 1) * high + PAD);
+        }
         context.fillStyle = colour;
         for (const one of there) piece(run, way, turnAt(one.first), one);
         return;
       }
-      if (block) under(block.at[2], block.at[3]);
+      if (block) {
+        context.fillStyle = block.colour;
+        context.fillRect(...block.at);
+      }
       for (const { text, begins, wide, top, y, first, last } of pieces) {
         const is = first <= word && word <= last;
         const left = right ? begins - wide : begins;
@@ -448,8 +459,11 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         context.fillText(text, begins, y, wide);
       }
     };
-    /** One word by itself, in the middle of where all of them would be, and larger. */
-    const alone = ({ text, font, most, colour, block, at }: Words, { word, way = '', turns = [] }: Following) => {
+    /** One word by itself, where all of them would be, half way between the top and the bottom of that, and larger. */
+    const alone = (
+      { text, font, most, colour, block, at, across = 'centre' }: Words,
+      { word, way = '', turns = [] }: Following,
+    ) => {
       const says = writtenIn(text)[word];
       if (!says) return;
       const [x, y, w, h] = at[shape];
@@ -460,7 +474,8 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       const ready = readyAt(font, size, right);
       ready();
       const [high, wide] = [leading * size, Math.min(room, wideIn(font, says) * size)];
-      const [left, top] = [x + (w - wide) / 2, y + (h - high) / 2];
+      const aside = across === 'left' ? PAD : across === 'right' ? w - wide - PAD : (w - wide) / 2;
+      const [left, top] = [x + aside, y + (h - high) / 2];
       const run: Run = { ready, right, high, room, colour: colours[colour], lines: [] };
       const turn = turns.at(-1) ?? 1;
       if (block) {
@@ -469,7 +484,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
           ...poseOf(way, 1),
           size: wayOf(way)?.behind ? 1 : Math.max(0.8, Math.min(1, poseOf(way, turn).size)),
         };
-        posed(pose, run, [x + w / 2, y + h / 2, wide / 2, high / 2], () => context.fillRect(left - PAD, top - PAD / 2, wide + 2 * PAD, high + PAD)); // prettier-ignore
+        posed(pose, run, [left + wide / 2, y + h / 2, wide / 2, high / 2], () => context.fillRect(left - PAD, top - PAD / 2, wide + 2 * PAD, high + PAD)); // prettier-ignore
       }
       context.fillStyle = colours[colour];
       piece(run, way, turn, { text: says, begins: right ? left + wide : left, wide, top, y: top + standsIn(high) });

@@ -10,12 +10,14 @@ import { COLOURS, FONTS, nextId, type Packed } from '../core/pack';
 import { FOLLOWS } from '../core/following';
 import * as packing from '../core/packing';
 import type { Kind } from '../core/packing';
-import { LONGEST_TRANSITION, PARTS, RATE, USUAL_TRANSITION, type Media } from '../core/project';
+import { LONGEST_TRANSITION, PARTS, RATE, USUAL_TRANSITION, type Across, type Media } from '../core/project';
+import { ACROSS, USUAL_ACROSS } from '../core/sitting';
 import { EFFECTS } from '../draw/effects';
 import type { Shader } from '../draw/shader';
 import { TRANSITIONS } from '../draw/transitions';
 import { createPanel, type Bench, type Panel, type Rows } from './bench';
 import { createCardMaker, FACES, NAMES } from './cardmaker';
+import { SIDES } from './placing';
 import { Unreadable } from './files';
 import { createGrid, createPreviews, type Previews } from './previews';
 import { button, colourRow, group, heading, numberRow, selectRow, switchRow, textRow } from './rows';
@@ -188,6 +190,7 @@ export function createPackMaker({
       row(selectRow(FACES[font], (media) => bench.edit((pack) => packing.setFont(pack, font, media))), (pack) => ({ now: pack.fonts[font] ?? '', all: [['', 'This device’s own'], ...pack.media.filter(({ kind }) => kind === 'font').map(({ id, name }): [string, string] => [id, name])] as [string, string][] })); // prettier-ignore
     add(heading('Captions', 'For videos that say nothing of it themselves.'));
     row(selectRow('Follow the voice', (id) => bench.edit((pack) => packing.setFollows(pack, id))), ({ follows = '' }) => ({ now: follows, all: [['', 'None'], ...Object.entries(FOLLOWS).map(([id, { name }]): [string, string] => [id, name])] as [string, string][] })); // prettier-ignore
+    row(selectRow('Lines of captions', (id) => bench.edit((pack) => packing.setAcross(pack, id as Across))), ({ across = USUAL_ACROSS }) => ({ now: across, all: ACROSS.map((id) => [id, SIDES[id]] as const) })); // prettier-ignore
     add(heading('On every card', 'What is typed here is there in each new video.'));
     for (const [name, words] of Object.entries(ALWAYS))
       row(textRow(words, { settle, set: (text) => bench.edit((pack) => packing.setAlways(pack, name, text), `always ${name}`) }), (pack) => pack.always[name] ?? ''); // prettier-ignore

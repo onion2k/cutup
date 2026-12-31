@@ -65,7 +65,7 @@ function valueFor(project: Project, does: DoingId, name: string, field: Field, r
     case 'texts':
       return Array.from({ length: between(random, random() < 0.1 ? 0 : 1, 3) }, () => {
         const all = captionsIn(project);
-        if (does !== 'remove_captions') return idFor(project, name, random);
+        if (!['remove_captions', 'captions_place'].includes(does)) return idFor(project, name, random);
         return all.length ? captionId(project, oneOf(random, all)) : 'n3@0';
       });
     case 'number':
