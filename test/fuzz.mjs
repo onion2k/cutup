@@ -15,6 +15,7 @@ const codes = await Promise.all(
       'run',
       'test/fuzz.test.ts',
       'test/packfuzz.test.ts',
+      'test/askfuzz.test.ts',
       '--no-file-parallelism',
       '--reporter',
       'dot',

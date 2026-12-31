@@ -1,0 +1,132 @@
+/** What an assistant could ask for, made up at random by what each thing says it takes: mostly what can be, and some of what cannot. */
+import type { Field, Takes } from '../src/core/asking';
+import { captionsIn } from '../src/core/captions';
+import { DOINGS, type DoingId, type Known } from '../src/core/doing';
+import type { Project } from '../src/core/project';
+import { marksOf } from '../src/core/motion';
+import { captionId } from '../src/core/telling';
+import { between, oneOf, type Random } from './random';
+
+const setting = (key: string, least: number, most: number) => ({
+  keys: [key],
+  usual: [least],
+  least,
+  most,
+  words: key,
+});
+export const KNOWN: Known = {
+  transitions: new Map(['Fade', 'InkBleed'].map((id) => [id, { name: id, settings: [setting('blur', 0, 1)] }])),
+  effects: new Map(['Blur', 'Grain', 'Glow'].map((id) => [id, { name: id, settings: [setting('size', 1, 9)] }])),
+  // Half a second of speech, and as long a silence.
+  loud: (media) => (media === 'n4' ? undefined : Array.from({ length: 700 }, (_, i) => (i % 40 < 20 ? 0.5 : 0))),
+};
+const JUNK: readonly unknown[] = [null, '', 'n9999', -1, 1e9, NaN, Infinity, 0.5, true, [], {}, ['n3'], [{}], 'x'.repeat(3000), { toString: 1 }, '__proto__']; // prettier-ignore
+
+/** Ids of what is there, by what a name most likely asks for, and now and then of something else. */
+function idFor(project: Project, name: string, random: Random): string {
+  const items = project.layers.flatMap((one) => one.items);
+  const all: Record<string, readonly string[]> = {
+    layer: project.layers.map(({ id }) => id),
+    file: project.media.map(({ id }) => id),
+    picture: project.media.map(({ id }) => id),
+    shot: (project.script ?? []).map(({ id }) => id),
+    card: ['title', 'credits', 'strip', 'plain', 'list'],
+    transition: ['Fade', 'InkBleed'],
+    effect: ['Blur', 'Grain', 'Glow'],
+  };
+  const its = all[random() < 0.04 ? 'file' : name] ?? items.map(({ id }) => id);
+  return its.length ? oneOf(random, its) : 'n1';
+}
+/** A time, most often about where something begins or ends. */
+function time(project: Project, random: Random): number {
+  const items = project.layers.flatMap((one) => one.items);
+  if (!items.length || random() < 0.2) return random() * 60;
+  const { at, lasts } = oneOf(random, items);
+  return Math.max(0, (at + oneOf(random, [0, lasts, random() * lasts, random() * lasts]) + between(random, -9, 9)) / 30); // prettier-ignore
+}
+
+function valueFor(project: Project, does: DoingId, name: string, field: Field, random: Random): unknown {
+  if (random() < 0.01) return oneOf(random, JUNK);
+  switch (field.is) {
+    case 'text': {
+      if (does === 'caption' && name === 'id') {
+        const all = captionsIn(project);
+        return all.length ? captionId(project, oneOf(random, all)) : 'n3@0';
+      }
+      if (does === 'words_come' && random() < 0.3) return 'captions';
+      if (['words', 'words_come'].includes(does) && name === 'id') {
+        const cards = project.layers.flatMap(({ items }) => items.filter(({ what }) => what.kind === 'title'));
+        if (cards.length) return oneOf(random, cards).id;
+      }
+      if (['says', 'sees', 'text', 'series', 'name', 'role', 'link'].includes(name))
+        return oneOf(random, ['', 'Two words. More', 'a\nb', '\u{1F600}'.repeat(30), 'x'.repeat(199)]);
+      return idFor(project, name, random);
+    }
+    case 'texts':
+      return Array.from({ length: between(random, random() < 0.1 ? 0 : 1, 3) }, () => {
+        const all = captionsIn(project);
+        if (does !== 'remove_captions') return idFor(project, name, random);
+        return all.length ? captionId(project, oneOf(random, all)) : 'n3@0';
+      });
+    case 'number':
+      return field.least + random() * (Math.min(field.most, field.least + 4) - field.least);
+    case 'seconds':
+      return name === 'seconds' ? random() * 12 : time(project, random);
+    case 'choice':
+      return oneOf(random, field.of);
+    case 'flag':
+      return random() < 0.5;
+    case 'words':
+      return random() < 0.9 ? { name: 'Somebody' } : { [oneOf(random, ['nowhere', 'series'])]: 'x' };
+    case 'numbers':
+      return { [oneOf(random, does === 'transition' ? ['blur'] : ['size'])]: 1 + random() * 0.1 * between(random, 0, 1) }; // prettier-ignore
+    case 'list':
+      return Array.from({ length: between(random, 0, 4) }, () => inputFor(project, does, field.of, random));
+  }
+}
+function inputFor(project: Project, does: DoingId, takes: Takes, random: Random): Record<string, unknown> {
+  const all = Object.entries(takes).flatMap(([name, field]) =>
+    random() < (field.needed ? 0.99 : 0.4) ? [[name, valueFor(project, does, name, field, random)]] : [],
+  );
+  return { ...Object.fromEntries(all), ...(random() < 0.01 ? { more: 1 } : {}) } as Record<string, unknown>;
+}
+/** What few items have, for what is about that, or it would hardly ever be hit. */
+function aimed(project: Project, does: DoingId, random: Random): Record<string, unknown> {
+  if (random() < 0.3) return {};
+  const items = project.layers.flatMap((one) => one.items);
+  const own = items.filter(({ effects }) => effects.length);
+  const points = items.flatMap((one) => marksOf(one, 'place', project.frame).map(({ at }) => ({ id: one.id, at: (one.at + at) / 30 }))); // prettier-ignore
+  const captions = captionsIn(project);
+  if (does === 'remove_effect' && own.length) {
+    const { id, effects } = oneOf(random, own);
+    return { id, effect: oneOf(random, effects).id };
+  }
+  if (does === 'remove_point' && points.length) return oneOf(random, points);
+  if (does === 'caption' && captions.length) {
+    const one = oneOf(random, captions);
+    const near = (frame: number) => Math.max(0, frame + between(random, -12, 12)) / 30;
+    return { id: captionId(project, one), ...oneOf(random, [{ from: near(one.at), to: undefined }, { to: near(one.ends), from: undefined }]) }; // prettier-ignore
+  }
+  return {};
+}
+/** One thing to ask for. */
+export function askFor(project: Project, random: Random): { readonly do: string } & Record<string, unknown> {
+  const few = project.layers.flatMap(({ items }) => items).length < 5 && random() < 0.5;
+  const id = oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
+  return {
+    ...inputFor(project, id, DOINGS[id].takes, random),
+    ...aimed(project, id, random),
+    do: random() < 0.005 ? 'nothing' : id,
+  };
+}
+/** What is no list of things to do at all. */
+export const nonsense = (random: Random): unknown =>
+  oneOf(random, [
+    undefined,
+    ...JUNK,
+    [null],
+    [[]],
+    [{ do: 1 }],
+    [{ do: 'constructor' }],
+    [{ do: 'move', __proto__: 1 }],
+  ]);

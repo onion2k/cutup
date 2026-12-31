@@ -1,0 +1,279 @@
+/** Each thing an assistant can ask for, with what comes of it worked out by hand, and the words for what cannot be. */
+import { describe, expect, it } from 'vitest';
+import { given, schemaOf } from '../src/core/asking';
+import { captionsIn, putCaptions } from '../src/core/captions';
+import { DOINGS, doAll } from '../src/core/doing';
+import { findItem } from '../src/core/edits';
+import type { Item, Project } from '../src/core/project';
+import { differs, telling } from '../src/core/telling';
+import { KNOWN } from './asked';
+import { frozen } from './rules';
+import { files, laid, line, SOUNDS } from './scene';
+
+const ask = (project: Project, ...edits: unknown[]) => doAll(frozen(project), edits, KNOWN);
+/** What there is after all of these, and the last words said of it. */
+function done(project: Project, ...edits: unknown[]): { project: Project; said: string } {
+  const all = ask(project, ...edits);
+  if ('refused' in all) throw new Error(all.refused);
+  return { project: all.project, said: all.said.at(-1)! };
+}
+function refused(project: Project, ...edits: unknown[]): string {
+  const all = ask(project, ...edits);
+  return 'refused' in all ? all.refused : expect.fail(`It was done: ${all.said.join()}`);
+}
+const item = (project: Project, id: string): Item => findItem(project, id)!.item;
+/** Two images, from 0 to 2 s and from 2 to 5 s. */
+const two = () => {
+  const { project, ids } = laid([0, 60], [60, 150]);
+  return { project, a: ids[0]!, b: ids[1]! };
+};
+const { project: bare, long, short, image, song } = files();
+
+describe('what is asked for', () => {
+  it('is done whole, or not at all, and says which could not be', () => {
+    const { project, a } = two();
+    const words = refused(project, { do: 'opacity', id: a, opacity: 0.5 }, { do: 'split', id: a, at: 9 });
+    expect(words).toBe(`Number 2 of 2 cannot be done, so none was. ${a} is there from 0 to 2 s, and 9 s is not inside that.`); // prettier-ignore
+  });
+  it('is refused with what there is, where something is not known', () => {
+    const { project, a, b } = two();
+    expect(refused(project, { do: 'fly' })).toMatch(/^There is nothing that does "fly"\. There is: add, card, /);
+    expect(refused(project, { do: 'split', id: 'n99', at: 1 })).toBe(`There is no item on the timeline by the id "n99". There is: ${a}, ${b}.`); // prettier-ignore
+    expect(refused(project, { do: 'split', id: image, at: 1 })).toMatch(`${image} is a file.`);
+    expect(refused(project, { do: 'split', id: a, when: 1 })).toBe('"when" is not known. There is: id, at.');
+    expect(refused(project, { do: 'split', id: a })).toBe('at is missing: Where it is cut.');
+    expect(refused(project, { do: 'split', id: a, at: '1' })).toBe('at is to be a number of seconds from 0 to 300, and not "1".'); // prettier-ignore
+    expect(refused(project, { do: 'place', id: a, x: 7 })).toBe('x is to be a number from -2 to 3, and not 7.');
+  });
+  it('says that nothing was changed where it is so already, and gives back the same project', () => {
+    const { project, a } = two();
+    const all = ask(project, { do: 'opacity', id: a, opacity: 1 });
+    expect(all).toEqual({ project, said: [`${a} is so already, so nothing was changed.`] });
+    expect('project' in all && all.project).toBe(project);
+  });
+  it('is not taken from what every object has', () => {
+    expect(refused(bare, { do: 'constructor' })).toMatch('nothing that does');
+    expect(() => given({}, { toString: 1 })).toThrow('not known');
+    expect(refused(bare, 7)).toBe('Each is to say what it does by do, and not 7.');
+    expect(doAll(bare, 'move', KNOWN)).toEqual({ refused: 'edits is to be a list, and not "move".' });
+    expect(doAll(bare, [], KNOWN)).toHaveProperty('refused', expect.stringMatching(/^The list is empty/));
+  });
+  it('is described as it is read', () => {
+    expect(schemaOf(DOINGS.split.takes)).toEqual({
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of an item on the timeline' },
+        at: { type: 'number', minimum: 0, maximum: 300, description: 'Where it is cut' },
+      },
+      required: ['id', 'at'],
+      additionalProperties: false,
+    });
+  });
+});
+
+describe('the timeline', () => {
+  it('has files put on it, music under all of it', () => {
+    const one = done(bare, { do: 'add', file: image });
+    expect(line(one.project)).toBe('0-120');
+    expect(one.said).toBe('n7, “image”, is on n2 from 0 to 4 s.');
+    // It becomes the last over a second, as it does by hand.
+    expect(line(done(one.project, { do: 'add', file: long }).project)).toBe('0-120 90-390');
+    expect(line(done(one.project, { do: 'add', file: long, at: 5 }).project)).toBe('0-120 150-450');
+    expect(line(done(one.project, { do: 'add', file: song }).project, SOUNDS)).toBe('0-120');
+    expect(refused(bare, { do: 'add', file: short, layer: SOUNDS })).toBe(`There is no sound in ${short}, and n1 is a sound layer.`); // prettier-ignore
+  });
+  it('has items moved, trimmed, made longer, cut and taken off', () => {
+    const { project, a, b } = two();
+    expect(line(done(project, { do: 'move', id: b, at: 3 }).project)).toBe('0-60 90-180');
+    // On top of the other by more than half of it, so it goes beside it.
+    expect(done(project, { do: 'move', id: a, at: 3 }).said).toBe(`${a}, “image”, is on n2 from 5 to 7 s, as near to 3 s as it could be.`); // prettier-ignore
+    expect(line(done(project, { do: 'trim', id: b, from: 2.5, to: 4 }).project)).toBe('0-60 75-120');
+    expect(line(done(project, { do: 'length', id: a, seconds: 1 }).project)).toBe('0-30 30-120');
+    const { project: cut, said } = done(project, { do: 'split', id: b, at: 3 });
+    expect([line(cut), said]).toEqual(['0-60 60-90 90-150', `${b} ends at 3 s, and n9 is the rest of it.`]);
+    expect(line(done(project, { do: 'remove', ids: [a], close: true }).project)).toBe('0-90');
+    expect(line(done(project, { do: 'remove', ids: [a] }).project)).toBe('60-150');
+  });
+  it('has the length of a file for its limit, and says so', () => {
+    const { project } = done(bare, { do: 'add', file: short });
+    const { said } = done(project, { do: 'length', id: 'n7', seconds: 1.5 });
+    expect(said).toBe('n7 lasts 1.5 s, from 0 to 1.5 s.');
+    expect(refused(project, { do: 'length', id: 'n7', seconds: 9 })).toBe('n7 cannot be longer: its file has no more, or the video would be over 300 s.'); // prettier-ignore
+  });
+  it('has speeds, and closer in from a time on', () => {
+    const { project } = done(bare, { do: 'add', file: long });
+    expect(line(done(project, { do: 'speed', id: 'n7', speed: 2 }).project)).toBe('0-150');
+    const { project: near, said } = done(project, { do: 'punch', id: 'n7', at: 4 });
+    expect([line(near), item(near, 'n8').place.size, said]).toEqual(['0-120 120-300', 1.2, 'n8 is closer in, from 4 to 10 s.']); // prettier-ignore
+    expect(refused(bare, { do: 'add', file: image }, { do: 'speed', id: 'n7', speed: 2 })).toMatch('n7 is an image, and has no speed'); // prettier-ignore
+  });
+  it('has layers', () => {
+    const { project, said } = done(bare, { do: 'add_layer', kind: 'picture' });
+    expect(said).toBe('n7 is a new picture layer, in front.');
+    expect(done(project, { do: 'move_layer', layer: 'n7', to: 0 }).said).toBe('From the back to the front: n7, n1, n2.'); // prettier-ignore
+    expect(done(project, { do: 'remove_layer', layer: 'n7' }).project.layers).toEqual(bare.layers);
+    expect(done(bare, { do: 'shape', shape: 'tall' }).project.frame).toBe('tall');
+  });
+});
+
+describe('how it looks', () => {
+  it('is set, and told as it is after', () => {
+    const { project, a } = two();
+    const { project: next, said } = done(project, { do: 'place', id: a, x: 0.25, size: 2, fit: 'fill' });
+    expect(item(next, a)).toMatchObject({ place: { x: 0.25, y: 0.5, size: 2, turn: 0 }, fit: 'fill' });
+    expect(said).toBe(`${a} is at 0.25, 0.5, 2 large, turned by 0, filling the frame.`);
+    expect(item(done(project, { do: 'opacity', id: a, opacity: 0.5 }).project, a).opacity).toBe(0.5);
+    const alone = done(project, { do: 'place', id: a, x: 0, only_this_shape: true }).project;
+    expect([item(alone, a).place.x, item(alone, a).shapes?.wide?.place.x]).toEqual([0.5, 0]);
+  });
+  it('has transitions, which are a second where nobody says', () => {
+    const { project, a, b } = two();
+    const { project: next, said } = done(project, { do: 'transition', id: b, transition: 'InkBleed', settings: { blur: 0.5 } }); // prettier-ignore
+    expect([line(next), item(next, b).transition]).toEqual(['0-60 30-120', { id: 'InkBleed', settings: { blur: 0.5 } }]); // prettier-ignore
+    expect(said).toBe(`${b} comes by InkBleed over 1 s, from 1 s.`);
+    expect(line(done(next, { do: 'transition', id: b, seconds: 0 }).project)).toBe('0-60 60-150');
+    expect(refused(project, { do: 'transition', id: a, transition: 'Fade' })).toMatch('is the first on its layer');
+    expect(refused(project, { do: 'transition', id: b, transition: 'Nope' })).toBe('There is no transition "Nope". There is: Fade, InkBleed.'); // prettier-ignore
+    expect(refused(project, { do: 'transition', id: b, settings: { blur: 2 } })).toBe('blur of Fade goes from 0 to 1, and not to 2.'); // prettier-ignore
+  });
+  it('says where words would be lost in a transition', () => {
+    const { project } = done(bare, { do: 'add', file: image }, { do: 'add', file: long });
+    expect(done(project, { do: 'transition', id: 'n8', seconds: 0.5 }).said).toMatch(/heard over the other meanwhile\.$/); // prettier-ignore
+  });
+  it('has effects put on, changed and taken off', () => {
+    const { project, a } = two();
+    const { project: on } = done(project, { do: 'effect', id: a, effect: 'Blur', strength: 0.5, settings: { size: 3 } }); // prettier-ignore
+    expect(item(on, a).effects).toEqual([{ id: 'Blur', settings: { size: 3 }, strength: 0.5 }]);
+    const { project: more, said } = done(on, { do: 'effect', id: a, effect: 'Blur', comes: 'on' });
+    expect(item(more, a).effects).toHaveLength(1);
+    expect(said).toBe(`${a} has Blur, 0.5 strong, and it goes on.`);
+    expect(item(done(on, { do: 'remove_effect', id: a, effect: 'Blur' }).project, a).effects).toEqual([]);
+    expect(refused(on, { do: 'remove_effect', id: a, effect: 'Glow' })).toBe(`${a} has no effect "Glow". It has: Blur.`); // prettier-ignore
+  });
+  it('has movement, ready-made and by points', () => {
+    const { project, a } = two();
+    const { project: next, said } = done(project, { do: 'movement', id: a, way: 'in', by: 0.2 });
+    expect(said).toBe(`${a} goes in by 0.2 all through it.`);
+    expect(item(next, a).place.size).toMatchObject([{ at: 0, value: 1 }, { at: 60, value: 1.2 }]); // prettier-ignore
+    expect(item(done(next, { do: 'movement', id: a, way: 'still' }).project, a).place.size).toBe(1);
+    const { project: own, said: told } = done(project, { do: 'point', id: a, at: 0, x: 0 }, { do: 'point', id: a, at: 1, x: 1 }); // prettier-ignore
+    expect(item(own, a).place.x).toMatchObject([{ at: 0, value: 0 }, { at: 30, value: 1 }]); // prettier-ignore
+    expect(told).toBe(`${a} has 2 points, at 0 s, 1 s.`);
+    expect(item(done(own, { do: 'remove_point', id: a, at: 0 }).project, a).place.x).toMatchObject([{ at: 30 }]);
+  });
+});
+
+describe('cards', () => {
+  it('go where one of their kind goes, with what they are to say', () => {
+    const { project } = two();
+    const { project: next } = done(project, { do: 'card', card: 'title', text: 'Hello' }, { do: 'card', card: 'credits' }); // prettier-ignore
+    expect(next.layers[1]!.items.map(({ what }) => (what.kind === 'title' ? what.style : what.kind))).toEqual(['title', 'image', 'image', 'credits']); // prettier-ignore
+    expect(next.layers[1]!.items[0]!.what).toMatchObject({ text: 'Hello' });
+    expect(refused(project, { do: 'card', card: 'title', at: 2 })).toMatch('goes to the start of the video by itself');
+    expect(refused(project, { do: 'card', card: 'strip' })).toBe('Say when strip begins, by at.');
+    expect(refused(project, { do: 'card', card: 'strip', at: 1, words: { shoe: 'x' } })).toMatch(/has no place for "shoe"\. It has: text, /); // prettier-ignore
+  });
+  it('are put right, all of them alike too', () => {
+    const { project } = done(two().project, { do: 'card', card: 'title', text: 'Hello' });
+    const id = project.layers[1]!.items[0]!.id;
+    expect(done(project, { do: 'words', id, text: 'Goodbye' }).said).toBe(`${id} says “Goodbye” now.`);
+    expect(item(done(project, { do: 'words_come', id, way: 'rise', seconds: 1 }).project, id).what).toMatchObject({ appears: { id: 'rise', by: 'word', lasts: 30 } }); // prettier-ignore
+    expect(done(project, { do: 'on_every_card', link: 'a.example' }).project.pack?.always).toEqual({ link: 'a.example' }); // prettier-ignore
+    expect(refused(project, { do: 'words_come', id: 'captions', way: 'roll' })).toMatch('no caption is there long enough'); // prettier-ignore
+  });
+});
+
+describe('sound', () => {
+  const { project } = done(bare, { do: 'add', file: long });
+  it('is louder, fades, and is taken off its picture', () => {
+    expect(item(done(project, { do: 'volume', id: 'n7', volume: 0.5 }).project, 'n7').volume).toBe(0.5);
+    expect(item(done(project, { do: 'fades', id: 'n7', in: 1 }).project, 'n7').fades).toEqual({ in: 30, out: 0 });
+    const { project: next, said } = done(project, { do: 'sound_apart', id: 'n7' });
+    expect([line(next, SOUNDS), said]).toEqual(['0-300', 'The sound of n7 is n8, on n1.']);
+    expect(refused(two().project, { do: 'volume', id: two().a, volume: 0 })).toMatch('There is no sound in');
+  });
+  it('makes way for speech', () => {
+    const { project: next } = done(project, { do: 'quieter_under_speech', layer: SOUNDS });
+    expect(next.layers[0]!.under).toBe(0.25);
+    expect(done(next, { do: 'quieter_under_speech', layer: SOUNDS, on: false }).project.layers[0]).not.toHaveProperty('under'); // prettier-ignore
+  });
+  it('has its silences cut, once it was listened to', () => {
+    // 20 frames of speech and 20 of silence, 4 of which are left at each end of it. The last goes on to the end.
+    const { project: next, said } = done(project, { do: 'cut_silences' });
+    expect(said).toBe(`Cut out 7 silences, ${Math.round(((7 * 12) / 30) * 100) / 100} s in all.`);
+    expect(line(next).split(' ').slice(0, 3)).toEqual(['0-24', '24-52', '52-80']);
+    expect(doAll(project, [{ do: 'cut_silences' }], { ...KNOWN, loud: () => undefined })).toEqual({ refused: 'It is not known yet how loud n7 is. Ask again in a moment.' }); // prettier-ignore
+  });
+});
+
+describe('the script', () => {
+  const { project } = done(bare, { do: 'script', shots: [{ says: 'One.' }, { says: 'Two.', sees: 'a cat' }] });
+  const [one, other] = project.script!.map(({ id }) => id) as [string, string];
+  it('is written whole, and a shot with its id goes on being that', () => {
+    expect(project.script).toEqual([{ id: one, says: 'One.', sees: '' }, { id: other, says: 'Two.', sees: 'a cat' }]); // prettier-ignore
+    const { project: filmed } = done(project, { do: 'film', shot: one, file: image });
+    const { project: next, said } = done(filmed, { do: 'script', shots: [{ id: other, says: 'Zwei.' }, { says: 'New' }] }); // prettier-ignore
+    expect(next.script!.slice(0, 1)).toEqual([{ id: other, says: 'Zwei.', sees: 'a cat' }]);
+    expect(said).toMatch(/on the timeline is of a shot that is gone, and stays there\.$/);
+    expect(refused(project, { do: 'script', shots: [{ id: one }, { id: one }] })).toBe(`${one} is there twice.`);
+    expect(refused(project, { do: 'script', shots: [{ says: 1 }] })).toBe('shots, number 1, says is to be text, and not 1.'); // prettier-ignore
+  });
+  it('has pictures put on its shots, and is lined up', () => {
+    const { project: next } = done(project, { do: 'film', shot: other, file: image }, { do: 'film', shot: one, file: short }); // prettier-ignore
+    expect(next.layers[1]!.items.map(({ shot }) => shot)).toEqual([undefined, one, other, undefined]);
+    expect(done(next, { do: 'line_up' }).said).toBe('It is lined up already, so nothing was changed.');
+    expect(refused(project, { do: 'line_up' })).toMatch('nothing to line up');
+    const { id } = next.layers[1]!.items[1]!;
+    expect(item(done(next, { do: 'of_shot', id, shot: other }).project, id).shot).toBe(other);
+  });
+});
+
+describe('captions', () => {
+  const { project: clip } = done(bare, { do: 'add', file: long });
+  const project = putCaptions(clip, long, [{ says: 'One', from: 3000, to: 6000 }, { says: 'Two', from: 9000, to: 12000 }]); // prettier-ignore
+  const said = (project: Project) => captionsIn(project).map(({ says, at, ends }) => `${says} ${at}-${ends}`);
+  it('are put right, put in and taken out, by where they are in their file', () => {
+    expect(said(done(project, { do: 'caption', id: `${long}@3000`, says: 'Uno', to: 2.5 }).project)).toEqual(['Uno 30-75', 'Two 90-120']); // prettier-ignore
+    expect(done(project, { do: 'caption', id: `${long}@9000`, from: 3.5 }).said).toBe(`${long}@10500 says “Two” from 3.5 to 4 s.`); // prettier-ignore
+    expect(said(done(project, { do: 'add_caption', at: 6, says: 'Three' }).project)).toEqual(['One 30-60', 'Two 90-120', 'Three 180-240']); // prettier-ignore
+    expect(said(done(project, { do: 'remove_captions', ids: [`${long}@3000`] }).project)).toEqual(['Two 90-120']);
+    expect(said(done(project, { do: 'remove_captions' }).project)).toEqual([]);
+    expect(refused(project, { do: 'add_caption', at: 1.5, says: 'x' })).toMatch('there is a caption already');
+    expect(refused(project, { do: 'caption', id: `${long}@1`, says: 'x' })).toMatch(`There is: ${long}@3000, ${long}@9000.`); // prettier-ignore
+  });
+  it('begin with the words of the script', () => {
+    const { project: filmed } = done(bare, { do: 'script', shots: [{ says: 'One two three.' }] });
+    const { project: next, said: words } = done(filmed, { do: 'film', shot: filmed.script![0]!.id, file: long }, { do: 'begin_captions' }); // prettier-ignore
+    expect(words).toBe('There is 1 caption, from the words of the script.');
+    expect(captionsIn(next)[0]!.says).toBe('One two three.');
+    expect(refused(bare, { do: 'begin_captions' })).toMatch('Nothing on the timeline says the words of the script yet');
+  });
+});
+
+describe('what is told', () => {
+  it('is in seconds and by names, with nothing said of what is as usual', () => {
+    const { project, a, b } = two();
+    const told = telling(done(project, { do: 'transition', id: b, seconds: 1 }).project) as { seconds: number; layers: unknown[]; files: unknown[] }; // prettier-ignore
+    expect(told.seconds).toBe(4);
+    expect(told.layers[1]).toEqual({
+      id: 'n2',
+      kind: 'picture',
+      items: [
+        { id: a, name: 'image', kind: 'image', file: image, from: 0, to: 2 },
+        { id: b, name: 'image', kind: 'image', file: image, from: 1, to: 4, comes_by: 'Fade', over: 1 },
+      ],
+    });
+    expect(told.files[0]).toEqual({ id: long, name: 'video', kind: 'video', seconds: 10, width: 1920, height: 1080, heard: true, used: false }); // prettier-ignore
+  });
+  it('is what is different between two, with what went along said together', () => {
+    const { project, ids } = laid([0, 60], [60, 120], [120, 180], [180, 240], [240, 300]);
+    const next = done(project, { do: 'length', id: ids[0]!, seconds: 1 }).project;
+    expect(differs(project, next)).toEqual([
+      `${ids[0]} was 0 to 2 s, and is 0 to 1 s.`,
+      `${ids[1]} to ${ids[4]}, 4 in all, come 1 s sooner.`,
+      'The video was 10 s, and is 9 s.',
+    ]);
+    expect(differs(project, done(project, { do: 'remove', ids: [ids[4]!] }).project)).toEqual([`Gone: ${ids[4]}.`, 'The video was 10 s, and is 8 s.']); // prettier-ignore
+    expect(differs(project, project)).toEqual([]);
+  });
+});

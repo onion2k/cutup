@@ -1,6 +1,6 @@
 # Cutup: videos made by an assistant
 
-State: agreed 2026-12-31.
+State: building, part 2 of 7.
 
 Written 2026-12-31. Facts hold on `a75f325`. An assistant, such as Claude Code, is given a pack, some files and a sentence, and leaves a project that is ready to be looked over, or a saved video. It works on the page that people use, by tools the page has for it, through a connector of Chrome's own. Cutup gets no server, no account and no leave to open a connection.
 
@@ -47,12 +47,12 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 | `state` | shape, pack, script, what is on each layer, files, steps, checks, and what is still going on |
 | `choices` | packs, cards, transitions, effects, clips of the pack and of the library, by name |
 | `begin` | a new project in a shape and a pack. Where the open one is not blank the page is loaded again, which it says |
-| `write_script` | all of the script, or one shot put in, changed, moved or taken out |
+| `write_script` | all of the script. A shot with its id goes on being that shot |
 | `files` | shows where files are handed over, and says what has come: length, size, sound, and what is said in it where that is known |
 | `film` | puts files on their shots, by `film` in `shots.ts` |
 | `read_aloud` | reads the shots that are left, as the button does |
 | `line_up` | as the button does |
-| `caption` | begins them, or puts the words or the time of one right |
+| `caption` | begins them, from the script or from what is heard. One is put right by `edit` |
 | `edit` | a list of edits as one step, all or none |
 | `look` | up to 12 moments, or one at the middle of every item, as one picture, in any shape |
 | `undo` | takes back its own last call. Refused where something was changed since |
@@ -84,7 +84,7 @@ In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 ## Parts, in order
 
 - [ ] **1. The connector on a Mac.** With nothing built: Claude Code, the pinned connector and the built page. _Check: a real clip of over 100 MB goes in by its path from a folder of videos; the profile is there again after a restart; a video of a minute is saved with sound; how long a call can take before it is given up. Where a clip will not go in, stop and think again._
-- [ ] **2. The edits, and reasons.** `doing.ts` and `telling.ts`. _Check: criterion 3; each edit by a test worked out by hand; the fuzzer asks by the tools too, with anything at all for input, and keeps to `test/rules.ts`._
+- [x] **2. The edits, and reasons.** `doing.ts` and `telling.ts`. _Check: criterion 3; each edit by a test worked out by hand; the fuzzer asks by the tools too, with anything at all for input, and keeps to `test/rules.ts`._
 - [ ] **3. The tools on the page.** `assistant.ts` and the panel. _Check: criteria 2, 4, 6, 7 and 8, in `smoke/assistant.spec.ts`; the trial's video made by the tools alone; the panel at 1280 and 375; the budget of downloads._
 - [ ] **4. Checks that see more.** _Check: criterion 5, with the trial's two versions as the cases; nothing said of a clip that fills the frame; how long opening Save takes, before and after._
 - [ ] **5. The guide, and assistants who have never seen it.** Leans on 1 to 3. _Check: criterion 1, by three sentences of three kinds (told, filmed, pictures only), each in a fresh session. How many calls each took, which failed, and what was wrong with the video are written here, and the tools put right by it._
