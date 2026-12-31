@@ -190,7 +190,8 @@ export async function createJournal(
   let page: { readonly leave: () => void } | undefined;
 
   const refresh = async (more: All = []) => {
-    const read = await store.join(more);
+    if (more.length) await store.join(more);
+    const read = await store.joinHeld();
     [all, left] = [read.journal, read.left];
     copy = await store.copy();
   };
@@ -214,15 +215,18 @@ export async function createJournal(
     copy = await store.copy();
   };
   /** Keeps a video as it is now, and gives whether it could be. `ask` is as in `writeCopy`. */
-  const keep = (entry: All[number], ask: boolean) =>
-    after(async () => {
-      await refresh([entry]);
+  const keep = (entry: All[number], ask: boolean) => {
+    // At once, as whoever closes the window may load the page again before the database has it.
+    store.hold(entry);
+    return after(async () => {
+      await refresh();
       // Or a browser that is short of room may let go of it by itself.
       if (!lasting) void navigator.storage.persist().catch(() => {});
       lasting = true;
       await writeFile(ask);
       return true;
     });
+  };
   const now = (id: string) => all.find((one): one is Entry => one.id === id && !('gone' in one));
 
   // The file.
@@ -372,7 +376,7 @@ export async function createJournal(
   };
   /** One that is a week old, with room for its numbers. */
   const asks = (entry: Entry, post: Post): HTMLElement => {
-    const boxes = numbers();
+    const [boxes, look] = [numbers(), crypto.randomUUID()];
     const form = make('form', { className: 'due', noValidate: true });
     const name = entry.name || 'Untitled';
     form.append(
@@ -386,7 +390,7 @@ export async function createJournal(
       const counts = boxes.read();
       const one = now(entry.id);
       if (!counts) return say(NO_NUMBER);
-      const next = one && addLook(one, post.id, crypto.randomUUID(), Date.now(), counts, Date.now());
+      const next = one && addLook(one, post.id, look, Date.now(), counts, Date.now());
       if (!next || next === one) return say(NO_NUMBERS);
       void keep(next, true).then((done) => {
         if (!done) return;
@@ -484,18 +488,20 @@ export async function createJournal(
     const old = () => (so.hidden = !(Date.now() - where.read(at).at >= DAY));
     for (const one of [where.link, where.when]) one.addEventListener('input', old);
     old();
+    // The same if it is pressed again since it could not be kept, or it would be there twice once there is room.
+    const [id, post, look] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
     let done = false;
     const adds = Object.assign(button('Add to the journal', () => {
       if (done) return;
       const counts = so.hidden ? {} : boxes.read();
       if (!counts) return say(NO_NUMBER);
-      const [now, post] = [Date.now(), crypto.randomUUID()];
+      const now = Date.now();
       const said = its.read();
-      const video = newEntry(crypto.randomUUID(), { ...said, name: said.name.trim() || 'Untitled' }, now);
+      const video = newEntry(id, { ...said, name: said.name.trim() || 'Untitled' }, now);
       const next = addPost(video, post, where.read(at), now);
       if (next === video) return say('That is no time that can be kept.');
       done = true;
-      void keep(addLook(next, post, crypto.randomUUID(), now, counts, now), true).then((kept) => {
+      void keep(addLook(next, post, look, now, counts, now), true).then((kept) => {
         done = kept === true;
         if (!kept) return;
         say(`${next.name} is in the journal.`);
@@ -609,10 +615,13 @@ export async function createJournal(
   return {
     async show() {
       if (page) return;
-      await after(async () => {
+      const could = await after(async () => {
         await refresh();
         if (behind()) await writeFile(false);
+        return true;
       });
+      // With no room for what is held there is still all the rest to show.
+      if (!could) await after(async () => void ({ journal: all, left } = await store.join([])));
       list();
     },
   };
