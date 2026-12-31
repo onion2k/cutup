@@ -54,6 +54,8 @@ pinned to a version whose browser is on this machine.
   - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
     the words that were said and where in it each part of them ends.
+  - `rereading.ts`: a shot that another voice reads, or the same one at another speed, in a video that is laid out. All that is on the timeline goes along with the words, and the captions with it,
+    but not where the words are others or somebody recorded one of the two. A clip shows more of its file, and goes slower only where there is no more.
   - `captions.ts`: what is said, as words on the picture. A caption belongs to the file it is said in, by its place there, so that an item takes its captions along
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
     `fromspeech.ts`: captions written down from what is heard: which parts of which files are listened to, 27 s at most at once and cut where it is quietest, and words with times
@@ -302,6 +304,8 @@ wrote it, and is never written again.
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
   letters in it, another language, a sentence longer than the model has room for, called off, words it does not know. Read otherwise: a voice
   not known here; its settings changed as it reads, or as it is heard; one sentence, which no pause changes; what was recorded, which is left alone.
+- **Read again in a video that is laid out:** slower, faster, and back; a clip with no more to show, or cut in two; a voice that is cut, moved, louder or faster; two over each other; a card over a word; music to the end;
+  no word times; a caption put right by hand; past five minutes, which is refused; a voice at so much another length that a clip cannot go slowly enough, which leaves a gap.
 - **Captions:** none; a shot with no words, or that is gone; a word cut in half; an item with no volume, or some of the time; one file twice, for two shots or for one;
   at another speed; a take that is silent, or whose loudness is not known; more words than time; no sound in the file; two people at once; begun twice; undone as one is typed.
 - **Writing down what is said:** no words; music or a hum alone; captions there already, typed or begun; a clip cut, moved or taken out meanwhile; stopped as it is fetched, or as it listens; a sentence

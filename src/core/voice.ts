@@ -23,7 +23,7 @@ export const QUIET = 12;
 const mediaOf = ({ media }: Project, { what }: Item): Media | undefined =>
   what.kind === 'sound' ? media.find(({ id }) => id === what.media) : undefined;
 /** Music that was laid by a shot is none of these. */
-const isVoice = (project: Project, item: Item) => item.shot !== undefined && !!mediaOf(project, item)?.voice;
+export const isVoice = (project: Project, item: Item) => item.shot !== undefined && !!mediaOf(project, item)?.voice;
 
 interface Voiced {
   readonly layer: Layer;
@@ -40,7 +40,7 @@ export function voiceOf(project: Project, shot: string): Voiced | undefined {
   return undefined;
 }
 
-const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+export const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** Whether these are the words that were said. How they are spaced is not heard. */
 export const isSaid = ({ says }: Shot, { parts }: Voice): boolean =>
   plain(says) === plain(parts.map((one) => one.says).join(' '));
@@ -133,11 +133,13 @@ export function voiced(project: Project, shot: string, media: string, voice: Voi
   const all = { ...from, made, media: from.media.map((one) => (one === file ? { ...one, voice } : one)) };
   const done = put(all, { [layer.id]: [...before, item, ...moved] });
   if (done === all) return project;
-  // The old one is of no more use, unless it is heard elsewhere.
-  const old = was?.media.id;
-  const used = old === media || done.layers.some(({ items }) => items.some(({ what }) => 'media' in what && what.media === old)); // prettier-ignore
-  return old && !used ? removeMedia(done, old) : done;
+  return was && was.media.id !== media ? letGo(done, was.media.id) : done;
 }
+/** Without a voice that was read or recorded again. It is of no more use, unless it is heard elsewhere. */
+export const letGo = (project: Project, id: string): Project =>
+  project.layers.some(({ items }) => items.some(({ what }) => 'media' in what && what.media === id))
+    ? project
+    : removeMedia(project, id);
 /** The layer that voices are on, or an empty one. */
 function hasRoom(project: Project): Layer | undefined {
   const all = project.layers.filter(({ kind }) => kind === 'sound');

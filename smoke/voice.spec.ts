@@ -1,6 +1,6 @@
 /** What a shot says, recorded into the browser's own idea of a microphone, which beeps. */
 import type { Page } from '@playwright/test';
-import { expect, open, project, test } from './app';
+import { BRICKS, expect, LEAVES, open, project, test } from './app';
 
 const PLAYS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
 const box = (page: Page, shot: number) => page.getByRole('textbox', { name: `Said in shot ${shot}`, exact: true });
@@ -320,4 +320,58 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   await page.waitForFunction(() => 'cutup' in window);
   expect(await page.evaluate(() => window.cutup.project().script)).toBeUndefined();
   expect(await page.evaluate(() => window.cutup.project().aloud)).toEqual({ by: 'miles', speed: 80, pause: 130 });
+});
+
+test('a video that is laid out stays together as its voice is read again slower', async ({ page }) => {
+  await write(page, 'Hello there. This is a test.', 'Goodbye to all of you.');
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Read aloud what is left')).toBeDisabled({ timeout: 20_000 });
+  await expect(press(page, 'Record again, shot 2')).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole('tab', { name: 'Captions' }).click();
+  await press(page, 'Begin from the script').click();
+  await page.getByLabel('Add files').setInputFiles([
+    { name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(LEAVES) },
+    { name: 'b.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(BRICKS) },
+  ]);
+  await expect.poll(async () => (await project(page)).media.filter(({ kind }) => kind === 'image').length).toBe(2);
+  // One picture for each shot, by hand: the second begins to come ten frames before it is spoken of.
+  await page.evaluate(() => {
+    const now = window.cutup.project();
+    const [one, two] = now.layers.find(({ kind }) => kind === 'sound')!.items;
+    const layers = now.layers.map((layer) => {
+      const [a, b] = layer.items;
+      if (layer.kind !== 'picture' || !a || !b) return layer;
+      const items = [{ ...a, at: 0, lasts: two!.at }, { ...b, at: two!.at - 10, lasts: two!.lasts + 10 }]; // prettier-ignore
+      return { ...layer, items };
+    });
+    if (one!.at) throw new Error('The first is not heard at once.');
+    void window.cutup.load({ ...now, layers });
+  });
+  const laid = async () => {
+    const { layers, media } = await project(page);
+    const of = (kind: string) => layers.filter((one) => one.kind === kind).flatMap(({ items }) => items);
+    const captions = media.flatMap((one) => (one.captions ?? []).map(({ says }) => says));
+    return { pictures: of('picture'), voices: of('sound'), captions };
+  };
+  const before = await laid();
+  expect(before.captions.length).toBeGreaterThan(1);
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await page.getByText('Voice: Heart', { exact: true }).click();
+  const speed = page.getByRole('spinbutton', { name: 'Speed' });
+  await speed.fill('80');
+  await speed.press('Enter');
+  await press(page, 'Read all again').click();
+  await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
+  const after = await laid();
+  expect(after.captions).toEqual(before.captions);
+  const [[a, b], [one, two]] = [after.pictures, after.voices];
+  expect(one!.lasts).toBeGreaterThan(before.voices[0]!.lasts * 1.08);
+  expect(b!.at).toBeGreaterThan(before.pictures[1]!.at);
+  // Each a frame either way.
+  expect(Math.abs(two!.at - 10 - b!.at)).toBeLessThanOrEqual(1);
+  expect(Math.abs(two!.at + two!.lasts - b!.at - b!.lasts)).toBeLessThanOrEqual(1);
+  expect(a!.at + a!.lasts - b!.at).toBe(10);
+  expect(b!.transition).toEqual(before.pictures[1]!.transition);
+  await press(page, 'Undo').click();
+  expect(await laid()).toEqual(before);
 });
