@@ -13,7 +13,7 @@ import {
   type Media,
   type Project,
 } from '../core/project';
-import { comingOf, wayOf } from '../core/appearing';
+import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { captionsIn } from '../core/captions';
 import { film, nextToFilm } from '../core/shots';
 import { addSound, withMusic, addCards, missing } from '../core/tools';
@@ -35,6 +35,7 @@ import { createGuiding } from './guiding';
 import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
+import { createPointing } from './pointing';
 import type { Keeping } from './keeping';
 import { fileNameOf, isBlank, type KeptFile } from './kept';
 import type { Library } from './library';
@@ -112,12 +113,16 @@ const watch = (from: number, to: number) => {
     playing.play();
   });
 };
-/** The first frame at which the words of a card are in their place, or the last it has. */
+/**
+ * The first frame at which the words of a card are in their place, or the last it has. Of one that moves for as long as
+ * it is there that is its middle, and it is seen `throughout`.
+ */
 const cardFrom = (id: string) => {
   const { item, items, i } = findItem(editor.project, id)!;
   const from = item.at + overlapAt(items, i);
   const { what } = item;
   const its = what.kind === 'title' ? what.appears : undefined;
+  if (its && isThroughout(its.id)) return { from: item.at, whole: item.at + Math.floor(item.lasts / 2), throughout: true }; // prettier-ignore
   return { from, whole: Math.min(from + (its && wayOf(its.id) ? its.lasts - (its.gone ?? 0) : 0), endOf(item) - 1) };
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
@@ -136,9 +141,13 @@ const timeline = createTimeline({
     const found = findItem(editor.project, id);
     if (!found || plays()) return;
     const { item, layer } = found;
-    const { from, whole } = cardFrom(id);
+    const { from, whole, throughout } = cardFrom(id);
     // Not at a card whose words are not there yet either.
-    if (layer.kind === 'picture' && (frame() < (whole > from ? whole : item.at) || frame() >= endOf(item))) go(whole);
+    if (
+      layer.kind === 'picture' &&
+      (frame() < (whole > from && !throughout ? whole : item.at) || frame() >= endOf(item))
+    )
+      go(whole);
   },
   caption(which) {
     tabs.go('captions');
@@ -199,24 +208,35 @@ const guiding = createGuiding(() => editor.project, {
     } else {
       tabs.go('captions');
       void captioned?.then(() => {
-        if (!captionsIn(editor.project).length) find('begin-captions').click();
+        if (captionsIn(editor.project).length) return;
+        const [begins, hears] = [find<HTMLButtonElement>('begin-captions'), find('hear-captions')];
+        // By the words that were written, where there are any.
+        if (!begins.disabled) begins.click();
+        else if (!captioning?.listening) hears.click();
       });
     }
     if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
 });
+const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing, shaping, guiding },
+  ...{ clipboard, tools, hushing, shaping, guiding, pointing, frame },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
     say,
     watch(id) {
-      const { from, whole } = cardFrom(id);
+      const { from, whole, throughout } = cardFrom(id);
       // A little more, for it to be seen at rest.
-      watch(from, Math.min(whole + RATE / 2, lengthOf(editor.project) - 1));
+      watch(
+        from,
+        Math.min(
+          throughout ? endOf(findItem(editor.project, id)!.item) - 1 : whole + RATE / 2,
+          lengthOf(editor.project) - 1,
+        ),
+      );
     },
   },
 });
@@ -258,7 +278,7 @@ let store: Store | undefined;
 const withPacks = (): Promise<Packs> =>
   (packing ??= import('./packs').then(async ({ createPacks }) => {
     const made = createPacks({
-      ...{ store, editor, fileOf, download, tell, say, changed: later },
+      ...{ store, editor, fileOf, download, tell, say, changed: later, keeping: () => keeping },
       // It is listened to under a name that no file of a project has, and let go of.
       look: (file) => look(file, (lasts) => sound.open('a pack', file, lasts)).finally(() => sound.close('a pack')),
       ready,
@@ -360,6 +380,7 @@ function withCaptions(): void {
     .then(({ createCaptioning }) => {
       captioning = createCaptioning(editor, {
         ...{ frame, go, say, watch, small: (name) => small.includes(name) },
+        speech: (media, from, to) => sound.speech(media, from, to),
         loud(media) {
           const its = editor.project.media.find(({ id }) => id === media);
           return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';
@@ -452,6 +473,8 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   timeline.at(frame(), playing.on);
   handles.show();
+  // As it plays nobody sets anything, and the rows wait.
+  if (!playing.on) inspector.at();
   captioning?.at(frame(), playing.on);
   shaping.show();
 }

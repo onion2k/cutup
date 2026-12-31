@@ -52,6 +52,7 @@ it('says nothing of a shape in which nothing was changed, nor of what is no numb
   const { project, id } = one();
   expect(placed(project, id, { x: 0.5, size: 1, fit: 'whole' }, true)).toBe(project);
   expect(placed(project, id, { x: NaN }, true)).toBe(project);
+  expect(placed(project, id, { x: 0.2, opacity: NaN }, true)).toBe(project);
   expect(placed(project, 'n999', { x: 0 }, true)).toBe(project);
   expect(asOthers(project, id, 'tall')).toBe(project);
   // It is kept within its limits there too.

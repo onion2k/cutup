@@ -68,6 +68,7 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
         packing.shift(pack, 'transitions', oneOf(random, [its, ...(pack.transitions ?? []).map(({ id }) => id)]), by),
     ],
     ['settings', () => packing.setSettings(pack, kind, its, { blur: random() })],
+    ['joins', () => packing.setJoins(pack, { [oneOf(random, ['shots', 'cards'] as const)]: oneOf(random, [undefined, 0, 12, 150, 151, -1, 0.5]) })], // prettier-ignore
     ['addFile', () => packing.addFile(pack, { kind: oneOf(random, ['font', 'image'] as const), name: words, lasts: 0, width: 9, height: 9, heard: false })], // prettier-ignore
     ['renameFile', () => packing.renameFile(pack, file, words)],
     ['dropFile', () => packing.dropFile(pack, file)],
@@ -140,7 +141,7 @@ it(`goes on being a pack through ${STEPS} changes at random, from seeds ${first}
     if (history.now !== start) expect.fail(`Seed ${seed}: all the way back is not where it began.`);
   }
   if (last - first >= 100) {
-    const all = 'drag draw spread raise dropPart addPart ground restyle name colour font always offer offerAll shift settings addFile renameFile dropFile addCard dropCard start plain'; // prettier-ignore
+    const all = 'drag draw spread raise dropPart addPart ground restyle name colour font always offer offerAll shift settings joins addFile renameFile dropFile addCard dropCard start plain'; // prettier-ignore
     for (const name of all.split(' ')) expect(made.get(name) ?? 0, name).toBeGreaterThan(5);
   }
 });

@@ -114,7 +114,8 @@ button.icon {
   border-color: var(--ink);
   color: var(--on-ink);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   border-style: dashed;
   color: var(--soft);
   cursor: default;
@@ -794,8 +795,16 @@ details[open]::details-content {
   display: none;
 }
 #captions-panel > .choices,
+#captions-heard,
 #captions-said {
   margin-top: 12px;
+}
+#captions-heard {
+  width: 100%;
+  accent-color: var(--ink);
+}
+#captions-heard[hidden] {
+  display: none;
 }
 
 /* The script to be read from while filming: light on dark whatever the page is, as it stands beside a lens. */
@@ -1036,15 +1045,15 @@ dialog .top {
 }
 
 /* A project has its picture beside all that is said of it. */
-#all li {
+:is(#all, #across-all) li {
   grid-template-columns: 80px minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
 }
-#all li > * {
+:is(#all, #across-all) li > * {
   grid-column: 2;
 }
-#all .face {
+:is(#all, #across-all) .face {
   grid-area: 1 / 1 / span 4;
   display: grid;
   place-items: center;
@@ -1052,7 +1061,7 @@ dialog .top {
   height: 80px;
   background: var(--field);
 }
-#all .face img {
+:is(#all, #across-all) .face img {
   max-width: 100%;
   max-height: 80px;
 }
@@ -1064,6 +1073,38 @@ dialog .top {
   min-width: 0;
 }
 
+/* What was chosen is always at hand, and nothing that has the keyboard is behind it. */
+#across {
+  scroll-padding: 64px 0 120px;
+}
+/* What is chosen is of the videos, and not of what stands beside it. */
+#across > .choices {
+  justify-content: space-between;
+}
+#across .foot {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 16px;
+  margin-bottom: -16px;
+  border-top: 1px solid var(--rule);
+  background: var(--ground);
+}
+#across-said:empty {
+  display: none;
+}
+#across label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control);
+}
+#across input {
+  flex: none;
+}
+
 #which .row {
   min-height: var(--control);
 }
@@ -1072,6 +1113,13 @@ dialog .top {
 h3 {
   font-size: inherit;
   font-weight: 700;
+}
+.points:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.points p {
+  margin: 0;
 }
 .part {
   display: flex;
@@ -1292,6 +1340,43 @@ button.head[aria-pressed='true'] {
   bottom: 0;
   width: min(10px, 30%);
   cursor: ew-resize;
+}
+/* The marks lie on the pictures of the item and leave what is above them to drag it by. */
+#timeline .item .marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#timeline .item [data-mark] {
+  position: absolute;
+  bottom: 0;
+  height: 24px;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+#timeline .item [data-mark].above {
+  bottom: var(--join);
+  height: 20px;
+}
+#timeline .item [data-mark]::before {
+  content: '';
+  position: absolute;
+  bottom: 7px;
+  left: var(--at);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  transform: rotate(45deg);
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  box-shadow: 0 0 0 1px var(--ground);
+}
+#timeline .item [data-mark].above::before {
+  bottom: 5px;
+}
+#timeline .item [data-mark].on::before {
+  background: var(--ink);
 }
 #timeline .item [data-edge='start'] {
   left: 0;
@@ -1714,6 +1799,9 @@ button.head[aria-pressed='true'] {
     --head: 72px;
     --lane: 72px;
     --join: 44px;
+  }
+  #timeline .item [data-mark]:not(.above) {
+    height: 44px;
   }
   #scroll {
     max-height: none;

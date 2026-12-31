@@ -1,12 +1,14 @@
 /** Captions begun, typed, cut, joined and timed at random, for `fuzz.test.ts`, with what ought to be true of each. */
 import * as core from '../src/core/captions';
 import { begun } from '../src/core/fromscript';
+import { stretchesOf, written, type Said } from '../src/core/fromspeech';
 import { lengthOf, type Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
 import type { Done } from './tools';
 
 export const CAPTIONING = [
   'begin',
+  'writeDown',
   'say',
   'cutCaption',
   'joinCaption',
@@ -44,7 +46,7 @@ export function captioned(project: Project, random: Random): Done {
         ? // One that has others on both sides can seldom be moved, so that is asked for more as well.
           oneOf(random, [...CAPTIONING, 'shifts'])
         : random() < 0.8
-          ? 'begin'
+          ? oneOf(random, ['begin', 'writeDown'])
           : 'addCaption';
   const at = ({ media }: Project, which: core.Which) => media.find(({ id }) => id === which.media)?.captions?.[which.i];
   switch (kind) {
@@ -53,6 +55,23 @@ export function captioned(project: Project, random: Random): Done {
       for (let i = 0; i < 700; i += between(random, 5, 60)) speech.fill(0.4, i, (i += between(random, 5, 90)));
       const next = begun(project, () => (random() < 0.8 ? speech : undefined));
       return { name: 'begin', next, check: told(next, fine, true) };
+    }
+    case 'writeDown': {
+      const loud = () => (random() < 0.8 ? Float32Array.from({ length: 700 }, () => random()) : undefined);
+      const stretches = stretchesOf(project, loud);
+      const heard = stretches.map((stretch) => {
+        const lasts = (stretch.to - stretch.from) / 3000;
+        const words: Said[] = [];
+        for (let at = random(); at < lasts - 0.1; at += random() < 0.1 ? 2 : 0.05) {
+          const from = at;
+          at = Math.min(lasts, at + 0.05 + random() / 2);
+          words.push({ says: oneOf(random, ['So', 'then,', 'it', 'happened.', 'Really?']), from, to: at });
+        }
+        return { stretch, words: random() < 0.2 ? [] : words };
+      });
+      const next = written(project, heard, loud);
+      const check = told(next, () => (stretches.some(({ from, to }) => !(to > from && to - from <= 81_000)) ? 'more is listened to than can be heard at once' : undefined), true); // prettier-ignore
+      return { name: 'writeDown', next, check };
     }
     case 'say': {
       const says = oneOf(random, ['', 'Two days', 'x'.repeat(400), '\u{1F600}'.repeat(120)]);
@@ -98,7 +117,7 @@ export function captioned(project: Project, random: Random): Done {
       return { name: `dropCaption ${one!.i} of ${one!.media}`, next, check: told(next, fine, true) };
     }
     default: {
-      const next = random() < 0.3 ? core.clearCaptions(project) : project;
+      const next = random() < 0.5 ? core.clearCaptions(project) : project;
       return { name: 'clear', next, check: told(next, (next) => (core.captionsIn(next).length ? 'there are some left' : undefined), true) }; // prettier-ignore
     }
   }

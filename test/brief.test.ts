@@ -50,6 +50,11 @@ describe('the text to copy', () => {
         cardOf({ style }, pack),
       );
     expect({ ...same.pack, cards: undefined }).toEqual({ ...pack, cards: undefined });
+    // How long things take is in it only where the pack says so.
+    const timed = packing.setJoins(pack, { shots: 0, cards: 20 });
+    expect(text).not.toContain('"joins":{');
+    expect(briefFor(timed, '', known)).toContain('"joins":{"shots":0,"cards":20}');
+    expect(text).toContain('of which there are 30 in a second, from 0, which is a cut, to 150');
   });
 });
 
@@ -70,12 +75,26 @@ describe('an answer', () => {
     });
     expect(problems).toEqual([]);
     expect([next.fonts, next.always]).toEqual([{ heading: 'n1001' }, { series: 'Daily' }]);
-    expect(Object.keys(next.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'quote']);
+    expect(Object.keys(next.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'list', 'ticker', 'quote']);
     expect(next.cards!.quote).toEqual({ text: 'So', picture: 'n1002', look });
     expect(next.cards!.title).toEqual({ text: 'New' });
     expect(next.transitions).toEqual([{ id: 'WhipPan', settings: { blur: 0.1 } }, { id: 'Fade', settings: {} }]); // prettier-ignore
     expect(next.effects).toEqual([{ id: 'Grain', settings: {} }]);
     expect(readPack(JSON.parse(writePack(next)))).toEqual({ pack: next, problems: [] });
+  });
+  it('says how long shots and cards take, each by itself, and which is to be as usual', () => {
+    const had = packing.setJoins(pack, { shots: 15, cards: 20 });
+    const joins = (joins: unknown) => {
+      const got = readAnswer(JSON.stringify({ joins }), had, known);
+      return 'pack' in got ? [got.pack.joins, got.problems] : [];
+    };
+    expect(joins({ cards: 0 })).toEqual([{ shots: 15, cards: 0 }, []]);
+    expect(joins({ shots: null })).toStrictEqual([{ cards: 20 }, []]);
+    expect(joins({ shots: null, cards: null })).toEqual([undefined, []]);
+    expect(joins({ shots: '15', cards: 151, words: 3 })).toEqual([{ shots: 15, cards: 20 }, ['How long shots take could not be read.', 'How long cards take could not be read.', 'How long words take could not be read.']]); // prettier-ignore
+    expect(joins(4)).toEqual([{ shots: 15, cards: 20 }, ['The joins could not be read.']]);
+    // One that says nothing of them leaves them as they were.
+    expect(readAnswer('{"name":"x"}', had, known)).toMatchObject({ pack: { joins: { shots: 15, cards: 20 } } });
   });
   it('is read without what is wrong in it, all of which is named', () => {
     const { pack: next, problems } = read({

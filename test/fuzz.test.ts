@@ -10,6 +10,7 @@ import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
 import { cardOf, type Card } from '../src/core/cards';
+import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
@@ -23,6 +24,7 @@ import { voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
+import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
@@ -72,6 +74,51 @@ const packed = (id: string, made: number, transitions: string[]): Packed => ({
   media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
 });
 const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];
+
+/** They say how long it takes as well, between nothing and more than there is room for. */
+const CUT: Packed[] = [{ shots: 0, cards: 12 }, { shots: 45 }, { cards: 0 }, { shots: 8, cards: 90 }].map((joins, i) => ({ ...packed('two', i + 2, i % 2 ? ['InkBleed', 'WhipPan'] : ['Fade']), joins })); // prettier-ignore
+
+/** Puts a pack on with its cuts, by which nothing is lost, no words are said over by others, and once more does nothing. */
+function together(project: Project, random: Random): Done {
+  const pack = oneOf(random, CUT);
+  const ids = Object.fromEntries(pack.media.map(({ id }, i) => [id, `n${project.made + 1 + i}`]));
+  const joins = random() < 0.9;
+  const { project: next, full, transitions, lengths, longer } = alike(project, pack, ids, { joins });
+  const check = () => {
+    if (next.pack?.from?.made !== pack.from.made) return same(next, project) ? undefined : 'it is not on, and yet something changed'; // prettier-ignore
+    if (!joins) return same(next.layers, project.layers) ? undefined : 'an item was changed';
+    if (alike(next, pack, ids, { joins }).project !== next) return 'once more changes it again';
+    const ends = (one: Project) => Math.max(0, ...all(one).map(endOf));
+    if (longer !== ends(next) - ends(project)) return 'it says the wrong length';
+    const lined = !!project.script && lineUp(project, { cards: false }) === project;
+    if (lined && lineUp(next, { cards: false }) !== next) return 'it is not lined up any more';
+    let [looks, cuts] = [0, 0];
+    for (const [l, layer] of project.layers.entries()) {
+      const now = next.layers[l]!.items;
+      const [music, still] = [layer.under !== undefined, (one: Item) => lined && one.what.kind === 'image'];
+      const bare = (one: Item) => ({ ...one, at: 0, transition: 0, lasts: music || still(one) ? 0 : one.lasts });
+      const whole = [...layer.items].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((one) => bare(still(one) ? asLong(one, now.find(({ id }) => id === one.id)?.lasts ?? one.lasts) : one)); // prettier-ignore
+      if (!isDeepStrictEqual([...now].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map(bare), whole)) return `something on ${layer.id} is another`; // prettier-ignore
+      if (layer.kind !== 'picture') continue;
+      for (const [i, one] of now.entries()) {
+        const was = layer.items.findIndex(({ id }) => id === one.id);
+        const over = (items: readonly Item[], i: number) => (i > 0 ? endOf(items[i - 1]!) - items[i]!.at : -1);
+        const [before, after] = [over(layer.items, was), over(now, i)];
+        const old = layer.items[was]!.transition;
+        if (old && one.transition && !isDeepStrictEqual(old, one.transition)) looks++;
+        if (Math.max(0, before) !== Math.max(0, after)) cuts++;
+        if (one.transition && !pack.transitions!.some((its) => same(its, one.transition))) return `${one.id} comes by a transition of another pack`; // prettier-ignore
+        const [a, b] = [now[i - 1], one];
+        const heard = (its: Item) => 'speed' in its.what && its.volume !== 0 && next.media.some((file) => file.id === (its.what as { media: string }).media && file.heard); // prettier-ignore
+        const card = [a, b].some((its) => its?.what.kind === 'title');
+        if (a && layer.items[was - 1]?.id === a.id && (heard(a) || heard(b)) && after > Math.max(before, card ? 12 : 0)) return `${one.id} is said over`; // prettier-ignore
+        if (full && before !== after) return 'it was too long, and yet it was cut';
+      }
+    }
+    return looks === transitions && cuts === lengths ? undefined : `it says ${transitions} and ${lengths}, and it is ${looks} and ${cuts}`; // prettier-ignore
+  };
+  return { name: `alike ${pack.from.made} ${joins}`, next, check };
+}
 
 /** What is pasted: nothing, part of a line, a few shots, one that is too long, and more than there is room for. */
 const PASTED = [' \n', 'more', 'One.\n\nTwo.\r\n\r\nThree', 'long '.repeat(700), 'a\n\n'.repeat(60)];
@@ -228,9 +275,10 @@ function shoot(project: Project, random: Random): Done {
     const [was, is] = [all(project), all(next)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
+      const still = (its: Item) => ({ ...its, at: 0, transition: 0 });
+      // An image is held for longer where it has to be, and goes on moving all the while.
       const lasts = one.what.kind === 'image' ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
-      const still = (its: Item) => ({ ...its, at: 0, lasts, transition: 0 });
-      if (!now || !isDeepStrictEqual(still(now), still(one)) || now.lasts < one.lasts) return `${one.id} was changed`;
+      if (!now || !isDeepStrictEqual(still(now), still(longer(one, lasts)))) return `${one.id} was changed`;
     }
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
     if (more.filter((one) => one.what.kind !== 'title').length !== (films ? 1 : 0)) return 'not one more';
@@ -241,6 +289,7 @@ function shoot(project: Project, random: Random): Done {
 }
 
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.025) return together(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
@@ -254,7 +303,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
-  if (item && random() < 0.22) return useTool(project, items, random);
+  if (item && random() < 0.35) return useTool(project, items, random);
   // More often where one lies by itself in some shape, as what comes after that is what goes wrong.
   if (item && random() < (items.some(({ shapes }) => shapes) ? 0.2 : 0.08)) return shape(project, item, random);
   const kind = random();
@@ -322,6 +371,7 @@ function edit(project: Project, random: Random): Done {
         if (start ? endOf(now) !== endOf(item) : now.at !== item.at) return 'its other end was moved';
         const [was, is] = start ? [item.at, now.at] : [endOf(item), endOf(now)];
         if ((is - was) * (at - was) < 0 || Math.abs(is - was) > Math.abs(at - was)) return 'it went the wrong way';
+        if (!variesAs(now, start ? later(item, is - was) : longer(item, now.lasts))) return 'it moves otherwise';
         return keeps(item, now) ?? (others(project, next, id) ? undefined : 'another was changed');
       },
     };
@@ -335,12 +385,14 @@ function edit(project: Project, random: Random): Done {
       check: () => {
         if (next === project) return undefined;
         if (all(next).length !== items.length + 1) return 'it is not in two';
+        const held = item.what.kind === 'image' || item.what.kind === 'title';
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
-          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/"from":\d+/g, ''); // prettier-ignore
-          if (item.what.kind !== 'image' && item.what.kind !== 'title' && plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`; // prettier-ignore
+          // How long a picture or a card has been there begins again, and that alone.
+          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"appears":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
+          if (plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`;
           const words = (one: Project) => seenAt(one, frame).flatMap((seen) => ('one' in seen ? [seen.one] : [seen.from, seen.to])).map(({ arriving }) => arriving ?? 0); // prettier-ignore
           if (!same(words(project), words(next))) return `its words come otherwise at ${frame}`;
         }
@@ -370,11 +422,22 @@ function edit(project: Project, random: Random): Done {
   if (kind < 0.85) {
     const lasts = between(random, 0, 400);
     const next = edits.setLength(project, id, lasts);
-    return { name: `length of ${id} ${lasts}`, next, check: () => (its(next).at === item.at ? keeps(item, its(next)) : 'it was moved') }; // prettier-ignore
+    return { name: `length of ${id} ${lasts}`, next, check: () => {
+      if (its(next).at !== item.at) return 'it was moved';
+      return variesAs(its(next), longer(item, its(next).lasts)) ? keeps(item, its(next)) : 'it moves otherwise';
+    } }; // prettier-ignore
   }
   if (kind < 0.9) {
     const speed = between(random, 10, 450);
-    return { name: `speed of ${id} ${speed}`, next: edits.setSpeed(project, id, speed) };
+    const next = edits.setSpeed(project, id, speed);
+    const check = () => {
+      const [was, is] = [item.what, its(next).what];
+      if (!('speed' in was) || !('speed' in is)) return 'it has no speed';
+      return variesAs(its(next), quicker(item, its(next).lasts, was.speed / is.speed))
+        ? undefined
+        : 'it moves otherwise';
+    };
+    return { name: `speed of ${id} ${speed}`, next, check };
   }
   if (kind < 0.908) {
     const fit = oneOf(random, ['whole', 'fill'] as const);
@@ -402,7 +465,7 @@ function edit(project: Project, random: Random): Done {
     const to = varying(random, least, most);
     return { name: `${of} of ${id} ${JSON.stringify(to)}`, next: edits.change(project, id, { [of]: to }) };
   }
-  if (kind < 0.96) {
+  if (kind < 0.965) {
     const words = oneOf(random, WORDS);
     const file =
       project.media.length && random() < 0.7 ? oneOf(random, project.media).id : oneOf(random, ['', 'n9999']);
@@ -420,8 +483,8 @@ function edit(project: Project, random: Random): Done {
       return { name: `pack ${JSON.stringify(changes).slice(0, 60)}`, next, check };
     }
     const title = items.find(({ what }) => what.kind === 'title');
-    if (!title || random() < 0.2) {
-      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
+    if (!title || random() < 0.1) {
+      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter', 'list', 'ticker'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
         const made = all(next).find((one) => one.id === edits.idOf(next));
@@ -435,7 +498,9 @@ function edit(project: Project, random: Random): Done {
     return { name: `title ${title.id} ${JSON.stringify(changes).slice(0, 60)}`, next, check };
   }
   if (kind < 0.97) {
-    const effects: Effect[] = [{ id: 'Blur', settings: { radius: random() }, strength: varying(random, 0, 1) }];
+    const effects: Effect[] = [
+      { id: 'Blur', settings: { radius: varying(random, -3, 3) }, strength: varying(random, 0, 1) },
+    ];
     return { name: `effects of ${id}`, next: edits.setEffects(project, id, effects) };
   }
   if (kind < 0.98 && project.media.length)
@@ -553,6 +618,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'title',
       'pack',
       'wear',
+      'alike',
       'removeMedia',
       'addLayer',
       'moveLayer',

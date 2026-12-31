@@ -17,14 +17,14 @@ import {
   overlapAt,
   RATE,
   SPEEDS,
-  type Effect,
   type Item,
   type Look,
   type Project,
   type Shot,
 } from '../core/project';
+import { comingOf, effectAt } from '../core/motion';
 import { placeIn } from '../core/shapes';
-import { valueAt } from '../core/varying';
+import { settingsAt, valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
@@ -32,6 +32,7 @@ import { idsOf, itemName, joinBy, layerBeside, layerName, listed } from './choos
 import { cardRows } from './carding';
 import type { Clipboard } from './clipboard';
 import type { Hushing } from './hushing';
+import type { Pointing } from './pointing';
 import type { Shaping } from './shaping';
 import type { Tools } from './tools';
 import { dressed } from './dresser';
@@ -44,6 +45,8 @@ import { settingRows } from './settings';
 
 export interface Inspector {
   show(): void;
+  /** The line is somewhere else, where what moves is worth something else. */
+  at(): void;
 }
 type Refresh = (project: Project) => void;
 
@@ -57,6 +60,7 @@ const KEYS = [
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
   ['P', 'Punch in at the line, and with Shift out again'],
+  ['K', 'Put a point of movement at the line, or take it out'],
   ['A', 'Take the sound off a video'],
   ['U', 'Have a sound layer go quieter under speech'],
   ['Q', 'Find the silences in what is chosen, and again to cut them'],
@@ -79,6 +83,8 @@ export function createInspector(
     hushing,
     shaping,
     guiding,
+    pointing,
+    frame,
   }: {
     open: (tab: 'transitions' | 'effects') => void;
     say: (words: string) => void;
@@ -91,6 +97,8 @@ export function createInspector(
     hushing: Hushing;
     shaping: Shaping;
     guiding: Pick<Guiding, 'panel'>;
+    pointing: Pointing;
+    frame: () => number;
   },
 ): Inspector {
   // prettier-ignore
@@ -119,6 +127,9 @@ export function createInspector(
     refresh.push((project) => show(value(project)));
   };
 
+  /** Which of its frames is shown, or the nearest it has. */
+  const intoOf = ({ at, lasts }: Item) => Math.max(0, Math.min(lasts - 1, frame() - at));
+
   const showItem = (project: Project, { id, what }: Item) => {
     const now = (from: Project) => findItem(from, id)!.item;
     const sound = findItem(project, id)!.layer.kind === 'sound';
@@ -135,7 +146,7 @@ export function createInspector(
     }
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
     const part = (name: string, key: 'x' | 'y' | 'size' | 'turn' | 'opacity' | 'volume', least: number, most: number, more: { step: number; unit: string; shown: number }) => // prettier-ignore
-      row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => shaping.place(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : placeIn(now(from), from.frame).place[key], 0)); // prettier-ignore
+      row(numberRow(name, { least, most, ...more, settle, set: (to) => editor.edit((from) => shaping.place(from, id, { [key]: to }), { doing: `${id} ${key}` }) }), (from) => valueAt(key === 'opacity' || key === 'volume' ? now(from)[key] : placeIn(now(from), from.frame).place[key], key === 'volume' ? 0 : intoOf(now(from)))); // prettier-ignore
     const parts = { step: 0.01, unit: '%', shown: 100 };
     const heard = canBeHeard(project, now(project));
     const setsLength = () =>
@@ -146,7 +157,7 @@ export function createInspector(
     if (!sound) {
       // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
       const lay = (fit: 'whole' | 'fill') => {
-        editor.edit((from) => shaping.place(from, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }));
+        editor.edit((from) => shaping.lay(from, id, fit));
       };
       if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => placeIn(now(from), from.frame).fit ?? 'whole'); // prettier-ignore
     }
@@ -161,6 +172,7 @@ export function createInspector(
       hushing.rows([id], add, row);
     }
     if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
+    if (!sound) pointing.rows(id, 'place', add, row, (show) => refresh.push(show));
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
@@ -232,7 +244,7 @@ export function createInspector(
     const seen = (from: Project) => ids.map((id) => findItem(from, id)!.item).filter(({ what }) => what.kind === 'video' || what.kind === 'image'); // prettier-ignore
     if (seen(project).length) {
       const lay = (fit: 'whole' | 'fill') =>
-        void editor.edit((from) => seen(from).reduce((so, { id }) => shaping.place(so, id, { x: 0.5, y: 0.5, turn: 0, size: 1, fit }), from)); // prettier-ignore
+        void editor.edit((from) => seen(from).reduce((so, { id }) => shaping.lay(so, id, fit), from)); // prettier-ignore
       row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => {
         const all = new Set(seen(from).map((one) => placeIn(one, from.frame).fit ?? 'whole'));
         return all.size === 1 ? [...all][0] : undefined;
@@ -243,7 +255,8 @@ export function createInspector(
 
   /** One of the effects of an item, in the order they are put on: how strong it is, and all it has to choose. */
   const showEffect = (project: Project, id: string, at: number) => {
-    const all = (from: Project) => findItem(from, id)!.item.effects;
+    const now = (from: Project) => findItem(from, id)!.item;
+    const all = (from: Project) => now(from).effects;
     const its = all(project)[at]!;
     const shader = EFFECTS.get(its.id);
     const name = shader?.name ?? its.id;
@@ -256,13 +269,19 @@ export function createInspector(
     part.append(title);
     box.append(part);
     room = part;
-    const write = (to: Partial<Effect>, doing: string) =>
-      editor.edit((from) => dressed(from, id, (effects) => effects.map((one, i) => (i === at ? { ...one, ...to } : one))), { doing: `${id} ${at} ${doing}` }); // prettier-ignore
+    const usual = Object.fromEntries((shader?.settings ?? []).flatMap(({ keys, usual }) => keys.map((key, i) => [key, usual[i]!] as const))); // prettier-ignore
+    const write = (to: Parameters<typeof effectAt>[3], doing: string, steady = false) =>
+      editor.edit((from) => effectAt(from, id, at, to, usual, frame(), steady), { doing: `${id} ${at} ${doing}` }); // prettier-ignore
     if (shader) {
-      row(numberRow('Strength', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => write({ strength: to }, 'strength') }), (from) => valueAt(all(from)[at]!.strength, 0)); // prettier-ignore
-      const settings = (from: Project) => all(from)[at]!.settings;
+      row(numberRow('Strength', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => write({ strength: to }, 'strength') }), (from) => {
+        // Where it comes or goes ready-made, it is how strong it gets.
+        const { kind, most } = comingOf(all(from)[at]!);
+        return kind === 'own' ? valueAt(all(from)[at]!.strength, intoOf(now(from))) : most;
+      }); // prettier-ignore
+      pointing.rows(id, at, add, row, (show) => refresh.push(show));
+      const settings = (from: Project) => settingsAt(all(from)[at]!.settings, intoOf(now(from)));
       for (const setting of shader.settings)
-        showSetting(setting, settings, (changes) => write({ settings: { ...settings(editor.project), ...changes } }, Object.keys(changes).join())); // prettier-ignore
+        showSetting(setting, settings, (changes) => write({ settings: changes }, Object.keys(changes).join(), setting.kind === 'switch' || setting.kind === 'direction')); // prettier-ignore
     } else add(heading('', `${its.id} is not known here, and is left out.`));
     const named = (words: string, label: string, press: () => void) => {
       const one = button(words, press);
@@ -374,8 +393,15 @@ export function createInspector(
     folded('Keyboard shortcuts', 'keys', () => add(keys));
   };
 
+  let shownAt = -1;
   return {
+    at() {
+      if (frame() === shownAt) return;
+      shownAt = frame();
+      for (const one of refresh) one(editor.project);
+    },
     show() {
+      shownAt = frame();
       const { project, chosen } = editor;
       const found = chosen && chosen.kind !== 'layer' ? findItem(project, chosen.id) : undefined;
       // All that it is made of but not what its rows show for themselves.

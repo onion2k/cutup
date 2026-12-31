@@ -20,6 +20,7 @@ export function numberRow(
     slider = true,
     words,
     set,
+    clear,
     settle,
   }: {
     least: number;
@@ -31,10 +32,12 @@ export function numberRow(
     /** What it does, where the name alone does not say. */
     words?: string;
     set: (value: number) => void;
+    /** The box was emptied, where it can have nothing in it. In any other its number comes back. */
+    clear?: () => void;
     /** It is let go of. */
     settle: () => void;
   },
-): Row<number> {
+): Row<number | undefined> {
   const element = document.createElement('div');
   element.className = 'row';
   const [label, held, box, after] = ['label', 'span', 'input', 'span'].map((tag) => document.createElement(tag)) as [HTMLLabelElement, HTMLElement, HTMLInputElement, HTMLElement]; // prettier-ignore
@@ -47,15 +50,25 @@ export function numberRow(
   held.append(box, ...(unit ? [after] : []));
   element.append(label, held);
   const digits = Math.max(0, Math.ceil(-Math.log10(step * shown) - 1e-9));
-  let now = least;
-  const show = (value: number) => {
+  let now: number | undefined = least;
+  const show = (value: number | undefined) => {
     now = value;
     // What is being typed is left alone until it is finished.
-    if (document.activeElement !== box || !typing) box.value = String(Number((value * shown).toFixed(digits)));
-    if (range) range.value = String(value);
+    if (document.activeElement !== box || !typing) box.value = value === undefined ? '' : String(Number((value * shown).toFixed(digits))); // prettier-ignore
+    if (range && value !== undefined) range.value = String(value);
   };
   let typing = false;
-  box.addEventListener('keydown', ({ key }) => {
+  box.addEventListener('keydown', (event) => {
+    const { key } = event;
+    const way = key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0;
+    // Where there is nothing yet there is no more or less of it, and the browser begins.
+    if (way && !typing && now !== undefined) {
+      // From what it is and not from what is shown, which is rounded, or a frame more could be no more at all.
+      event.preventDefault();
+      set(Math.max(least, Math.min(most, now + way * step)));
+      settle();
+      return;
+    }
     // By the arrows it is changed at once, and by letters once they are all there.
     if (key !== 'Enter' && key !== 'Tab') typing = !key.startsWith('Arrow');
   });
@@ -64,6 +77,8 @@ export function numberRow(
   });
   box.addEventListener('change', () => {
     if (typing && box.value !== '') set(Math.max(least, Math.min(most, Number(box.value) / shown)));
+    // What is no number reads as nothing too, and is not meant as that.
+    if (box.value === '' && !box.validity.badInput) clear?.();
     typing = false;
     show(now);
     settle();
@@ -83,7 +98,15 @@ export function numberRow(
 /** Words, over several lines or in one. Each letter is there at once. */
 export function textRow(
   name: string,
-  { lines = false, set, settle }: { lines?: boolean; set: (text: string) => void; settle: () => void },
+  {
+    lines = 0,
+    set,
+    settle,
+  }: {
+    /** How many are in sight, where it can say several. */ lines?: number;
+    set: (text: string) => void;
+    settle: () => void;
+  },
 ): Row<string> {
   const element = document.createElement('label');
   element.className = 'row typed';
@@ -91,7 +114,7 @@ export function textRow(
   label.textContent = name;
   box.maxLength = LONGEST_TEXT;
   if (box instanceof HTMLInputElement) box.type = 'text';
-  else box.rows = 3;
+  else box.rows = lines;
   box.addEventListener('input', () => set(box.value));
   box.addEventListener('change', settle);
   element.append(label, box);
@@ -108,7 +131,7 @@ export function textRow(
 export function selectRow(
   name: string,
   set: (value: string) => void,
-): Row<{ readonly now: string; readonly all: readonly (readonly [value: string, words: string])[] }> {
+): Row<{ readonly now: string; readonly all: readonly (readonly [value: string, words: string, under?: string])[] }> {
   const element = document.createElement('label');
   element.className = 'row typed';
   const [label, box] = [document.createElement('span'), document.createElement('select')];
@@ -119,7 +142,16 @@ export function selectRow(
   return {
     element,
     show({ now, all }) {
-      if (made !== (made = JSON.stringify(all))) box.replaceChildren(...all.map(([value, words]) => new Option(words, value))); // prettier-ignore
+      if (made !== (made = JSON.stringify(all))) {
+        box.replaceChildren();
+        for (const [value, words, under] of all) {
+          // Those that say what they stand under are in a group of that name, with those just before them that do too.
+          const last = box.lastElementChild;
+          const held = under && last instanceof HTMLOptGroupElement && last.label === under ? last : under ? document.createElement('optgroup') : box; // prettier-ignore
+          if (held instanceof HTMLOptGroupElement && held !== last) box.append(Object.assign(held, { label: under }));
+          held.append(new Option(words, value));
+        }
+      }
       box.value = now;
     },
   };

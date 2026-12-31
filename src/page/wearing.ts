@@ -1,6 +1,7 @@
-/** Which pack a project goes by, as it is said wherever a project is: its name, with its colours beside it. */
+/** How a project is known wherever one is listed: by its picture, and by the pack it goes by, with its colours beside its name. */
 import type { Project } from '../core/project';
-import { wornBy, type Worn } from './kept';
+import { wornBy, type Listed, type Worn } from './kept';
+import type { Store } from './store';
 
 const NONE = 'No pack';
 
@@ -32,4 +33,19 @@ export function createWearing(button: HTMLButtonElement): { show(project: Projec
       button.title = worn ? `${worn.name} is the pack of this project` : 'Choose a pack';
     },
   };
+}
+
+/** The picture of a project that is listed, or its place where there is none. */
+export function faceOf(store: Store | undefined, { picture }: Listed): HTMLElement {
+  const box = document.createElement('span');
+  box.className = 'face';
+  if (picture)
+    void store?.file(picture, 'picture').then((file) => {
+      if (!file) return;
+      const image = new Image();
+      image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
+      [image.alt, image.src] = ['', URL.createObjectURL(file)];
+      box.append(image);
+    });
+  return box;
 }

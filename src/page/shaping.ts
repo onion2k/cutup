@@ -4,15 +4,18 @@
  */
 import { setFrame, type Change } from '../core/edits';
 import type { FrameId, Item, Project } from '../core/project';
-import { asOthers, isAlone, placed } from '../core/shapes';
+import { laid, placedAt } from '../core/motion';
+import { asOthers, isAlone } from '../core/shapes';
 import type { Editor } from './editor';
 import { button } from './rows';
 import type { Sizes } from './sizes';
 import type { Stage } from './stage';
 
 export interface Shaping {
-  /** Places an item, in the shape on show alone where that is what is wanted. */
+  /** Places an item as it is to be where the line is, in the shape on show alone where that is what is wanted. */
   readonly place: (project: Project, id: string, changes: Change) => Project;
+  /** Has it lie in the middle of the frame, whole or filling it. */
+  readonly lay: (project: Project, id: string, fit: 'whole' | 'fill') => Project;
   /** What the details say of where an item lies by itself, and how each is shown. */
   rows(id: string, find: (project: Project) => Item): { readonly all: readonly HTMLElement[]; readonly show: (project: Project) => void }; // prettier-ignore
   show(): void;
@@ -70,7 +73,8 @@ export function createShaping(
   });
 
   return {
-    place: (project, id, changes) => placed(project, id, changes, alone),
+    place: (project, id, changes) => placedAt(project, id, changes, alone, around.frame()),
+    lay: (project, id, fit) => laid(project, id, fit, alone, around.frame()),
     rows(id, item) {
       const note = document.createElement('p');
       const back = button('Place it as in the other shapes', () => {

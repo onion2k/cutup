@@ -9,15 +9,15 @@ import { did, historyOf, redone, settled, undone, type History } from '../core/h
 import { COLOURS, FONTS, nextId, type Packed } from '../core/pack';
 import * as packing from '../core/packing';
 import type { Kind } from '../core/packing';
-import { PARTS, USUAL_TRANSITION, type Media } from '../core/project';
+import { LONGEST_TRANSITION, PARTS, RATE, USUAL_TRANSITION, type Media } from '../core/project';
 import { EFFECTS } from '../draw/effects';
 import type { Shader } from '../draw/shader';
 import { TRANSITIONS } from '../draw/transitions';
-import { createPanel, type Bench, type Panel } from './bench';
+import { createPanel, type Bench, type Panel, type Rows } from './bench';
 import { createCardMaker, FACES, NAMES } from './cardmaker';
 import { Unreadable } from './files';
 import { createGrid, createPreviews, type Previews } from './previews';
-import { button, colourRow, group, heading, selectRow, switchRow, textRow } from './rows';
+import { button, colourRow, group, heading, numberRow, selectRow, switchRow, textRow } from './rows';
 import { lasting } from './scale';
 import { settingRows } from './settings';
 
@@ -192,6 +192,17 @@ export function createPackMaker({
 
   const makers = createCardMaker(heldBy('cards'), bench, () => dialog.open && place === 'look' && paint());
 
+  /** How long one takes to become the next, whichever are on offer. */
+  const lengths = ({ add, row }: Rows) => {
+    add(heading('How long they take', 'For what is put in a video from now on. 0 is a cut, and left empty it is as usual.')); // prettier-ignore
+    for (const [key, name] of [['shots', 'From one shot to the next'], ['cards', 'To and from a card']] as const) {
+      const set = (to?: number) => bench.edit((pack) => packing.setJoins(pack, { [key]: to }), `joins ${key}`);
+      const its = numberRow(name, { least: 0, most: LONGEST_TRANSITION / RATE, step: 1 / RATE, unit: 's', slider: false, settle, set: (to) => set(Math.round(to * RATE)), clear: () => set() }); // prettier-ignore
+      its.element.querySelector('input')!.placeholder = 'usual';
+      row(its, ({ joins }) => (joins?.[key] === undefined ? undefined : joins[key] / RATE));
+    }
+  }; // prettier-ignore
+
   /** What it offers of one kind: all there are in a grid, and those that are in it in their order. */
   const offers = (kind: Kind, previews: () => Previews): Panel => {
     const held = heldBy(kind);
@@ -218,7 +229,12 @@ export function createPackMaker({
         else previews().draw({ kind: 'effect', look, strength: moves && !moves.times ? Math.min(1, moves.part * 1.6) : 1, seconds: STANDS + (moves ? (moves.times + moves.part) * 1.4 : 0) }); // prettier-ignore
       },
     });
-    const all = createPanel(every, bench, () => 0, ({ row }) => {
+    const all = createPanel(every, bench, () => 0, (rows) => {
+      const { add, row } = rows;
+      if (kind === 'transitions') {
+        lengths(rows);
+        add(heading('Which there are to pick from'));
+      }
       row(switchRow(`Every ${one} there is, and any to come`, (is) => {
         bench.edit((pack) => packing.offerAll(pack, kind, is, kind === 'transitions' ? [USUAL_TRANSITION] : []));
       }), (pack) => !pack[kind]);
@@ -328,7 +344,7 @@ export function createPackMaker({
   let [wish, answer] = ['', ''];
   const wrong = document.createElement('ul');
   const words = createPanel(heldBy('words'), bench, () => 0, ({ add }) => {
-    const [wished, text, answered] = [textRow('What it is to look like', { lines: true, settle, set: (to) => (wish = to) }), document.createElement('textarea'), document.createElement('label')]; // prettier-ignore
+    const [wished, text, answered] = [textRow('What it is to look like', { lines: 3, settle, set: (to) => (wish = to) }), document.createElement('textarea'), document.createElement('label')]; // prettier-ignore
     wished.show(wish);
     [text.readOnly, text.hidden, text.rows] = [true, true, 6];
     text.setAttribute('aria-label', 'The request');

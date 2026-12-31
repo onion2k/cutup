@@ -6,9 +6,9 @@
 import { ALWAYS, cardOf, type Card } from './cards';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES, SIZES } from './look';
 import { listOf, loose, nameOf, type Loose } from './loose';
-import { COLOURS, FONTS, isColour, MOST_CARDS, type Packed } from './pack';
+import { COLOURS, FONTS, isColour, joinsFrom, MOST_CARDS, type Packed } from './pack';
 import { cardsOf } from './packing';
-import { FRAMES, LONGEST_TEXT, VERSION, type Look } from './project';
+import { FRAMES, LONGEST_TEXT, LONGEST_TRANSITION, RATE, VERSION, type Look } from './project';
 import { readPack } from './reading';
 
 /** A transition or an effect that is known here, which only the page can say. */
@@ -24,7 +24,7 @@ export interface AllKnown {
 }
 /** More than any answer is. What is longer is no answer, and is not gone through. */
 const LONGEST = 400_000;
-const PARTS = ['name', 'colours', 'fonts', 'always', 'cards', 'transitions', 'effects'] as const;
+const PARTS = ['name', 'colours', 'fonts', 'always', 'cards', 'transitions', 'effects', 'joins'] as const;
 
 /** The pack as an answer would have it: files by their names, and every card as it looks. */
 function written(pack: Packed): unknown {
@@ -41,6 +41,7 @@ function written(pack: Packed): unknown {
     cards: Object.fromEntries(cards) as object,
     ...(pack.transitions ? { transitions: pack.transitions } : {}),
     ...(pack.effects ? { effects: pack.effects } : {}),
+    ...(pack.joins ? { joins: pack.joins } : {}),
   };
 }
 
@@ -60,15 +61,16 @@ Answer with one JSON object and nothing else. Its keys are those of the pack bel
 - "colours": each of ${COLOURS.join(', ')} as "#rrggbb". "paper" is behind most words and "ink" is most words, so those two have to be far apart in lightness. "accent", "second" and "subject" are for marks and blocks.
 - "fonts": which file is used for each of ${FONTS.join(', ')}. The font files at hand are: ${files('font')}. Leave a font out where no file fits. The device's own is used for it.
 - "always": words that every card can use, by name: ${Object.keys(ALWAYS).join(', ')}.
-- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, "captions" is what every caption is on as it is said, with no ground and "text" alone, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "look" is how it looks:
+- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, "captions" is what every caption is on as it is said, with no ground and "text" alone, and "list" is credits that roll by after it, "ticker" is a line that runs along over it, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "look" is how it looks:
   - "name" is what its button says. "ground" is the colour that fills the frame. Without one, the video is seen behind the card.
   - "marks" are filled boxes, ${MOST_PARTS} at most, each with "colour", "at", and "edge" for the colour of a line round it. A later one lies over an earlier one.
   - "picture" says where the picture goes. It is shown whole, and stands on the bottom of its box.
-  - "lines" are words, ${MOST_PARTS} at most, and lie over all else. "name" says which words: "text" is the card's own, ${Object.keys(ALWAYS).join(', ')} are those of every card, and any other name is asked for each time. "says" is a fixed text shown in place of those words, wherever there are any. "font" is one of ${FONTS.join(', ')}; "label" is set in capitals. "most" and "least" are how large the words may be, from ${SIZES.least} to ${SIZES.most}: they are made as large as fits the box. "colour" is that of the words, and "block" of a block behind them.
+  - "lines" are words, ${MOST_PARTS} at most, and lie over all else. "name" says which words: "text" is the card's own, ${Object.keys(ALWAYS).join(', ')} are those of every card, and any other name is asked for each time. "says" is a fixed text shown in place of those words, wherever there are any. "font" is one of ${FONTS.join(', ')}; "label" is set in capitals. "most" and "least" are how large the words may be, from ${SIZES.least} to ${SIZES.most}: they are made as large as fits the box. "colour" is that of the words, and "block" of a block behind them. "list" is true for the "text" of a card that is laid as credits, who did what, a line each.
   - "asks" says how each of those other names is asked for.
 - "at", and "picture" in a look, have a box for each shape of video, as [left, top, width, height] in pixels. The shapes are ${sizes}. Every box has to be inside its frame and at least ${LEAST_BOX} each way, and no words may share room with other words or with the picture. In the tall shape keep all words between 14% and 65% of the height, as phones lay buttons over the rest.
 - "transitions": those on offer, the first of which is the usual one, each as {"id": ..., "settings": {...}}.
 - "effects": the same.
+- "joins": how long a transition takes, as {"shots": ..., "cards": ...}. "shots" is from one shot to the next, and "cards" is between a card and whatever is beside it. Each is a whole number of frames, of which there are ${RATE} in a second, from 0, which is a cut, to ${LONGEST_TRANSITION}. null has it as is usual here.
 
 Text is ${LONGEST_TEXT} characters at most anywhere. A colour on a card is always one of the five names, never a number.
 
@@ -179,6 +181,14 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
     if (nameOf(name) && typeof value === 'string') always[name] = value;
     else say(`The words ${name.slice(0, 60)} could not be read.`);
   }
+  const joins: Record<string, unknown> = { ...pack.joins };
+  for (const [name, value] of Object.entries(part('joins'))) {
+    const which = name === 'shots' || name === 'cards';
+    // One that is said to be none is as usual.
+    if (which && value === null) delete joins[name];
+    else if (which && joinsFrom({ [name]: value })) joins[name] = value;
+    else say(`How long ${name.slice(0, 60)} take could not be read.`);
+  }
   const looks = (kind: 'transitions' | 'effects'): { [key in typeof kind]?: readonly Look[] } => {
     if (given[kind] === undefined) return pack[kind] ? { [kind]: pack[kind] } : {};
     if (!Array.isArray(given[kind])) say(`The ${kind} could not be read.`);
@@ -203,6 +213,7 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
       media: pack.media,
       ...looks('transitions'),
       ...looks('effects'),
+      joins,
     },
     from: { ...pack.from, name },
   });

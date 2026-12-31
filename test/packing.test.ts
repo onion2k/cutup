@@ -31,7 +31,7 @@ const reads = (one: Packed) => expect(readPack(JSON.parse(writePack(one)))).toEq
 
 describe('a pack made from nothing', () => {
   it('has the cards there are, a fade and no more, and can be opened', () => {
-    expect(Object.keys(plain.cards!)).toEqual(['title', 'credits', 'strip', 'captions']);
+    expect(Object.keys(plain.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'list', 'ticker']);
     expect([plain.transitions!.map(({ id }) => id), plain.effects, plain.media]).toEqual([['Fade'], [], []]);
     expect(cardOf({ style: 'title' }, plain)).toBe(CARDS.title);
     reads(plain);
@@ -51,8 +51,8 @@ describe('a card with a look of its own', () => {
     const { project } = files();
     const worn = wear(project, own, { n1002: 'n20' });
     expect(worn.pack!.cards!.chapter).toEqual({ text: 'One', picture: 'n20', look: OWN });
-    expect(cardsIn(worn)).toEqual(['title', 'credits', 'strip', 'chapter']);
-    expect(cardsIn(project)).toEqual(['title', 'credits', 'strip']);
+    expect(cardsIn(worn)).toEqual(['title', 'credits', 'strip', 'list', 'ticker', 'chapter']);
+    expect(cardsIn(project)).toEqual(['title', 'credits', 'strip', 'list', 'ticker']);
     const put = putCard(worn, 'chapter', 50);
     const { layer, item } = findItem(put, idOf(put))!;
     expect(item.what).toEqual({ kind: 'title', style: 'chapter', text: 'One', picture: 'n20' });
@@ -149,6 +149,26 @@ describe('what is changed of a pack', () => {
     expect(packing.offerAll(every, 'effects', false)).toEqual(two);
     expect(packing.offerAll(two, 'effects', false)).toBe(two);
   });
+  it('is how long its shots and its cards take, each by itself, and nothing at all where neither is said', () => {
+    const shots = packing.setJoins(pack, { shots: 15 });
+    expect([pack.joins, shots.joins]).toEqual([undefined, { shots: 15 }]);
+    const both = packing.setJoins(shots, { cards: 0 });
+    expect(both.joins).toEqual({ shots: 15, cards: 0 });
+    // The same again is no change, in whichever order they came.
+    expect(packing.setJoins(both, { shots: 15 })).toBe(both);
+    const turned = { ...pack, joins: { cards: 0, shots: 15 } };
+    expect(packing.setJoins(turned, { cards: 0 })).toBe(turned);
+    const cards = packing.setJoins(both, { shots: undefined });
+    expect(cards.joins).toStrictEqual({ cards: 0 });
+    const none = packing.setJoins(cards, { cards: undefined });
+    expect('joins' in none).toBe(false);
+    expect(none).toEqual(pack);
+    expect(packing.setJoins(pack, { shots: undefined })).toBe(pack);
+    // Five seconds is the longest there can be. One that is no good leaves what was there.
+    expect(packing.setJoins(pack, { shots: 150 }).joins).toEqual({ shots: 150 });
+    for (const odd of [-1, 151, 1.5, NaN, Infinity]) expect(packing.setJoins(both, { shots: odd })).toBe(both);
+    for (const one of [shots, both, cards, packing.setJoins(pack, { cards: -0 })]) reads(one);
+  });
   it('is its files, and a card or a font goes on without one that is taken out', () => {
     expect(nextId(pack)).toBe('n1003');
     // One taken out and kept without is never taken for another that comes after.
@@ -164,13 +184,13 @@ describe('what is changed of a pack', () => {
 describe('what is changed of its cards', () => {
   it('is which there are, up to twenty', () => {
     const two = packing.dropCard(pack, 'credits');
-    expect(Object.keys(two.cards!)).toEqual(['title', 'strip', 'captions']);
+    expect(Object.keys(two.cards!)).toEqual(['title', 'strip', 'captions', 'list', 'ticker']);
     expect(packing.addCard(two, 'credits').pack.cards!.credits).toEqual({ text: 'Thanks for watching' });
     expect(packing.addCard(pack, 'credits')).toEqual({ pack, id: '' });
     let many = pack;
     for (let i = 0; i < 30; i++) many = packing.addCard(many).pack;
     expect(Object.keys(many.cards!)).toHaveLength(20);
-    expect(many.cards!.card16!.look!.name).toBe('Card 16');
+    expect(many.cards!.card14!.look!.name).toBe('Card 14');
     // A name that was let go of is had again by the next.
     expect(packing.addCard(packing.dropCard(many, 'card3')).id).toBe('card3');
     reads(many);

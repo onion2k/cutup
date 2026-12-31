@@ -1,5 +1,5 @@
 /** How words come on: each way begins from less than the whole card and ends at just that, and is set by its controls. */
-import { WAYS } from '../src/core/appearing';
+import { isThroughout, WAYS } from '../src/core/appearing';
 import type { Title } from '../src/core/cards';
 import type { Appearing } from '../src/core/project';
 import { apart, expect, go, item, lay, open, project, save, see, shown, test, type Drawn } from './app';
@@ -24,7 +24,7 @@ for (const style of ['title', 'captions'])
     // By the letter is not by the word, whichever was drawn before.
     const [word, letter] = (await see(page, at('fade', 'word', 12), at('fade', 'letter', 12))) as [Drawn, Drawn];
     expect(apart(word, letter).most).toBeGreaterThan(20);
-    for (const id of Object.keys(WAYS))
+    for (const id of Object.keys(WAYS).filter((id) => !isThroughout(id)))
       for (const by of ['letter', 'word', 'all'] as const) {
         if (id === 'type' && by === 'all') continue;
         const [first, middle, last, again] = (await see(page, ...[0, 10, LASTS - 1, 10].map((into) => at(id, by, into)))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
@@ -37,6 +37,79 @@ for (const style of ['title', 'captions'])
         expect(apart(middle, again).most, name).toBe(0);
       }
   });
+
+test('what moves for as long as the card is there goes where it says', async ({ page }) => {
+  await open(page, 'blocks.ttf');
+  const drawn = (what: Title, id: string, ...all: number[]) =>
+    see(page, ...all.map((into) => [{ layer: 'n1', one: shown('n50', what, { arriving: { id, by: 'word', lasts: 100, into } }) }])); // prettier-ignore
+  const plain = (what: Title) => [{ layer: 'n1', one: shown('n50', what) }];
+  const [still, none] = (await see(page, plain(title()), plain(title({ text: '', words: {} })))) as [Drawn, Drawn];
+  const words = unlike(still, none);
+  // All but nothing of them is seen as they begin to go across, and they are near their place in the middle.
+  const [comes, there, goes] = (await drawn(title(), 'across', 0, 50, 99)) as [Drawn, Drawn, Drawn];
+  for (const one of [comes, goes]) expect(unlike(one, none)).toBeLessThan(words * 0.15);
+  expect(unlike(there, still)).toBeLessThan(words * 0.2);
+  // One that grows is as it stays by the end, and a drift is halfway in the middle.
+  expect(unlike((await drawn(title(), 'grow', 99))[0]!, still)).toBeLessThan(words * 0.2);
+  expect(unlike((await drawn(title(), 'drift', 50))[0]!, still)).toBeLessThan(words * 0.2);
+  // Nothing but its ground is left of one that has rolled by, marks and all.
+  const [below, mid, above] = (await drawn(title(), 'roll', 0, 50, 99)) as [Drawn, Drawn, Drawn];
+  const colours = ({ data, width }: Drawn, row: number) => new Set(Array.from({ length: width }, (_, i) => data[(row * width + i) * 4])); // prettier-ignore
+  expect(colours(below, 20).size + colours(above, above.height - 20).size).toBe(2);
+  expect(unlike(mid, below)).toBeGreaterThan(words * 0.5);
+
+  // Credits, at rest and one part at a time: each part is by itself, and the last stays.
+  const list = title({ style: 'list', text: 'Host: Ada\n\nThe end' });
+  const empty = (await see(page, plain(title({ style: 'list', text: 'x' }))))[0]!;
+  const rows = ({ data, width, height }: Drawn) => Array.from({ length: height }, (_, y) => y).filter((y) => Array.from({ length: width }, (_, x) => data[(y * width + x) * 4]!).some((one) => one > 120)).length; // prettier-ignore
+  const [first, last] = (await drawn(list, 'turns', 25, 99)) as [Drawn, Drawn];
+  const all = (await see(page, plain(list)))[0]!;
+  for (const one of [first, last]) expect(rows(one)).toBeGreaterThan(5);
+  expect(rows(first) + rows(last)).toBeLessThanOrEqual(rows(all) + 4);
+  expect(unlike(first, last)).toBeGreaterThan(50);
+  expect(rows(empty)).toBeGreaterThan(0);
+
+  // Over a video a line runs along inside its own box, and the same frame is the same whatever came before.
+  const strip = title({ style: 'ticker', text: 'Wide words '.repeat(20) });
+  const [a, b, again] = (await drawn(strip, 'ticker', 40, 60, 40)) as [Drawn, Drawn, Drawn];
+  expect(unlike(a, b)).toBeGreaterThan(50);
+  expect(apart(a, again).most).toBe(0);
+  // The bar is 40 wide at either end of 1920 where nothing runs.
+  const end = ({ data, width, height }: Drawn) => Math.max(...Array.from({ length: Math.floor(width * 0.018) }, (_, x) => data[(Math.round(height * 0.044) * width + x) * 4]!)); // prettier-ignore
+  expect([end(a), end(b)]).toEqual([10, 10]);
+});
+
+test('credits are put in rolling, typed, given more time and undone', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles('smoke/clips/thirty.mp4');
+  await expect(page.locator('#bin li')).toHaveCount(1);
+  await page.locator('#cards').getByRole('button', { name: 'Rolling credits' }).click();
+  const details = page.getByRole('region', { name: 'Details' });
+  const its = async () => (await project(page)).layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!; // prettier-ignore
+  expect((await its()).what).toMatchObject({ style: 'list', appears: { id: 'roll' } });
+  const way = details.getByLabel('Text animation');
+  await expect(way).toHaveValue('roll');
+  await expect(way.locator('optgroup')).toHaveCount(2);
+  for (const name of ['Animate by', 'Takes']) await expect(details.getByRole('group', { name })).toBeHidden();
+  await expect(details.getByText('This card is over before')).toBeHidden();
+
+  // More than goes by in that time is said, and put right by a button.
+  const { lasts } = await its();
+  const fast = details.getByText('faster than most people can read');
+  await expect(fast).toBeHidden();
+  const box = details.getByLabel('Credits', { exact: true });
+  await box.fill('Filmed by: Ada\n'.repeat(30));
+  await box.blur();
+  await expect(fast).toBeVisible();
+  await details.getByRole('button', { name: 'Give it more time' }).click();
+  await expect(fast).toBeHidden();
+  expect((await its()).lasts).toBeGreaterThan(lasts * 1.5);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await its()).lasts).toBe(lasts);
+
+  // The captions have none of those that go on throughout.
+  await page.getByRole('tab', { name: 'Captions' }).click();
+  await expect(page.locator('#captions-panel').getByLabel('Text animation').locator('option[value=roll]')).toHaveCount(0); // prettier-ignore
+});
 
 test('letters, an emoji and what is read from the right are each where they stay', async ({ page }) => {
   await open(page, 'blocks.ttf');
@@ -52,7 +125,7 @@ test('how the words of a card come is chosen, watched, given to every card and u
   await page.getByLabel('Add files').setInputFiles('smoke/clips/thirty.mp4');
   await expect(page.locator('#bin li')).toHaveCount(1);
   const cards = page.locator('#cards');
-  await cards.getByRole('button', { name: 'Credits' }).click();
+  await cards.getByRole('button', { name: 'Credits', exact: true }).click();
   await page.getByRole('tab', { name: 'Files' }).click();
   await cards.getByRole('button', { name: 'Title', exact: true }).click();
   const details = page.getByRole('region', { name: 'Details' });
