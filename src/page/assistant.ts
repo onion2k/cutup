@@ -174,8 +174,13 @@ export function createAssistant({
   const settingsOf = ({ settings }: Shader) => Object.fromEntries(settings.flatMap(({ keys, usual, least, most, words }) => keys.map((key, i) => [key, `${words}, ${least} to ${most}, usually ${usual[i]!}`]))); // prettier-ignore
   const looks = (all: ReadonlyMap<string, Shader>, only: ReadonlySet<string> | undefined, find: string) =>
     [...all.values()].flatMap((one) => (!only || only.has(one.id)) && `${one.id} ${one.name}`.toLowerCase().includes(find) ? [{ id: one.id, name: one.name, ...(one.settings.length ? { settings: settingsOf(one) } : {}) }] : []); // prettier-ignore
+  /** Those that are kept, and the looks that come with Cutup. */
+  const everyPack = async () => {
+    const its = await packs();
+    return [...its.every().map(({ pack }) => pack), ...its.looks()];
+  };
   const packNamed = async (name: string) => {
-    const all = (await packs()).every().map(({ pack }) => pack.from);
+    const all = (await everyPack()).map(({ from }) => from);
     return all.find((one) => one.id === name) ?? all.find((one) => one.name === name) ?? refuse(`There is no pack ${shown(name)} here. There is: ${listed(all.map((one) => one.name))}.`); // prettier-ignore
   };
   /** Whether it is a file of the pack that is on, or one of the library, and what either is known by. */
@@ -238,7 +243,7 @@ export function createAssistant({
         const find = words.toLowerCase();
         const only = everything ? {} : offered(project());
         const all = {
-          packs: async () => (await packs()).every().map(({ pack: { from, media, colours, cards = {} } }) => ({ id: from.id, name: from.name, colours, on: from.id === project().pack?.from?.id, cards: Object.keys(cards), clips: media.filter(({ kind }) => kind !== 'font').map(({ name }) => name) })), // prettier-ignore
+          packs: async () => (await everyPack()).map(({ from, media, colours, cards = {} }) => ({ id: from.id, name: from.name, colours, on: from.id === project().pack?.from?.id, cards: Object.keys(cards), clips: media.filter(({ kind }) => kind !== 'font').map(({ name }) => name) })), // prettier-ignore
           cards: () => cardsIn(project()).map((id) => {
             const { name, asks } = cardOf({ style: id }, project().pack);
             const own = id === 'title' ? 'before all there is' : id === 'credits' || id === LATER[0] ? 'after all there is' : 'at a time, by at';

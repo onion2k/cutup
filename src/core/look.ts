@@ -6,7 +6,7 @@
 import { asked, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
 import { listOf, loose, nameOf, textOf } from './loose';
 import { COLOURS, FONTS, type Colour, type Font } from './pack';
-import { cutShort, FRAMES, type FrameId } from './project';
+import { cutShort, FRAMES, type Across, type FrameId } from './project';
 
 /** How many marks a card can have, and how many lines. */
 export const MOST_PARTS = 12;
@@ -42,10 +42,11 @@ function markOf(value: unknown): Mark | undefined {
   return { colour: its, at: boxes, ...(round ? { edge: round } : {}) };
 }
 function lineOf(value: unknown): Line | undefined {
-  const { name, says, font, most, least, colour, block, at, list } = loose(value) ?? {};
+  const { name, says, font, most, least, colour, block, at, list, across, middle } = loose(value) ?? {};
   const its = { name: nameOf(name), font: known<Font>(FONTS, font), colour: colourOf(colour), block: colourOf(block), at: boxesOf(at) }; // prettier-ignore
   if (!its.name || !its.font || !its.colour || !its.at || (block !== undefined && !its.block)) return undefined;
   if (!Number.isFinite(most) || (least !== undefined && !Number.isFinite(least))) return undefined;
+  const lies = known<Across>(['left', 'centre', 'right'], across);
   const large = within(most as number, SIZES.least, SIZES.most);
   return {
     ...{ name: its.name, font: its.font, colour: its.colour, at: its.at },
@@ -53,6 +54,8 @@ function lineOf(value: unknown): Line | undefined {
     ...(typeof says === 'string' && says.trim() ? { says: cutShort(says) } : {}),
     ...(its.block ? { block: its.block } : {}),
     ...(list === true ? { list } : {}),
+    ...(lies ? { across: lies } : {}),
+    ...(middle === true ? { middle } : {}),
   };
 }
 

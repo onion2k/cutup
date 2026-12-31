@@ -47,7 +47,8 @@ export interface Card {
   readonly asks: Readonly<Record<string, string>>;
 }
 
-const all = (wide: Box, square: Box, portrait: Box, tall: Box): Boxes => ({ wide, square, portrait, tall });
+/** A box in each of the four shapes. */
+export const all = (wide: Box, square: Box, portrait: Box, tall: Box): Boxes => ({ wide, square, portrait, tall });
 /** The bar along the top, whose series it is of, and the rule under that. */
 const TOP: Pick<Card, 'marks' | 'lines'> = {
   marks: [

@@ -68,6 +68,13 @@ export interface Packed extends Pack {
   readonly media: readonly Media[];
 }
 
+/**
+ * What the ids of the looks that come with Cutup begin with. Those say no words of their own, so whatever was typed on one is
+ * whoever's typed it, and goes along to the next.
+ */
+export const READY = 'ready-';
+export const isReady = (from: From | undefined): boolean => !!from?.id.startsWith(READY);
+
 /** How many cards a pack can have, and how many transitions or effects, which is more than anyone would look through. */
 export const MOST_CARDS = 20;
 export const MOST_LOOKS = 50;
