@@ -1,4 +1,4 @@
-// Name: Split
+// Name: Doors
 // Author: Cutup
 
 // @switch Whether the halves go left and right, and not up and down
