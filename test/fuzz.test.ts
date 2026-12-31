@@ -5,6 +5,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it } from 'vitest';
 import { heardIn, layersAt, seenAt } from '../src/core/at';
+import { stillsIn } from '../src/core/stills';
 import { captionAt } from '../src/core/captions';
 import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
@@ -602,6 +603,14 @@ function shows(project: Project, frame: number): string | undefined {
   if (caption === undefined ? those.length : !those.includes(caption)) return `${caption} is said at ${frame} and not ${those.join()}`; // prettier-ignore
   if (seenAt(project, frame).length !== layersAt(project, frame).length + (caption === undefined ? 0 : 1)) return `the caption is not seen at ${frame}`; // prettier-ignore
   const seen = layersAt(project, frame);
+  // What is said to stand still is to be drawn the same at the next frame, and what is not is to differ in something.
+  const plain = (frame: number) => layersAt(project, frame).map((one) => ('one' in one ? { ...one.one, seconds: 0, clock: 0 } : undefined)); // prettier-ignore
+  const still = stillsIn(project).find(({ from, to }) => from <= frame && frame + 1 < to);
+  const [now, next] = [plain(frame), plain(frame + 1)];
+  if (still?.items.some(({ id }) => { const its = now.find((one) => one?.item === id); return !its || 'speed' in its.what || its.arriving || !same(its, next.find((one) => one?.item === id)); })) return `it does not stand still at ${frame}`; // prettier-ignore
+  const stands = now.length > 0 && now.every((one) => one && !('speed' in one.what) && !one.effects.length && !one.arriving) && same(now, next); // prettier-ignore
+  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || its(one!.item).shapes; }); // prettier-ignore
+  if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
   const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
   const others = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to])).filter(({ item, place, fit = 'whole' }) => !same({ ...place, fit }, lies(its(item), frame, project.frame))); // prettier-ignore
   if (others.length) return `${others[0]!.item} is not where it lies in ${project.frame} at ${frame}`;

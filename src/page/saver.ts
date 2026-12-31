@@ -27,6 +27,8 @@ const FOR: Readonly<Record<FrameId, string>> = {
   portrait: 'Feeds, and larger there on a phone',
   tall: 'Reels, Shorts, TikTok and Stories',
 };
+/** What the button says that leads there. */
+const LEADS = { script: 'Go to the script', hook: 'Add a hook', captions: 'Add captions' } as const satisfies Record<NonNullable<Check['to']>, string>; // prettier-ignore
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
@@ -44,7 +46,7 @@ export function createSaver({
   sound,
   say,
   go,
-  script,
+  lead,
 }: {
   readonly project: () => Project;
   /** What the file is to be called, with its shape where there are others. */
@@ -53,8 +55,8 @@ export function createSaver({
   readonly sound: Sound;
   readonly say: (words: string) => void;
   readonly go: (frame: number) => void;
-  /** Goes to the script. */
-  readonly script: () => void;
+  /** Goes to where something is put right that is not on the timeline. */
+  readonly lead: (to: NonNullable<Check['to']>) => void;
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [save, cancel, line, words] = [find<HTMLButtonElement>('save'), find('cancel'), find('saving'), find('doing')];
@@ -160,11 +162,11 @@ export function createSaver({
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
     const its = project();
-    const line = ({ words, at, script: there }: Check) => {
+    const line = ({ words, at, to }: Check) => {
       const line = document.createElement('p');
       line.textContent = words;
       if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
-      if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
+      if (to) line.append(' ', button(LEADS[to], () => { dialog.close(); lead(to); })); // prettier-ignore
       return line;
     };
     const found = checksOf(its);

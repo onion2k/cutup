@@ -73,6 +73,7 @@ pinned to a version whose browser is on this machine.
   - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
     before one is saved: black, silence, a shot that is not in it, words over a picture, nothing round one. What only a drawing tells is worked out there too,
     of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
+    How it begins, what stands still and that it has no captions are said too, and each leads to where it is put right. `stills.ts`: every stretch in which nothing that is seen moves.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, credits that roll by, a line that runs along, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -273,7 +274,7 @@ wrote it, and is never written again.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
-- **Checks before saving:** music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
+- **Checks before saving:** a hook that is not wanted, or written and not filmed; under 15 s, which needs none; a card over a clip that goes on, or that hides it; a picture that stops moving partway; music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
 - **By itself in one shape:** moved in all while it is by itself in one; back to where the others are, which leaves it by itself; whole in one and filling the
@@ -421,6 +422,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and
   can take laughter or a bark for a word. How long it takes has no gate: 21 s for a minute of sound on the machine it was built on, in 700 MB of memory. No phone was tried.
 - Claude Code has made one video on a Mac, of made clips. How long one call may take is not known. How long a pause in a spoken shot is too long, and how much of a picture a caption can cover, are guesses.
+- How long a card, 5 s or as long as it takes to read twice, and a picture, 8 s, can stand still before that is said are guesses too. Anything with an effect on it is taken to move, and a clip in which nothing moves is not known. That there are no captions is said only of a video whose words are known.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

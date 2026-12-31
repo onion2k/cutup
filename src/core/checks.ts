@@ -5,7 +5,10 @@
  */
 import { heardIn, layersAt, captionShown, type Seen } from './at';
 import { captionsIn } from './captions';
+import { filesToHear } from './fromscript';
+import { KINDS, planOf } from './plan';
 import { endOf, lengthOf, overlapAt, RATE, type Project } from './project';
+import { longStills } from './stills';
 import { speaks, voiceOf } from './voice';
 
 /** Less than this of nothing, in frames, is seen as a blink. */
@@ -16,6 +19,8 @@ const HUSH = 1.5 * RATE;
 const OVER = 0.1;
 /** As much of the frame as this is all of it: a picture that covers it is meant to have captions on it, and what is bare besides is not said. */
 const ALL = 0.95;
+/** A video shorter than this, in frames, is all but a hook itself. */
+const BRIEF = 15 * RATE;
 /** The most moments that are drawn to be looked at. */
 const MOST = 40;
 
@@ -36,6 +41,21 @@ export function gapsIn(project: Project): readonly { readonly from: number; read
 export function leftOut(project: Project): readonly number[] {
   const there = new Set(project.layers.flatMap(({ items }) => items.map(({ shot }) => shot)));
   return (project.script ?? []).flatMap((shot, i) => (speaks(shot) && !there.has(shot.id) ? [i + 1] : []));
+}
+/** The shots that are heard in any of these stretches, by their numbers from 1. */
+function heardOver(project: Project, all: readonly { readonly from: number; readonly to: number }[]) {
+  const sounds = project.layers.flatMap(({ kind, items }) => (kind === 'sound' ? items : []));
+  const over = new Set(sounds.filter((one) => all.some(({ from, to }) => Math.min(endOf(one), to) - Math.max(one.at, from) >= BLINK)).map(({ shot }) => shot)); // prettier-ignore
+  return (project.script ?? []).flatMap(({ id }, i) => (over.has(id) ? [i + 1] : []));
+}
+/** What there is to say of how it begins. One whose hook is written and not in it is said as any other shot is. */
+function hookChecks(project: Project): readonly Check[] {
+  const hook = planOf(project).find(({ kind }) => kind === 'hook');
+  if (!hook || lengthOf(project) < BRIEF) return [];
+  const { best } = KINDS.hook;
+  if (hook.spans[0]) return hook.long ? [{ words: `The hook takes ${Math.round(hook.seconds)} s. Best is ${best}.`, at: hook.spans[0].from }] : []; // prettier-ignore
+  if (hook.shots.some(speaks)) return [];
+  return [{ words: 'It has no hook, which says the most surprising thing first.', to: 'hook' }];
 }
 /** Whether there is anything to hear in all of it. */
 export const isSilent = ({ layers, media }: Project): boolean =>
@@ -123,17 +143,37 @@ export interface Check {
   readonly words: string;
   /** Where it is, where it is somewhere. */
   readonly at?: number;
-  /** Whether it is put right in the script. */
-  readonly script?: true;
+  /** Where it is put right, where that is not on the timeline. */
+  readonly to?: 'script' | 'hook' | 'captions';
 }
+const listed = (all: readonly number[]) =>
+  all.length === 1 ? `shot ${all[0]}` : `shots ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 export function checksOf(project: Project): readonly Check[] {
-  const [gaps, hushes, out] = [gapsIn(project), hushesIn(project), leftOut(project)];
-  const [longest, quiet] = [gaps, hushes].map((all) => all.toSorted((a, b) => b.to - b.from - (a.to - a.from))[0]);
+  const out = leftOut(project);
   const seconds = (frames: number) => `${(frames / RATE).toFixed(1)} s`;
+  /** All of one kind in a line, which leads to the longest. */
+  const said = (
+    all: readonly { readonly from: number; readonly to: number }[],
+    words: string,
+    where = '',
+    whereAll = where,
+  ) => {
+    const longest = all.toSorted((a, b) => b.to - b.from - (a.to - a.from))[0];
+    if (!longest) return [];
+    const lasts = seconds(longest.to - longest.from);
+    return [{ words: all.length === 1 ? `${words} for ${lasts}${where}.` : `${words} ${all.length} times${whereAll}, for ${lasts} at most.`, at: longest.from }]; // prettier-ignore
+  };
+  const [gaps, stills] = [gapsIn(project), longStills(project)];
+  const over = heardOver(project, gaps);
+  const silent = lengthOf(project) > 0 && isSilent(project);
   return [
-    ...(out.length ? [{ words: out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `Shots ${out.slice(0, -1).join(', ')} and ${out.at(-1)} of the script are not in it.`, script: true as const }] : []), // prettier-ignore
-    ...(longest ? [{ words: gaps.length === 1 ? `The picture is black for ${seconds(longest.to - longest.from)}.` : `The picture is black ${gaps.length} times, for ${seconds(longest.to - longest.from)} at most.`, at: longest.from }] : []), // prettier-ignore
-    ...(quiet ? [{ words: hushes.length === 1 ? `Nothing is heard for ${seconds(quiet.to - quiet.from)} in a shot that is spoken.` : `Nothing is heard ${hushes.length} times in shots that are spoken, for ${seconds(quiet.to - quiet.from)} at most.`, at: quiet.from }] : []), // prettier-ignore
-    ...(lengthOf(project) && isSilent(project) ? [{ words: 'There is no sound in it.' }] : []),
+    ...hookChecks(project),
+    ...(out.length ? [{ words: out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `S${listed(out).slice(1)} of the script are not in it.`, to: 'script' as const }] : []), // prettier-ignore
+    ...said(gaps, 'The picture is black', over.length ? ` in ${listed(over)}` : ''),
+    ...said(stills.filter(({ card }) => card), 'A card stands still'), // prettier-ignore
+    ...said(stills.filter(({ card }) => !card), 'A picture stands still'), // prettier-ignore
+    ...said(hushesIn(project), 'Nothing is heard', ' in a shot that is spoken', ' in shots that are spoken'),
+    ...(silent ? [{ words: 'There is no sound in it.' }] : []),
+    ...(!silent && filesToHear(project).length && !captionsIn(project).length ? [{ words: 'There are no captions, for whoever watches with no sound.', to: 'captions' as const }] : []), // prettier-ignore
   ];
 }

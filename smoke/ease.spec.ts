@@ -214,6 +214,43 @@ test('what may be wrong is said before it is saved, and is gone to', async ({ pa
   await expect(says(page, 1)).toBeVisible();
 });
 
+test('what may have people swipe on is said before it is saved, and leads to where it is put right', async ({
+  page,
+}) => {
+  const [leaves, sound] = (await open(page, LEAVES, 'heard.mp4')) as [string, string];
+  const card = item('n101', 0, 200, { kind: 'title', text: 'Two words', style: 'title' });
+  const said = item('n102', 200, 30, { kind: 'video', media: sound, from: 0, speed: 100 }, { shot: 'n90' });
+  await lay(page, [card, said, item('n103', 230, 300, { kind: 'image', media: leaves })]);
+  await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, script: [{ id: 'n90', says: 'One.', sees: '' }], made: 900 }))); // prettier-ignore
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const checks = dialog.locator('#checks');
+  const lines = [/^It has no hook, which says the most surprising thing first\./, /^A card stands still for 6\.7 s\./, /^A picture stands still for 10\.0 s\./, /^There are no captions, for whoever watches with no sound\./]; // prettier-ignore
+  await press(page, 'Save video').click();
+  for (const line of lines) await expect(checks.locator('p').filter({ hasText: line })).toHaveCount(1);
+  // None of it is in the way of saving.
+  await expect(dialog.getByRole('button', { name: 'Save 1 video' })).toBeEnabled();
+  for (const width of [1280, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const wide = await dialog.evaluate((one) => [one.scrollWidth - one.clientWidth, one.getBoundingClientRect().right - innerWidth]); // prettier-ignore
+    expect(Math.max(...wide)).toBeLessThanOrEqual(0);
+    if (process.env.LOOKS) await page.screenshot({ path: `${process.env.LOOKS}/${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const picture = checks.locator('p').filter({ hasText: lines[2] });
+  await picture.getByRole('button', { name: 'Show me' }).click();
+  await expect.poll(() => frame(page)).toBe(230);
+  await press(page, 'Save video').click();
+  await checks.getByRole('button', { name: 'Add captions' }).click();
+  await expect(page.getByRole('tab', { name: 'Captions' })).toHaveAttribute('aria-selected', 'true');
+  await press(page, 'Save video').click();
+  await checks.getByRole('button', { name: 'Add a hook' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'This video needs no hook' }).click();
+  await press(page, 'Save video').click();
+  await expect(checks).toContainText('A card stands still');
+  await expect(checks).not.toContainText('hook');
+});
+
 test('the silences of all that is said are shown, and cut at once', async ({ page }) => {
   await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
   await expect(page.locator('.item')).toHaveCount(1);
