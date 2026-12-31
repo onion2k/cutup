@@ -1,6 +1,6 @@
 # Cutup: one pack on a whole set of videos
 
-State: building, part 5 of 5.
+State: landed on main at a28be3b, 2026-12-31.
 
 Asked for 2026-12-31, as the second half of part 17 of `social-videos.md`. Facts hold on `7722637`. The choices in it were made by whoever built it, and are for the owner to judge.
 
