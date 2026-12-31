@@ -1,6 +1,6 @@
 # Cutup: videos made by an assistant
 
-State: building, part 2 of 7.
+State: building, part 3 of 7.
 
 Written 2026-12-31. Facts hold on `a75f325`. An assistant, such as Claude Code, is given a pack, some files and a sentence, and leaves a project that is ready to be looked over, or a saved video. It works on the page that people use, by tools the page has for it, through a connector of Chrome's own. Cutup gets no server, no account and no leave to open a connection.
 
@@ -35,7 +35,7 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 - **`src/core/doing.ts`** (new): the edits an assistant can ask for, each a name, what it takes, and a function from a project to a new one with words for what came of it. It calls what is in `edits.ts`, `shots.ts`, `tools.ts` and the rest, and has no rule of its own for a layer.
 - **`src/core/telling.ts`** (new): a project as an assistant is told of it, in seconds and by names, and what differs between two.
 - **`src/page/assistant.ts`** (new, fetched as it is first asked for): the tools, one after another in a line, and the panel. `window.cutup.assistant()` in `api.ts` fetches it, and gives `tools`, which describes them, and `call(name, input)`.
-- **Every call waits its turn,** and until what the last one began is over: files opening, a pack put on, a voice reading. `playing` is held still first.
+- **Every call waits its turn,** and until what the last one began is over: files opening, a pack put on, a voice reading. What plays goes on playing.
 - **Input is read as if anyone had written it.** A tool, a key or an id that is not known is refused by name, with those there are.
 - **Times are in seconds,** put on the nearest frame. The answer says the time that was had.
 - **Ids are those of the project.** One that is gone is refused, so a call that goes by what was there before cannot hit something else.
@@ -47,8 +47,9 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 | `state` | shape, pack, script, what is on each layer, files, steps, checks, and what is still going on |
 | `choices` | packs, cards, transitions, effects, clips of the pack and of the library, by name |
 | `begin` | a new project in a shape and a pack. Where the open one is not blank the page is loaded again, which it says |
+| `pack` | another pack on what is open, also on its transitions if that is asked for |
 | `write_script` | all of the script. A shot with its id goes on being that shot |
-| `files` | shows where files are handed over, and says what has come: length, size, sound, and what is said in it where that is known |
+| `files` | shows where files are handed over, and says what has come: length, size and sound. It also brings clips of the pack and the library |
 | `film` | puts files on their shots, by `film` in `shots.ts` |
 | `read_aloud` | reads the shots that are left, as the button does |
 | `line_up` | as the button does |
@@ -62,7 +63,7 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 
 **`look` answers through the page.** The connector gives back text from a call, and a picture only by its own `take_screenshot`, which can be of one element. So `look` draws the sheet in the panel, by a stage of its own as `sizes.ts` has one, and says which element that is. The person sees what the assistant saw.
 
-**The panel** is there once a tool has been called, and not before: what was done, a line for each call with Undo on the last; the sheet; and the field files are handed to. That field does not put them on the timeline, as Add files does. On a phone it is not there.
+**The panel** is there once a tool has been called, and not before: what was done, a line for each call with Undo on the last; the sheet; and the field files are handed to. That field does not put them on the timeline, as Add files does. A line of it is at the top, and the rest is under the page.
 
 ## Checks that see more
 
@@ -85,7 +86,7 @@ In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 
 - [ ] **1. The connector on a Mac.** With nothing built: Claude Code, the pinned connector and the built page. _Check: a real clip of over 100 MB goes in by its path from a folder of videos; the profile is there again after a restart; a video of a minute is saved with sound; how long a call can take before it is given up. Where a clip will not go in, stop and think again._
 - [x] **2. The edits, and reasons.** `doing.ts` and `telling.ts`. _Check: criterion 3; each edit by a test worked out by hand; the fuzzer asks by the tools too, with anything at all for input, and keeps to `test/rules.ts`._
-- [ ] **3. The tools on the page.** `assistant.ts` and the panel. _Check: criteria 2, 4, 6, 7 and 8, in `smoke/assistant.spec.ts`; the trial's video made by the tools alone; the panel at 1280 and 375; the budget of downloads._
+- [x] **3. The tools on the page.** `assistant.ts` and the panel. _Check: criteria 2, 4, 6, 7 and 8, in `smoke/assistant.spec.ts`; the trial's video made by the tools alone; the panel at 1280 and 375; the budget of downloads._
 - [ ] **4. Checks that see more.** _Check: criterion 5, with the trial's two versions as the cases; nothing said of a clip that fills the frame; how long opening Save takes, before and after._
 - [ ] **5. The guide, and assistants who have never seen it.** Leans on 1 to 3. _Check: criterion 1, by three sentences of three kinds (told, filmed, pictures only), each in a fresh session. How many calls each took, which failed, and what was wrong with the video are written here, and the tools put right by it._
 - [ ] **6. The pass, and the stop.** The full check with the speed, on a machine with a graphics card. Then one real video is made so, looked over by a person and posted by them, and what was in the way is put right.

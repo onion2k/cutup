@@ -1,0 +1,67 @@
+/** Shots read aloud, and what is heard for a shot put in the project and on the timeline, whoever asked for it. */
+import { writeWav } from '../clipkit/wav';
+import { LONGEST, RATE, type Media, type Project, type Shot } from '../core/project';
+import { voicedInLine } from '../core/shots';
+import type { Editor } from './editor';
+import type { Reading, Reads } from './reading';
+import { Unheard } from './recording';
+import { VOICES } from './voices';
+
+/** Quieter than this all through, nothing was said into it. */
+export const SILENT = 0.01;
+/** Puts files in the project, all in one step. `after` goes on from each, or gives nothing where there is no room. */
+export type TakeFiles = (files: readonly File[], after: (project: Project, media: Media) => Project | undefined) => Promise<{ readonly ids: readonly string[]; readonly wrong: string }>; // prettier-ignore
+/** What is to be heard for a shot, and whose voice it is. */
+export interface Spoken {
+  readonly id: string;
+  readonly by: string;
+  readonly reading: Reading;
+}
+
+const placeOf = ({ script = [] }: Project, id: string) => script.findIndex((one) => one.id === id);
+/** A name that no other file has, as one of the same name could be taken for one that is missing. */
+function nameFor(project: Project, id: string, by: string): string {
+  const names = new Set(project.media.map(({ name }) => name));
+  for (let i = 1; ; i++) {
+    const name = `Shot ${placeOf(project, id) + 1}, ${by}${i > 1 ? ` ${i}` : ''}.wav`;
+    if (!names.has(name)) return name;
+  }
+}
+
+/** Puts these in the project and on the timeline, all in one step. A shot that is gone since is left out. */
+export async function keepVoices(editor: Editor, take: TakeFiles, all: readonly Spoken[]): Promise<void> {
+  const there = all.filter(({ id }) => placeOf(editor.project, id) >= 0);
+  if (!there.length) throw new Unheard('Its shot is gone, so its voice was not kept.');
+  const of = new Map(there.map((one) => [nameFor(editor.project, one.id, one.by), one]));
+  const files = [...of].map(([name, { reading }]) => new File([writeWav(reading.sound, reading.rate)], name, { type: 'audio/wav' })); // prettier-ignore
+  const { wrong } = await take(files, (project, media) => {
+    const { id, reading } = of.get(media.name)!;
+    // The file can be told to be a little shorter than it was made.
+    const parts = reading.voice.parts.map((one) => ({ ...one, ends: Math.min(one.ends, media.lasts) }));
+    parts.push({ ...parts.pop()!, ends: media.lasts });
+    const next = voicedInLine(project, id, media.id, { ...reading.voice, parts });
+    return next === project ? undefined : next;
+  });
+  if (wrong) throw new Unheard(`${wrong} A voice needs a sound layer with nothing else on it, and the video can be ${LONGEST / RATE / 60} minutes at most.`); // prettier-ignore
+}
+
+/** Has shots read one after another, and tells of each before it is. Nothing where it is called off. */
+export async function readShots(
+  editor: Editor,
+  reads: Reads,
+  shots: readonly Shot[],
+  signal: AbortSignal,
+  next: (shot: Shot, i: number) => void,
+): Promise<readonly Spoken[] | undefined> {
+  const [voice] = VOICES;
+  const all: Spoken[] = [];
+  for (const [i, shot] of shots.entries()) {
+    next(shot, i);
+    const reading = await reads.read(voice.id, shot.says, signal);
+    if (!reading) return undefined;
+    // Another language, or marks that are no words to it.
+    if (!reading.sound.some((value) => Math.abs(value) > SILENT)) throw new Unheard(`${voice.name} could not say shot ${placeOf(editor.project, shot.id) + 1}. It reads English alone.`); // prettier-ignore
+    all.push({ id: shot.id, by: voice.name, reading });
+  }
+  return all;
+}

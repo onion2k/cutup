@@ -14,6 +14,10 @@ export interface Saver {
   readonly on: boolean;
   /** What the last one was drawn on. */
   readonly stage: Stage | undefined;
+  /** How far it is, or what came of the last. */
+  readonly words: string;
+  /** Saves it as it is now in these shapes, as the button does, for whoever asked nobody anything. */
+  begin(frames: readonly FrameId[]): void;
 }
 /** Where each shape is at home, for whoever does not know it by its numbers. */
 const FOR: Readonly<Record<FrameId, string>> = {
@@ -76,7 +80,7 @@ export function createSaver({
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
   /** Saves it as it is now, in one shape after another. Those that are made stay, whatever comes of the rest. */
-  const begin = async (frames: readonly FrameId[], from: HTMLElement) => {
+  const begin = async (frames: readonly FrameId[], from: HTMLElement, takes = true) => {
     if (going) return;
     const mine = (going = new AbortController());
     forget();
@@ -98,7 +102,7 @@ export function createSaver({
     show();
     line.hidden = false;
     // The button that was pressed can no longer be.
-    cancel.focus();
+    if (takes) cancel.focus();
     say(`Saving the ${many ? 'videos' : 'video'}. You can go on with it meanwhile.`);
     let wrong = '';
     try {
@@ -125,7 +129,7 @@ export function createSaver({
     show();
     say(words.textContent);
     // The one that was pressed is out of sight.
-    if (line.hidden) from.focus();
+    if (line.hidden && takes) from.focus();
   };
 
   cancel.addEventListener('click', () => {
@@ -184,5 +188,9 @@ export function createSaver({
     get stage() {
       return stage;
     },
+    get words() {
+      return line.hidden ? '' : words.textContent;
+    },
+    begin: (frames) => void begin(frames, save, false),
   };
 }

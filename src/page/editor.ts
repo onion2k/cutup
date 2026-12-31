@@ -20,6 +20,8 @@ export interface Editor {
   readonly canRedo: boolean;
   /** Whether more of the same is still to come, so that what takes long can wait for the last of it. */
   readonly busy: boolean;
+  /** Whether something is being dragged, which any other change would put back. */
+  readonly drags: boolean;
   /**
    * Makes a change, and says if there was any. With `doing`, all that follow by the same word are one step with it, up to
    * `settle`. `choose` says what is chosen after it. `alone` has nothing go along with it, for a project that is to be just
@@ -80,6 +82,9 @@ export function createEditor(
     },
     get busy() {
       return dragging !== undefined || history.doing !== undefined;
+    },
+    get drags() {
+      return dragging !== undefined;
     },
     edit(change, { doing, choose, alone } = {}) {
       cancel();

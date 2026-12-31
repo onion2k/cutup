@@ -28,9 +28,11 @@ export interface Packs {
   begin(): Promise<void>;
   open(): void;
   /** Keeps one that came as a file, and has the project wear it. */
-  bring(file: File): Promise<void>;
+  bring(file: File): Promise<string>;
   /** The project, wearing the pack of this id, for one to begin with. Nothing where that is not kept here any more. */
   worn(project: Project, id: string): Promise<Project | undefined>;
+  /** Has the project wear the one of this id, and says what is not in it. With `all`, its transitions and how long they take go on what is there too, in the same step. */
+  use(id: string, all?: boolean): Promise<string>;
   /** Shows the pack that is worn, beside the files. */
   show(): void;
   /** The images of the pack that is worn, by their ids there. */
@@ -135,8 +137,18 @@ export function createPacks({
       missing.length ? `${missing.join(', ')} is not in it.` : '',
       unknown.length ? `${unknown.join(', ')} is not known here.` : '',
     ];
-    tell(words.filter(Boolean).join(' '));
+    const said = words.filter(Boolean).join(' ');
+    tell(said);
     dialog.close();
+    return said;
+  };
+  /** Puts one on with all that comes with it on what is there already, and says if anything came of it. */
+  const putOn = async (held: Held, joins: boolean) => {
+    const { ids } = await reach(held, neededBy(held.pack));
+    const was = keeping()?.asItIs();
+    const done = editor.edit((from) => alike(from, held.pack, ids, { joins }).project);
+    if (done && was) keeping()?.putOn(was);
+    return done;
   };
   /** Keeps a pack, with copies of those of its files that are new. */
   const keep = async (pack: Packed, files: ReadonlyMap<string, File>, had: Readonly<Record<string, KeptFile>> = {}) => {
@@ -226,13 +238,7 @@ export function createPacks({
     across = await (crossing ??= import('./across').then(({ createAcross }) =>
       createAcross({
         ...{ store: among, editor, keeping, fileOf, ready, changed },
-        async putOn(pack, joins) {
-          const { ids } = await reach(all.get(pack.from.id)!, neededBy(pack));
-          const was = keeping()?.asItIs();
-          const done = editor.edit((from) => alike(from, pack, ids, { joins }).project);
-          if (done && was) keeping()?.putOn(was);
-          return done;
-        },
+        putOn: (pack, joins) => putOn(all.get(pack.from.id)!, joins),
         // The list was made again if the pack was put on what is open, so the button that opened this may be another by now.
         closed: ({ from }) => list.querySelector<HTMLElement>(`[data-across="${CSS.escape(from.id)}"]`)?.focus(),
       }),
@@ -340,14 +346,19 @@ export function createPacks({
   });
   find('new-pack').addEventListener('click', () => void does('Opening…', () => make(undefined)));
   find('packs-close').addEventListener('click', () => dialog.close());
-  const bring = (file: File) =>
-    does('Opening…', async () => {
+  const bring = async (file: File): Promise<string> => {
+    if (busy) return 'Another pack is being seen to. Try again in a moment.';
+    let words = '';
+    await does('Opening…', async () => {
       const { pack, files, problems } = await readPackFile(file);
       const had = all.get(pack.from.id);
       // The one that was changed last is the one that is meant, whatever was opened last.
-      if (had && had.pack.from.made > pack.from.made) return use(had, ['The one kept here is newer than that file, so it was used.']); // prettier-ignore
-      await use(await keep(pack, files), problems);
+      if (had && had.pack.from.made > pack.from.made)
+        words = await use(had, ['The one kept here is newer than that file, so it was used.']); // prettier-ignore
+      else words = await use(await keep(pack, files), problems);
     });
+    return words || said.textContent;
+  };
   input.addEventListener('change', () => {
     const [file] = input.files ?? [];
     if (file) void bring(file);
@@ -384,6 +395,13 @@ export function createPacks({
     async worn(project, id) {
       const held = all.get(id);
       return held && wear(project, held.pack, (await reach(held, neededBy(held.pack))).ids);
+    },
+    async use(id, every = false) {
+      const held = all.get(id);
+      if (!held) return 'It is not kept here.';
+      if (!every) return use(held);
+      const name = held.pack.from.name || 'The pack';
+      return (await putOn(held, true)) ? `${name} is on, and its transitions are on what was there.` : `${name} is on already, with all that comes with it.`; // prettier-ignore
     },
     show,
     pictures: () => (mine()?.pack.media ?? []).filter(({ kind }) => kind === 'image'),

@@ -5,9 +5,10 @@
  */
 import { add, addMediaAs, findItem, idOf } from '../core/edits';
 import { clipOf, gather, LONGEST_CLIP_WORDS, MOST_CLIPS, readClip, sameAs, seek, shapeOf, tidied, type Clip, type Found } from '../core/library'; // prettier-ignore
-import { PARTS, type Media } from '../core/project';
+import { PARTS, type Media, type Project } from '../core/project';
 import { addSound } from '../core/tools';
 import { cover, layerFor } from './bin';
+import type { Chosen } from './choosing';
 import type { Editor } from './editor';
 import { Unreadable } from './files';
 import type { Keeping } from './keeping';
@@ -21,6 +22,10 @@ import { createThumbs } from './thumbs';
 export interface Library {
   /** Puts it in the place of the files of the video, or those back. */
   open(is: boolean): Promise<void>;
+  /** All there is in it, and in every pack, each by where its file lies. */
+  all(): Promise<readonly Found<KeptFile>[]>;
+  /** Has the project have the file of one, on no layer, and gives the id of it, or nothing where there is no room. */
+  bring(key: string): Promise<string | undefined>;
   /** Shows what packs have been brought or let go of since. */
   show(): void;
   /** Keeps a file of the project, and gives what there is to say of that. */
@@ -177,39 +182,43 @@ export function createLibrary({
     };
   };
 
-  /** Puts one at the end of the timeline, or as music under it, by the file of the project where it is in there already. */
-  const put = async (one: Its): Promise<string> => {
-    const { project } = editor;
-    const no = `There is no room for ${one.name}.`;
-    const its = one.packs.find(({ id }) => id === project.pack?.from?.id);
+  /**
+   * Has the project have the file of one, by that which it has already where there is one, and goes on from there in the same
+   * step, unless `onto` gives back what it was given.
+   */
+  const have = async (
+    one: Its,
+    onto?: (from: Project, id: string) => Project,
+    choose?: (next: Project) => Chosen,
+  ): Promise<string | undefined> => {
+    // prettier-ignore
+    const its = one.packs.find(({ id }) => id === editor.project.pack?.from?.id);
     let there = keeping()?.mediaBy(one.file.key);
     // As a pack that is on has its clips by an account of its own.
     if (!there && its) there = await packs.take(its.media);
-    const onto = (from: typeof project, id: string) =>
+    const more = choose ? { choose } : {};
+    if (there) {
+      const id = there;
+      return !onto || editor.edit((from) => onto(from, id), more) ? id : undefined;
+    }
+    const file = await fileFor(one);
+    const id = editor.reserve();
+    await ready(id, one.media, file, one.file);
+    const done = editor.edit((from) => {
+      const has = addMediaAs(from, { ...one.media, name: one.name }, id);
+      const next = has === from || !onto ? has : onto(has, id);
+      return onto && next === has ? from : next;
+    }, more); // prettier-ignore
+    if (!done) forget(id);
+    return done ? id : undefined;
+  };
+  /** Puts one at the end of the timeline, or as music under it. */
+  const put = async (one: Its): Promise<string> => {
+    const onto = (from: Project, id: string) =>
       one.media.kind === 'sound'
         ? addSound(from, id)
         : add(from, layerFor({ project: from, chosen: editor.chosen }, { ...one.media, id }), { media: id });
-    const choose = (next: typeof project) => ({ kind: 'item', id: idOf(next) }) as const;
-    if (there) {
-      const id = there;
-      if (!editor.edit((from) => onto(from, id), { choose })) return no;
-    } else {
-      const file = await fileFor(one);
-      const id = editor.reserve();
-      await ready(id, one.media, file, one.file);
-      const done = editor.edit(
-        (from) => {
-          const has = addMediaAs(from, { ...one.media, name: one.name }, id);
-          const next = has === from ? from : onto(has, id);
-          return next === has ? from : next;
-        },
-        { choose },
-      );
-      if (!done) {
-        forget(id);
-        return no;
-      }
-    }
+    if (!(await have(one, onto, (next) => ({ kind: 'item', id: idOf(next) })))) return `There is no room for ${one.name}.`; // prettier-ignore
     // Music goes under all that is there.
     const at = editor.chosen?.kind === 'item' ? findItem(editor.project, editor.chosen.id)?.item.at : 0;
     return `${one.name} is at the ${one.media.kind === 'sound' && !at ? 'start' : 'end'} of the timeline.`;
@@ -406,6 +415,15 @@ export function createLibrary({
   });
 
   return {
+    async all() {
+      await after(read);
+      return all;
+    },
+    bring: (key) =>
+      after(async () => {
+        const one = all.find(({ file }) => file.key === key);
+        return one && have(one);
+      }),
     async open(is) {
       if (is === !panel.hidden) return;
       panel.hidden = !is;

@@ -193,6 +193,14 @@ export function differs(before: Project, after: Project): string[] {
   ended();
   const gone = [...was.keys()].filter((id) => !is.has(id));
   if (gone.length) all.push(`Gone: ${gone.join(', ')}.`);
+  if (before.frame !== after.frame) all.push(`The shape was ${before.frame}, and is ${after.frame}.`);
+  if (before.pack !== after.pack) all.push(after.pack ? `The pack that is on is ${after.pack.from?.name || 'one of its own'}, as it is now.` : 'No pack is on.'); // prettier-ignore
+  if (before.script !== after.script) all.push('The script was changed.');
+  const had = new Map(before.media.map((one) => [one.id, one]));
+  const files = after.media.filter(({ id }) => !had.has(id));
+  if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);
+  const captions = after.media.filter(({ id, captions }) => had.has(id) && had.get(id)!.captions !== captions);
+  if (captions.length) all.push(`The captions of ${captions.map(({ id }) => id).join(', ')} were changed.`);
   const [a, b] = [lengthOf(before), lengthOf(after)];
   const shown = all.length > MOST_SAID ? [...all.slice(0, MOST_SAID), `And ${all.length - MOST_SAID} more.`] : all;
   return a === b ? shown : [...shown, `The video was ${seconds(a)} s, and is ${seconds(b)} s.`];

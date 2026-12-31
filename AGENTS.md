@@ -75,6 +75,8 @@ pinned to a version whose browser is on this machine.
   - `journal.ts`: what was posted, where and when, and its numbers on each day they were read. Persisted as a project is. It lies in the browser and in a file, so **what
     is kept is always joined, by `join`, and never written over**: of each thing the later one is taken, and what is deleted leaves its id for good.
   - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
+  - `doing.ts`: the edits an assistant can ask for, by name, in seconds and with ids, all of a list or none of it. **What cannot be done says why,** and what is so
+    already says that. `asking.ts`: what each takes, and what is refused of what was given. `telling.ts`: a project in plain words for one, and what is different between two.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
   - `transitions/`: one file each, by the contract of gl-transitions and nearly as its author wrote it. `shader.ts` reads its name, its
@@ -163,6 +165,9 @@ pinned to a version whose browser is on this machine.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
     button, what it asks first, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
+  - `assistant.ts`: the tools an assistant works the page by, fetched as `window.cutup.assistant()` is first called. One call is done after another, and one that takes long goes on by itself.
+    **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
+    sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
     token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -186,6 +191,7 @@ pinned to a version whose browser is on this machine.
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
 - **A voice:** `heart` in `voices.ts`, `openers.ts`, and a file beside `heart.ts`. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
+- **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
   in `smoke/tools.spec.ts`.
 - **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
@@ -195,7 +201,7 @@ pinned to a version whose browser is on this machine.
 ## Test API
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
-with the clock and the mix, `editor`, `keeping`, whose `flush` waits until all is kept, `shaping`, whose `stage` draws the row of all shapes, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
+with the clock and the mix, `editor`, `assistant()`, by which all that an assistant can do is done, `keeping`, whose `flush` waits until all is kept, `shaping`, whose `stage` draws the row of all shapes, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
 frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
 `smoke/fonts/blocks.ttf` is a font of our own, a block for each letter, made by the script beside it.
 
@@ -282,6 +288,8 @@ wrote it, and is never written again.
   over a place that was cut; one file twice; a voice of ours beside a clip; longer than can be heard at once; more captions than a file can have; the model not to be had.
 - **Clips by the script:** none; a shot filmed twice, never, or gone since; pieces of one clip; a clip of no shot, before the first or after another; a voice longer than its
   picture, or with none; music on the layer of the voices; past five minutes; a card taken out; a hook before the title; pressed twice; a shot that goes as its file opens.
+- **An assistant:** a drag or typing as it asks; something changed between two of its calls, or in the middle of one; a call before the last is over; a refusal half way through a list; an id that is gone;
+  a new project over one with something in it; the page loaded again; no graphics card as it looks; a file that cannot be opened, or a project as one.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
 
 ## Gates

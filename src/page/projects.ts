@@ -36,6 +36,10 @@ export interface Projects {
   begin(): Promise<Keeping>;
   /** Opens a project that was exported. */
   bring(file: File): void;
+  /** Loads the page again with a new one, or says why it does not. */
+  fresh(): Promise<string>;
+  /** Has the one that is open be downloaded as a file, and says what that is called. */
+  export(): Promise<string>;
   /** Says what the one that is open is called, which can go by what is in it. */
   show(): void;
 }
@@ -428,6 +432,11 @@ export function createProjects({
       return keeping;
     },
     show: entitle,
+    fresh: async () => ((await goNew()) ? '' : said.textContent),
+    async export() {
+      await exported(keeping.id);
+      return said.textContent;
+    },
     bring(file) {
       void keeping.flush().then(async () => {
         await open();
