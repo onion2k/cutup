@@ -38,7 +38,7 @@ export function captioned(project: Project, random: Random): Done {
   // The first of a file has none before it to be joined to, so there is seldom one that has: it is asked for more.
   const later = all.filter(({ i }) => i > 0);
   const kind =
-    later.length && random() < 0.15
+    later.length && random() < 0.35
       ? 'joinCaption'
       : one
         ? // One that has others on both sides can seldom be moved, so that is asked for more as well.

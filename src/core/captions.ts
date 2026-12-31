@@ -50,20 +50,30 @@ function playing(project: Project) {
   return [...all.filter(({ what }) => what.kind === 'video'), ...all.filter(({ what }) => what.kind === 'sound')];
 }
 
-/** The caption at a frame, if there is one. */
-export function captionAt(project: Project, frame: number): (Which & Caption) | undefined {
+/** The caption at a frame, how many frames it has been there by what is said, and for how many it is, if there is one. */
+export function spokenAt(
+  project: Project,
+  frame: number,
+): { readonly caption: Which & Caption; readonly into: number; readonly lasts: number } | undefined {
   if (!project.media.some(({ captions }) => captions)) return undefined;
-  let found: (Which & Caption) | undefined;
+  let found: ReturnType<typeof spokenAt>;
   for (const { item, what, file } of playing(project)) {
     const { captions } = file;
     if (!captions || frame < item.at || frame >= endOf(item) || !speaksAt(item, frame - item.at, file)) continue;
     // By the middle of the frame, as the picture is.
     const place = what.from + (frame - item.at + 0.5) * what.speed;
     const i = captions.findIndex(({ from, to }) => from <= place && place < to);
-    if (i >= 0 && captions[i]!.says.trim()) found = { ...captions[i]!, media: file.id, i };
+    const caption = captions[i];
+    if (!caption?.says.trim()) continue;
+    // By its place in the file, so that whatever is cut before it is the same in what is left.
+    const [into, lasts] = [place - caption.from, caption.to - caption.from].map((one) => Math.floor(one / what.speed));
+    found = { caption: { ...caption, media: file.id, i }, into: into!, lasts: lasts! };
   }
   return found;
 }
+/** The caption at a frame, if there is one. */
+export const captionAt = (project: Project, frame: number): (Which & Caption) | undefined =>
+  spokenAt(project, frame)?.caption;
 
 /** All the captions that the video has, in the order they come. One that comes more than once is there once, as it first comes. */
 export function captionsIn(project: Project): Captioned[] {
