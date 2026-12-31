@@ -104,6 +104,10 @@ test('its sound is what is heard, within a hundredth of a second', async ({ page
         { id: 'n901', kind: 'sound', items: [{ ...plain, id: 'n101', at: 0, lasts, what: { kind: 'sound', media, from: 0, speed: 100 } }] },
         { id: 'n902', kind: 'picture', items: [{ ...plain, id: 'n102', at: 0, lasts, what: { kind: 'image', media: leaves } }] },
       ] }); }, [media, leaves, lasts] as const); // prettier-ignore
+  // By itself it is made as loud as others, which the page is not.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Even loudness' }).uncheck();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   await sound(heard, 20);
   const before = await mix();
   const id = await reopen(page, await saved(page));
@@ -280,6 +284,200 @@ test('it goes on after the graphics card was taken away', async ({ page }) => {
   // The picture was handed over again as well.
   expect(last!.data[at + 1]).toBeGreaterThan(90);
 });
+
+test('it fits under a size, which is remembered, and says what that takes', async ({ page }) => {
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  // Noise all over, of which this encoder takes twice what it is given, so that it is made again and smaller.
+  const noisy = { effects: [{ id: 'Grain', settings: {}, strength: 1 }] };
+  await lay(page, [item('n101', 0, 90, { kind: 'image', media: leaves }, noisy)]);
+  await button(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const [size, under] = [dialog.getByLabel('File size'), dialog.getByLabel('Under', { exact: true })];
+  await expect(size.locator('option')).toHaveText([
+    'Best, up to 4.6 MB',
+    'Smaller, up to 1.9 MB',
+    'Under a size I say',
+  ]);
+  await expect(under).toBeHidden();
+  await size.selectOption('under');
+  await under.fill('1');
+  await under.press('Tab');
+  await expect(dialog.getByText('To fit, the picture is made 1280 by 720, and not 1920 by 1080.')).toBeVisible();
+  const coming = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Save 1 video' }).click();
+  const bytes = readFileSync(await (await coming).path());
+  expect(bytes.length).toBeLessThanOrEqual(1e6);
+  expect(bytes.length).toBeGreaterThan(2e5);
+  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is 854 by 480\.$/);
+  const id = await reopen(page, bytes);
+  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 854, height: 480, lasts: 9000 });
+
+  // Too long for it, and then a little less so.
+  await lay(page, [item('n101', 0, 900, { kind: 'image', media: leaves })]);
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await button(page).click();
+  await expect(size).toHaveValue('under');
+  await expect(under).toHaveValue('1');
+  await expect(dialog.getByText('It is too long for that. The least it can be is 2 MB.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
+  await under.fill('5');
+  await under.press('Tab');
+  await expect(dialog.getByText('To fit, the picture is made 1280 by 720, and not 1920 by 1080.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save 1 video' })).toBeEnabled();
+});
+
+test('a smaller picture is all of it, in the shape it was', async ({ page }) => {
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  await lay(page, [item('n101', 0, 6, { kind: 'image', media: leaves }, { fit: 'fill' })]);
+  const film = (width: number, height: number) =>
+    page.evaluate(
+      async ([width, height]) => {
+        const { stage } = window.cutup;
+        await stage.set(window.cutup.project());
+        const file = await stage.film({ width, height, bits: 1e6 }, () => Promise.resolve(undefined), () => {}); // prettier-ignore
+        return btoa(Array.from(new Uint8Array(await file.arrayBuffer()), (one) => String.fromCharCode(one)).join(''));
+      },
+      [width, height] as const,
+    );
+  await page.getByLabel('Shape of the video').selectOption('tall');
+  const id = await reopen(page, Buffer.from(await film(480, 854), 'base64'));
+  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 480, height: 854, lasts: 600 });
+});
+
+test('its cover and its captions are files of their own, and the picture can be without them', async ({ page }) => {
+  const [heard, leaves] = (await open(page, 'heard.mp4', LEAVES)) as [string, string];
+  await lay(page, [item('n101', 0, 10, video(heard)), item('n102', 10, 5, { kind: 'image', media: leaves })]);
+  await button(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  // With nothing said there is nothing to choose of it.
+  await expect(dialog.getByLabel('Captions')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.evaluate((id) => {
+    const its = window.cutup.project();
+    const media = its.media.map((one) => (one.id === id ? { ...one, captions: [{ says: 'Hello there', from: 0, to: 600 }] } : one)); // prettier-ignore
+    return window.cutup.load({ ...its, media });
+  }, heard);
+  await go(page, 12);
+  await button(page).click();
+  await dialog.getByLabel('Cover image').selectOption({ label: 'What is on show now' });
+  await dialog.getByLabel('Captions').selectOption({ label: 'As a file alone' });
+  const files = new Map<string, Promise<Buffer>>();
+  page.on('download', (down) =>
+    files.set(
+      down.suggestedFilename(),
+      down.path().then((path) => readFileSync(path)),
+    ),
+  );
+  await dialog.getByRole('button', { name: 'Save 1 video' }).click();
+  await expect(line(page)).toHaveText(/^Saved as heard\.mp4, \d+ KB\. Its cover is heard\.jpg\. Its captions are heard\.srt\./); // prettier-ignore
+  await expect.poll(() => [...files.keys()]).toEqual(['heard.mp4', 'heard.jpg', 'heard.srt']);
+  await expect(page.locator('#made-files a')).toHaveText(['Download again', 'Cover again', 'Captions again']);
+  expect((await files.get('heard.srt')!).toString()).toBe('1\n00:00:00,000 --> 00:00:00,200\nHello there\n');
+
+  // The cover is the frame that was on show, as large as the video is.
+  const [shot] = await page.evaluate((text) => {
+    const file = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+    return window.cutup.open([new File([file], 'cover.jpg', { type: 'image/jpeg' })]);
+  }, (await files.get('heard.jpg')!).toString('base64')); // prettier-ignore
+  expect((await mediaOf(page)).find((one) => one.id === shot)).toMatchObject({ width: 1920, height: 1080 });
+  const image = (media: string): readonly Seen[] => [{ layer: 'n1', one: shown('n50', { kind: 'image', media }, { place: PLACE }) }]; // prettier-ignore
+  const [cover, was] = await see(page, image(shot!), image(leaves));
+  expect(apart(cover!, was!).mean).toBeLessThan(3);
+
+  // There are no words on the picture of the file, where the preview has them.
+  const id = await reopen(page, await files.get('heard.mp4')!);
+  await go(page, 3);
+  const pixels = await page.evaluate(() => window.cutup.pixels().then(({ width, height, data }) => ({ width, height, data: [...data] }))); // prettier-ignore
+  const [bare, plain] = await see(page, frameOf(id, 3), [{ layer: 'n1', one: shown('n50', video(heard), { seconds: 3.5 / 30 + 0.001, place: PLACE }) }]); // prettier-ignore
+  // The words are a small part of it.
+  const without = apart(bare!, plain!).mean;
+  expect(without).toBeLessThan(0.5);
+  expect(apart(bare!, { ...pixels, data: Buffer.from(pixels.data) }).mean).toBeGreaterThan(without + 1);
+});
+
+/** In place of an encoder, which not every browser has: it says how loud what it is given is, and with how many bits it is to write it. */
+const LISTENS = `self.AudioEncoder = class extends EventTarget {
+  static isConfigSupported = async () => ({ supported: true });
+  state = 'configured'; encodeQueueSize = 0; sum = 0; many = 0; first = true;
+  constructor({ output }) { super(); this.output = output; }
+  configure({ bitrate }) { this.bits = bitrate; }
+  encode(data) {
+    const side = new Float32Array(data.numberOfFrames);
+    data.copyTo(side, { planeIndex: 0, format: 'f32-planar' });
+    for (const one of side) this.sum += one * one;
+    this.many += side.length;
+    for (let i = 0; i < side.length; i += 1024) {
+      this.output({ byteLength: 4, copyTo() {} }, this.first ? { decoderConfig: { description: new Uint8Array(2) } } : undefined);
+      this.first = false;
+    }
+  }
+  async flush() { console.log('heard ' + JSON.stringify([this.bits, Math.sqrt(this.sum / this.many)])); }
+  close() { this.state = 'closed'; }
+};`;
+test('every video is written as loud as the others, but where that is not wanted', async ({ page }) => {
+  await page.route('**/assets/sound.worker-*.js', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `${LISTENS}${await answer.text()}` });
+  });
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  const all: [bits: number, loud: number][] = [];
+  page.on('console', (message) => {
+    const said = /^heard (.*)$/.exec(message.text());
+    if (said) all.push(JSON.parse(said[1]!) as [number, number]);
+  });
+  const [heard] = (await open(page, 'heard.mp4')) as [string];
+  const at = async (volume: number) => {
+    await lay(page, [item('n101', 0, 30, video(heard), { volume })]);
+    await saved(page);
+    return all.at(-1)!;
+  };
+  const [bits, loud] = await at(1);
+  const [, quiet] = await at(0.25);
+  expect(bits).toBe(192_000);
+  expect(loud).toBeGreaterThan(0.05);
+  expect(quiet / loud).toBeCloseTo(1, 1);
+
+  const even = page.getByRole('checkbox', { name: 'Even loudness' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(even).toBeChecked();
+  await even.uncheck();
+  if (process.env.SHOTS) await page.locator('#settings-saving').screenshot({ path: `${process.env.SHOTS}/even.png` });
+  await page.getByRole('button', { name: 'Back to editing' }).click();
+  const [, asIs] = await at(1);
+  expect((await at(0.25))[1] / asIs).toBeCloseTo(0.25, 2);
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(even).not.toBeChecked();
+});
+
+for (const [width, height] of [
+  [1280, 800],
+  [375, 640],
+  [320, 640],
+] as const)
+  test(`what can be chosen of the files fits at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const [heard] = (await open(page, 'heard.mp4')) as [string];
+    await lay(page, [item('n101', 0, 5, video(heard))]);
+    await page.evaluate((id) => {
+      const its = window.cutup.project();
+      return window.cutup.load({ ...its, media: its.media.map((one) => (one.id === id ? { ...one, captions: [{ says: 'Hello', from: 0, to: 400 }] } : one)) }); // prettier-ignore
+    }, heard);
+    await button(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Save your video' });
+    await dialog.getByLabel('File size').selectOption('under');
+    expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS) await dialog.screenshot({ path: `${process.env.SHOTS}/files-${width}.png` });
+    const go = dialog.getByRole('button', { name: 'Save 1 video' });
+    await go.scrollIntoViewIfNeeded();
+    await expect(go).toBeInViewport();
+    if (width < 900)
+      for (const one of await dialog.locator('#files-of :is(select, input)').all())
+        expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
 
 for (const [what, file, words] of [
   ['VideoEncoder', 'draw', 'The video could not be saved. This browser cannot make a video of this size.'],

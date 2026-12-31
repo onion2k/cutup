@@ -3,8 +3,6 @@ import { writeMp4, type Sample, type SoundTrack } from '../clipkit/mp4';
 import { RATE } from '../core/project';
 import type { Size } from './passes';
 
-/** In bits to a second: half as much again as is asked for by those who show videos of this size to others. */
-const BITS = 12e6;
 /** How many frames apart a player can start from. */
 const STARTS = 60;
 /** How many frames may wait for the encoder, each of which is some megabytes on the graphics card. */
@@ -18,19 +16,19 @@ export interface Film {
   finish(sound: SoundTrack | undefined): Promise<Blob>;
 }
 
-async function codecFor(size: Size): Promise<VideoEncoderConfig | undefined> {
+async function codecFor(size: Size, bitrate: number): Promise<VideoEncoderConfig | undefined> {
   if (typeof VideoEncoder === 'undefined') return undefined;
   for (const codec of CODECS) {
-    const config = { codec, ...size, bitrate: BITS, framerate: RATE, avc: { format: 'avc' as const } };
+    const config = { codec, ...size, bitrate, framerate: RATE, avc: { format: 'avc' as const } };
     const { supported } = await VideoEncoder.isConfigSupported(config).catch(() => ({ supported: false }));
     if (supported) return config;
   }
   return undefined;
 }
 
-/** Nothing where this browser has nothing to make a video of this size with. */
-export async function createFilm({ width, height }: Size): Promise<Film | undefined> {
-  const config = await codecFor({ width, height });
+/** With so many bits to a second. Nothing where this browser has nothing to make a video of this size with. */
+export async function createFilm({ width, height }: Size, bits: number): Promise<Film | undefined> {
+  const config = await codecFor({ width, height }, bits);
   if (!config) return undefined;
   const samples: Sample[] = [];
   let description: Uint8Array | undefined;

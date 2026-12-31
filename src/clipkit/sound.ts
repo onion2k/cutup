@@ -11,7 +11,7 @@ const NEAR = 1 << 16;
 /** How many pieces before what is wanted are decoded for it to begin rightly. */
 const BEFORE = 2;
 const CODEC = 'mp4a.40.2';
-/** In bits to a second. */
+/** In bits to a second, for where nobody says. */
 const BITRATE = 192_000;
 /** How many moments are encoded at once. */
 const AT_ONCE = 1 << 14;
@@ -120,7 +120,7 @@ export async function canEncode(): Promise<boolean> {
 }
 
 /** All of it encoded, with as much silence after it as is asked for. */
-async function encoded({ left, right }: Stereo, after: number, stopped: () => boolean) {
+async function encoded({ left, right }: Stereo, after: number, stopped: () => boolean, bitrate = BITRATE) {
   const pieces: Uint8Array[] = [];
   let description: Uint8Array | undefined;
   const wrong: { error?: Error } = {};
@@ -135,7 +135,7 @@ async function encoded({ left, right }: Stereo, after: number, stopped: () => bo
     error: (error) => (wrong.error = error),
   });
   try {
-    encoder.configure(setting);
+    encoder.configure({ ...setting, bitrate });
     const length = left.length + after;
     for (let at = 0; at < length; at += AT_ONCE) {
       const many = Math.min(AT_ONCE, length - at);
@@ -214,11 +214,15 @@ const USUAL = 2112;
 let measured: Promise<number> | undefined;
 const delayOf = () => (measured ??= measureDelay().catch(() => USUAL));
 
-/** The sound of a video as its file holds it, or nothing once it is called off. */
-export async function soundTrack(mix: Stereo, stopped: () => boolean): Promise<SoundTrack | undefined> {
+/** The sound of a video as its file holds it, with so many bits to a second, or nothing once it is called off. */
+export async function soundTrack(
+  mix: Stereo,
+  stopped: () => boolean,
+  bitrate?: number,
+): Promise<SoundTrack | undefined> {
   const delay = await delayOf();
   const { length } = mix.left;
-  const made = await encoded(mix, delay + PIECE, stopped);
+  const made = await encoded(mix, delay + PIECE, stopped, bitrate);
   if (!made) return undefined;
   const wanted = made.pieces.slice(0, Math.ceil((delay + length) / PIECE));
   // All in one, so that it is handed over as one.

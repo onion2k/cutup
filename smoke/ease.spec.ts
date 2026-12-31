@@ -146,12 +146,17 @@ for (const [width, height] of [
       return [innerWidth > 900 || view!.bottom <= first!.top, document.documentElement.scrollWidth <= innerWidth];
     });
     expect(under).toEqual([true, true]);
+    // A box to tick is pressed anywhere on its label.
     const small = await page
       .locator('button, select, #settings input')
       .evaluateAll(
         (all, least) =>
           all
-            .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < least)
+            .filter(
+              (one) =>
+                one.checkVisibility() &&
+                (one.closest('label:has([type=checkbox])') ?? one).getBoundingClientRect().height < least,
+            )
             .map((one) => one.outerHTML.slice(0, 90)),
         width < 900 ? 44 : 24,
       );
