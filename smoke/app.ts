@@ -14,7 +14,7 @@ const TYPES = {
   ttf: 'font/ttf',
 } as const;
 
-const FOLDS = ['time', 'sound', 'place', 'keys', 'clips', 'tools', 'coming'];
+const FOLDS = ['time', 'sound', 'place', 'move', 'keys', 'clips', 'tools', 'coming'];
 
 /** Every test fails on an error that the page says to the console, unless it says that it will. */
 export const test = base.extend<{ wrong: string[] }>({

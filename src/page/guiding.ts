@@ -75,6 +75,8 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
       const [blank, empty] = [!lengthOf(now) && !now.script?.length, !lengthOf(now)];
       find('onward').hidden = blank;
       find('app').classList.toggle('empty', empty);
+      // Filled once it is all there is left to do, as are the steps: one thing at a time stands out.
+      find('save').classList.toggle('strong', nextStep(now).id === 'save');
       write(next, `Next: ${NAMES[nextStep(now).id].toLowerCase()}`);
     },
     panel() {

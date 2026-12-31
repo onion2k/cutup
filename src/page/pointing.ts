@@ -52,6 +52,8 @@ export function createPointing(
         const kind = (from: Project) => movementOf(now(from), from.frame).kind;
         const all = choiceRow('Movement', MOVEMENTS, set);
         first = all.element;
+        // It is read out with its choices, and is seen over them already, where they are folded away.
+        first.querySelector('legend')!.className = 'unseen';
         row(all, kind);
         const far = numberRow('How far', { ...FAR, most: 0.6, step: 0.01, unit: '%', shown: 100, settle: () => editor.settle(), set: (to) => editor.edit((from) => setMovement(from, id, kind(from), frame(), to), { doing: `${id} far` }) }); // prettier-ignore
         row(far, (from) => movementOf(now(from), from.frame).by);

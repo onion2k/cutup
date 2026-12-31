@@ -22,7 +22,7 @@ import {
   type Project,
   type Shot,
 } from '../core/project';
-import { comingOf, effectAt } from '../core/motion';
+import { comingOf, effectAt, movementOf } from '../core/motion';
 import { placeIn } from '../core/shapes';
 import { settingsAt, valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
@@ -119,6 +119,7 @@ export function createInspector(
     room = held;
     rows();
     room = was;
+    return held;
   };
   /** A row, and how it finds what it is to show. */
   const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
@@ -171,8 +172,6 @@ export function createInspector(
       if (sound) showUnder(findItem(project, id)!.layer.id);
       hushing.rows([id], add, row);
     }
-    if (!sound && !title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
-    if (!sound) pointing.rows(id, 'place', add, row, (show) => refresh.push(show));
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
@@ -183,6 +182,18 @@ export function createInspector(
     if (!sound) {
       now(project).effects.forEach((_, at) => showEffect(project, id, at));
       add(button('Add an effect', () => open('effects')));
+    }
+    if (!sound) {
+      const moving = folded('Movement', 'move', () => {
+        pointing.rows(id, 'place', add, row, (show) => refresh.push(show));
+        if (!title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
+      });
+      // What moves already is not hidden away, nor what a key has just made move.
+      let still = true;
+      refresh.push((from) => {
+        if (still && movementOf(now(from), from.frame).kind !== 'still') moving.open = true;
+        still = movementOf(now(from), from.frame).kind === 'still';
+      });
     }
     folded('Time and speed', 'time', () => {
       row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore

@@ -36,6 +36,8 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect(start(page)).toContainText('2 shots');
   await expect(step(page, 'Write a script')).toContainText('Done. 2 shots');
   await expect(step(page, 'Add your clips').getByRole('button')).toHaveClass(/strong/);
+  // One thing at a time stands out.
+  await expect(press(page, 'Save video')).not.toHaveClass(/strong/);
 
   const chooser = page.waitForEvent('filechooser');
   await start(page).getByRole('button', { name: 'Add clips' }).click();
@@ -60,6 +62,7 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'leaves.svg', 'credits']);
   await step(page, 'Add captions').getByRole('button').click();
   await expect(step(page, 'Add captions')).toContainText(/Done\. \d captions/);
+  await expect(press(page, 'Save video')).toHaveClass(/strong/);
   await step(page, 'Save your video').getByRole('button').click();
   await expect(page.getByRole('dialog', { name: 'Save your video' })).toBeVisible();
 });
@@ -83,6 +86,10 @@ test('what is used seldom is folded away until it is wanted, and stays as it was
   await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeHidden();
   await details(page).getByText('Time and speed').click();
   await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
+  // Movement is folded away as well, until something moves.
+  await expect(details(page).getByRole('button', { name: 'Slow zoom in' })).toBeHidden();
+  await page.locator('.item').press('k');
+  await expect(details(page).getByRole('button', { name: 'My own points' })).toBeVisible();
   await page.evaluate(() => window.cutup.keeping.flush());
   await page.reload();
   await page.waitForFunction(() => 'cutup' in window);
