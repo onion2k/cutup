@@ -1,0 +1,29 @@
+# Captions that follow the voice
+
+State: building, part 4 of 4.
+
+Agreed 2026-12-31, in all four ways. Facts hold on `2c54599`. A caption can go by the words as they are said: they arrive one by one, or the one that is said is in another colour, or in a box, or is all there is to see. None of it is there until it is chosen, in a project or in its pack.
+
+## What it stands on
+
+- The voice that reads aloud decides how long each sound is before it makes any. Its library does not say, but the list is in the model's memory once it has run: one count of 25 ms steps for each sound. In 18 of 18 sentences it agreed with a second list there, of which sound each step belongs to.
+- Against another model that listened to 108 of its words, the times were 30 ms off in the middle of them, and 11 ms once what both were late by was taken out. Sharing the time out by letters was 92 ms off, and 325 ms at the 90th percentile.
+- The voice says the same each time, so one that was read before any of this can have its times made afterwards.
+
+## Design
+
+- `words` of a file: what is said and from where to where, in hundredths of a frame, as captions are. `follows` of a project, or of its pack. Both are left out where nothing is said, so what was saved before reads as it did.
+- `core/following.ts` matches the words of a caption to those that were heard. One that was typed since shares the time that is left with those beside it, by letters. So every caption can follow, one with no times by a guess.
+- It takes the place of the text animation of captions. The two ways in which words come use the way that is chosen there, or else rise and pop.
+- Captions begun from a script begin just as their first word does, where that is known.
+
+## Out of scope
+
+Words of a card. Colours for it of its own, which are the pack's. How long a word takes to come.
+
+## Parts
+
+- [x] 1. The times, out of the voice and kept. Check: `test/heart.test.ts`, whose sound is as it was bit for bit.
+- [x] 2. Which word is said, reading, the fuzzer. Check: `test/following.test.ts`.
+- [x] 3. Drawing, the panel, and packs. Check: `smoke/following.spec.ts`.
+- [ ] 4. The pass, and landing.

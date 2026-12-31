@@ -4,6 +4,7 @@
  * which the ends of sentences are near. How right that is can only be seen, and what is not is put right by hand.
  */
 import { letters, putCaptions } from './captions';
+import { plainWord, writtenIn } from './following';
 import {
   cutShort,
   LONGEST_CAPTION,
@@ -109,6 +110,34 @@ function grouped<T>(all: readonly T[], by: (one: T) => string): ReadonlyMap<stri
 interface Take {
   readonly says: string;
   readonly over: readonly Stretch[];
+}
+
+/** How long a caption goes on being there after its last word, where the next is not there yet, in hundredths of a frame. */
+const LINGERS = (RATE * PARTS) / 2;
+/** Pieces at just the times that their words are said, or nothing where those are not known of every one of them. */
+function timed(
+  pieces: readonly Piece[],
+  over: readonly Stretch[],
+  media: Project['media'],
+): (Caption & { readonly media: string })[] | undefined {
+  const [one, more] = over;
+  if (!one || more) return undefined;
+  const heard = (media.find(({ id }) => id === one.media)?.words ?? []).filter(({ from, to }) => from >= one.from && to <= one.to); // prettier-ignore
+  const said = (words: readonly string[]) => words.map(plainWord).filter(Boolean);
+  const all = pieces.map(({ says }) => said(writtenIn(says)));
+  const known = heard.filter(({ says }) => plainWord(says));
+  if (!known.length || all.flat().join(' ') !== said(known.map(({ says }) => says)).join(' ')) return undefined;
+  let so = 0;
+  const spans = all.map(({ length }) => {
+    const [first, last] = [known[so], known[(so += length) - 1]];
+    return first && last && { from: first.from, to: last.to };
+  });
+  return pieces.flatMap(({ says }, i) => {
+    const its = spans[i];
+    if (!its) return [];
+    const next = spans.slice(i + 1).find(Boolean)?.from ?? one.to;
+    return [{ media: one.media, says, from: its.from, to: Math.min(next, its.to + LINGERS) }];
+  });
 }
 
 /** Where captions would begin from: each item that somebody speaks in, by what is known of its words. */
@@ -242,7 +271,7 @@ export function begun(project: Project, loud: (media: string) => ArrayLike<numbe
   const takes = takesOf(project).filter(({ over }) => over.length);
   const fresh = takes.flatMap(({ says, over }) => {
     const pieces = piecesOf(says);
-    return pieces.length ? laid(pieces, spokenIn(over, loud)) : [];
+    return pieces.length ? (timed(pieces, over, project.media) ?? laid(pieces, spokenIn(over, loud))) : [];
   });
   let next = project;
   for (const [media, own] of grouped(fresh, (one) => one.media)) {

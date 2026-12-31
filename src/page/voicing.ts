@@ -5,7 +5,8 @@
 import { writeWav } from '../clipkit/wav';
 import { MOMENTS } from '../core/mix';
 import { LONGEST, PARTS, RATE, type Media, type Project, type Shot } from '../core/project';
-import { isSaid, ME, speaks, speaksItself, unread, voiceOf } from '../core/voice';
+import { putWords } from '../core/following';
+import { isSaid, ME, sentencesOf, speaks, speaksItself, unread, voiceOf } from '../core/voice';
 import { voicedInLine } from '../core/shots';
 import type { Editor } from './editor';
 import { record, Unheard, type Take } from './recording';
@@ -87,7 +88,7 @@ export function createVoicing(
       const parts = reading.voice.parts.map((one) => ({ ...one, ends: Math.min(one.ends, media.lasts) }));
       parts.push({ ...parts.pop()!, ends: media.lasts });
       const next = voicedInLine(project, id, media.id, { ...reading.voice, parts });
-      return next === project ? undefined : next;
+      return next === project ? undefined : putWords(next, media.id, reading.words ?? []);
     });
     const first = there.map(({ id }) => voiceOf(editor.project, id)?.items[0]!.at ?? Infinity);
     if (Number.isFinite(Math.min(...first))) around.go(Math.min(...first));
@@ -139,7 +140,7 @@ export function createVoicing(
       const all: Parameters<typeof keep>[0][number][] = [];
       for (const [i, { id, says }] of shots.entries()) {
         set({ id, take: { stop: () => off.abort(), cancel: () => off.abort() }, reads: `${i + 1} of ${shots.length}` });
-        const reading = await reads.read(voice.id, says, off.signal);
+        const reading = await reads.read(voice.id, sentencesOf(says), off.signal);
         if (!reading) {
           say('The reading was called off');
           return;

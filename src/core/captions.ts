@@ -50,11 +50,16 @@ function playing(project: Project) {
   return [...all.filter(({ what }) => what.kind === 'video'), ...all.filter(({ what }) => what.kind === 'sound')];
 }
 
+export interface Spoken {
+  readonly caption: Which & Caption;
+  readonly into: number;
+  readonly lasts: number;
+  /** Where in the file the frame is, and how fast that goes by. */
+  readonly place: number;
+  readonly speed: number;
+}
 /** The caption at a frame, how many frames it has been there by what is said, and for how many it is, if there is one. */
-export function spokenAt(
-  project: Project,
-  frame: number,
-): { readonly caption: Which & Caption; readonly into: number; readonly lasts: number } | undefined {
+export function spokenAt(project: Project, frame: number): Spoken | undefined {
   if (!project.media.some(({ captions }) => captions)) return undefined;
   let found: ReturnType<typeof spokenAt>;
   for (const { item, what, file } of playing(project)) {
@@ -67,7 +72,7 @@ export function spokenAt(
     if (!caption?.says.trim()) continue;
     // By its place in the file, so that whatever is cut before it is the same in what is left.
     const [into, lasts] = [place - caption.from, caption.to - caption.from].map((one) => Math.floor(one / what.speed));
-    found = { caption: { ...caption, media: file.id, i }, into: into!, lasts: lasts! };
+    found = { caption: { ...caption, media: file.id, i }, into: into!, lasts: lasts!, place, speed: what.speed };
   }
   return found;
 }

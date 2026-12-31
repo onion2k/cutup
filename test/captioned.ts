@@ -1,5 +1,15 @@
 /** Captions begun, typed, cut, joined and timed at random, for `fuzz.test.ts`, with what ought to be true of each. */
 import * as core from '../src/core/captions';
+import {
+  FOLLOWS,
+  followingAt,
+  followOf,
+  NONE,
+  putWords,
+  setFollows,
+  writtenIn,
+  type FollowId,
+} from '../src/core/following';
 import { begun } from '../src/core/fromscript';
 import { lengthOf, type Project } from '../src/core/project';
 import { between, oneOf, type Random } from './random';
@@ -16,11 +26,17 @@ export const CAPTIONING = [
   'addCaption',
   'dropCaption',
   'clear',
+  'hear',
+  'follow',
 ];
 
 /** What all captions of a project say, one after another. */
 const words = ({ media }: Project) => media.flatMap(({ captions = [] }) => captions.map(({ says }) => says)).join('').replace(/\s/g, ''); // prettier-ignore
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether a file is played by one item alone, as pieces of it in another order say it in that order. */
+const endsOnce = ({ layers }: Project, media: string) =>
+  layers.flatMap(({ items }) => items).filter(({ what }) => 'media' in what && what.media === media).length === 1;
 
 export function captioned(project: Project, random: Random): Done {
   const all = core.captionsIn(project);
@@ -96,6 +112,42 @@ export function captioned(project: Project, random: Random): Done {
     case 'dropCaption': {
       const next = core.removeCaption(project, one!);
       return { name: `dropCaption ${one!.i} of ${one!.media}`, next, check: told(next, fine, true) };
+    }
+    case 'hear': {
+      const files = project.media.filter(({ heard }) => heard);
+      if (!files.length) return { name: 'hear', next: project };
+      const { id, lasts, captions = [] } = oneOf(random, files);
+      let at = 0;
+      const heard = captions.flatMap(({ says }) => writtenIn(says)).slice(0, 50).map((says) => {
+        const from = (at += between(random, -5, 200));
+        return { says: random() < 0.8 ? says : 'else', from, to: (at += between(random, 1, 600)) };
+      }); // prettier-ignore
+      const next = putWords(project, id, [...heard, { says: 'last', from: at, to: Math.max(at + 1, lasts - 5) }]);
+      return { name: `hear ${id}`, next, check: told(next, fine) };
+    }
+    case 'follow': {
+      const id = oneOf(random, [NONE, ...Object.keys(FOLLOWS)]) as FollowId;
+      const next = setFollows(project, id);
+      const check = told(next, (next) => {
+        if (followOf(next) !== ((id as string) === NONE ? undefined : id)) return 'it goes by another';
+        // The words of each come one after another, and never go back.
+        for (const { at, ends } of core.captionsIn(next).slice(0, 5)) {
+          let was: { readonly which: string; readonly word: number } | undefined;
+          for (let frame = at; frame < ends; frame++) {
+            const spoken = core.spokenAt(next, frame);
+            if (!spoken) continue;
+            const its = followingAt(next, spoken);
+            if (!its) return (id as string) === NONE ? undefined : 'nothing is said of it';
+            const which = `${spoken.caption.media} ${spoken.caption.i}`;
+            if (its.word >= writtenIn(spoken.caption.says).length) return 'a word is said that is not there';
+            if (its.turns?.some((turn) => !(turn > 0 && turn < 1))) return 'a word is on its way that is there, or is not begun'; // prettier-ignore
+            if (was?.which === which && its.word < was.word && endsOnce(next, spoken.caption.media)) return 'a word is said again'; // prettier-ignore
+            was = { which, word: its.word };
+          }
+        }
+        return undefined;
+      });
+      return { name: `follow ${id}`, next, check };
     }
     default: {
       const next = random() < 0.3 ? core.clearCaptions(project) : project;

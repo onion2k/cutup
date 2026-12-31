@@ -49,6 +49,8 @@ export interface Pack {
   readonly effects?: readonly Look[];
   /** How long it takes. Where nothing is said it is as usual, and nothing that is there already is changed. */
   readonly joins?: Joins;
+  /** How captions go by the words as they are said, in a video that says nothing of it itself. */
+  readonly follows?: string;
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {

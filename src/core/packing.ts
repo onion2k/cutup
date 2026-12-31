@@ -4,6 +4,7 @@
  * could not be opened. No project is changed by any of it: one that has the pack on goes by a copy, until it is updated.
  */
 import { ALWAYS, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
+import { followBy } from './following';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES } from './look';
 import {
   isColour,
@@ -102,6 +103,12 @@ export function setJoins(pack: Packed, changes: { readonly [key in keyof Joins]?
   if (wanted.shots !== joins?.shots || wanted.cards !== joins?.cards) return pack;
   if (was.shots === joins?.shots && was.cards === joins?.cards) return pack;
   return joins ? { ...pack, joins } : without(pack, 'joins');
+}
+
+/** How the captions of a video that has it on go by what is said, or by nothing at all as they are without. */
+export function setFollows(pack: Packed, id: string): Packed {
+  if (id && !followBy(id)) return pack;
+  return id ? but(pack, { follows: id }) : pack.follows === undefined ? pack : without(pack, 'follows');
 }
 
 /** Adds a file by the id that `nextId` gives, so that whoever asked has it at hand by then. */

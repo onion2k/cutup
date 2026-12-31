@@ -112,6 +112,31 @@ test('credits that roll and a strip that slides, over a video', async ({ page })
   expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
 });
 
+test('captions whose words come as they are said, five to a second, over a video', async ({ page }) => {
+  await bring(page, 'long.mp4');
+  for (const follows of ['arrive', 'box', 'single'] as const) {
+    const problems = await page.evaluate(async (follows) => {
+      const was = window.cutup.project();
+      const [file] = was.media;
+      const words = Array.from({ length: 25 }, (_, i) => ({ says: `word${i}`, from: i * 600, to: i * 600 + 500 }));
+      const captions = [0, 1, 2].map((nth) => {
+        const its = words.slice(nth * 8, nth * 8 + 8);
+        return { says: its.map(({ says }) => says).join(' '), from: its[0]!.from, to: its.at(-1)!.to };
+      });
+      const lies = { x: 0, y: 0, size: 1, turn: 0, opacity: 1, volume: 1 };
+      const one = { id: 'n110', at: 0, lasts: 160, ...lies, content: { kind: 'video' as const, media: file!.id, from: 0, speed: 100 } }; // prettier-ignore
+      const media = [{ ...file!, captions, words }];
+      return window.cutup.load({ ...was, follows, media, layers: [{ id: 'n900', kind: 'picture', items: [one] }] });
+    }, follows);
+    expect(problems).toEqual([]);
+    const got = await play(page, 4600);
+    console.log(follows, JSON.stringify(got));
+    expect(got.rate).toBeGreaterThanOrEqual(29);
+    expect(got.work[1]).toBeLessThan(16);
+    expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
+  }
+});
+
 test('five minutes of sound', async ({ page }) => {
   const [hd, long] = (await bring(page, 'hd1.mp4', 'long.mp4')) as [string, string];
   await load(page, [

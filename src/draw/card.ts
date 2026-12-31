@@ -5,11 +5,13 @@
  */
 import { isThroughout, piecesOf, poseOf, turnOf, wayOf, type Arriving, type Pose } from '../core/appearing';
 import { saidBy, type Box, type Card, type Line, type Title } from '../core/cards';
+import { writtenIn, type Following } from '../core/following';
 import { ranTo, turnTo, wentTo, type Moved } from '../core/going';
 import { layOut } from '../core/lines';
 import { listOut, partsOf, SIZE, type Kind } from '../core/listing';
 import type { Font, Pack } from '../core/pack';
-import { FRAMES, type FrameId } from '../core/project';
+import { contrast } from '../core/packing';
+import { FRAMES, type By, type FrameId } from '../core/project';
 import type { Compositor } from './compositor';
 
 /** A title in sight, or that soon will be, by the name in `sourceOf`. */
@@ -20,6 +22,8 @@ export interface CardShown {
   readonly card: Card;
   /** How far on its words are, while they come. */
   readonly arriving?: Arriving;
+  /** Which of its words is said, where it goes by that. */
+  readonly following?: Following;
 }
 /** A file that cards are drawn from: one that is new, or neither of the two where it is not wanted any more. */
 export interface CardFile {
@@ -40,10 +44,12 @@ export interface Laid {
   /** Whether its words are smaller than they are meant to be read at. */
   readonly small: boolean;
   /** The card as a picture, or nothing where it has nothing to say and nothing behind it. */
-  draw(arriving?: Arriving): ImageBitmap | undefined;
+  draw(arriving?: Arriving, following?: Following): ImageBitmap | undefined;
 }
 /** The words of one line of a card, as they are laid in its box. */
 interface Run {
+  /** Whether it is all that the card itself says, just as that was typed. */
+  readonly main?: true;
   /** Has what is drawn next be in its font. */
   readonly ready: () => void;
   readonly right: boolean;
@@ -164,7 +170,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     }
     /** The words of a line, and how large they came out. */
     const laidIn = (
-      { text, font, most, least, colour, block, at }: Words,
+      { name, says, text, font, most, least, colour, block, at }: Words,
       by = most,
     ): { readonly runs: readonly Run[]; readonly size: number; readonly small: boolean } => {
       const [x, y, w, h] = at[shape];
@@ -181,6 +187,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       const stands = standsIn(high);
       const run: Run = {
         ...{ ready, right, high, room: room.width, colour: colours[colour] },
+        ...(name === 'text' && says === undefined ? { main: true } : {}),
         ...(block ? { block: { colour: colours[block], at: [right ? x + w - across : x, y, across, laid.lines.length * high + pad] as const } } : {}), // prettier-ignore
         lines: laid.lines.map((text, i) => {
           const top = y + pad / 2 + i * high;
@@ -289,14 +296,10 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       draw();
       context.restore();
     };
-    /** Words on their way. Each piece is at just the place that it has in its line, so that nothing jumps as they come to rest. */
-    const partly = (run: Run, arriving: Arriving) => {
-      const { ready, lines, room, high, right, colour, block } = run;
-      const { id, by } = arriving;
-      const way = wayOf(id);
-      ready();
+    /** What of each line comes by itself. The font is ready. */
+    const apartBy = (run: Run, by: By) => {
       if (run.pieces?.by !== by) {
-        const all = lines.map((line) =>
+        const all = run.lines.map((line) =>
           piecesOf(line.text, by).map(({ text, before }) => {
             const [ends, wide] = [context.measureText(before + text).width, context.measureText(text).width];
             return { text, from: ends - wide, wide };
@@ -304,7 +307,46 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         );
         run.pieces = { by, all };
       }
-      const apart = run.pieces.all;
+      return run.pieces.all;
+    };
+    /** A piece on its way, which is at rest at 1. */
+    const piece = (
+      run: Run,
+      way: string,
+      turn: number,
+      {
+        text,
+        begins,
+        wide,
+        top,
+        y,
+      }: {
+        readonly text: string;
+        readonly begins: number;
+        readonly wide: number;
+        readonly top: number;
+        readonly y: number;
+      },
+    ) => {
+      const { high, right } = run;
+      context.save();
+      if (wayOf(way)?.behind) {
+        // Its own line, and a little more for what hangs below it. To the sides nothing is cut off.
+        context.beginPath();
+        context.rect(0, top - 0.1 * high, width, 1.25 * high);
+        context.clip();
+      }
+      const about = [begins + (right ? -wide : wide) / 2, top + high / 2, wide / 2, high / 2] as const;
+      posed(poseOf(way, turn), run, about, () => context.fillText(text, begins, y, wide));
+      context.restore();
+    };
+    /** Words on their way. Each piece is at just the place that it has in its line, so that nothing jumps as they come to rest. */
+    const partly = (run: Run, arriving: Arriving) => {
+      const { ready, lines, room, right, colour, block } = run;
+      const { id, by } = arriving;
+      const way = wayOf(id);
+      ready();
+      const apart = apartBy(run, by);
       const many = by === 'all' ? 1 : apart.reduce((sum, { length }) => sum + length, 0);
       const first = turnOf(arriving, 0, many);
       const all = by === 'all' && first !== undefined ? poseOf(id, first) : undefined;
@@ -326,18 +368,109 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
           const turn = all ? first : turnOf(arriving, nth++, many);
           if (turn === undefined) continue;
           const begins = x + (right ? -from : from) * pressed;
-          context.save();
-          if (way?.behind) {
-            // Its own line, and a little more for what hangs below it. To the sides nothing is cut off.
-            context.beginPath();
-            context.rect(0, top - 0.1 * high, width, 1.25 * high);
-            context.clip();
-          }
-          const about = all ? middle : ([begins + ((right ? -wide : wide) * pressed) / 2, top + high / 2, (wide * pressed) / 2, high / 2] as const); // prettier-ignore
-          posed(all ?? poseOf(id, turn), run, about, () => context.fillText(text, begins, y, wide * pressed));
-          context.restore();
+          if (all && !way?.behind) posed(all, run, middle, () => context.fillText(text, begins, y, wide * pressed));
+          else piece(run, id, turn, { text, begins, wide: wide * pressed, top, y });
         }
       });
+    };
+
+    /** How bright a word is to be by itself on what is behind it, as different from the others as the pack allows. */
+    const lit = (run: Run) => {
+      const others = [colours.accent, colours.subject, colours.second, colours.paper].filter(
+        (one) => one !== run.colour,
+      );
+      const on = run.block?.colour;
+      if (!on) return others[0] ?? run.colour;
+      return [4.5, 3].flatMap((least) => others.filter((one) => contrast(one, on) >= least))[0] ?? run.colour;
+    };
+    /** What can be read on the colour of the words themselves: what is behind them, or else the ground of the pack. */
+    const onWords = ({ colour, block }: Run) =>
+      block?.colour ?? (contrast(colours.paper, colour) > contrast(colours.ink, colour) ? colours.paper : colours.ink);
+
+    /** The words of a caption as they are said: those that have come, or all of them with the one that is said marked. */
+    const spoken = (run: Run, { style, word, way = '', turns = [] }: Following) => {
+      const { ready, lines, room, high, right, colour, block } = run;
+      if (style !== 'arrive' && word < 0) return whole(run);
+      ready();
+      // A piece is known by how many letters come before it, however the words were laid.
+      const ends: number[] = [];
+      for (const one of writtenIn(title.text)) ends.push((ends.at(-1) ?? 0) + one.length);
+      const wordAt = (letter: number) =>
+        Math.max(
+          0,
+          ends.findIndex((end) => end > letter),
+        );
+      let letter = 0;
+      const pieces = apartBy(run, 'word').flatMap((all, i) => {
+        const { x, y, top, wide: whole } = lines[i]!;
+        const pressed = Math.min(1, room / whole);
+        return all.map(({ text, from, wide }) => {
+          const first = wordAt(letter);
+          letter += text.replace(/\s/g, '').length;
+          return { text, i, begins: x + (right ? -from : from) * pressed, wide: wide * pressed, top, y, first, last: wordAt(letter - 1) }; // prettier-ignore
+        });
+      });
+      const under = (across: number, high: number) => {
+        if (!block) return;
+        const [x, y, w] = block.at;
+        context.fillStyle = block.colour;
+        context.fillRect(right ? x + w - across : x, y, across, high);
+      };
+      if (style === 'arrive') {
+        const there = pieces.filter(({ first }) => first <= word);
+        if (!there.length) return;
+        const turnAt = (nth: number) => turns[nth - (word + 1 - turns.length)] ?? 1;
+        // What is behind them grows with them, and has all of its lines but those that are still to come.
+        const reach = (all: typeof there) => Math.max(0, ...all.map(({ begins, wide }) => (right ? lines[0]!.x - begins : begins - lines[0]!.x) + wide)); // prettier-ignore
+        const newest = turnAt(word);
+        const [was, now] = [reach(there.filter(({ first }) => first < word)), reach(there)];
+        under(
+          Math.min(room, was + (now - was) * (1 - (1 - newest) ** 3)) + 2 * PAD,
+          (there.at(-1)!.i + 1) * high + PAD,
+        );
+        context.fillStyle = colour;
+        for (const one of there) piece(run, way, turnAt(one.first), one);
+        return;
+      }
+      if (block) under(block.at[2], block.at[3]);
+      for (const { text, begins, wide, top, y, first, last } of pieces) {
+        const is = first <= word && word <= last;
+        const left = right ? begins - wide : begins;
+        if (is) {
+          const over = 0.12 * high;
+          context.fillStyle = style === 'box' ? colour : lit(run);
+          if (style === 'box') context.fillRect(left - over, top + 0.06 * high, wide + 2 * over, 0.88 * high);
+          else context.fillRect(left, top + 0.88 * high, wide, 0.07 * high);
+          if (style === 'box') context.fillStyle = onWords(run);
+        } else context.fillStyle = colour;
+        context.fillText(text, begins, y, wide);
+      }
+    };
+    /** One word by itself, in the middle of where all of them would be, and larger. */
+    const alone = ({ text, font, most, colour, block, at }: Words, { word, way = '', turns = [] }: Following) => {
+      const says = writtenIn(text)[word];
+      if (!says) return;
+      const [x, y, w, h] = at[shape];
+      const { leading } = HOW[font];
+      const room = w - 2 * PAD;
+      const size = Math.min(1.8 * most, (h - PAD) / leading, room / wideIn(font, says));
+      const right = FROM_RIGHT.test(says);
+      const ready = readyAt(font, size, right);
+      ready();
+      const [high, wide] = [leading * size, Math.min(room, wideIn(font, says) * size)];
+      const [left, top] = [x + (w - wide) / 2, y + (h - high) / 2];
+      const run: Run = { ready, right, high, room, colour: colours[colour], lines: [] };
+      const turn = turns.at(-1) ?? 1;
+      if (block) {
+        context.fillStyle = colours[block];
+        const pose = {
+          ...poseOf(way, 1),
+          size: wayOf(way)?.behind ? 1 : Math.max(0.8, Math.min(1, poseOf(way, turn).size)),
+        };
+        posed(pose, run, [x + w / 2, y + h / 2, wide / 2, high / 2], () => context.fillRect(left - PAD, top - PAD / 2, wide + 2 * PAD, high + PAD)); // prettier-ignore
+      }
+      context.fillStyle = colours[colour];
+      piece(run, way, turn, { text: says, begins: right ? left + wide : left, wide, top, y: top + standsIn(high) });
     };
 
     /** A line that runs along: all that the card itself says, in one, as large as it is meant to be. */
@@ -452,9 +585,17 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     return {
       // A line that runs along is as large as it is meant to be, however much it says.
       small: title.appears?.id !== 'ticker' && arrangedBy(title.appears?.id).small,
-      draw(arriving) {
+      draw(arriving, following) {
         context.clearRect(0, 0, width, height);
-        if (arriving && isThroughout(arriving.id)) going(arriving);
+        const main = said.find(({ name, says, list }) => name === 'text' && says === undefined && !list);
+        if (following && main) {
+          context.drawImage(sheet('under', under), 0, 0);
+          for (const run of arrangedBy(undefined).runs) {
+            if (!run.main) whole(run);
+            else if (following.style === 'single') alone(main, following);
+            else spoken(run, following);
+          }
+        } else if (arriving && isThroughout(arriving.id)) going(arriving);
         else if (arriving) {
           context.drawImage(sheet('under', under), 0, 0);
           for (const run of arrangedBy(undefined).runs) partly(run, arriving);
@@ -506,15 +647,15 @@ export function createCards(): Cards {
       }
       const size = FRAMES[shape];
       for (const one of all) {
-        const { key, title, card, arriving } = one;
+        const { key, title, card, arriving, following } = one;
         const from = JSON.stringify([title, card, pack, shape, title.picture !== undefined && drawer.has(title.picture), Object.values(pack.fonts).map((font) => drawer.has(font))]); // prettier-ignore
         const was = drawn.get(key);
-        const now = JSON.stringify(arriving ?? 0);
+        const now = JSON.stringify([arriving, following]);
         if (was?.from === from && was.now === now) continue;
         const its = was?.from === from ? was : { from, laid: drawer.lay(one, pack, shape), now };
         its.now = now;
         drawn.set(key, its);
-        const picture = its.laid.draw(arriving);
+        const picture = its.laid.draw(arriving, following);
         if (picture) to.take(key, picture, { width: size.width, height: size.height, turn: 0 });
         else to.forget(key);
         picture?.close();
