@@ -92,9 +92,9 @@ test('all there is to download is small, but for a voice and what hears words, w
   // There is one of it, and not another for the page.
   expect(size(/^heart-/)).toHaveLength(1);
   expect(size(/^heart-/)[0]).toBeLessThan(1000);
-  // What hears words is a script of code and 15 of its model, and is not there until something on the page asks for it.
+  // What hears words is a script of code and 15 of its model, and there is one of each.
   const ears = readdirSync('dist/assets').filter((name) => name.startsWith('ears-'));
-  expect(ears.length).toBeLessThanOrEqual(16);
+  expect(ears).toHaveLength(16);
 });
 
 // The longest name of a key once took all the room, and what each does was one word to a line.

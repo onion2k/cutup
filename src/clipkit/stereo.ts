@@ -70,3 +70,18 @@ export function resampled(side: Float32Array<ArrayBuffer>, rate: number, begins:
   }
   return out;
 }
+
+/** How many moments to a second speech is listened to at, and how many of ours go to one of those. */
+const SPEECH = 16_000;
+const TO_ONE = MOMENTS / SPEECH;
+/** A stretch of a sound, in seconds of its file, as one channel at 16,000 moments to a second. There is silence where it has none. */
+export function asSpeech({ left, right, from: begins }: Omit<Sound, 'ends'>, from: number, to: number) {
+  const [first, length] = [Math.round(from * SPEECH), Math.max(0, Math.round((to - from) * SPEECH))];
+  // Only as much as is wanted, and what is worked out from beside it.
+  const start = Math.max(0, first * TO_ONE - begins - MOMENTS / 100);
+  const end = Math.max(start, (first + length) * TO_ONE - begins + MOMENTS / 100);
+  const both = left.slice(start, end);
+  if (right !== left) for (let i = 0; i < both.length; i++) both[i] = (both[i]! + right[start + i]!) / 2;
+  // It goes by how the two rates are to each other alone, so three times ours is made ours as ours is made a third of it.
+  return resampled(both, MOMENTS * TO_ONE, begins + start, first, length);
+}

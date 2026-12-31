@@ -1,6 +1,6 @@
 /** Sound made left and right, at 48,000 moments to a second. */
 import { describe, expect, it } from 'vitest';
-import { asStereo, MOMENTS, momentsOf, resampled } from '../../src/clipkit/stereo';
+import { asSpeech, asStereo, MOMENTS, momentsOf, resampled } from '../../src/clipkit/stereo';
 
 describe('sound made ready', () => {
   it('is left and right, whatever it was', () => {
@@ -31,4 +31,21 @@ describe('sound made ready', () => {
     const out = resampled(side, 96000, 0, 4800, 24000);
     expect(out.reduce((most, value) => Math.max(most, Math.abs(value)), 0)).toBeLessThan(0.01);
   });
+});
+
+it('is made one channel for whatever hears words, where it is asked for, and silent where there is none', () => {
+  const tone = (second: number) => Math.sin(2 * Math.PI * 440 * second);
+  // A file whose sound begins a second into it and lasts for two, the right side of which is silent.
+  const left = Float32Array.from({ length: MOMENTS * 2 }, (_, i) => tone(1 + i / MOMENTS));
+  const sound = { left, right: new Float32Array(left.length), from: MOMENTS };
+  const got = asSpeech(sound, 0.5, 2.5);
+  expect(got).toHaveLength(32_000);
+  expect(got.subarray(0, 7900).every((one) => one === 0)).toBe(true);
+  let worst = 0;
+  for (let i = 8100; i < 32_000; i++) worst = Math.max(worst, Math.abs(got[i]! - tone(0.5 + i / 16_000) / 2));
+  expect(worst).toBeLessThan(0.002);
+  // Too high for it, and would come back as another tone.
+  const high = left.map((_, i) => Math.sin((2 * Math.PI * 11_000 * i) / MOMENTS));
+  const less = asSpeech({ left: high, right: high, from: 0 }, 0.5, 1);
+  expect(Math.max(...less)).toBeLessThan(0.002);
 });

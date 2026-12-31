@@ -21,6 +21,8 @@ export interface Sound {
   loud(media: string, frames: number): Float32Array | undefined;
   /** The same, and nothing until all of it is known. */
   allLoud(media: string, frames: number): Float32Array | undefined;
+  /** What is said between two times in a file, in seconds: one channel, at 16,000 moments to a second. */
+  speech(media: string, from: number, to: number): Promise<Float32Array<ArrayBuffer>>;
   /** All that is heard of a project, or nothing where that is nothing, or another was asked for since. */
   mix(project: Project): Promise<Stereo | undefined>;
   /** The same as a file is to hold it, if there is any, with the files that could not be read, and whether it can be written here. */
@@ -104,6 +106,11 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
     allLoud(media, frames) {
       const its = loud(media, frames);
       return known.has(media) ? its : undefined;
+    },
+    async speech(media, from, to) {
+      const answer = await ask({ type: 'speech', id: ++ids, media, from, to });
+      if (answer.type !== 'spoken' || !answer.sound) throw new Error('The sound of a file could not be read.');
+      return answer.sound;
     },
     async mix(project) {
       const heard = heardIn(project);
