@@ -5,12 +5,13 @@
  */
 import type { Project } from '../core/project';
 import { addressed, addressOf } from './address';
+import type { Journal } from './journal';
 import { createKeeping, type Keeping } from './keeping';
 import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
 import { clock } from './scale';
 import type { Store } from './store';
-import { wearing } from './wearing';
+import { faceOf, wearing } from './wearing';
 
 /** What the tab remembers: the project it has open, and what is to be said once that is. */
 const [OPEN, NOTE] = ['cutup', 'cutup note'] as const;
@@ -157,20 +158,6 @@ export function createProjects({
     return !free;
   };
 
-  /** The picture of one, or its place where there is none. */
-  const faceOf = ({ picture }: Listed): HTMLElement => {
-    const box = document.createElement('span');
-    box.className = 'face';
-    if (picture)
-      void store?.file(picture, 'picture').then((file) => {
-        if (!file) return;
-        const image = new Image();
-        image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
-        [image.alt, image.src] = ['', URL.createObjectURL(file)];
-        box.append(image);
-      });
-    return box;
-  };
   const row = (one: Listed): HTMLElement => {
     const { id, title, changed, lasts, refused } = one;
     const [held, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -238,7 +225,7 @@ export function createProjects({
     const pack = document.createElement('span');
     pack.className = 'worn';
     pack.append(...wearing(one.pack));
-    held.prepend(faceOf(one));
+    held.prepend(faceOf(store, one));
     held.append(about, ...(refused ? [] : [pack]), buttons);
     return held;
   };
@@ -263,7 +250,32 @@ export function createProjects({
     const { used, left } = store ? await store.room() : { used: 0, left: 0 };
     room.textContent = store ? `They stay in this browser, on this device, and take ${sizeOf(used)}. There is room for ${sizeOf(left)} more.` : 'This browser keeps nothing for this page.'; // prettier-ignore
   };
+  /** The projects, or the journal of those that were posted, which is fetched once it is wanted. */
+  const view = (which: 'projects' | 'journal') => {
+    const is = which === 'journal';
+    [find('all-projects').hidden, find('journal').hidden] = [is, !is];
+    find('to-projects').setAttribute('aria-pressed', String(!is));
+    find('to-journal').setAttribute('aria-pressed', String(is));
+    find('kept-title').textContent = is ? 'Journal' : 'Projects';
+    said.textContent = '';
+    if (!is) return;
+    journal ??= import('./journal').then(({ createJournal }) =>
+      createJournal(find('journal'), {
+        ...{ download, say: (words) => (said.textContent = words) },
+        suggested: () => (blank() ? '' : keeping.title),
+      }),
+    );
+    journal
+      .then((its) => its.show())
+      .catch((error: unknown) => {
+        console.warn(error);
+        journal = undefined;
+        said.textContent = 'The journal could not be opened. Reload the page to try again.';
+      });
+  };
+  let journal: Promise<Journal> | undefined;
   const open = async (words = '') => {
+    view('projects');
     said.textContent = words;
     warned = false;
     await keeping.flush();
@@ -274,7 +286,7 @@ export function createProjects({
     void pictured().then(async () => {
       if (!store || keeping.pictured === had || !(await keeping.flush())) return;
       const mine = (await store.list()).find(({ id }) => id === keeping.id);
-      if (mine) list.querySelector('.own .face')?.replaceWith(faceOf(mine));
+      if (mine) list.querySelector('.own .face')?.replaceWith(faceOf(store, mine));
     });
   };
   /** Goes to what the address asks for, as it was typed there or gone back to. Where that cannot be, it is what is open. */
@@ -343,6 +355,8 @@ export function createProjects({
     if (!isComposing && (key === 'Enter' || key === 'Escape')) called.blur();
   });
   find('projects').addEventListener('click', () => void open());
+  find('to-projects').addEventListener('click', () => view('projects'));
+  find('to-journal').addEventListener('click', () => view('journal'));
   find('kept-close').addEventListener('click', () => dialog.close());
   find('new').addEventListener('click', () => {
     if (blank()) dialog.close();

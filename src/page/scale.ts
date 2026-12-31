@@ -51,3 +51,34 @@ export function caught(ends: readonly number[], edges: readonly number[], within
     }
   return best ?? 0;
 }
+
+/** How wide what an item is trimmed by is at each of its ends, as the style has it, and half of a mark beside it. */
+const END = 10;
+const HALF = 8;
+/**
+ * Where the marks of an item go, by its frames, in pixels from where it begins: the middle of each, and what it is pressed by,
+ * which is `aim` wide where the next leaves it room. None is on an end of the item, which is there to trim it. Those that would
+ * be go beside it, and push the next along, so that each can be pressed once it is seen closely enough.
+ */
+export function marksAlong(
+  frames: readonly number[],
+  scale: number,
+  lasts: number,
+  aim: number,
+): readonly { readonly at: number; readonly left: number; readonly width: number }[] {
+  const long = lasts * scale;
+  const end = Math.min(END, long * 0.3);
+  const least = Math.min(end + HALF, long / 2);
+  const gap = (i: number) => Math.min(2 * HALF, (frames[i]! - frames[i - 1]!) * scale);
+  const middles: number[] = [];
+  frames.forEach((frame, i) => middles.push(Math.max(frame * scale, i ? middles[i - 1]! + gap(i) : least)));
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const most = i === frames.length - 1 ? long - least : middles[i + 1]! - gap(i + 1);
+    middles[i] = Math.max(0, Math.min(middles[i]!, most));
+  }
+  return middles.map((at, i) => {
+    const [before, after] = [i ? (middles[i - 1]! + at) / 2 : end, i < frames.length - 1 ? (at + middles[i + 1]!) / 2 : long - end]; // prettier-ignore
+    const left = Math.max(before, Math.min(at - aim / 2, long - end - aim));
+    return { at, left, width: Math.max(0, Math.min(after, left + aim) - left) };
+  });
+}

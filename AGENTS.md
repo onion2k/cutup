@@ -44,6 +44,9 @@ pinned to a version whose browser is on this machine.
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
+    What goes all through an item, whatever that comes to last, says so by `ends` at its last point, and `lasting` in `edits.ts` stretches it.
+  - `motion.ts`: how an item moves and its effects change: what is ready-made, points of one's own, and `placedAt` and `effectAt`, by which the page sets
+    all of it for the moment the line is at. **All that varies in a track, its place with how solid it is or one effect, has its points at the same moments.**
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
@@ -59,10 +62,14 @@ pinned to a version whose browser is on this machine.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
-    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A pack can have a look of its own for any card, and cards of its own,
+    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. `alike.ts`: that, and its transitions and `joins`, how long they take, on a video that is there already, for many at once. A pack can have a look of its own for any card, and cards of its own,
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
+  - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
+    `appears` of a title is its own, and that of a project is for its captions. It begins once the card has wholly come. `seenAt` says `arriving` meanwhile, and nothing after.
   - `library.ts`: a clip that is kept for any video, the one list of those and of the clips of all packs, and what a search finds in it. A clip is persisted
     as a project is.
+  - `journal.ts`: what was posted, where and when, and its numbers on each day they were read. Persisted as a project is. It lies in the browser and in a file, so **what
+    is kept is always joined, by `join`, and never written over**: of each thing the later one is taken, and what is deleted leaves its id for good.
   - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
   - `clear.ts`: what the apps of phones lay over a video of each shape. `guide.ts` in `src/page/` shows it on the picture.
 - `src/draw/` makes a frame, in a worker, on one WebGL2 context. Lint keeps the page out of it.
@@ -78,6 +85,7 @@ pinned to a version whose browser is on this machine.
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
   - `card.ts`: draws a card to a picture as large as the frame, and again only when what it says or how it looks has changed. The page hands over
     its fonts and pictures by `handOver` in `stage.ts`, before the first frame that is to have them.
+    A card whose words are coming is laid once, and only they are drawn anew for each frame.
   - `reels.ts`: the frames of videos, each exactly the one for its moment, by `clipkit`'s decoder. One reel for each item in sight and
     each that will be within two seconds, which stands ready at its first frame.
   - `film.ts`: the browser's encoder, and the file by `clipkit`. A frame is taken from the canvas in the same turn as it is drawn.
@@ -106,6 +114,8 @@ pinned to a version whose browser is on this machine.
   - `choosing.ts`: what can be chosen (items, a join, a layer: with several, `also` has all but the first), what it is called, and what is beside it. A join goes by the item it leads to.
   - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
+    The points of what is chosen are marks on it, by `allMarks`, which a press goes to and the mouse drags.
+  - `pointing.ts`: the rows for how something moves, and for how an effect comes and goes, with the way from point to point.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
@@ -116,6 +126,7 @@ pinned to a version whose browser is on this machine.
   - `inspector.ts`: the details of what is chosen, with what is used most first and the rest folded away, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
+    `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
   - `packmaker.ts`: the page a pack is made on, fetched as it is wanted, with an undo of its own. `cardmaker.ts`: the cards on it, drawn on the page by `createDrawer`
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
@@ -134,11 +145,15 @@ pinned to a version whose browser is on this machine.
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
+  - `across.ts`: one pack on many videos, fetched as it is opened. What it says beforehand is `alike` itself, and those that are not open are written where they are kept. `before` of what is
+    kept is how a video was before, up to the first change to the project. Its files count as named.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
     their own, as the clips of the library are in another, with their files among those of the projects. **Whatever lets go of files has to count those of packs and
     of the library too.**
   - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
+  - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
+    is kept, in a database of its own, which names no files. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -155,14 +170,16 @@ pinned to a version whose browser is on this machine.
   varies, and `shown` in `at.ts`. A file written before it goes on being read: `test/shapes/`.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
-  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone, but for our own, by `Cutup`. An id given out is kept.
 - **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
+- **A way for words to come:** `rise` in `WAYS` in `appearing.ts`: from nought to 1, where it is at rest, in heights of a line. The tests and the rows take it up by
+  themselves. Its id is kept once given out.
   kept once given out, as is the name of each line.
 - **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
   through `setCard`, which refuses what could not be read again.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
-  dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
+  dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
 - **A voice:** `heart` in `voices.ts`, `openers.ts`, and a file beside `heart.ts`. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
@@ -201,6 +218,7 @@ wrote it, and is never written again.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
 - **Transitions:** its first and last frame; every setting at its limits, past them, and no number; one unknown; clear edges, half-clear PNGs;
   one of the two not at hand; one with both from the same file.
+- **Green screen:** shaded; a grey chosen for it, which takes nothing away; green light on what stays.
 - **Effects:** strength of 0 and nearly 0; every setting at its limits and past them; clear edges, which must not darken; one item turned, small, or half out of
   the frame; the same at any size it is drawn; several, in either order; in a transition; eight, the most there can be; one unknown; as the graphics card is lost.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
@@ -230,8 +248,14 @@ wrote it, and is never written again.
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **The library:** none; nothing found; one twice, by where it lies or by all that is known of it; called something else since; in several packs; a pack brought or deleted while it is
   on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
+- **The journal:** nothing in it; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
+  here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
+- **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
+  a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
+  a gap, or two pieces of one clip, or words, at a cut; put back after a reload, or changed since; written and read again, which has its keys in another order.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
@@ -239,6 +263,8 @@ wrote it, and is never written again.
   page is ready; a browser that keeps nothing.
 - **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
   same one; the first shot only a player can read; it plays, or is being saved, meanwhile.
+- **Movement:** an item of one frame; by itself in one shape; trimmed at either end, or cut in two, also right at a point; its look pasted on one of another length; a still held for a
+  voice; points left outside; the last one taken out; one moved on to another; a hundred; strength of 0; ready-made over points, and back.
 - **Scripts:** none; one shot; a shot that says nothing; 100 of them; pasted in whole, or with no room for all of it, which is refused; cut in the middle of an
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Voices:** a shot whose clip is heard, or was, or whose sound was taken off; one with nothing filmed, at the end or between two; a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
@@ -258,6 +284,7 @@ wrote it, and is never written again.
 | what was kept, and exported   | none: exact | `test/kept/`     | none      | `test/kept.test.ts`     |
 | what a pack was written as    | none: exact | `test/packs/`    | none      | `test/packfile.test.ts` |
 | what a clip was kept as       | none: exact | `test/clips/`    | none      | `test/library.test.ts`  |
+| what the journal was kept as  | none: exact | `test/journals/` | none      | `test/journal.test.ts`  |
 | what is read of, and written  | none: exact | `same.json`      | none      | `test/clipkit/`         |
 | rules broken by random edits  | 0           | none             | none      | `test/*fuzz.test.ts`    |
 | frames shown, of 30 a second  | 29          | none             | none      | `speed/play.spec.ts`    |
@@ -289,7 +316,11 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 ## What is not held
 
 - What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
-- The strength of an effect can go up and down in a project, but not by any control. The colours of cards are changed in their pack alone.
+- The colours of cards are changed in their pack alone.
+- How far a ready-made movement goes at first is a guess. One of a thing that is ten times as large as the frame cannot get larger, and is points from then on. Something turned past half way round between two points turns back the
+  other way. Points of volume have no control, and marks on the timeline are not dragged by a finger.
+- The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
+- How the 24 looks by `Cutup` do as they play has been seen in stills alone, and not measured on a graphics card.
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
@@ -300,6 +331,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
   speech is anything as loud as 0.02 of 1, so a noisy recording holds the music down all through.
 - Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
+- How words come on has been looked at by whoever built it alone. How words leave cannot be set, nor can a pack say how those of its cards come.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
@@ -317,6 +349,10 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.
+- One pack on many videos: the picture in the list of one that is not open is as it was until that is opened. Nobody has judged the cuts it makes by ear, nor tried it with hundreds of videos.
+- A transition put on a cut by hand takes a second, whatever the pack says of it.
+- The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
+  links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - How a voice says names and rare words, which it guesses. It speaks American English alone.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.

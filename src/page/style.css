@@ -86,6 +86,7 @@ select,
 textarea,
 input[type='text'],
 input[type='number'],
+input[type='datetime-local'],
 input[type='color'] {
   display: inline-flex;
   align-items: center;
@@ -113,7 +114,8 @@ button.icon {
   border-color: var(--ink);
   color: var(--on-ink);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   border-style: dashed;
   color: var(--soft);
   cursor: default;
@@ -947,16 +949,103 @@ dialog .top {
   gap: 4px;
 }
 
+/* The journal: what is due, what was posted, and a page to each video. */
+#journal,
+#journal .video,
+#journal .copied,
+#journal section {
+  display: grid;
+  gap: 12px;
+}
+#journal h3 a,
+#journal .due a {
+  color: inherit;
+}
+#journal .due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  background: var(--field);
+}
+#journal .due > div {
+  flex: 1 0 100%;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+#journal label:not(.button),
+#journal .field {
+  display: grid;
+  gap: 4px;
+}
+#journal .choices > input {
+  width: 140px;
+}
+#journal .soft:empty {
+  display: none;
+}
+#journal .count {
+  flex: 0 1 96px;
+}
+#journal .count input {
+  width: 100%;
+}
+#journal input[aria-invalid] {
+  outline: 2px solid var(--ink);
+}
+#journal .counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+@media (max-width: 899px) {
+  #journal .count {
+    flex: 1 1 72px;
+    max-width: 120px;
+  }
+}
+#journal .counts legend {
+  width: 100%;
+}
+#journal section {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+#journal input[type='datetime-local'] {
+  justify-self: start;
+  max-width: 100%;
+}
+#journal .listed .name {
+  justify-self: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#journal .post {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A project has its picture beside all that is said of it. */
-#all li {
+:is(#all, #across-all) li {
   grid-template-columns: 80px minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
 }
-#all li > * {
+:is(#all, #across-all) li > * {
   grid-column: 2;
 }
-#all .face {
+:is(#all, #across-all) .face {
   grid-area: 1 / 1 / span 4;
   display: grid;
   place-items: center;
@@ -964,7 +1053,7 @@ dialog .top {
   height: 80px;
   background: var(--field);
 }
-#all .face img {
+:is(#all, #across-all) .face img {
   max-width: 100%;
   max-height: 80px;
 }
@@ -976,6 +1065,38 @@ dialog .top {
   min-width: 0;
 }
 
+/* What was chosen is always at hand, and nothing that has the keyboard is behind it. */
+#across {
+  scroll-padding: 64px 0 120px;
+}
+/* What is chosen is of the videos, and not of what stands beside it. */
+#across > .choices {
+  justify-content: space-between;
+}
+#across .foot {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 16px;
+  margin-bottom: -16px;
+  border-top: 1px solid var(--rule);
+  background: var(--ground);
+}
+#across-said:empty {
+  display: none;
+}
+#across label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control);
+}
+#across input {
+  flex: none;
+}
+
 #which .row {
   min-height: var(--control);
 }
@@ -984,6 +1105,13 @@ dialog .top {
 h3 {
   font-size: inherit;
   font-weight: 700;
+}
+.points:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.points p {
+  margin: 0;
 }
 .part {
   display: flex;
@@ -1204,6 +1332,43 @@ button.head[aria-pressed='true'] {
   bottom: 0;
   width: min(10px, 30%);
   cursor: ew-resize;
+}
+/* The marks lie on the pictures of the item and leave what is above them to drag it by. */
+#timeline .item .marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#timeline .item [data-mark] {
+  position: absolute;
+  bottom: 0;
+  height: 24px;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+#timeline .item [data-mark].above {
+  bottom: var(--join);
+  height: 20px;
+}
+#timeline .item [data-mark]::before {
+  content: '';
+  position: absolute;
+  bottom: 7px;
+  left: var(--at);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  transform: rotate(45deg);
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  box-shadow: 0 0 0 1px var(--ground);
+}
+#timeline .item [data-mark].above::before {
+  bottom: 5px;
+}
+#timeline .item [data-mark].on::before {
+  background: var(--ink);
 }
 #timeline .item [data-edge='start'] {
   left: 0;
@@ -1626,6 +1791,9 @@ button.head[aria-pressed='true'] {
     --head: 72px;
     --lane: 72px;
     --join: 44px;
+  }
+  #timeline .item [data-mark]:not(.above) {
+    height: 44px;
   }
   #scroll {
     max-height: none;

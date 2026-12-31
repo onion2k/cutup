@@ -192,7 +192,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await page.getByRole('tab', { name: 'Transitions' }).click();
   await join(page, 0).click();
   await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
-  await expect(page.locator('#picks').getByRole('button')).toHaveCount(32);
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(44);
   await page.getByRole('button', { name: 'Soft wipe', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Soft wipe', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');
@@ -274,6 +274,7 @@ test('dragging a slider is one step back, and shows as it goes', async ({ page }
   await go(page, 30);
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
   const slider = details(page).getByRole('slider', { name: 'Opacity' });
+  await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
   await page.mouse.down();

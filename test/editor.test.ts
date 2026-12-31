@@ -16,11 +16,24 @@ import {
   toggled,
 } from '../src/page/choosing';
 import { createEditor } from '../src/page/editor';
-import { caught, clock, edgesIn, fitting, spoken, stepFor } from '../src/page/scale';
+import { caught, clock, edgesIn, fitting, marksAlong, spoken, stepFor } from '../src/page/scale';
 import { laid, line } from './scene';
 
 const LOOK = { id: 'InkBleed', settings: {} };
 
+it('has what follows a change go along with it, but with one that is to be left alone', () => {
+  const { project } = laid([0, 100]);
+  const editor = createEditor(
+    project,
+    () => {},
+    (_, next) => ({ ...next, frame: 'tall' }),
+  );
+  const other = { ...project, made: 900 };
+  editor.edit(() => other);
+  expect(editor.project.frame).toBe('tall');
+  editor.edit(() => other, { alone: true });
+  expect(editor.project).toBe(other);
+});
 it('has a drag as one step, each part of it from where it began', () => {
   const { project, ids } = laid([0, 100]);
   const editor = createEditor(project, () => {});
@@ -170,4 +183,28 @@ it('has several chosen, one more or less at a time, and lets go of those that go
   expect(editor.chosen).toBeUndefined();
   expect([toggled({ kind: 'item', id: a }, a), allOf([])]).toEqual([undefined, undefined]);
   expect(idsOf({ kind: 'layer', id: 'n1' })).toEqual([]);
+});
+
+it('marks lie at their frames, beside what trims the item, and leave each other room', () => {
+  const middles = (frames: number[], scale: number, lasts: number) => marksAlong(frames, scale, lasts, 20).map(({ at }) => at); // prettier-ignore
+  expect(marksAlong([0, 60, 119], 5, 120, 20)).toEqual([
+    { at: 18, left: 10, width: 20 },
+    { at: 300, left: 290, width: 20 },
+    { at: 582, left: 570, width: 20 },
+  ]);
+  // Those at the start push the next along as far as they are apart, and those at the end back.
+  expect(middles([0, 1, 20], 16, 100)).toEqual([18, 34, 320]);
+  expect(middles([80, 98, 99], 16, 100)).toEqual([1280, 1566, 1582]);
+  // Halfway between two that are near is where one ends to be pressed and the other begins.
+  expect(marksAlong([50, 52], 5, 100, 20)).toEqual([
+    { at: 250, left: 240, width: 15 },
+    { at: 260, left: 255, width: 20 },
+  ]);
+  // On an item with no room they crowd, and none is outside it.
+  for (const { at, width } of marksAlong([0, 1, 2, 3], 1, 4, 44)) {
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThanOrEqual(4);
+    expect(width).toBeGreaterThanOrEqual(0);
+  }
+  expect(marksAlong([], 5, 100, 20)).toEqual([]);
 });

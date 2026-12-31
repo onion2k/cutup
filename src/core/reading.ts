@@ -3,7 +3,8 @@
  * version of this. What cannot be made sense of is left out and named, and the rest still opens. Nothing is taken over
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
-import { limited } from './edits';
+import { BYS, COMING, comes } from './appearing';
+import { limited, settingsFrom } from './edits';
 import { fading } from './fades';
 import { lookFrom } from './look';
 import { listOf, loose, nameOf, textOf } from './loose';
@@ -11,6 +12,7 @@ import {
   COLOURS,
   FONTS,
   isColour,
+  joinsFrom,
   MOST_CARDS,
   MOST_LOOKS,
   USUAL_PACK,
@@ -41,6 +43,7 @@ import {
   USUAL_PLACE,
   USUAL_TRANSITION,
   VERSION,
+  type Appearing,
   type Caption,
   type Effect,
   type FrameId,
@@ -69,15 +72,23 @@ const isId = (value: unknown): value is string => typeof value === 'string' && /
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
 
-function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefined {
-  if (value === undefined) return usual;
-  if (typeof value === 'number') return limited(value, of);
+/** A number, or points. Whether they are any good is still to be asked. */
+function pointsOf(value: unknown): Varying | undefined {
+  if (typeof value === 'number') return value;
   if (!Array.isArray(value)) return undefined;
-  const points = value.map((one): Point => {
-    const { at, value, ease } = loose(one) ?? {};
-    return { at: at as number, value: value as number, ease: EASES.find((known) => known === ease) ?? 'straight' };
+  return value.map((one): Point => {
+    const { at, value, ease, ends } = loose(one) ?? {};
+    return {
+      at: at as number,
+      value: value as number,
+      ease: EASES.find((known) => known === ease) ?? 'straight',
+      ...(ends === true ? { ends } : {}),
+    };
   });
-  return limited(points, of);
+}
+function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefined {
+  const points = value === undefined ? usual : pointsOf(value);
+  return points === undefined ? undefined : limited(points, of);
 }
 
 /** Only what says something is taken, so that it is written again just as it was. */
@@ -96,12 +107,28 @@ function lookOf(value: unknown): Look | undefined {
 }
 function effectOf(value: unknown): Effect | undefined {
   const look = lookOf(value);
-  const strength = varyingOf(loose(value)?.strength, 'strength', 1);
-  return look && strength !== undefined ? { ...look, strength } : undefined;
+  const { strength: given, settings } = loose(value) ?? {};
+  const strength = varyingOf(given, 'strength', 1);
+  if (!look || strength === undefined) return undefined;
+  // One that cannot be read is left out, and the shader has its usual for it.
+  const all = Object.entries(loose(settings) ?? {}).flatMap(([key, one]) => {
+    const points = nameOf(key) ? pointsOf(one) : undefined;
+    return Object.entries((points !== undefined && settingsFrom({ [key]: points })) || {});
+  });
+  return { id: look.id, settings: Object.fromEntries(all.slice(0, 50)), strength };
+}
+
+/** How words come on, or nothing where it cannot be told, when they are there at once. */
+function appearsOf(value: unknown): { readonly appears?: Appearing } {
+  const { id, by, lasts, gone } = loose(value) ?? {};
+  const [name, its] = [nameOf(id), BYS.find((one) => one === by)];
+  if (!name || !its || !wholeIn(lasts, COMING.least, COMING.most)) return {};
+  const appears = comes(undefined, { id: name, by: its, lasts }, lasts)!;
+  return { appears: { ...appears, ...(wholeIn(gone, 1, lasts - 1) ? { gone } : {}) } };
 }
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
-  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture } = loose(value) ?? {};
+  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture, appears } = loose(value) ?? {};
   if (kind === 'title') {
     if (typeof text !== 'string') return undefined;
     const said = wordsFrom(loose(words) ?? {});
@@ -110,6 +137,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
       ...{ kind, text: cutShort(text), style: nameOf(style) ?? 'plain' },
       ...(Object.keys(said).length ? { words: said } : {}),
       ...(its ? { picture: its.id } : {}),
+      ...appearsOf(appears),
     };
   }
   const its = media.find((one) => one.id === id);
@@ -194,6 +222,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}), ...(its ? { look: its } : {}) }]]; // prettier-ignore
   });
   const from = fromOf(given.from, media);
+  const joins = joinsFrom(loose(given.joins) ?? {});
   const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
     colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
@@ -203,6 +232,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...(cards ? { cards: Object.fromEntries(starts) } : {}),
     ...looks('transitions'),
     ...looks('effects'),
+    ...(joins ? { joins } : {}),
   };
 }
 
@@ -303,6 +333,7 @@ export function readProject(value: unknown): Read {
     ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
     ...(pack ? { pack } : {}),
     ...(script.length ? { script } : {}),
+    ...appearsOf(given.appears),
   };
   return { project, problems };
 }

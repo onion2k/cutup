@@ -137,8 +137,9 @@ export function createStage(
       return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
-    shown.flatMap(({ item, what }) =>
-      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack) }] : [],
+    shown.flatMap(
+      ({ item, what, arriving }) =>
+      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack), ...(arriving ? { arriving } : {}) }] : [], // prettier-ignore
     );
   const sizeOf = (media: string): Size | undefined => {
     const its = project?.media.find(({ id }) => id === media);
@@ -241,7 +242,7 @@ export function createStage(
   };
   /** What the worker was already asked to make. The plain one is always first. */
   const readied = new Set<Shader>();
-  const ready = async (transitions: readonly Look[], effects: readonly Look[]) => {
+  const ready = async (transitions: readonly Look[], effects: readonly Pick<Look, 'id'>[]) => {
     const all = [USUAL_TRANSITION, ...transitions].map(({ id }) => transitionBy(id));
     const fresh = [...new Set([...all, ...effects.flatMap(({ id }) => EFFECTS.get(id) ?? [])])].filter((one) => !readied.has(one)); // prettier-ignore
     if (!fresh.length) return;

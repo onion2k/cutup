@@ -149,6 +149,26 @@ describe('what is changed of a pack', () => {
     expect(packing.offerAll(every, 'effects', false)).toEqual(two);
     expect(packing.offerAll(two, 'effects', false)).toBe(two);
   });
+  it('is how long its shots and its cards take, each by itself, and nothing at all where neither is said', () => {
+    const shots = packing.setJoins(pack, { shots: 15 });
+    expect([pack.joins, shots.joins]).toEqual([undefined, { shots: 15 }]);
+    const both = packing.setJoins(shots, { cards: 0 });
+    expect(both.joins).toEqual({ shots: 15, cards: 0 });
+    // The same again is no change, in whichever order they came.
+    expect(packing.setJoins(both, { shots: 15 })).toBe(both);
+    const turned = { ...pack, joins: { cards: 0, shots: 15 } };
+    expect(packing.setJoins(turned, { cards: 0 })).toBe(turned);
+    const cards = packing.setJoins(both, { shots: undefined });
+    expect(cards.joins).toStrictEqual({ cards: 0 });
+    const none = packing.setJoins(cards, { cards: undefined });
+    expect('joins' in none).toBe(false);
+    expect(none).toEqual(pack);
+    expect(packing.setJoins(pack, { shots: undefined })).toBe(pack);
+    // Five seconds is the longest there can be. One that is no good leaves what was there.
+    expect(packing.setJoins(pack, { shots: 150 }).joins).toEqual({ shots: 150 });
+    for (const odd of [-1, 151, 1.5, NaN, Infinity]) expect(packing.setJoins(both, { shots: odd })).toBe(both);
+    for (const one of [shots, both, cards, packing.setJoins(pack, { cards: -0 })]) reads(one);
+  });
   it('is its files, and a card or a font goes on without one that is taken out', () => {
     expect(nextId(pack)).toBe('n1003');
     // One taken out and kept without is never taken for another that comes after.

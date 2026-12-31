@@ -6,7 +6,8 @@
  * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
-import { startOf } from './cards';
+import { comes, comingAfter, USUAL_COMING } from './appearing';
+import { startOf, unpictured, type Title } from './cards';
 import { fadesWithin } from './fades';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
@@ -29,6 +30,7 @@ import {
   SPEEDS,
   suits,
   USUAL_PLACE,
+  type Appearing,
   type Effect,
   type FrameId,
   type Item,
@@ -40,11 +42,14 @@ import {
   type Project,
   type What,
 } from './project';
-import { shifted, stretched, type Varying } from './varying';
+import { fitted, shifted, stretched, through, type Varying } from './varying';
 
 /** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
 export const STILL = 120;
-export const JOIN = 30;
+const JOIN = 30;
+/** The same, or what a pack says of it, for a card and what is beside it or for two shots. Neither says there is room. */
+export const joinOf = ({ pack }: Project, a: What, b: What, usual = JOIN): number =>
+  pack?.joins?.[a.kind === 'title' || b.kind === 'title' ? 'cards' : 'shots'] ?? usual;
 
 /** With 0 added there is no nought below nought, which is not kept as one when it is saved. */
 const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value)) + 0;
@@ -100,6 +105,15 @@ function begunLater(item: Item, by: number): Item {
     ...varied(item, place, go),
   };
 }
+/** An item that lasts for so many frames, with what goes all through it going on to do so. */
+export const lasting = (item: Item, lasts: number): Item =>
+  lasts === item.lasts
+    ? item
+    : { ...item, lasts, ...varied(item, item.place, (varying) => fitted(varying, item.lasts, lasts)) };
+/** What is left of a card so many frames after it had wholly come, so that its words do not come on twice. */
+function wentOn(what: What, by: number): What {
+  return what.kind === 'title' && what.appears ? coming(what, comingAfter(what.appears, by)) : what;
+}
 /** An item that no longer says these things of itself. */
 export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes')[]): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
@@ -117,7 +131,11 @@ const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => 
   place: moved(place, go),
   opacity: go(item.opacity),
   volume: go(item.volume),
-  effects: item.effects.map((effect) => ({ ...effect, strength: go(effect.strength) })),
+  effects: item.effects.map((effect) => ({
+    ...effect,
+    settings: Object.fromEntries(Object.entries(effect.settings).map(([key, one]) => [key, go(one)])),
+    strength: go(effect.strength),
+  })),
   ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
 });
 /** What it says of each shape, with it somewhere else in all of them. */
@@ -203,8 +221,7 @@ export function removeMedia(project: Project, id: string): Project {
   const ids = project.layers.flatMap(({ items }) => items.filter(its).map((one) => one.id));
   const without = (item: Item): Item => {
     if (item.what.kind !== 'title' || item.what.picture !== id) return item;
-    const { kind, text, style, words } = item.what;
-    return { ...item, what: { kind, text, style, ...(words ? { words } : {}) } };
+    return { ...item, what: unpictured(item.what) };
   };
   const { pack, ...rest } = remove(project, ids);
   return {
@@ -269,8 +286,8 @@ export function fitFor({ layers }: Project, what: What): Pick<Item, 'fit'> {
 }
 
 /**
- * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it. One that is too
- * long for what is left of the video is cut short.
+ * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it, for as long as the
+ * pack says. One that is too long for what is left of the video is cut short.
  */
 export function add(project: Project, layerId: string, given: Given, at?: number): Project {
   const layer = project.layers.find(({ id }) => id === layerId);
@@ -286,7 +303,7 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   let from = whole(at ?? 0, 0, LONGEST - 1);
   if (at === undefined && last) {
     const room = Math.min(last.lasts - overlapAt(items, items.length - 1), last.lasts / 2, lasts / 2);
-    from = endOf(last) - (layer.kind === 'sound' ? 0 : Math.min(JOIN, Math.floor(room)));
+    from = endOf(last) - (layer.kind === 'sound' ? 0 : Math.min(joinOf(project, last.what, what), Math.floor(room)));
   }
   lasts = Math.min(lasts, LONGEST - from);
   if (lasts < 1) return project;
@@ -319,7 +336,10 @@ function addBefore(project: Project, layer: Layer, given: Given): Project {
   const item = all.at(-1);
   if (!item || all.length === items.length) return project;
   const room = Math.min(item.lasts - overlapAt(all, all.length - 1), item.lasts / 2, last.lasts / 2);
-  const over = Math.min(items.length ? overlapAt(layer.items, items.length) : JOIN, Math.floor(room));
+  const over = Math.min(
+    items.length ? overlapAt(layer.items, items.length) : joinOf(project, item.what, last.what),
+    Math.floor(room),
+  );
   const made = { ...project, made: next.made };
   const done = put(made, { [layer.id]: [...all, { ...last, at: Math.max(last.at, endOf(item) - over) }] });
   return done === made ? project : done;
@@ -336,7 +356,10 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
     const next = add(alone, mine.id, given, 0);
     const [item] = next.layers[0]!.items;
     if (!item) return project;
-    const by = items[0] ? Math.max(0, item.lasts - items[0].at) : 0;
+    // It is cut from, but where a pack says how long a card takes to become what is beside it.
+    const room = items[0] ? Math.min(items[0].lasts - overlapAt(items, 1), items[0].lasts / 2, item.lasts / 2) : 0;
+    const over = items[0] ? Math.min(joinOf(project, item.what, items[0].what, 0), Math.floor(room)) : 0;
+    const by = items[0] ? Math.max(0, item.lasts - over - items[0].at) : 0;
     const made = { ...project, made: next.made };
     const all = put(made, { [mine.id]: [item, ...later(items, by)] });
     return all === made ? project : all;
@@ -372,7 +395,10 @@ export function trimStart(project: Project, id: string, at: number): Project {
   );
   const by = whole(at, least, Math.min(endOf(item) - 1, next?.at ?? Infinity)) - item.at;
   if (!by) return project;
-  return put(project, { [layer.id]: items.map((one) => (one === item ? begunLater(item, by) : one)) });
+  const lasts = item.lasts - by;
+  const go = (one: Varying) => (through(one, item.lasts) ? fitted(one, item.lasts, lasts) : shifted(one, by));
+  const begun = { ...begunLater(item, by), ...varied(item, item.place, go) };
+  return put(project, { [layer.id]: items.map((one) => (one === item ? begun : one)) });
 }
 
 /** Has an item end at another frame, with all the others where they are. */
@@ -390,7 +416,7 @@ export function trimEnd(project: Project, id: string, end: number): Project {
   );
   const lasts = whole(end, Math.max(item.at + 1, before ? endOf(before) : 0), most) - item.at;
   if (lasts === item.lasts) return project;
-  return put(project, { [layer.id]: items.map((one) => (one === item ? { ...item, lasts } : one)) });
+  return put(project, { [layer.id]: items.map((one) => (one === item ? lasting(item, lasts) : one)) });
 }
 
 /** An item of another length, and all after it on its layer as far from its end as they were. */
@@ -411,7 +437,7 @@ export function setLength(project: Project, id: string, lasts: number): Project 
     item.lasts + LONGEST - endOf(items.at(-1)!),
   );
   const to = whole(lasts, leastOf(found), most);
-  return to === item.lasts ? project : resized(project, found, { ...item, lasts: to });
+  return to === item.lasts ? project : resized(project, found, lasting(item, to));
 }
 
 /** Has a video or a sound go at another speed, and show the same part of its file in more time or less. */
@@ -429,7 +455,10 @@ export function setSpeed(project: Project, id: string, speed: number): Project {
     ...item,
     what,
     lasts,
-    ...varied(item, item.place, (varying) => stretched(varying, by)),
+    // By how long it came to be, which can be a frame less, or it would end a frame too late.
+    ...varied(item, item.place, (one) =>
+      through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by, item.lasts, lasts),
+    ),
   });
 }
 
@@ -441,7 +470,8 @@ export function split(project: Project, id: string, at: number): Project {
   if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
   const made = project.made + 1;
   const first = pieceOf(item, 0, at - item.at);
-  const second = { ...pieceOf(item, at - item.at, item.lasts), id: `n${made}` };
+  const rest = pieceOf(item, at - item.at, item.lasts);
+  const second = { ...rest, id: `n${made}`, what: wentOn(rest.what, at - item.at - overlapAt(items, i)) };
   const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
   if (!fits(all)) return project;
   const next = put({ ...project, made }, { [layer.id]: all });
@@ -480,6 +510,11 @@ export function setJoin(project: Project, id: string, frames: number): Project {
   const by = endOf(before) - whole(frames, 0, room) - item.at;
   return by ? put(project, { [layer.id]: [...items.slice(0, i), ...later(items.slice(i), by)] }) : project;
 }
+/** The settings of an effect, whose limits are known only to its shader. */
+export function settingsFrom(settings: Effect['settings']): Effect['settings'] | undefined {
+  const all = Object.entries(settings).map(([key, one]) => [key, held(one, [-Infinity, Infinity])] as const);
+  return all.every((one): one is [string, Varying] => one[1] !== undefined) ? Object.fromEntries(all) : undefined;
+}
 /** Anything but a number in a setting would not be there once it is saved. */
 const sound = ({ settings }: Look) => Object.values(settings).every(Number.isFinite);
 
@@ -495,8 +530,8 @@ const replaced = (project: Project, { items, item, layer }: Found, changed: Item
   put(project, { [layer.id]: items.map((one) => (one === item ? changed : one)) });
 
 /** Within its limits, its points in order and on whole frames, or nothing where it is no number at all. */
-export function limited(varying: Varying, of: Limited): Varying | undefined {
-  const [least, most] = LIMITS[of];
+export const limited = (varying: Varying, of: Limited): Varying | undefined => held(varying, LIMITS[of]);
+function held(varying: Varying, [least, most]: readonly [number, number]): Varying | undefined {
   if (typeof varying === 'number') return Number.isFinite(varying) ? within(varying, least, most) : undefined;
   if (!varying.length || varying.length > MOST_POINTS) return undefined;
   if (varying.some(({ at, value }) => !Number.isInteger(at) || !Number.isFinite(value))) return undefined;
@@ -523,9 +558,10 @@ export function change(project: Project, id: string, changes: Change): Project {
     else if (key === 'volume') volume = to;
     else place = { ...place, [key]: to };
   }
-  const { fit: was, ...item } = found.item;
-  const fit = (changes.fit ?? was) === 'fill' ? ({ fit: 'fill' } as const) : {};
-  return replaced(project, found, { ...item, place, opacity, volume, ...fit });
+  // What it says stays in the order it was in, or one with nothing changed would be told from what it was.
+  const next = { ...found.item, place, opacity, volume };
+  const fills = (changes.fit ?? next.fit) === 'fill';
+  return replaced(project, found, fills ? { ...next, fit: 'fill' } : without(next, 'fit'));
 }
 
 /** All its effects, from the first that is put on it to the last. */
@@ -534,7 +570,8 @@ export function setEffects(project: Project, id: string, effects: readonly Effec
   if (!found || found.layer.kind === 'sound' || effects.length > MOST_EFFECTS) return project;
   const all = effects.flatMap((effect) => {
     const strength = limited(effect.strength, 'strength');
-    return strength === undefined || !sound(effect) ? [] : [{ ...effect, strength }];
+    const settings = settingsFrom(effect.settings);
+    return strength === undefined || !settings ? [] : [{ ...effect, settings, strength }];
   });
   return all.length === effects.length ? replaced(project, found, { ...found.item, effects: all }) : project;
 }
@@ -551,7 +588,7 @@ export interface TitleChange {
 export function setTitle(project: Project, id: string, changes: TitleChange): Project {
   const found = findItem(project, id);
   if (found?.item.what.kind !== 'title') return project;
-  const { words: before, picture: was, ...what } = found.item.what;
+  const { words: before, picture: was, appears, ...what } = found.item.what;
   const { text = what.text, style = what.style, picture = was } = changes;
   const pictured = project.media.some((one) => one.id === picture && one.kind === 'image');
   if (!isName(style) || (picture && !pictured)) return project;
@@ -562,8 +599,55 @@ export function setTitle(project: Project, id: string, changes: TitleChange): Pr
       ...{ kind: 'title', text: cutShort(text), style },
       ...(Object.keys(words).length ? { words } : {}),
       ...(picture ? { picture } : {}),
+      ...(appears ? { appears } : {}),
     },
   });
+}
+
+/** A title whose words come on so, or are there at once. */
+function coming(title: Title, appears: Appearing | undefined): Title {
+  const next: { -readonly [key in keyof Title]: Title[key] } = { ...title };
+  delete next.appears;
+  return appears ? { ...next, appears } : next;
+}
+/** An item with all of its words there at once. */
+export const atRest = (item: Item): Item =>
+  item.what.kind === 'title' && item.what.appears ? { ...item, what: coming(item.what, undefined) } : item;
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** How the words of a card come on: some of it, or `none` for all of them at once. A way is by the word before anyone says. */
+export function setAppears(project: Project, id: string, changes: Partial<Appearing> | 'none'): Project {
+  const found = findItem(project, id);
+  if (found?.item.what.kind !== 'title') return project;
+  const { item, items, i } = found;
+  const was = item.what as Title;
+  // No more than half of the time that it is there, or a short one would hardly be read.
+  const usual = Math.min(USUAL_COMING.card, Math.floor((item.lasts - overlapAt(items, i)) / 2));
+  const appears = changes === 'none' ? undefined : comes(was.appears, changes, usual);
+  if ((changes !== 'none' && !appears) || alike(appears, was.appears)) return project;
+  return replaced(project, found, { ...item, what: coming(was, appears) });
+}
+/** Has the words of every card come on as those of this one do. */
+export function appearAlike(project: Project, id: string): Project {
+  const what = findItem(project, id)?.item.what;
+  if (what?.kind !== 'title') return project;
+  const its = what.appears && comes(what.appears, {}, what.appears.lasts);
+  let changed = false;
+  const layers = project.layers.map((layer) => ({
+    ...layer,
+    items: layer.items.map((item) => {
+      if (item.what.kind !== 'title' || item.id === id || alike(item.what.appears, its)) return item;
+      changed = true;
+      return { ...item, what: coming(item.what, its) };
+    }),
+  }));
+  return changed ? { ...project, layers } : project;
+}
+/** How the words of all captions come on, as `setAppears` has it of a card. */
+export function setCaptionsAppear(project: Project, changes: Partial<Appearing> | 'none'): Project {
+  const { appears: was, ...rest } = project;
+  const appears = changes === 'none' ? undefined : comes(was, changes, USUAL_COMING.caption);
+  if ((changes !== 'none' && !appears) || alike(appears, was)) return project;
+  return appears ? { ...rest, appears } : rest;
 }
 
 export interface PackChange {

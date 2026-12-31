@@ -2,7 +2,8 @@
  * Several items at once, kept as they are to each other: moved, copied, and put down again. What was one after another
  * stays so, and what was seen while something was heard still is, on however many layers they are.
  */
-import { among, findItem, put } from './edits';
+import { unpictured } from './cards';
+import { among, findItem, lasting, put } from './edits';
 import { endOf, suits, type Item, type Layer, type Project } from './project';
 
 /** Items as they were when they were copied, each with the layer it was on. */
@@ -84,8 +85,7 @@ const whatIsLeft = (project: Project, all: Copied): Copied =>
     const there = (media: string | undefined) => project.media.some(({ id }) => id === media);
     if (what.kind !== 'title') return there(what.media) ? [one] : [];
     if (!what.picture || there(what.picture)) return [one];
-    const { kind, text, style, words } = what;
-    return [{ ...one, item: { ...one.item, what: { kind, text, style, ...(words ? { words } : {}) } } }];
+    return [{ ...one, item: { ...one.item, what: unpictured(what) } }];
   });
 
 /**
@@ -136,7 +136,7 @@ function shapesLike(from: Item['shapes'], fit: Item['fit'], lies: boolean): Item
  * Has items look as another does: where it is in the frame and how it lies there, how solid, how loud, and its effects. A
  * sound gives and takes only how loud it is, and what cannot be heard says nothing of that.
  */
-export function lookLike(project: Project, ids: readonly string[], from: Item): Project {
+export function lookLike(project: Project, ids: readonly string[], given: Item): Project {
   const heard = ({ what }: Item) =>
     'speed' in what && project.media.some(({ id, heard }) => id === what.media && heard);
   const seen = ({ what }: Item) => what.kind !== 'sound';
@@ -145,6 +145,7 @@ export function lookLike(project: Project, ids: readonly string[], from: Item): 
     if (!found) return all;
     const { item, items, layer } = found;
     const { fit, shapes, ...rest } = item;
+    const from = lasting(given, item.lasts);
     // A card always fills the frame, and does not say so.
     const both = [from, item].every((one) => seen(one) && one.what.kind !== 'title');
     const lies = both ? from.fit : fit;

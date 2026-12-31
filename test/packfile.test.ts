@@ -23,6 +23,10 @@ const PACK: Packed = {
   ],
   media: [media('n1', 'font', 'blocks.ttf'), media('n2', 'image', 'leaf.svg'), media('n3', 'video', 'sting.mp4', 9000)],
 };
+/** One that says how long shots and cards take as well, which none did before. */
+const TIMED: Packed = { ...PACK, joins: { shots: 15, cards: 0 } };
+/** What each that was ever written has in it. None of them is written again, and one of a new shape goes beside them. */
+const EVER: Readonly<Record<string, Packed>> = { '1.cutuppack': PACK, '2.cutuppack': TIMED };
 const LEAF = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><circle cx="8" cy="4" r="4"/></svg>';
 const its = new Map([
   ['n1', new File([readFileSync('smoke/fonts/blocks.ttf')], '', { type: 'font/ttf' })],
@@ -37,6 +41,7 @@ describe('a pack as one file', () => {
   it('is the same once it is written and read, its files with it', async () => {
     const got = await read(await written());
     expect(got.pack).toEqual(PACK);
+    expect((await read(await written(TIMED))).pack).toEqual(TIMED);
     expect(got.problems).toEqual([]);
     for (const [id, file] of its) {
       expect(got.files.get(id)!.type).toBe(file.type);
@@ -80,11 +85,10 @@ describe('a pack as one file', () => {
     expect(refused).toBeGreaterThan(150);
   });
   it('is still read from every one that was ever written', async () => {
-    const all = readdirSync('test/packs');
-    expect(all).toContain('1.cutuppack');
-    for (const name of all) {
+    expect(readdirSync('test/packs').sort()).toEqual(Object.keys(EVER));
+    for (const [name, pack] of Object.entries(EVER)) {
       const got = await read(readFileSync(`test/packs/${name}`));
-      expect([got.pack, got.problems, [...got.files.keys()]]).toEqual([PACK, [], ['n1', 'n2', 'n3']]);
+      expect([got.pack, got.problems, [...got.files.keys()]]).toEqual([pack, [], ['n1', 'n2', 'n3']]);
     }
   });
 });
