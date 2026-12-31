@@ -3,7 +3,7 @@
  * version of this. What cannot be made sense of is left out and named, and the rest still opens. Nothing is taken over
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
-import { BYS, COMING, comes } from './appearing';
+import { BYS, COMING, comes, isThroughout } from './appearing';
 import { limited, settingsFrom } from './edits';
 import { fading } from './fades';
 import { lookFrom } from './look';
@@ -120,11 +120,13 @@ function effectOf(value: unknown): Effect | undefined {
 
 /** How words come on, or nothing where it cannot be told, when they are there at once. */
 function appearsOf(value: unknown): { readonly appears?: Appearing } {
-  const { id, by, lasts, gone } = loose(value) ?? {};
+  const { id, by, lasts, gone, whole } = loose(value) ?? {};
   const [name, its] = [nameOf(id), BYS.find((one) => one === by)];
   if (!name || !its || !wholeIn(lasts, COMING.least, COMING.most)) return {};
   const appears = comes(undefined, { id: name, by: its, lasts }, lasts)!;
-  return { appears: { ...appears, ...(wholeIn(gone, 1, lasts - 1) ? { gone } : {}) } };
+  if (!isThroughout(name)) return { appears: { ...appears, ...(wholeIn(gone, 1, lasts - 1) ? { gone } : {}) } };
+  if (!wholeIn(whole, 1, LONGEST)) return { appears };
+  return { appears: { ...appears, ...(wholeIn(gone, 1, whole - 1) ? { gone } : {}), whole } };
 }
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
@@ -333,7 +335,7 @@ export function readProject(value: unknown): Read {
     ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
     ...(pack ? { pack } : {}),
     ...(script.length ? { script } : {}),
-    ...appearsOf(given.appears),
+    ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
   };
   return { project, problems };
 }

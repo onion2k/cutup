@@ -17,6 +17,12 @@ export interface Pose {
   readonly down: number;
   readonly size: number;
   readonly opacity: number;
+  /** To the right, in widths of the whole frame, so that it can begin past the edge of it. */
+  readonly far: number;
+  /** In whole turns. */
+  readonly turn: number;
+  /** How much of it is there yet, from where it begins to be read. */
+  readonly shown: number;
 }
 /** What is seen of one at a frame: which way, and how many frames of it are over. */
 export interface Arriving extends Pick<Appearing, 'id' | 'by' | 'lasts'> {
@@ -28,6 +34,8 @@ interface Way {
   readonly pose: (t: number) => Partial<Pose>;
   /** It comes out from behind the edge of its own line, and nothing of it is seen past that. */
   readonly behind?: true;
+  /** It goes on for as long as the card is there, and moves all of its words as one. `going.ts` has how. */
+  readonly throughout?: true;
   /** Each is there all at once, in its turn. All of them at once would be no way of coming, so it is never by that. */
   readonly sudden?: true;
 }
@@ -46,6 +54,9 @@ function bouncing(t: number): number {
   return much * (t - 2.625 / part) ** 2 + 0.984375;
 }
 
+/** How bright a lamp is that comes on badly, in even steps. */
+const FLICKER = [0.5, 0, 0.8, 0.2, 0, 1, 0.4, 1, 0.7, 1] as const;
+
 /** All the ways there are. An id that was given out is kept. */
 export const WAYS = {
   fade: { name: 'Fade in', pose: (t) => ({ opacity: t }) },
@@ -56,9 +67,24 @@ export const WAYS = {
   pop: { name: 'Pop', pose: (t) => ({ size: Math.max(0, past(t)), opacity: soon(t) }) },
   bounce: { name: 'Bounce', pose: (t) => ({ down: 0.7 * (bouncing(t) - 1), opacity: soon(t) }) },
   type: { name: 'Typewriter', sudden: true, pose: () => ({}) },
+  slideright: { name: 'Slide in from the right', pose: (t) => ({ along: 0.7 * (1 - slowing(t)), opacity: soon(t) }) },
+  flyleft: { name: 'Fly in from the left', pose: (t) => ({ far: slowing(t) - 1 }) },
+  flyright: { name: 'Fly in from the right', pose: (t) => ({ far: 1 - slowing(t) }) },
+  zoom: { name: 'Zoom in', pose: (t) => ({ size: 1 + 1.4 * (1 - slowing(t)), opacity: soon(t) }) },
+  spin: { name: 'Spin in', pose: (t) => ({ turn: 0.5 * (slowing(t) - 1), size: slowing(t), opacity: soon(t) }) },
+  wipe: { name: 'Wipe', pose: (t) => ({ shown: t }) },
+  flicker: { name: 'Flicker on', pose: (t) => ({ opacity: FLICKER[Math.floor(t * FLICKER.length)] ?? 1 }) },
+  across: { name: 'Slide across the screen', throughout: true, pose: () => ({}) },
+  ticker: { name: 'Run along in one line', throughout: true, pose: () => ({}) },
+  roll: { name: 'Roll up like credits', throughout: true, pose: () => ({}) },
+  turns: { name: 'One part at a time', throughout: true, pose: () => ({}) },
+  drift: { name: 'Drift slowly', throughout: true, pose: () => ({}) },
+  grow: { name: 'Grow slowly', throughout: true, pose: () => ({}) },
 } as const satisfies Record<string, Way>;
 export type WayId = keyof typeof WAYS;
 export const wayOf = (id: string): Way | undefined => (Object.hasOwn(WAYS, id) ? WAYS[id as WayId] : undefined);
+/** Whether it goes on for as long as the card is there. No caption is there long enough for one that does. */
+export const isThroughout = (id: string): boolean => !!wayOf(id)?.throughout;
 
 /** How much of all the time one piece takes at the least, and how much of one is over as the next begins. */
 const SHARE = 0.35;
@@ -75,21 +101,50 @@ export function turnOf({ id, lasts, into }: Arriving, i: number, many: number): 
   return t <= 0 ? undefined : Math.min(1, t);
 }
 export const poseOf = (id: string, t: number): Pose => ({
-  ...{ along: 0, down: 0, size: 1, opacity: 1 },
+  ...{ along: 0, down: 0, size: 1, opacity: 1, far: 0, turn: 0, shown: 1 },
   ...(t < 1 ? wayOf(id)?.pose(t) : {}),
 });
 
 /** What there is to see of it so many frames after it began, or nothing once it is over or where the way is not known. */
 export function arrivingAt(appears: Appearing | undefined, into: number, most = Infinity): Arriving | undefined {
-  if (!appears || !wayOf(appears.id)) return undefined;
+  if (!appears || !wayOf(appears.id) || isThroughout(appears.id)) return undefined;
   const { id, by, gone = 0 } = appears;
   const [lasts, on] = [Math.min(appears.lasts, most), Math.max(0, into) + gone];
   return on < lasts ? { id, by, lasts, into: on } : undefined;
 }
+/**
+ * The same of a card, so many frames into it, which becomes what is seen for the first `over` of them. One that goes on
+ * throughout begins with the card and ends with it, and one that was cut goes by how long it was before.
+ */
+export function movingAt(
+  appears: Appearing | undefined,
+  into: number,
+  over: number,
+  lasts: number,
+): Arriving | undefined {
+  if (!appears || !isThroughout(appears.id)) return arrivingAt(appears, into - over);
+  const { id, by, gone = 0, whole = lasts } = appears;
+  return { id, by, lasts: whole, into: Math.min(into + gone, whole - 1) };
+}
 /** For how many of the frames that a caption is there its words are coming. */
 export const comingOf = (appears: Appearing | undefined, there: number): number =>
-  appears && wayOf(appears.id) ? Math.min(appears.lasts, Math.floor(there / 2)) : 0;
+  appears && wayOf(appears.id) && !isThroughout(appears.id) ? Math.min(appears.lasts, Math.floor(there / 2)) : 0;
 
+/** The same for both of two, cut so many frames into a card of so many, the first `over` of which it was coming itself. */
+export function cutIn(
+  appears: Appearing,
+  by: number,
+  over: number,
+  lasts: number,
+): readonly [Appearing, Appearing | undefined] {
+  // prettier-ignore
+  if (!isThroughout(appears.id)) return [appears, comingAfter(appears, by - over)];
+  const { gone = 0, whole = lasts } = appears;
+  return [
+    { ...appears, whole },
+    { ...appears, whole, gone: Math.min(gone + by, whole - 1) },
+  ];
+}
 /** What is left of it for the second of two, cut so many frames after it began, or nothing where it was over. */
 export function comingAfter({ gone = 0, ...rest }: Appearing, by: number): Appearing | undefined {
   const over = gone + by;

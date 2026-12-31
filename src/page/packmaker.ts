@@ -344,7 +344,7 @@ export function createPackMaker({
   let [wish, answer] = ['', ''];
   const wrong = document.createElement('ul');
   const words = createPanel(heldBy('words'), bench, () => 0, ({ add }) => {
-    const [wished, text, answered] = [textRow('What it is to look like', { lines: true, settle, set: (to) => (wish = to) }), document.createElement('textarea'), document.createElement('label')]; // prettier-ignore
+    const [wished, text, answered] = [textRow('What it is to look like', { lines: 3, settle, set: (to) => (wish = to) }), document.createElement('textarea'), document.createElement('label')]; // prettier-ignore
     wished.show(wish);
     [text.readOnly, text.hidden, text.rows] = [true, true, 6];
     text.setAttribute('aria-label', 'The request');

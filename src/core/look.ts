@@ -42,7 +42,7 @@ function markOf(value: unknown): Mark | undefined {
   return { colour: its, at: boxes, ...(round ? { edge: round } : {}) };
 }
 function lineOf(value: unknown): Line | undefined {
-  const { name, says, font, most, least, colour, block, at } = loose(value) ?? {};
+  const { name, says, font, most, least, colour, block, at, list } = loose(value) ?? {};
   const its = { name: nameOf(name), font: known<Font>(FONTS, font), colour: colourOf(colour), block: colourOf(block), at: boxesOf(at) }; // prettier-ignore
   if (!its.name || !its.font || !its.colour || !its.at || (block !== undefined && !its.block)) return undefined;
   if (!Number.isFinite(most) || (least !== undefined && !Number.isFinite(least))) return undefined;
@@ -52,6 +52,7 @@ function lineOf(value: unknown): Line | undefined {
     ...{ most: large, least: within((least as number | undefined) ?? SIZES.least, SIZES.least, large) },
     ...(typeof says === 'string' && says.trim() ? { says: cutShort(says) } : {}),
     ...(its.block ? { block: its.block } : {}),
+    ...(list === true ? { list } : {}),
   };
 }
 

@@ -69,7 +69,7 @@ describe('the caption at a frame', () => {
     expect(seenAt(start, 20)).toEqual(layersAt(start, 20));
     const face = faceOf(edits.trimStart(start, id, 40))!;
     expect(layersAt(face.project, face.frame)).toHaveLength(1);
-    expect(cardsIn(start)).toEqual(['title', 'credits', 'strip']);
+    expect(cardsIn(start)).toEqual(['title', 'credits', 'strip', 'list', 'ticker']);
     expect(Object.keys(CARDS)).toContain('captions');
   });
   it('has the fonts of the pack handed over for it', () => {

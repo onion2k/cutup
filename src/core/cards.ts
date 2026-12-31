@@ -29,6 +29,8 @@ export interface Line {
   /** The colour of a block behind the words, just as wide as they are. */
   readonly block?: Colour;
   readonly at: Boxes;
+  /** Laid as credits are, by `listing.ts`: who did what, a line each. */
+  readonly list?: true;
 }
 export interface Card {
   readonly name: string;
@@ -108,8 +110,46 @@ export const CARDS = {
     lines: [{ name: 'text', font: 'body', most: 54, least: 34, colour: 'ink', block: 'second', at: all([112, 884, 1696, 164], [80, 892, 920, 164], [80, 1120, 920, 164], [80, 1084, 920, 164]) }], // prettier-ignore
     asks: {},
   },
-} as const satisfies Record<string, Card & { /** What it is to say before anyone has typed. */ readonly text: string }>;
+  list: {
+    name: 'Rolling credits',
+    text: 'Written by: Your name\nFilmed by: Your name\n\nMusic\nName of the song\n\nThanks for watching',
+    moves: 'roll',
+    ground: 'ink',
+    marks: [],
+    lines: [{ name: 'text', font: 'body', most: 64, least: 30, colour: 'paper', list: true, at: all([160, 90, 1600, 900], [80, 60, 920, 960], [80, 80, 920, 1190], [80, 290, 920, 940]) }], // prettier-ignore
+    asks: {},
+  },
+  // Along the top, as captions and a name strip are at the bottom.
+  ticker: {
+    name: 'Running line',
+    text: 'What everybody ought to know, running along the top',
+    moves: 'ticker',
+    marks: [{ colour: 'ink', at: all([0, 0, 1920, 96], [0, 0, 1080, 96], [0, 0, 1080, 96], [0, 280, 1080, 96]) }],
+    lines: [{ name: 'text', font: 'body', most: 50, least: 30, colour: 'paper', at: all([40, 14, 1840, 68], [40, 14, 1000, 68], [40, 14, 1000, 68], [70, 294, 940, 68]) }], // prettier-ignore
+    asks: {},
+  },
+} as const satisfies Record<
+  string,
+  Card & {
+    /** What it is to say before anyone has typed. */ readonly text: string;
+    /** How it moves from the start. */ readonly moves?: string;
+  }
+>;
 export type CardId = keyof typeof CARDS;
+/**
+ * Those that came after there were packs. One made before them could not say whether it has them, so they are always on
+ * offer, in its colours and its fonts.
+ */
+export const LATER = ['list', 'ticker'] as const satisfies readonly CardId[];
+/** The cards that end a video. What is put at its end goes before them. */
+export const CLOSING = ['credits', 'list'] as const satisfies readonly CardId[];
+export const isTitleOf = (what: What, style: string): boolean => what.kind === 'title' && what.style === style;
+/** Where those of these cards begin that a layer ends with, which is past its last item where it ends with none. */
+export function closingAt(items: readonly { readonly what: What }[], styles: readonly string[]): number {
+  let at = items.length;
+  while (at > 0 && styles.some((style) => isTitleOf(items[at - 1]!.what, style))) at--;
+  return at;
+}
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
 /** What a title looks like: as its pack says, or as the card of its name here, or as the plainest where there is neither. */
@@ -140,7 +180,10 @@ export const captionCard = (text: string, pack: Pack | undefined): Title => {
 export function cardsIn(project: Project): readonly string[] {
   const { cards } = offered(project);
   const own = Object.entries(project.pack?.cards ?? {}).flatMap(([id, { look }]) => (look && !Object.hasOwn(CARDS, id) ? [id] : [])); // prettier-ignore
-  return [...CARD_IDS.filter((id) => id !== CAPTIONS && (!cards || cards.has(id))), ...own];
+  return [
+    ...CARD_IDS.filter((id) => id !== CAPTIONS && (!cards || cards.has(id) || LATER.some((one) => one === id))),
+    ...own,
+  ];
 }
 /** What a line of a card says, which can be nothing. */
 export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): string {

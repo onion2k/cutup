@@ -1,7 +1,7 @@
 /** The cards as they are worked on: the buttons that put one in, and the rows in the details that say what is on it. */
 import { ALWAYS, cardOf, cardsIn, type Title } from '../core/cards';
-import { wayOf } from '../core/appearing';
-import { addCard, appearAlike, findItem, idOf, setAppears, setPack, setTitle } from '../core/edits';
+import { isThroughout, wayOf } from '../core/appearing';
+import { addCard, appearAlike, enoughOf, findItem, idOf, lengthen, setAppears, setPack, setTitle } from '../core/edits';
 import { FONTS, hadFrom, packOf, type Font } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
 import { comingRows } from './coming';
@@ -23,7 +23,8 @@ export function createCardButtons(
     if (!done || editor.chosen?.kind !== 'item') return;
     const { items, i, item } = findItem(editor.project, editor.chosen.id)!;
     // Once it has wholly come, or it could not be read yet.
-    go(item.at + overlapAt(items, i));
+    const moves = item.what.kind === 'title' && isThroughout(item.what.appears?.id ?? '');
+    go(item.at + (moves ? Math.floor(item.lasts / 2) : overlapAt(items, i)));
     edited();
   };
   let shown = '';
@@ -63,8 +64,14 @@ export function cardRows(
   const names = new Set(card.lines.map(({ name }) => name));
   const files = (from: Project, kind: Media['kind'], none: string) =>
     [['', none], ...from.media.filter((one) => one.kind === kind).map((one) => [one.id, one.name])] as [string, string][]; // prettier-ignore
+  const lists = card.lines.some(({ list }) => list);
   if (names.has('text'))
-    row(textRow('Title', { lines: true, settle, set: (text) => editor.edit((from) => setTitle(from, id, { text }), { doing: `${id} text` }) }), (from) => now(from).text); // prettier-ignore
+    row(textRow(lists ? 'Credits' : 'Title', { lines: lists ? 7 : 3, settle, set: (text) => editor.edit((from) => setTitle(from, id, { text }), { doing: `${id} text` }) }), (from) => now(from).text); // prettier-ignore
+  if (lists) {
+    const how = document.createElement('p');
+    how.textContent = 'A line each, such as Filmed by: Ada. An empty line begins a new part, and a line with no colon at its start is what that part is called.'; // prettier-ignore
+    add(how);
+  }
   for (const [name, words] of Object.entries(card.asks))
     row(textRow(words, { settle, set: (text) => editor.edit((from) => setTitle(from, id, { words: { [name]: text } }), { doing: `${id} ${name}` }) }), (from) => now(from).words?.[name] ?? ''); // prettier-ignore
   if (card.picture) {
@@ -88,7 +95,7 @@ export function cardRows(
     );
   }
   comingRows({
-    ...{ settle, row, now: (from) => now(from).appears },
+    ...{ settle, row, now: (from) => now(from).appears, throughout: true },
     set(changes, doing) {
       const done = editor.edit((from) => setAppears(from, id, changes), doing ? { doing: `${id} ${doing}` } : {});
       // One that is dragged is watched once it is let go of.
@@ -98,17 +105,34 @@ export function cardRows(
   const short = document.createElement('p');
   short.setAttribute('role', 'status');
   short.textContent = 'This card is over before all of its words are in their place. Have them come sooner, or the card be longer.'; // prettier-ignore
+  const fast = document.createElement('p');
+  fast.setAttribute('role', 'status');
+  fast.textContent = 'This goes by faster than most people can read it.';
+  const longer = group(
+    button('Give it more time', () => {
+      if (editor.edit((from) => lengthen(from, id))) more.watch(id);
+      else more.say('There is no room for this card to be longer.');
+    }),
+  );
   const others = button('Same on every card', () => {
     const done = editor.edit((from) => appearAlike(from, id));
     more.say(done ? 'The words of every card come in like these.' : 'Those of every card do already.');
   });
   const watch = button('Watch it', () => more.watch(id));
   const both = group(watch, others);
-  add(short, both);
+  add(short, fast, longer, both);
+  // A little faster than most would like is no fault.
+  row({ element: fast, show: (is: boolean) => (fast.hidden = longer.hidden = !is) }, (from) =>
+    (enoughOf(from, id) ?? 0) * 0.8 > findItem(from, id)!.item.lasts); // prettier-ignore
   row({ element: short, show: (is: boolean) => (short.hidden = !is) }, (from) => {
     const { items, i, item } = findItem(from, id)!;
     const { appears } = now(from);
-    return !!appears && !!wayOf(appears.id) && appears.lasts - (appears.gone ?? 0) > item.lasts - overlapAt(items, i);
+    return (
+      !!appears &&
+      !!wayOf(appears.id) &&
+      !isThroughout(appears.id) &&
+      appears.lasts - (appears.gone ?? 0) > item.lasts - overlapAt(items, i)
+    );
   });
   row({ element: both, show: ([some, many]: readonly [boolean, boolean]) => {
     [watch.hidden, others.hidden] = [!some, !many];
