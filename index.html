@@ -302,13 +302,20 @@
         <h2 id="kept-title">Projects</h2>
         <button id="kept-close" type="button">Close</button>
       </div>
-      <div class="choices">
-        <button id="new" type="button">New project</button>
-        <label class="button">Open a file<input id="bundle" type="file" accept=".cutup,.zip" /></label>
+      <div class="choices" role="group" aria-label="What to see">
+        <button id="to-projects" type="button" aria-pressed="true">Projects</button>
+        <button id="to-journal" type="button" aria-pressed="false">Journal</button>
       </div>
       <p id="kept-said" role="status"></p>
-      <ul id="all" class="listed"></ul>
-      <p id="kept-room"></p>
+      <div id="all-projects">
+        <div class="choices">
+          <button id="new" type="button">New project</button>
+          <label class="button">Open a file<input id="bundle" type="file" accept=".cutup,.zip" /></label>
+        </div>
+        <ul id="all" class="listed"></ul>
+        <p id="kept-room"></p>
+      </div>
+      <div id="journal" hidden></div>
     </dialog>
     <dialog id="packing" aria-labelledby="packs-title">
       <div class="top">
