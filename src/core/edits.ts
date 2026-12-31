@@ -42,7 +42,7 @@ import {
   type Project,
   type What,
 } from './project';
-import { shifted, stretched, type Varying } from './varying';
+import { fitted, shifted, stretched, through, type Varying } from './varying';
 
 /** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
 export const STILL = 120;
@@ -105,6 +105,11 @@ function begunLater(item: Item, by: number): Item {
     ...varied(item, place, go),
   };
 }
+/** An item that lasts for so many frames, with what goes all through it going on to do so. */
+export const lasting = (item: Item, lasts: number): Item =>
+  lasts === item.lasts
+    ? item
+    : { ...item, lasts, ...varied(item, item.place, (varying) => fitted(varying, item.lasts, lasts)) };
 /** What is left of a card so many frames after it had wholly come, so that its words do not come on twice. */
 function wentOn(what: What, by: number): What {
   return what.kind === 'title' && what.appears ? coming(what, comingAfter(what.appears, by)) : what;
@@ -126,7 +131,11 @@ const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => 
   place: moved(place, go),
   opacity: go(item.opacity),
   volume: go(item.volume),
-  effects: item.effects.map((effect) => ({ ...effect, strength: go(effect.strength) })),
+  effects: item.effects.map((effect) => ({
+    ...effect,
+    settings: Object.fromEntries(Object.entries(effect.settings).map(([key, one]) => [key, go(one)])),
+    strength: go(effect.strength),
+  })),
   ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
 });
 /** What it says of each shape, with it somewhere else in all of them. */
@@ -386,7 +395,10 @@ export function trimStart(project: Project, id: string, at: number): Project {
   );
   const by = whole(at, least, Math.min(endOf(item) - 1, next?.at ?? Infinity)) - item.at;
   if (!by) return project;
-  return put(project, { [layer.id]: items.map((one) => (one === item ? begunLater(item, by) : one)) });
+  const lasts = item.lasts - by;
+  const go = (one: Varying) => (through(one, item.lasts) ? fitted(one, item.lasts, lasts) : shifted(one, by));
+  const begun = { ...begunLater(item, by), ...varied(item, item.place, go) };
+  return put(project, { [layer.id]: items.map((one) => (one === item ? begun : one)) });
 }
 
 /** Has an item end at another frame, with all the others where they are. */
@@ -404,7 +416,7 @@ export function trimEnd(project: Project, id: string, end: number): Project {
   );
   const lasts = whole(end, Math.max(item.at + 1, before ? endOf(before) : 0), most) - item.at;
   if (lasts === item.lasts) return project;
-  return put(project, { [layer.id]: items.map((one) => (one === item ? { ...item, lasts } : one)) });
+  return put(project, { [layer.id]: items.map((one) => (one === item ? lasting(item, lasts) : one)) });
 }
 
 /** An item of another length, and all after it on its layer as far from its end as they were. */
@@ -425,7 +437,7 @@ export function setLength(project: Project, id: string, lasts: number): Project 
     item.lasts + LONGEST - endOf(items.at(-1)!),
   );
   const to = whole(lasts, leastOf(found), most);
-  return to === item.lasts ? project : resized(project, found, { ...item, lasts: to });
+  return to === item.lasts ? project : resized(project, found, lasting(item, to));
 }
 
 /** Has a video or a sound go at another speed, and show the same part of its file in more time or less. */
@@ -443,7 +455,10 @@ export function setSpeed(project: Project, id: string, speed: number): Project {
     ...item,
     what,
     lasts,
-    ...varied(item, item.place, (varying) => stretched(varying, by)),
+    // By how long it came to be, which can be a frame less, or it would end a frame too late.
+    ...varied(item, item.place, (one) =>
+      through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by, item.lasts, lasts),
+    ),
   });
 }
 
@@ -495,6 +510,11 @@ export function setJoin(project: Project, id: string, frames: number): Project {
   const by = endOf(before) - whole(frames, 0, room) - item.at;
   return by ? put(project, { [layer.id]: [...items.slice(0, i), ...later(items.slice(i), by)] }) : project;
 }
+/** The settings of an effect, whose limits are known only to its shader. */
+export function settingsFrom(settings: Effect['settings']): Effect['settings'] | undefined {
+  const all = Object.entries(settings).map(([key, one]) => [key, held(one, [-Infinity, Infinity])] as const);
+  return all.every((one): one is [string, Varying] => one[1] !== undefined) ? Object.fromEntries(all) : undefined;
+}
 /** Anything but a number in a setting would not be there once it is saved. */
 const sound = ({ settings }: Look) => Object.values(settings).every(Number.isFinite);
 
@@ -510,8 +530,8 @@ const replaced = (project: Project, { items, item, layer }: Found, changed: Item
   put(project, { [layer.id]: items.map((one) => (one === item ? changed : one)) });
 
 /** Within its limits, its points in order and on whole frames, or nothing where it is no number at all. */
-export function limited(varying: Varying, of: Limited): Varying | undefined {
-  const [least, most] = LIMITS[of];
+export const limited = (varying: Varying, of: Limited): Varying | undefined => held(varying, LIMITS[of]);
+function held(varying: Varying, [least, most]: readonly [number, number]): Varying | undefined {
   if (typeof varying === 'number') return Number.isFinite(varying) ? within(varying, least, most) : undefined;
   if (!varying.length || varying.length > MOST_POINTS) return undefined;
   if (varying.some(({ at, value }) => !Number.isInteger(at) || !Number.isFinite(value))) return undefined;
@@ -538,9 +558,10 @@ export function change(project: Project, id: string, changes: Change): Project {
     else if (key === 'volume') volume = to;
     else place = { ...place, [key]: to };
   }
-  const { fit: was, ...item } = found.item;
-  const fit = (changes.fit ?? was) === 'fill' ? ({ fit: 'fill' } as const) : {};
-  return replaced(project, found, { ...item, place, opacity, volume, ...fit });
+  // What it says stays in the order it was in, or one with nothing changed would be told from what it was.
+  const next = { ...found.item, place, opacity, volume };
+  const fills = (changes.fit ?? next.fit) === 'fill';
+  return replaced(project, found, fills ? { ...next, fit: 'fill' } : without(next, 'fit'));
 }
 
 /** All its effects, from the first that is put on it to the last. */
@@ -549,7 +570,8 @@ export function setEffects(project: Project, id: string, effects: readonly Effec
   if (!found || found.layer.kind === 'sound' || effects.length > MOST_EFFECTS) return project;
   const all = effects.flatMap((effect) => {
     const strength = limited(effect.strength, 'strength');
-    return strength === undefined || !sound(effect) ? [] : [{ ...effect, strength }];
+    const settings = settingsFrom(effect.settings);
+    return strength === undefined || !settings ? [] : [{ ...effect, settings, strength }];
   });
   return all.length === effects.length ? replaced(project, found, { ...found.item, effects: all }) : project;
 }

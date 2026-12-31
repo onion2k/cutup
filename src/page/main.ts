@@ -35,6 +35,7 @@ import { createGuiding } from './guiding';
 import { createHandles } from './handles';
 import { createHushing } from './hushing';
 import { createInspector } from './inspector';
+import { createPointing } from './pointing';
 import type { Keeping } from './keeping';
 import { fileNameOf, isBlank, type KeptFile } from './kept';
 import type { Library } from './library';
@@ -205,10 +206,11 @@ const guiding = createGuiding(() => editor.project, {
     if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
 });
+const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing, shaping, guiding },
+  ...{ clipboard, tools, hushing, shaping, guiding, pointing, frame },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
@@ -452,6 +454,8 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   timeline.at(frame(), playing.on);
   handles.show();
+  // As it plays nobody sets anything, and the rows wait.
+  if (!playing.on) inspector.at();
   captioning?.at(frame(), playing.on);
   shaping.show();
 }

@@ -40,7 +40,10 @@ export function placed(project: Project, id: string, changes: Change, alone: boo
   // One that is put where it is already goes on lying as in the others.
   const same = own.fit === was.fit && JSON.stringify(place) === JSON.stringify(was.place);
   const next = same ? project : written(project, { ...item, shapes: { ...item.shapes, [frame]: own } });
-  return Object.keys(rest).length ? change(next, id, rest) : next;
+  if (!Object.keys(rest).length) return next;
+  // What is no number changes nothing at all, and not only half of what was asked.
+  const all = change(next, id, rest);
+  return all === next ? project : all;
 }
 
 /** Has an item lie in this shape as it does in the others. */

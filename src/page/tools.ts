@@ -1,12 +1,16 @@
 /** The tools of the timeline that need more than one edit, each by its key there and by a button in the details. */
 import { findItem, idOf } from '../core/edits';
+import { addPoint, marksOf, movementOf, removePoint, setMovement } from '../core/motion';
 import { endOf, type Project } from '../core/project';
 import { CLOSER, punch, setUnder, soundApart, USUAL_UNDER } from '../core/tools';
 import type { Editor } from './editor';
+import { spoken } from './scale';
 
 export interface Tools {
   /** Has the picture be closer in from the line on, or farther out again. */
   punch(way: 'in' | 'out'): void;
+  /** Puts a point of where the item is at the line, or takes out the one that is there. */
+  point(): void;
   soundApart(): void;
   /** Has the sound layer of what is chosen make way for speech, or no longer. */
   under(): void;
@@ -49,6 +53,28 @@ export function createTools(
         `It cannot go ${way} here: the line has to be over an image or a video, and not in a transition.`,
       );
     },
+    point() {
+      const { project } = editor;
+      const id = target(project);
+      const found = id && findItem(project, id);
+      if (!found) return tell('There is nothing at the line to put a point of movement on.');
+      const { item, layer } = found;
+      if (layer.kind === 'sound') return tell('A sound has no movement to put a point of.');
+      const line = frame();
+      const into = line - item.at;
+      if (into < 0 || into >= item.lasts)
+        return tell('The line has to be over the item to put a point of movement there.');
+      const there = marksOf(item, 'place', project.frame).some(({ at }) => at === into);
+      const { kind } = movementOf(item, project.frame);
+      // What is ready-made becomes points first. One of them may be at the line already, and is not taken out by this.
+      const ready = kind !== 'own' && kind !== 'still';
+      use(
+        (from, id) => (there ? removePoint(from, id, 'place', into) : addPoint(ready ? setMovement(from, id, 'own', line) : from, id, 'place', line)),
+        (_, id) => id,
+        there ? `Point taken out at ${spoken(line)}` : `Point put at ${spoken(line)}`,
+        'There can be no point of movement here.',
+      ); // prettier-ignore
+    },
     soundApart() {
       const id = target(editor.project);
       const item = id && findItem(editor.project, id)?.item;
@@ -67,6 +93,7 @@ export function createTools(
     key(key, shift) {
       const by = {
         p: () => tools.punch(shift ? 'out' : 'in'),
+        k: () => tools.point(),
         a: () => tools.soundApart(),
         q: silences,
         u: () => tools.under(),
