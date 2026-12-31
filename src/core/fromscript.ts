@@ -114,6 +114,8 @@ interface Take {
 
 /** How long a caption goes on being there after its last word, where the next is not there yet, in hundredths of a frame. */
 const LINGERS = (RATE * PARTS) / 2;
+/** With less than this between two there is none, which would be seen as a blink. */
+const BLINK = 10 * PARTS;
 /** Pieces at just the times that their words are said, or nothing where those are not known of every one of them. */
 function timed(
   pieces: readonly Piece[],
@@ -122,7 +124,8 @@ function timed(
 ): (Caption & { readonly media: string })[] | undefined {
   const [one, more] = over;
   if (!one || more) return undefined;
-  const heard = (media.find(({ id }) => id === one.media)?.words ?? []).filter(({ from, to }) => from >= one.from && to <= one.to); // prettier-ignore
+  // Those that are heard for the most part. An item has whole frames alone, so that the last word of a voice can go on past it.
+  const heard = (media.find(({ id }) => id === one.media)?.words ?? []).filter(({ from, to }) => from + to >= 2 * one.from && from + to < 2 * one.to); // prettier-ignore
   const said = (words: readonly string[]) => words.map(plainWord).filter(Boolean);
   const all = pieces.map(({ says }) => said(writtenIn(says)));
   const known = heard.filter(({ says }) => plainWord(says));
@@ -136,7 +139,7 @@ function timed(
     const its = spans[i];
     if (!its) return [];
     const next = spans.slice(i + 1).find(Boolean)?.from ?? one.to;
-    return [{ media: one.media, says, from: its.from, to: Math.min(next, its.to + LINGERS) }];
+    return [{ media: one.media, says, from: Math.max(one.from, its.from), to: Math.min(next, its.to + LINGERS) }];
   });
 }
 
@@ -288,7 +291,10 @@ export function begun(
     const left = was.filter(({ from, to }) => !over.some((one) => one.from < to && from < one.to));
     const all = [...left, ...own.map(({ says, from, to }) => ({ says, from, to }))].sort((a, b) => a.from - b.from);
     // One that goes on over what was cut out of it can reach into that.
-    const apart = all.map((one, i) => ({ ...one, to: Math.min(one.to, all[i + 1]?.from ?? Infinity) }));
+    const apart = all.map((one, i) => {
+      const next = all[i + 1]?.from ?? Infinity;
+      return { ...one, to: next - one.to < BLINK ? next : one.to };
+    });
     const good = apart.filter(({ from, to }) => to > from);
     if (good.length > MOST_CAPTIONS) return project;
     next = putCaptions(next, media, good);
