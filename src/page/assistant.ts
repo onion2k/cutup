@@ -11,7 +11,7 @@ import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
 import { endOf, FRAMES, lengthOf, MOST_SHOTS, RATE, type FrameId, type Project } from '../core/project';
 import { filesThatSpeak } from '../core/fromspeech';
-import { offered } from '../core/pack';
+import { COLOURS, isColour, offered, packOf } from '../core/pack';
 import { differs, framesOf, nameOf, seconds, telling } from '../core/telling';
 import { unread } from '../core/voice';
 import { EFFECTS } from '../draw/effects';
@@ -74,7 +74,7 @@ const tool = <const T extends Takes>(does: string, takes: T, work: (its: Given<T
 
 const taken = (takes: Takes): Record<string, string> =>
   Object.fromEntries(Object.entries(takes).map(([name, field]) => {
-    const is = field.is === 'choice' ? `one of ${field.of.join(', ')}` : field.is === 'list' ? `a list${Object.keys(field.of).length ? `, each with ${Object.keys(field.of).join(', ')}` : ''}` : field.is === 'number' ? `a number, ${field.least} to ${field.most}` : { text: 'a text', texts: 'a list of texts', seconds: 'seconds', flag: 'true or false', words: 'texts by name', numbers: 'numbers by name' }[field.is]; // prettier-ignore
+    const is = field.is === 'choice' ? `one of ${field.of.join(', ')}` : field.is === 'times' ? 'a list of seconds' : field.is === 'list' ? `a list${Object.keys(field.of).length ? `, each with ${Object.keys(field.of).join(', ')}` : ''}` : field.is === 'number' ? `a number, ${field.least} to ${field.most}` : { text: 'a text', texts: 'a list of texts', seconds: 'seconds', flag: 'true or false', words: 'texts by name', numbers: 'numbers by name' }[field.is]; // prettier-ignore
     return [name, `${field.words}. ${field.needed ? 'Needed, ' : ''}${is}`];
   })); // prettier-ignore
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -236,7 +236,7 @@ export function createAssistant({
         const find = words.toLowerCase();
         const only = everything ? {} : offered(project());
         const all = {
-          packs: async () => (await packs()).every().map(({ pack: { from, media, cards = {} } }) => ({ id: from.id, name: from.name, on: from.id === project().pack?.from?.id, cards: Object.keys(cards), clips: media.filter(({ kind }) => kind !== 'font').map(({ name }) => name) })), // prettier-ignore
+          packs: async () => (await packs()).every().map(({ pack: { from, media, colours, cards = {} } }) => ({ id: from.id, name: from.name, colours, on: from.id === project().pack?.from?.id, cards: Object.keys(cards), clips: media.filter(({ kind }) => kind !== 'font').map(({ name }) => name) })), // prettier-ignore
           cards: () => cardsIn(project()).map((id) => {
             const { name, asks } = cardOf({ style: id }, project().pack);
             const own = id === 'title' ? 'before all there is' : id === 'credits' || id === LATER[0] ? 'after all there is' : 'at a time, by at';
@@ -289,8 +289,11 @@ export function createAssistant({
     write_script: tool(DOINGS.script.words, DOINGS.script.takes, (its) => does([{ do: 'script', ...its }])),
     files: tool(
       'Where files are handed over, and what has come. Clips of the pack or the library are brought by their ids',
-      { clips: { is: 'texts', words: 'Ids of clips, as choices has them' } },
-      async ({ clips: wanted = [] }) => {
+      {
+        clips: { is: 'texts', words: 'Ids of clips, as choices has them' },
+        plain: { is: 'text', words: `Makes a picture of one colour, for the edit background: ${COLOURS.join(', ')} of the pack, or such as #f3f3f2` }, // prettier-ignore
+      },
+      async ({ clips: wanted = [], plain }) => {
         const all = wanted.length ? await clips('') : [];
         const wrong = wanted.filter((id) => !all.some(({ file }) => file.key === id));
         if (wrong.length) refuse(`There is no clip ${shown(wrong[0])}. Ask choices for clips.`);
@@ -299,6 +302,15 @@ export function createAssistant({
           const { name } = all.find(({ file }) => file.key === key)!;
           const id = await own(async () => (await library()).bring(key));
           brought.push(id ? `${id} is ${name}.` : `There is no room for ${name}.`);
+        }
+        if (plain !== undefined) {
+          const its = COLOURS.find((one) => one === plain);
+          const colour = its ? packOf(project()).colours[its] : plain.toLowerCase();
+          if (!isColour(colour)) refuse(`There is no colour ${shown(plain)}. There is: ${listed(COLOURS)}, or one such as #f3f3f2.`); // prettier-ignore
+          const name = `Plain ${colour}.svg`;
+          const drawn = new File([`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1920"><rect width="1920" height="1920" fill="${colour}"/></svg>`], name, { type: 'image/svg+xml' }); // prettier-ignore
+          const had = project().media.find((one) => one.name === name && fileOf(one.id));
+          brought.push(had ? `${had.id} is ${name}.` : await opened([drawn]));
         }
         const words = [...came, ...brought];
         came = [];
@@ -355,7 +367,7 @@ export function createAssistant({
     look: tool(
       `Draws moments of the video as they will be in the file, up to ${MOST_SEEN} in one picture. Take a screenshot of the element it names to see them. Fewer are larger. It also says what is worth a look in all of the video`,
       {
-        at: { is: 'list', most: MOST_SEEN, words: 'When. The middle of each item, if it is left out', of: { at: { is: 'seconds', words: 'When', needed: true } } }, // prettier-ignore
+        at: { is: 'times', most: MOST_SEEN, words: 'When, such as [0, 2.5]. The middle of each item, if it is left out' }, // prettier-ignore
         shape: { is: 'choice', of: Object.keys(FRAMES), words: 'As it is in another shape' },
       },
       async ({ at, shape = project().frame }) => {
@@ -364,7 +376,7 @@ export function createAssistant({
         if (!length) refuse('There is nothing on the timeline to see yet.');
         const middles = [...new Set(items().flatMap(({ kind, item }) => (kind === 'picture' ? [Math.floor((item.at + endOf(item) - 1) / 2)] : [])))].sort((a, b) => a - b); // prettier-ignore
         const some = middles.filter((_, i) => middles.length <= MOST_SEEN || Math.floor((i * MOST_SEEN) / middles.length) !== Math.floor(((i - 1) * MOST_SEEN) / middles.length)); // prettier-ignore
-        const frames = at?.length ? at.map((one) => framesOf(one.at)) : some.length ? some : [0];
+        const frames = at?.length ? at.map(framesOf) : some.length ? some : [0];
         const past = frames.find((frame) => frame >= length);
         if (past !== undefined)
           refuse(`The video is ${seconds(length)} s, and there is nothing at ${seconds(past)} s.`);
@@ -456,6 +468,7 @@ export function createAssistant({
     const work = before.then(async () => {
       if (given) return undefined;
       begun = true;
+      ended = undefined;
       going = `${name} goes on`;
       const answer = await answered(name, its, input).finally(() => (going = ''));
       const words = 'refused' in answer ? `Not done: ${String(answer.refused)}` : String(answer.done);

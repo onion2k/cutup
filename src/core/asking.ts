@@ -21,6 +21,7 @@ export type Field = Said &
     | { readonly is: 'number'; readonly least: number; readonly most: number }
     /** A moment of the video, or a length, in seconds. */
     | { readonly is: 'seconds' }
+    | { readonly is: 'times'; readonly most: number }
     | { readonly is: 'choice'; readonly of: readonly string[] }
     | { readonly is: 'flag' }
     /** Texts, or numbers, each by its name. */
@@ -45,9 +46,11 @@ type Value<F> = F extends { is: 'text' }
             ? Readonly<Record<string, string>>
             : F extends { is: 'numbers' }
               ? Readonly<Record<string, number>>
-              : F extends { is: 'list'; of: infer T }
-                ? readonly Given<T>[]
-                : never;
+              : F extends { is: 'times' }
+                ? readonly number[]
+                : F extends { is: 'list'; of: infer T }
+                  ? readonly Given<T>[]
+                  : never;
 export type Given<T> = {
   readonly [K in keyof T as T[K] extends { needed: true } ? K : never]: Value<T[K]>;
 } & { readonly [K in keyof T as T[K] extends { needed: true } ? never : K]?: Value<T[K]> };
@@ -84,6 +87,10 @@ function valueOf(name: string, field: Field, value: unknown): unknown {
       return numbered(value, field.least, field.most, 'a number');
     case 'seconds':
       return numbered(value, 0, MOST_SECONDS, 'a number of seconds');
+    case 'times':
+      if (!Array.isArray(value)) return not('a list of numbers of seconds');
+      if (value.length > field.most) return refuse(`${name} has ${value.length}, and there can be ${field.most}.`);
+      return value.map((one, i) => valueOf(`${name}, number ${i + 1},`, { is: 'seconds', words: field.words }, one));
     case 'choice':
       return typeof value === 'string' && field.of.includes(value) ? value : not(`one of ${field.of.join(', ')}`);
     case 'flag':
@@ -112,37 +119,4 @@ export function given<const T extends Takes>(takes: T, input: unknown, where = '
     return field.needed ? refuse(`${where}${name} is missing: ${field.words}.`) : [];
   });
   return Object.fromEntries(all) as Given<T>;
-}
-
-/** The same as a JSON schema, by which assistants are told of what they call. */
-export function schemaOf(takes: Takes): Record<string, unknown> {
-  const of = (field: Field): Record<string, unknown> => {
-    switch (field.is) {
-      case 'text':
-        return { type: 'string', ...(field.most ? { maxLength: field.most } : {}) };
-      case 'texts':
-        return { type: 'array', items: { type: 'string' } };
-      case 'number':
-        return { type: 'number', minimum: field.least, maximum: field.most };
-      case 'seconds':
-        return { type: 'number', minimum: 0, maximum: MOST_SECONDS };
-      case 'choice':
-        return { type: 'string', enum: field.of };
-      case 'flag':
-        return { type: 'boolean' };
-      case 'words':
-        return { type: 'object', additionalProperties: { type: 'string' } };
-      case 'numbers':
-        return { type: 'object', additionalProperties: { type: 'number' } };
-      case 'list':
-        return { type: 'array', maxItems: field.most, items: schemaOf(field.of) };
-    }
-  };
-  const needed = Object.entries(takes).flatMap(([name, field]) => (field.needed ? [name] : []));
-  return {
-    type: 'object',
-    properties: Object.fromEntries(Object.entries(takes).map(([name, field]) => [name, { ...of(field), description: field.words }])), // prettier-ignore
-    ...(needed.length ? { required: needed } : {}),
-    additionalProperties: false,
-  };
 }

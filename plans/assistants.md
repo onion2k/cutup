@@ -1,6 +1,6 @@
 # Cutup: videos made by an assistant
 
-State: building, part 4 of 7.
+State: building, part 5 of 7. Part 1 waits for a Mac.
 
 Written 2026-12-31. Facts hold on `a75f325`. An assistant, such as Claude Code, is given a pack, some files and a sentence, and leaves a project that is ready to be looked over, or a saved video. It works on the page that people use, by tools the page has for it, through a connector of Chrome's own. Cutup gets no server, no account and no leave to open a connection.
 
@@ -59,7 +59,7 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 | `undo` | takes back its own last call. Refused where something was changed since |
 | `save` | begins an MP4 in the shapes asked for, or a `.cutup`. How far it is comes with `state` |
 
-**What `edit` takes:** add, remove, move, trim, length, speed, split, punch, place, opacity, volume, fades, sound apart, quieter under speech, cut silences, transition, effects, words of a card, layer. What else has landed by then (points between which a thing goes) is one more each.
+**What `edit` takes:** add, remove, move, trim, length, speed, split, punch, place, opacity, volume, fades, sound apart, quieter under speech, cut silences, transition, effects, words of a card, layer, background. What else has landed by then (points between which a thing goes) is one more each.
 
 **`look` answers through the page.** The connector gives back text from a call, and a picture only by its own `take_screenshot`, which can be of one element. So `look` draws the sheet in the panel, by a stage of its own as `sizes.ts` has one, and says which element that is. The person sees what the assistant saw.
 
@@ -88,9 +88,22 @@ In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 - [x] **2. The edits, and reasons.** `doing.ts` and `telling.ts`. _Check: criterion 3; each edit by a test worked out by hand; the fuzzer asks by the tools too, with anything at all for input, and keeps to `test/rules.ts`._
 - [x] **3. The tools on the page.** `assistant.ts` and the panel. _Check: criteria 2, 4, 6, 7 and 8, in `smoke/assistant.spec.ts`; the trial's video made by the tools alone; the panel at 1280 and 375; the budget of downloads._
 - [x] **4. Checks that see more.** _Check: criterion 5, with the trial's two versions as the cases; nothing said of a clip that fills the frame; how long opening Save takes, before and after._
-- [ ] **5. The guide, and assistants who have never seen it.** Leans on 1 to 3. _Check: criterion 1, by three sentences of three kinds (told, filmed, pictures only), each in a fresh session. How many calls each took, which failed, and what was wrong with the video are written here, and the tools put right by it._
+- [x] **5. The guide, and assistants who have never seen it.** Leans on 1 to 3. _Check: criterion 1, by three sentences of three kinds (told, filmed, pictures only), each in a fresh session. How many calls each took, which failed, and what was wrong with the video are written here, and the tools put right by it._
 - [ ] **6. The pass, and the stop.** The full check with the speed, on a machine with a graphics card. Then one real video is made so, looked over by a person and posted by them, and what was in the way is put right.
 - [ ] **7. The same tools by WebMCP.** Only if the browsers' trial of it still goes on then, and an assistant that is used here calls them without the connector. _Check: the same tools, from the same list, listed and called by a browser with it, and nothing different in one without._
+
+### How part 5 went
+
+Four videos, each by an assistant that had the guide and nothing else, through the connector itself, in a browser with no window. All four were saved, with nobody at the page. None was tried in Claude Code itself, whose place an equal of it took, nor with anything really filmed.
+
+| Asked for | Calls | Refused | What tripped it |
+| --- | --- | --- | --- |
+| told: a sentence and a pack | 55 | 1 | nothing to put behind cut-outs, a pack asked for before it was handed over |
+| filmed: three clips, words not known | 42 | 3 | the guide began with a script; an id of a caption that changed in the middle of a list |
+| shown: four pictures, no voice | 60 | 4 | captions with nothing heard; no word on how cards do it |
+| told, after what follows | 46 | 0 | how to come to an exact length |
+
+Put right by it: a guide with a way for each of the three; times for `look` as plain numbers; a plain picture from `files` and the edit `background`; the colours of a pack in `choices`; a refusal of captions that says what to do. Left as it is: `line_up` makes nothing shorter, captions have one size, and no tool shows a clip that is not on the timeline yet.
 
 2 and 4 share no file but `checks.ts` and `state`, and can be built side by side. 1 needs a person's Mac and can be done at any time.
 

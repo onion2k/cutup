@@ -72,6 +72,8 @@ function valueFor(project: Project, does: DoingId, name: string, field: Field, r
       return field.least + random() * (Math.min(field.most, field.least + 4) - field.least);
     case 'seconds':
       return name === 'seconds' ? random() * 12 : time(project, random);
+    case 'times':
+      return [time(project, random)];
     case 'choice':
       return oneOf(random, field.of);
     case 'flag':

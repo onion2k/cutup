@@ -171,12 +171,24 @@ test('it sees moments as they will be, each with its time', async ({ page }) => 
   expect(seen.width).toBeLessThanOrEqual(1240);
   expect(seen.height).toBeLessThanOrEqual(860);
   for (const [i, is] of [0x11, 0x77, 0x44].entries()) expect(Math.abs(seen.first[i]! - is)).toBeLessThan(6);
-  const one = await call(page, 'look', { at: [{ at: 1.5 }], shape: 'tall' });
+  const one = await call(page, 'look', { at: [1.5], shape: 'tall' });
   expect(one.moments).toHaveLength(1);
   const size = await sheet.evaluate(({ width, height }: HTMLCanvasElement) => width / height);
   expect(size).toBeLessThan(0.7);
-  expect((await call(page, 'look', { at: [{ at: 9 }] })).refused).toContain('9');
+  expect((await call(page, 'look', { at: [9] })).refused).toContain('9');
   expect((await project(page)).frame).toBe('wide');
+});
+
+test('a plain picture is made, once for each colour, and goes behind all of it', async ({ page }) => {
+  const [leaves] = await open(page, LEAVES);
+  await call(page, 'edit', { edits: [{ do: 'add', file: leaves, at: 0 }] });
+  const made = await call(page, 'files', { plain: 'ink' });
+  expect(made.done).toMatch(/^n\d+ is Plain #[0-9a-f]{6}\.svg\.$/);
+  expect((await call(page, 'files', { plain: 'ink' })).done).toBe(made.done);
+  expect((await call(page, 'files', { plain: 'paper;' })).refused).toContain('no colour');
+  const file = made.done!.split(' ')[0];
+  expect((await call(page, 'edit', { edits: [{ do: 'background', file }] })).refused).toBeUndefined();
+  expect((await project(page)).layers[0]!.items).toMatchObject([{ at: 0, what: { media: file }, fit: 'fill' }]);
 });
 
 test('a new project leaves the one that was open where it is kept', async ({ page }) => {

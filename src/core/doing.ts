@@ -18,6 +18,7 @@ import {
   endOf,
   FRAMES,
   LIMITS,
+  lengthOf,
   LONGEST,
   LONGEST_CAPTION,
   LONGEST_FADE,
@@ -629,6 +630,30 @@ export const DOINGS = {
       return next === project ? already(project, `Its words come so`) : { project: next, said: `The words of ${id} come by ${way}.` }; // prettier-ignore
     },
   ),
+  background: doing(
+    'Puts a picture behind all there is, filling the frame, on a layer of its own. To be done once the rest is there',
+    {
+      file: { is: 'text', words: 'The id of a picture. The tool files makes a plain one', needed: true },
+      from: at('From when, or from the start'),
+      to: at('Up to when, or to the end'),
+    },
+    (project, { file: id, from = 0, to }) => {
+      const file = fileIn(project, id);
+      if (file.kind !== 'image') return refuse(`${id} is not a picture, and would not last.`);
+      const [length, begins] = [lengthOf(project), framesOf(from)];
+      if (!length) refuse('There is nothing on the timeline to be behind.');
+      const ends = to === undefined ? length : framesOf(to);
+      if (ends <= begins) refuse(`There is nothing between ${seconds(begins)} and ${seconds(ends)} s.`);
+      const layered = edits.addLayer(project, 'picture');
+      if (layered === project) refuse(`There can be ${MOST_LAYERS.picture} picture layers, and there are.`);
+      const layer = edits.idOf(layered);
+      const added = edits.add(edits.moveLayer(layered, layer, 0), layer, { media: id }, begins);
+      const item = edits.idOf(added);
+      const next = edits.change(edits.setLength(added, item, ends - begins), item, { fit: 'fill' });
+      const now = its(next, item);
+      return { project: next, said: `${item} is behind all of it, on ${layer}, ${spanOf(now)}.` };
+    },
+  ),
   add_layer: doing(
     'Puts an empty layer in front of the others',
     { kind: { is: 'choice', of: ['picture', 'sound'], words: 'Which kind', needed: true } },
@@ -745,7 +770,7 @@ export const DOINGS = {
     {},
     (project, _, { loud }) => {
       const files = filesToHear(project);
-      if (!files.length) refuse('Nothing on the timeline says the words of the script yet. Have the shots read aloud, or put clips on them, first.'); // prettier-ignore
+      if (!files.length) refuse('Nothing that is heard on the timeline says the words of the script. Have the shots read aloud, or put clips with sound on them, first. For words with no voice, put cards on.'); // prettier-ignore
       if (files.some((id) => !loud(id))) refuse('What is said is still being listened to. Ask again in a moment.');
       const next = begun(project, loud);
       const all = captionsIn(next).length;

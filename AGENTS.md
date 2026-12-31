@@ -17,6 +17,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     npm run check          the quick check, the slow tests, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
     npm run format         the formatter, writing: by hand, never by the hook
+    npm run serve          the built page at the one address where an assistant looks for it
     mutate                 no mutation tool: bugs are planted by hand
     audit                  `npm audit --audit-level=high`, not yet a script
     updates                by hand, monthly, a commit each, the audit first
@@ -109,6 +110,7 @@ pinned to a version whose browser is on this machine.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
   that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `model` in `vite.config.ts` fetches it into `models/` once, holds it to its
   checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
+- `assistants/` has the guide by which an assistant makes a video, and how it is set up. A tool that is renamed is renamed there too.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -380,6 +382,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and
   can take laughter or a bark for a word. How long it takes has no gate: 21 s for a minute of sound on the machine it was built on, in 700 MB of memory. No phone was tried.
+- An assistant has been tried in a browser with no window alone, with made clips, by assistants like Claude Code and not in it. How long a pause in a spoken shot is too long, and how much of a picture a caption can cover, are guesses.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

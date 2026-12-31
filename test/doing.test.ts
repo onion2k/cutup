@@ -1,8 +1,8 @@
 /** Each thing an assistant can ask for, with what comes of it worked out by hand, and the words for what cannot be. */
 import { describe, expect, it } from 'vitest';
-import { given, schemaOf } from '../src/core/asking';
+import { given } from '../src/core/asking';
 import { captionsIn, putCaptions } from '../src/core/captions';
-import { DOINGS, doAll } from '../src/core/doing';
+import { doAll } from '../src/core/doing';
 import { findItem } from '../src/core/edits';
 import type { Item, Project } from '../src/core/project';
 import { differs, telling } from '../src/core/telling';
@@ -58,16 +58,12 @@ describe('what is asked for', () => {
     expect(doAll(bare, 'move', KNOWN)).toEqual({ refused: 'edits is to be a list, and not "move".' });
     expect(doAll(bare, [], KNOWN)).toHaveProperty('refused', expect.stringMatching(/^The list is empty/));
   });
-  it('is described as it is read', () => {
-    expect(schemaOf(DOINGS.split.takes)).toEqual({
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'The id of an item on the timeline' },
-        at: { type: 'number', minimum: 0, maximum: 300, description: 'Where it is cut' },
-      },
-      required: ['id', 'at'],
-      additionalProperties: false,
-    });
+  it('is a list of times where that is wanted, as plain numbers', () => {
+    const takes = { at: { is: 'times', most: 2, words: 'When' } } as const;
+    expect(given(takes, { at: [1.5, 0] })).toEqual({ at: [1.5, 0] });
+    expect(() => given(takes, { at: 1 })).toThrow('at is to be a list of numbers of seconds, and not 1.');
+    expect(() => given(takes, { at: [1, '2'] })).toThrow('at, number 2, is to be a number of seconds from 0 to 300');
+    expect(() => given(takes, { at: [1, 2, 3] })).toThrow('at has 3, and there can be 2.');
   });
 });
 
@@ -106,6 +102,19 @@ describe('the timeline', () => {
     const { project: near, said } = done(project, { do: 'punch', id: 'n7', at: 4 });
     expect([line(near), item(near, 'n8').place.size, said]).toEqual(['0-120 120-300', 1.2, 'n8 is closer in, from 4 to 10 s.']); // prettier-ignore
     expect(refused(bare, { do: 'add', file: image }, { do: 'speed', id: 'n7', speed: 2 })).toMatch('n7 is an image, and has no speed'); // prettier-ignore
+  });
+  it('has something behind all of it, for as long as that is there', () => {
+    const { project } = two();
+    const { project: next, said } = done(project, { do: 'background', file: image });
+    const back = next.layers[0]!;
+    expect(line(next).length).toBeGreaterThan(0);
+    expect(back.items).toMatchObject([{ at: 0, lasts: 150, what: { kind: 'image', media: image }, fit: 'fill' }]);
+    expect(said).toBe(`${back.items[0]!.id} is behind all of it, on ${back.id}, from 0 to 5 s.`);
+    const part = done(project, { do: 'background', file: image, from: 1, to: 3 }).project;
+    expect(part.layers[0]!.items).toMatchObject([{ at: 30, lasts: 60 }]);
+    expect(refused(project, { do: 'background', file: long })).toMatch(`${long} is not a picture`);
+    expect(refused(project, { do: 'background', file: image, from: 3, to: 3 })).toMatch('nothing between');
+    expect(refused(bare, { do: 'background', file: image })).toMatch('nothing on the timeline');
   });
   it('has layers', () => {
     const { project, said } = done(bare, { do: 'add_layer', kind: 'picture' });
@@ -246,7 +255,9 @@ describe('captions', () => {
     const { project: next, said: words } = done(filmed, { do: 'film', shot: filmed.script![0]!.id, file: long }, { do: 'begin_captions' }); // prettier-ignore
     expect(words).toBe('There is 1 caption, from the words of the script.');
     expect(captionsIn(next)[0]!.says).toBe('One two three.');
-    expect(refused(bare, { do: 'begin_captions' })).toMatch('Nothing on the timeline says the words of the script yet');
+    expect(refused(bare, { do: 'begin_captions' })).toMatch(
+      'Nothing that is heard on the timeline says the words of the script',
+    );
   });
 });
 
