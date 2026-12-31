@@ -1,5 +1,5 @@
 /** Has a voice read, a sentence at a time, so that nothing else waits for it. */
-import { OPENERS, type Reader } from '../voices/openers';
+import { OPENERS, type Reader, type Said } from '../voices/openers';
 import { tidied } from '../voices/tidy';
 import type { VoiceId } from './voices';
 
@@ -7,7 +7,7 @@ export type ToReading =
   | { readonly type: 'read'; readonly id: number; readonly voice: VoiceId; readonly sentences: readonly string[] }
   | { readonly type: 'stop'; readonly id: number };
 export type FromReading =
-  | { readonly type: 'said'; readonly id: number; readonly sound: Float32Array<ArrayBuffer>; readonly rate: number }
+  | ({ readonly type: 'said'; readonly id: number; readonly rate: number } & Said)
   | { readonly type: 'done' | 'failed'; readonly id: number };
 
 const scope = self as unknown as {
@@ -26,8 +26,8 @@ async function read(id: number, voice: VoiceId, sentences: readonly string[]): P
     // Lets a stop be heard of.
     await new Promise((resolve) => setTimeout(resolve));
     if (stopped.has(id)) break;
-    const sound = tidied(await reader.read(sentence), reader);
-    scope.postMessage({ type: 'said', id, sound, rate: reader.rate }, [sound.buffer]);
+    const said = tidied(await reader.read(sentence), reader);
+    scope.postMessage({ type: 'said', id, rate: reader.rate, ...said }, [said.sound.buffer]);
   }
   stopped.delete(id);
   scope.postMessage({ type: 'done', id });

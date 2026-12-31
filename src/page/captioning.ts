@@ -6,6 +6,7 @@
 import { comingOf } from '../core/appearing';
 import * as core from '../core/captions';
 import type { Captioned, Which } from '../core/captions';
+import { followBy, followOf, FOLLOWS, NONE, setFollows, settledFrom, type FollowId } from '../core/following';
 import { begun, filesToHear } from '../core/fromscript';
 import { setCaptionsAppear } from '../core/edits';
 import { filesThatSpeak, stretchesOf, written } from '../core/fromspeech';
@@ -14,8 +15,9 @@ import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { fold } from './folds';
 import { createHearing } from './hearing';
-import { button, group, ownUndo, write } from './rows';
+import { button, group, ownUndo, selectRow, write } from './rows';
 import { clock, spoken } from './scale';
+import { timesOf, toTime } from './timing';
 
 /** How long nothing is typed before what comes next is another step back, in milliseconds. */
 const REST = 1000;
@@ -172,6 +174,14 @@ export function createCaptioning(
     return { element, go: goes, box };
   };
 
+  /** The times of what voices say, which is soon known, and what is said meanwhile. */
+  const asked = async (project: Project) => {
+    if (!toTime(project).length) return (from: Project) => from;
+    said.textContent = 'Asking the voice when each word is said…';
+    const times = await timesOf(project);
+    said.textContent = '';
+    return times;
+  };
   const loudness = (media: string) => {
     const its = loud(media);
     return its === 'none' ? undefined : its;
@@ -182,12 +192,21 @@ export function createCaptioning(
   };
   // Beginning, once it is known where somebody speaks.
   let waits: { readonly until: number; readonly timer: ReturnType<typeof setTimeout> } | undefined;
-  const begin = () => {
+  let beginning = false;
+  const begin = async () => {
+    if (beginning) return;
+    beginning = true;
+    await beginAll();
+    beginning = false;
+  };
+  const beginAll = async () => {
+    // It is known when a voice says each word, and an older one is asked once more.
+    const times = await asked(editor.project);
     const { project } = editor;
     const files = filesToHear(project);
     const listening = files.some((media) => loud(media) === undefined);
     if (listening && (!waits || performance.now() < waits.until)) {
-      waits ??= { until: performance.now() + PATIENCE, timer: setTimeout(begin, PATIENCE + 100) };
+      waits ??= { until: performance.now() + PATIENCE, timer: setTimeout(() => void begin(), PATIENCE + 100) };
       said.textContent = 'Listening for where you speak…';
       return;
     }
@@ -195,10 +214,11 @@ export function createCaptioning(
     waits = undefined;
     if (!files.length) return void (said.textContent = 'There is nothing to begin from any more.');
     settle();
-    if (!edit((from) => begun(from, loudness), 'There are more words than there is room for captions.')) return;
-    said.textContent = `${many()}, timed by guess. Play it, and where one is off, choose it, stop at the right place and press Starts here or Ends here.`; // prettier-ignore
+    if (!edit((from) => begun(times(from), loudness), 'There are more words than there is room for captions.')) return;
+    const exact = editor.project.media.every(({ captions = [], words = [] }) => captions.every(({ from }) => words.some((one) => one.from === from))); // prettier-ignore
+    said.textContent = exact ? `${many()}, timed by the voice.` : `${many()}, timed by guess. Play it, and where one is off, choose it, stop at the right place and press Starts here or Ends here.`; // prettier-ignore
   };
-  begins.addEventListener('click', begin);
+  begins.addEventListener('click', () => void begin());
 
   // Writing down what is said. It takes a while, and all else can be done meanwhile.
   const hearing = createHearing();
@@ -234,9 +254,10 @@ export function createCaptioning(
     );
     if (!words) return 'It was stopped, and nothing was changed.';
     const heard = stretches.map((stretch, i) => ({ stretch, words: words[i]! }));
+    const times = await timesOf(editor.project);
     settle();
     // What came is laid on the project as it is by now.
-    const done = editor.edit((from) => written(from, heard, loudness));
+    const done = editor.edit((from) => written(times(from), heard, loudness));
     show();
     if (done)
       return `${many()}, written down from what is said. Names and rare words may be wrong, so read them through.`;
@@ -289,10 +310,35 @@ export function createCaptioning(
   ownUndo(panel, editor);
 
   /** The first frame at which all of its words are in their place. */
-  const seenFrom = ({ at, ends }: Captioned) => at + comingOf(editor.project.appears, ends - at);
+  const seenFrom = (one: Captioned) =>
+    followOf(editor.project)
+      ? settledFrom(editor.project, one)
+      : one.at + comingOf(editor.project.appears, one.ends - one.at);
+  /** Plays the one that is in sight, or the next, or else the first. */
+  const watchOne = () => {
+    const one = all.find(({ ends }) => ends > frame()) ?? all[0];
+    if (one) watch(one.at, one.ends);
+  };
   // How all of them come in, folded away until somebody wants it.
   const [comes, refresh] = [fold('Text animation', 'coming'), [] as ((project: Project) => void)[]];
+  const follow = selectRow('Follow the voice', (id) => {
+    void (async () => {
+      settle();
+      const times = id === NONE ? undefined : await asked(editor.project);
+      if (edit((from) => setFollows(times?.(from) ?? from, id as FollowId)) && id !== NONE) watchOne();
+    })();
+  });
+  comes.append(follow.element);
+  refresh.push((project) => {
+    const now = project.follows ?? project.pack?.follows ?? NONE;
+    const ways = [[NONE, 'None'], ...Object.entries(FOLLOWS).map(([id, { name }]) => [id, name])] as [string, string][];
+    follow.show({ now, all: ways.some(([id]) => id === now) ? ways : [...ways, [now, now]] });
+  });
   comingRows({
+    follows(project) {
+      const id = followOf(project);
+      return id && (followBy(id)!.usual ?? 'none');
+    },
     now: ({ appears }) => appears,
     settle: () => editor.settle(),
     row({ element, show }, value) {
@@ -302,15 +348,13 @@ export function createCaptioning(
     set(changes, doing) {
       const done = editor.edit((from) => setCaptionsAppear(from, changes), doing ? { doing: `captions ${doing}` } : {});
       show();
-      // The one that is in sight, or the next, or else the first.
-      const one = all.find(({ ends }) => ends > frame()) ?? all[0];
-      if (done && !doing && changes !== 'none' && one) watch(one.at, one.ends);
+      if (done && !doing && changes !== 'none') watchOne();
     },
   });
   list.after(comes);
 
   const show = () => {
-    if (waits) begin();
+    if (waits) void begin();
     if (!panel.checkVisibility()) return;
     const { project } = editor;
     if (project !== shown) {

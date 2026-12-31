@@ -5,6 +5,7 @@
  */
 import { BYS, COMING, comes, isThroughout } from './appearing';
 import { limited, settingsFrom } from './edits';
+import { wordsWithin } from './following';
 import { fading } from './fades';
 import { lookFrom } from './look';
 import { listOf, loose, nameOf, textOf } from './loose';
@@ -129,6 +130,12 @@ function appearsOf(value: unknown): { readonly appears?: Appearing } {
   return { appears: { ...appears, ...(wholeIn(gone, 1, whole - 1) ? { gone } : {}), whole } };
 }
 
+/** One that is not known is kept, as a newer version has it, and is as none until then. */
+const followsOf = (value: unknown): { readonly follows?: string } => {
+  const follows = nameOf(value);
+  return follows ? { follows } : {};
+};
+
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
   const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture, appears } = loose(value) ?? {};
   if (kind === 'title') {
@@ -168,6 +175,7 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
     ...{ kind, name: textOf(name) ?? '', lasts, width, height, heard: heard === true && !still },
     ...(voice ? { voice } : {}),
     ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
+    ...(still ? {} : heardOf(loose(value)?.words, lasts)),
   };
 }
 /** Each by itself, as one that cannot be read says nothing of the others. */
@@ -180,6 +188,15 @@ function captionsOf(value: unknown, lasts: number): Pick<Media, 'captions'> {
     if (all.length < MOST_CAPTIONS) all.push({ says: cutShort(says, LONGEST_CAPTION), from, to });
   }
   return all.length ? { captions: all } : {};
+}
+/** The times of words. One that cannot be read is guessed from those beside it, as one that was never heard is. */
+function heardOf(value: unknown, lasts: number): Pick<Media, 'words'> {
+  const all = listOf(value).map((one) => {
+    const { says, from, to } = loose(one) ?? {};
+    return { says, from, to };
+  });
+  const words = wordsWithin(all, lasts);
+  return words.length ? { words } : {};
 }
 /** All of what it says or none, as the times of some alone would be wrong. */
 function voiceOf(value: unknown, lasts: number): Voice | undefined {
@@ -235,6 +252,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...looks('transitions'),
     ...looks('effects'),
     ...(joins ? { joins } : {}),
+    ...followsOf(given.follows),
   };
 }
 
@@ -336,6 +354,7 @@ export function readProject(value: unknown): Read {
     ...(pack ? { pack } : {}),
     ...(script.length ? { script } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
+    ...followsOf(given.follows),
   };
   return { project, problems };
 }

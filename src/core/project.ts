@@ -28,6 +28,8 @@ export const LONGEST_SAID = 2000;
 /** In one file, and in one of them. */
 export const MOST_CAPTIONS = 1000;
 export const LONGEST_CAPTION = 200;
+/** Of words whose times are known, in one file: over an hour of talk. */
+export const MOST_HEARD = 20_000;
 
 export const FRAMES = {
   wide: { width: 1920, height: 1080 },
@@ -69,6 +71,8 @@ export interface Media {
   readonly voice?: Voice;
   /** What is put on the picture as it is said, in order and none over another, where there is any. */
   readonly captions?: readonly Caption[];
+  /** When each word in it is said, in order and none over another, where that is known. */
+  readonly words?: readonly Caption[];
 }
 /** From where in its file it is seen, and up to where, in hundredths of a frame. */
 export interface Caption {
@@ -207,6 +211,8 @@ export interface Project {
   readonly script?: readonly Shot[];
   /** How the words of its captions come on, where they are not there at once. */
   readonly appears?: Appearing;
+  /** How its captions go by the words as they are said, where it is not for its pack to say. `following.ts` has which there are. */
+  readonly follows?: string;
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

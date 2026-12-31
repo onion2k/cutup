@@ -7,7 +7,17 @@ export interface Reader {
   /** How many times as loud it is to be. */
   readonly gain: number;
   /** One sentence, as sound of one channel. */
-  read(sentence: string): Promise<Float32Array<ArrayBuffer>>;
+  read(sentence: string): Promise<Said>;
+}
+/** What was said, and from which moment up to which each word of it was, where that is known. */
+export interface Said {
+  readonly sound: Float32Array<ArrayBuffer>;
+  readonly words?: readonly Heard[];
+}
+export interface Heard {
+  readonly says: string;
+  readonly from: number;
+  readonly to: number;
 }
 export const OPENERS: Readonly<Record<VoiceId, () => Promise<Reader>>> = {
   heart: () => import('./heart').then(({ open }) => open()),

@@ -5,7 +5,7 @@ import type { Reader } from '../src/voices/openers';
 
 /** A sentence of the voice at the rate that is heard, with nothing before it or after, so that where it is laid is where it is. */
 export async function said(heart: Reader, sentence: string): Promise<Float32Array> {
-  const sound = await heart.read(sentence);
+  const { sound } = await heart.read(sentence);
   const step = heart.rate / RATE;
   const less = Float32Array.from({ length: Math.floor(sound.length / step) - 1 }, (_, i) => {
     const at = Math.floor(i * step);

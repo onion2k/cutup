@@ -112,6 +112,37 @@ test('credits that roll and a strip that slides, over a video', async ({ page })
   expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
 });
 
+test('captions whose words come as they are said, five to a second, over a video', async ({ page }) => {
+  const [hd] = (await bring(page, 'hd1.mp4')) as [string];
+  await load(page, [{ kind: 'picture', items: [item('n110', 0, 160, video(hd))] }]);
+  for (const follows of ['arrive', 'box', 'single'] as const) {
+    const seen = await page.evaluate(async (follows) => {
+      const was = window.cutup.project();
+      const words = Array.from({ length: 24 }, (_, i) => ({ says: `word${i}`, from: i * 600, to: i * 600 + 500 }));
+      const captions = [0, 8, 16].map((first) => {
+        const its = words.slice(first, first + 8);
+        return { says: its.map(({ says }) => says).join(' '), from: its[0]!.from, to: its.at(-1)!.to };
+      });
+      const at = async () => (await window.cutup.go(60), (await window.cutup.pixels()).data);
+      const put = (more: object) => window.cutup.load({ ...was, follows, media: was.media.map((one) => ({ ...one, ...more })) }); // prettier-ignore
+      await put({ captions: [], words: [] });
+      const without = await at();
+      const problems = await put({ captions, words });
+      const data = await at();
+      await window.cutup.go(0);
+      return { problems, dots: data.reduce((sum, one, i) => sum + (Math.abs(one - without[i]!) > 60 ? 1 : 0), 0) };
+    }, follows);
+    expect(seen.problems).toEqual([]);
+    // They are there to be drawn at all.
+    expect(seen.dots).toBeGreaterThan(1000);
+    const got = await play(page, 4600);
+    console.log(follows, JSON.stringify(got));
+    expect(got.rate).toBeGreaterThanOrEqual(29);
+    expect(got.work[1]).toBeLessThan(16);
+    expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
+  }
+});
+
 test('five minutes of sound', async ({ page }) => {
   const [hd, long] = (await bring(page, 'hd1.mp4', 'long.mp4')) as [string, string];
   await load(page, [

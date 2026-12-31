@@ -271,6 +271,10 @@ test.describe('with no script', () => {
     const begins = (words: string) => all.find(({ says }) => plain(says).startsWith(words))!.from / 3000;
     expect(Math.abs(begins('ask not') - 3.3)).toBeLessThan(0.25);
     expect(Math.abs(begins('ask what') - 8.2)).toBeLessThan(0.25);
+    // When each word is said is kept, for captions that go by that.
+    const { words } = (await project(page)).media.find(({ captions }) => captions)!;
+    expect(words!.map(({ says }) => says).join(' ')).toBe(all.map(({ says }) => says).join(' '));
+    for (const { from } of all) expect(words!.some((one) => one.from === from)).toBe(true);
     await expect(box(page, 1)).toHaveValue(all[0]!.says);
     await go(page, Math.ceil(all[1]!.from / 100) + 3);
     await expect.poll(async () => near(await block(page), YELLOW)).toBe(true);

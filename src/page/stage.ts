@@ -138,8 +138,8 @@ export function createStage(
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
     shown.flatMap(
-      ({ item, what, arriving }) =>
-      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack), ...(arriving ? { arriving } : {}) }] : [], // prettier-ignore
+      ({ item, what, arriving, following }) =>
+      what.kind === 'title' ? [{ key: item, title: what, card: cardOf(what, project?.pack), ...(arriving ? { arriving } : {}), ...(following ? { following } : {}) }] : [], // prettier-ignore
     );
   const sizeOf = (media: string): Size | undefined => {
     const its = project?.media.find(({ id }) => id === media);
