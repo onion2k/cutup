@@ -1,10 +1,11 @@
 /** Has a voice read, a sentence at a time, so that nothing else waits for it. */
 import { OPENERS, type Reader, type Said } from '../voices/openers';
-import { tidied } from '../voices/tidy';
+import { AFTER, tidied } from '../voices/tidy';
+import type { How } from './reading';
 import type { VoiceId } from './voices';
 
 export type ToReading =
-  | { readonly type: 'read'; readonly id: number; readonly voice: VoiceId; readonly sentences: readonly string[] }
+  | { readonly type: 'read'; readonly id: number; readonly how: How; readonly sentences: readonly string[] }
   | { readonly type: 'stop'; readonly id: number };
 export type FromReading =
   | ({ readonly type: 'said'; readonly id: number; readonly rate: number } & Said)
@@ -17,16 +18,20 @@ const scope = self as unknown as {
 let opened: { readonly voice: VoiceId; readonly reader: Promise<Reader> } | undefined;
 const stopped = new Set<number>();
 
-async function read(id: number, voice: VoiceId, sentences: readonly string[]): Promise<void> {
+async function read(id: number, { voice, speed, pause }: How, sentences: readonly string[]): Promise<void> {
   if (opened?.voice !== voice) {
     opened = { voice, reader: OPENERS[voice]() };
   }
   const reader = await opened.reader;
-  for (const sentence of sentences) {
+  for (const [i, sentence] of sentences.entries()) {
     // Lets a stop be heard of.
     await new Promise((resolve) => setTimeout(resolve));
     if (stopped.has(id)) break;
-    const said = tidied(await reader.read(sentence), reader);
+    const said = tidied(
+      await reader.read(sentence, speed / 100),
+      reader,
+      i < sentences.length - 1 ? pause / 100 : AFTER,
+    );
     scope.postMessage({ type: 'said', id, rate: reader.rate, ...said }, [said.sound.buffer]);
   }
   stopped.delete(id);
@@ -38,7 +43,7 @@ scope.onmessage = ({ data }) => {
     stopped.add(data.id);
     return;
   }
-  read(data.id, data.voice, data.sentences).catch((error: unknown) => {
+  read(data.id, data.how, data.sentences).catch((error: unknown) => {
     console.warn(error);
     // It is opened afresh the next time.
     opened = undefined;

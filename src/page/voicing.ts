@@ -3,13 +3,16 @@
  * is of it so far. One is made at a time. What comes of it is a file like any other, and an item on the timeline.
  */
 import { MOMENTS } from '../core/mix';
-import { LONGEST, PARTS, RATE, type Shot } from '../core/project';
+import { LONGEST, PARTS, RATE, type Shot, type Voice } from '../core/project';
+import { aloudOf, isReadSo, toReadAgain } from '../core/aloud';
 import { isSaid, ME, speaks, speaksItself, unread, voiceOf } from '../core/voice';
 import type { Editor } from './editor';
 import { record, Unheard, type Take } from './recording';
 import { createReads } from './reading';
 import { button } from './rows';
+import { createSpeaker } from './aloud';
 import { clock, lasting } from './scale';
+import { voiceBy } from './voices';
 import { keepVoices, readShots, SILENT, type Spoken, type TakeFiles } from './speaking';
 
 /** What it takes of the rest of the page. */
@@ -48,8 +51,17 @@ export function createVoicing(
     rows.forEach((row) => row.again());
     showAll();
   };
+  const speaker = createSpeaker(editor, {
+    quiet: () => around.quiet(),
+    tell,
+    readAgain: () => {
+      const all = toReadAgain(editor.project);
+      if (all.length) void readThem(all);
+    },
+  });
   const every = document.getElementById('read-all') as HTMLButtonElement;
   const showAll = () => {
+    speaker.show(!!busy);
     every.textContent = busy?.reads ? 'Stop reading' : 'Read aloud what is left';
     every.disabled = busy ? !busy.reads : !unread(editor.project).length;
   };
@@ -106,6 +118,13 @@ export function createVoicing(
       say(`Shot ${place(id) + 1} is recorded, and on the timeline`);
     }, 'It could not be recorded.'); // prettier-ignore
 
+  /** What there is to say of what was read, where it is not what would be read now. */
+  const otherwise = (shot: Shot, voice: Voice) => {
+    if (!isSaid(shot, voice)) return ', of other words';
+    const now = aloudOf(editor.project);
+    if (voice.by === ME || isReadSo(voice, now)) return '';
+    return voice.by === now.by ? ', at another speed or pause' : `, by ${voiceBy(voice.by)?.name ?? voice.by}`;
+  };
   const reads = createReads();
   const readThem = (shots: readonly Shot[]) =>
     during(shots[0]!.id, async () => {
@@ -179,7 +198,7 @@ export function createVoicing(
         else if (mine)
           write(state, mine.began === undefined ? 'One moment…' : clock(((performance.now() - mine.began) / 1000) * RATE).slice(0, -3)); // prettier-ignore
         else if (there)
-          write(state, `${lasting(there.media.lasts / PARTS)}${isSaid(shot, there.media.voice!) ? '' : ', of other words'}`); // prettier-ignore
+          write(state, `${lasting(there.media.lasts / PARTS)}${otherwise(shot, there.media.voice!)}`); // prettier-ignore
         else write(state, '');
       };
       const row = {

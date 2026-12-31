@@ -1,4 +1,5 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
+import { setAloud } from '../core/aloud';
 import { add, addLayer, addMediaAs, findItem, setFrame } from '../core/edits';
 import {
   endOf,
@@ -712,10 +713,11 @@ document.addEventListener('visibilitychange', () => void keeping?.flush());
 window.addEventListener('pagehide', () => void keeping?.flush());
 new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
 
-/** Has a new project begin in the shape and with the pack of the last one, or as it is where those are not to be had. */
+/** Has a new project begin in the shape, with the pack and by the voice of the last one, or as it is where those are not to be had. */
 async function begin(): Promise<void> {
-  const { frame, pack } = beginsAs();
+  const { frame, pack, aloud } = beginsAs();
   let next = setFrame(editor.project, frame);
+  if (aloud) next = setAloud(next, aloud);
   try {
     if (pack) next = (await (await withPacks()).worn(next, pack)) ?? next;
   } catch (error) {

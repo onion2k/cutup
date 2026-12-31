@@ -1,0 +1,111 @@
+/**
+ * How the script is read aloud, folded away under it: by which voice, how fast, and how long it stops between sentences, with a
+ * button to hear that before any of it is read. What was read by then is as it was until all of it is read again.
+ */
+import { writeWav } from '../clipkit/wav';
+import { aloudOf, setAloud, toReadAgain, type Reads as Chosen } from '../core/aloud';
+import { PAUSES, TEMPO } from '../core/project';
+import { sentencesOf, speaks, unread } from '../core/voice';
+import type { Editor } from './editor';
+import { fold } from './folds';
+import { createReads } from './reading';
+import { button, numberRow, selectRow } from './rows';
+import { readerFor } from './speaking';
+import { voiceBy, VOICES } from './voices';
+
+/** Written again only where it is another. */
+const put = (to: HTMLElement, words: string) => {
+  if (to.textContent !== words) to.textContent = words;
+};
+export interface Speaker {
+  /** `busy` is that another shot is being recorded or read, which this makes way for. */
+  show(busy: boolean): void;
+}
+/** What is said where no shot says anything yet. Two sentences, for the stop between them to be heard. */
+const SAMPLE = ['This is how your script sounds.', 'Each shot is read like this.'];
+
+export function createSpeaker(
+  editor: Editor,
+  { quiet, tell, readAgain }: { quiet: () => void; tell: (words: string) => void; readAgain: () => void },
+): Speaker {
+  const element = fold('Voice', 'aloud');
+  const summary = element.querySelector('summary')!;
+  const settle = () => editor.settle();
+  const set = (changes: Partial<Chosen>, doing?: string) => {
+    stop();
+    editor.edit((from) => setAloud(from, changes), doing ? { doing: `aloud ${doing}` } : {});
+  };
+  const by = selectRow('Voice', (id) => {
+    settle();
+    set({ by: id });
+  });
+  const speed = numberRow('Speed', { ...TEMPO, step: 1, unit: '%', settle, set: (to) => set({ speed: to }, 'speed') });
+  const pause = numberRow('Pause between sentences', { ...PAUSES, step: 5, shown: 0.01, unit: 's', settle, set: (to) => set({ pause: to }, 'pause') }); // prettier-ignore
+
+  const reads = createReads();
+  let hearing: AbortController | undefined;
+  const stop = () => hearing?.abort();
+  /** Says the beginning of the script, or a line of its own where there is none. */
+  const hear = async () => {
+    const { signal } = (hearing = new AbortController());
+    const { project } = editor;
+    quiet();
+    tell('');
+    put(hears, 'One moment…');
+    const its = project.script?.find(speaks);
+    const reading = await reads.read(readerFor(project).how, its ? sentencesOf(its.says).slice(0, 2) : SAMPLE, signal);
+    if (!reading || signal.aborted) return;
+    const url = URL.createObjectURL(new Blob([writeWav(reading.sound, reading.rate)], { type: 'audio/wav' }));
+    const player = new Audio(url);
+    try {
+      const over = new Promise((resolve) => {
+        for (const end of ['ended', 'error']) player.addEventListener(end, resolve);
+        signal.addEventListener('abort', resolve);
+      });
+      await player.play();
+      put(hears, 'Stop');
+      await over;
+    } finally {
+      player.pause();
+      URL.revokeObjectURL(url);
+    }
+  };
+  const hears = button('Hear it', () => {
+    if (hearing) return stop();
+    hear()
+      .catch((error: unknown) => {
+        console.warn(error);
+        tell('The voice could not be heard. Reload the page to try again.');
+      })
+      .finally(() => {
+        hearing = undefined;
+        put(hears, 'Hear it');
+      });
+  });
+  const again = button('Read all again', () => readAgain());
+  again.title = 'Those that a voice read, as it is set now. What you recorded stays';
+  const both = document.createElement('div');
+  both.className = 'choices';
+  both.append(hears, again);
+  element.append(by.element, speed.element, pause.element, both);
+  document.getElementById('read-all')!.parentElement!.after(element);
+
+  return {
+    show(busy) {
+      if (busy) stop();
+      hears.disabled = busy;
+      const { project } = editor;
+      const now = aloudOf(project);
+      put(summary, `Voice: ${readerFor(project).voice.name}`);
+      const all = VOICES.map(({ id, name, who, like }) => [id, `${name}, ${like}`, who] as const);
+      by.show({ now: now.by, all: voiceBy(now.by) ? all : [...all, [now.by, `${now.by}, not known here`]] });
+      speed.show(now.speed);
+      pause.show(now.pause);
+      const some = toReadAgain(project).length > unread(project).length;
+      // One that has the keyboard would lose it as it goes.
+      again.hidden = !some && document.activeElement !== again;
+      again.disabled = busy || (!some && again.hidden);
+      again.setAttribute('aria-disabled', String(!some));
+    },
+  };
+}

@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, it } from 'vitest';
 import { joined } from '../src/page/reading';
-import { open, piecesOf } from '../src/voices/heart';
-import type { Reader } from '../src/voices/openers';
+import { piecesOf } from '../src/voices/english';
+import { open } from '../src/voices/heart';
+import type { Reader, Said } from '../src/voices/openers';
 import { tidied } from '../src/voices/tidy';
 
 let heart: Reader;
@@ -15,7 +16,7 @@ const loud = (sound: Float32Array) => Math.sqrt(sound.reduce((sum, one) => sum +
 
 it('has its files as they were given out', () => {
   const lines = readFileSync('src/voices/mesm/SHA256SUMS', 'utf8').trim().split('\n');
-  expect(lines).toHaveLength(12);
+  expect(lines).toHaveLength(13);
   for (const line of lines) {
     const [sum, name] = line.split(/\s+/);
     expect(
@@ -32,6 +33,23 @@ it('says a sentence just as its makers had it', async () => {
     100200,
     '893ac4b1d6335ee7fc771236c5783790e684d2dedfd5e8ec1434e782ff4e380f',
   ]);
+});
+it('says it slower or faster, with the time of each word as it is said then', async () => {
+  const says = 'The quick brown fox jumps over the lazy dog.';
+  const [slow, own, fast] = await Promise.all([0.7, 1, 1.4].map((speed) => heart.read(says, speed)));
+  const lasts = (one: Said) => one.words!.at(-1)!.to - one.words![0]!.from;
+  expect(own!.words!.map((one) => one.says)).toEqual(says.split(' '));
+  // Each sound is a whole number of steps, so it is only about as much longer.
+  expect(lasts(slow!) / lasts(own!)).toBeCloseTo(1 / 0.7, 0.5);
+  expect(lasts(fast!) / lasts(own!)).toBeCloseTo(1 / 1.4, 0.5);
+  // The sound itself begins and ends with the words.
+  for (const { sound, words } of [slow!, own!, fast!]) {
+    const [first, last] = [sound.findIndex((one) => Math.abs(one) > 0.01), sound.findLastIndex((one) => Math.abs(one) > 0.01)]; // prettier-ignore
+    expect(Math.abs(first - words![0]!.from)).toBeLessThan(0.12 * heart.rate);
+    // Slowed down, she lets the last sound die away before it is over.
+    expect(last).toBeGreaterThan(words!.at(-1)!.from + 0.2 * heart.rate);
+    expect(last).toBeLessThan(words!.at(-1)!.to + 0.12 * heart.rate);
+  }
 });
 it('says the same each time, and words it cannot know, and is quiet of what it cannot say', async () => {
   const once = await heart.read('Zorblax quintified.');
@@ -51,7 +69,7 @@ it('cuts what is too long between words, and in one where it has to', () => {
 });
 it('puts sentences together, and says where each ends', () => {
   const { sound, voice, words } = joined(
-    'heart',
+    { by: 'heart' },
     ['a', 'b'],
     [
       { sound: new Float32Array(12_000).fill(1), words: [{ says: 'a', from: 1200, to: 9600 }] },
@@ -74,5 +92,9 @@ it('is made louder, with no long quiet at its ends', () => {
   expect(less).toHaveLength(38);
   expect([...less.subarray(4, 9)]).toEqual([0, 0.5, -1, 0.5, 0]);
   expect(tidied({ sound: sound.slice(500, 503) }, { rate: 100, gain: 1 }).sound).toHaveLength(3);
+  // Where the stop was chosen it is just so long, though the voice made less of one.
+  expect(tidied({ sound }, { rate: 100, gain: 1 }, 1).sound).toHaveLength(108);
+  expect(tidied({ sound: sound.slice(500, 503) }, { rate: 100, gain: 1 }, 1).sound).toHaveLength(103);
+  expect(tidied({ sound }, { rate: 100, gain: 1 }, 0.1).sound).toHaveLength(18);
   expect(tidied({ sound: new Float32Array(9) }, { rate: 100, gain: 1 }).sound).toHaveLength(0);
 });

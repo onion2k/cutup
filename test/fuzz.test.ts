@@ -20,7 +20,8 @@ import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, type Random } from './random';
-import { voiced, voiceOf } from '../src/core/voice';
+import { setAloud, toReadAgain } from '../src/core/aloud';
+import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
@@ -288,7 +289,20 @@ function shoot(project: Project, random: Random): Done {
   return { name: `${films ? 'film' : 'lineUp'} ${id}`, next, check };
 }
 
+/** Has all be read otherwise from now on, which changes nothing that was read. */
+function readBy(project: Project, random: Random): Done {
+  const changes = oneOf(random, [{ by: oneOf(random, ['heart', 'miles', 'gone', ' ']) }, { speed: between(random, 40, 200) }, { pause: between(random, -20, 300) }, { speed: NaN }]); // prettier-ignore
+  const next = setAloud(project, changes);
+  const check = () => {
+    if (!same({ ...next, aloud: undefined }, { ...project, aloud: undefined })) return 'something else was changed';
+    const again = new Set(toReadAgain(next));
+    return unread(next).every((shot) => again.has(shot)) ? undefined : 'what is left would not be read';
+  };
+  return { name: `aloud ${JSON.stringify(changes)}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
@@ -506,7 +520,7 @@ function edit(project: Project, random: Random): Done {
   if (kind < 0.98 && project.media.length)
     return { name: 'removeMedia', next: edits.removeMedia(project, oneOf(random, project.media).id) };
   if (kind < 0.99 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
-  if (random() < 0.6) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
+  if (random() < 0.7) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
   return { name: 'removeLayer', next: edits.removeLayer(project, layer.id) };
 }
 
@@ -633,6 +647,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'pasteShots',
       'removeShot',
       'voice',
+      'aloud',
       'film',
       'shotOf',
       'lineUp',

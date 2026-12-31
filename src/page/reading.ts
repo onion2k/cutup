@@ -1,9 +1,16 @@
 /** Asks the worker to have a voice read, and puts together what it says. */
-import { PARTS, RATE, type Caption, type Voice } from '../core/project';
+import { mannerOf } from '../core/aloud';
+import { PARTS, RATE, type Aloud, type Caption, type Voice } from '../core/project';
 import type { Said } from '../voices/openers';
 import type { FromReading, ToReading } from './reading.worker';
 import type { VoiceId } from './voices';
 
+/** By which voice, and how, in the numbers of `Manner`. */
+export interface How {
+  readonly voice: VoiceId;
+  readonly speed: number;
+  readonly pause: number;
+}
 export interface Reading {
   readonly sound: Float32Array<ArrayBuffer>;
   readonly rate: number;
@@ -13,11 +20,11 @@ export interface Reading {
 }
 export interface Reads {
   /** What a voice makes of a text, or nothing once it is called off. */
-  read(voice: VoiceId, sentences: readonly string[], signal: AbortSignal): Promise<Reading | undefined>;
+  read(how: How, sentences: readonly string[], signal: AbortSignal): Promise<Reading | undefined>;
 }
 
 /** One sound of many, with where each of them ends in hundredths of a frame, none past the last whole one there is. */
-export function joined(by: string, sentences: readonly string[], all: readonly Said[], rate: number): Reading {
+export function joined(by: Aloud, sentences: readonly string[], all: readonly Said[], rate: number): Reading {
   const sound = new Float32Array(all.reduce((sum, { sound }) => sum + sound.length, 0));
   const placed = (at: number) => Math.floor((at / rate) * RATE * PARTS);
   const words: Caption[] = [];
@@ -28,14 +35,14 @@ export function joined(by: string, sentences: readonly string[], all: readonly S
     at += one.sound.length;
     return { says: sentences[i]!, ends: placed(at) };
   });
-  return { sound, rate, voice: { by, parts }, ...(words.length ? { words } : {}) };
+  return { sound, rate, voice: { ...by, parts }, ...(words.length ? { words } : {}) };
 }
 
 export function createReads(): Reads {
   let worker: Worker | undefined;
   let ids = 0;
   return {
-    read(voice, sentences, signal) {
+    read(how, sentences, signal) {
       worker ??= new Worker(new URL('./reading.worker.ts', import.meta.url), { type: 'module' });
       const its = worker;
       const post = (message: ToReading) => its.postMessage(message);
@@ -54,7 +61,7 @@ export function createReads(): Reads {
             all.push(data);
             rate = data.rate;
           } else if (data.type === 'failed') end(() => reject(new Error('The voice could not read it.')));
-          else end(() => resolve(signal.aborted ? undefined : joined(voice, sentences, all, rate)));
+          else end(() => resolve(signal.aborted ? undefined : joined({ by: how.voice, ...mannerOf(how) }, sentences, all, rate)));
         }, { signal: over.signal }); // prettier-ignore
         // It never came, or fell over, and another is made the next time.
         its.addEventListener('error', () => {
@@ -63,7 +70,7 @@ export function createReads(): Reads {
           end(() => reject(new Error('The voice could not be fetched.')));
         }, { signal: over.signal }); // prettier-ignore
         signal.addEventListener('abort', () => post({ type: 'stop', id }), { signal: over.signal });
-        post({ type: 'read', id, voice, sentences });
+        post({ type: 'read', id, how, sentences });
       });
     },
   };

@@ -88,10 +88,21 @@ test('all there is to download is small, but for a voice and what hears words, w
     readdirSync('dist/assets')
       .filter((name) => is.test(name))
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
-  expect(size(/^(?!heart-|ears-)/).reduce((sum, one) => sum + one, 0)).toBeLessThan(500);
+  expect(
+    size(/^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|ears)-)/).reduce(
+      (sum, one) => sum + one,
+      0,
+    ),
+  ).toBeLessThan(500);
   // There is one of it, and not another for the page.
   expect(size(/^heart-/)).toHaveLength(1);
-  expect(size(/^heart-/)[0]).toBeLessThan(1000);
+  // What it goes by is shared with the others, and is there once too.
+  expect(size(/^english-/)).toHaveLength(1);
+  expect(size(/^(heart|english)-/).reduce((sum, one) => sum + one, 0)).toBeLessThan(1000);
+  // The others are larger, each fetched by itself once it is chosen.
+  const others = size(/^(wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh)-/);
+  expect(others).toHaveLength(9);
+  expect(Math.max(...others)).toBeLessThan(6500);
   // What hears words is a script of code and 15 of its model, and there is one of each.
   const ears = readdirSync('dist/assets').filter((name) => name.startsWith('ears-'));
   expect(ears).toHaveLength(16);

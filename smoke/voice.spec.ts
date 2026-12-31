@@ -239,3 +239,85 @@ test('what is left to read is what no clip says, and it comes where its shot doe
   await press(page, 'Read shot 1 aloud').click();
   await expect(page.locator('#script-said')).toContainText('so both are heard', { timeout: 20_000 });
 });
+
+test('the voice, its speed and its pauses are chosen, heard, and read again by, and the next project begins so', async ({
+  page,
+}) => {
+  // What is played is not to be heard here, and says that it was asked for.
+  await page.addInitScript(() => {
+    const { play } = { ...Object.getOwnPropertyDescriptors(HTMLMediaElement.prototype) };
+    HTMLMediaElement.prototype.play = function () {
+      if (this instanceof HTMLAudioElement) document.documentElement.dataset.played = String(Number(document.documentElement.dataset.played ?? 0) + 1); // prettier-ignore
+      return (play.value as () => Promise<void>).call(this);
+    };
+  });
+  await page.reload();
+  await write(page, 'Hello there. This is a test.', 'Goodbye.');
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Read aloud what is left')).toBeDisabled({ timeout: 20_000 });
+  await expect(press(page, 'Record again, shot 2')).toBeEnabled({ timeout: 20_000 });
+  const lasting = async () => (await heard(page))[0]!.map(({ lasts }) => lasts);
+  const own = await lasting();
+
+  await page.getByText('Voice: Heart', { exact: true }).click();
+  await expect(press(page, 'Read all again')).toBeHidden();
+  const speed = page.getByRole('spinbutton', { name: 'Speed' });
+  await speed.fill('80');
+  await speed.press('Enter');
+  await expect(state(page, 1)).toContainText('at another speed or pause');
+  await press(page, 'Read all again').click();
+  await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
+  const slow = await lasting();
+  expect(slow[0]! / own[0]!).toBeGreaterThan(1.08);
+  // The pause is between two sentences, so the shot that has one alone is left as it is.
+  const pause = page.getByRole('spinbutton', { name: 'Pause between sentences' });
+  await pause.fill('1.3');
+  await pause.press('Enter');
+  await expect(state(page, 1)).toContainText('at another speed or pause');
+  await expect(state(page, 2)).toHaveText(/ s$/);
+  await press(page, 'Read all again').click();
+  await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
+  const halting = await lasting();
+  expect(halting[1]).toBe(slow[1]);
+  // A second more, and a frame either way.
+  expect(Math.abs(halting[0]! - slow[0]! - 30)).toBeLessThanOrEqual(1);
+
+  await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Miles, resonant' });
+  await expect(page.getByText('Voice: Miles', { exact: true })).toBeVisible();
+  await expect(state(page, 1)).toContainText('by Heart');
+  await press(page, 'Hear it').click();
+  await expect(press(page, 'Stop')).toBeVisible({ timeout: 20_000 });
+  expect(await page.evaluate(() => document.documentElement.dataset.played)).toBe('1');
+  await press(page, 'Stop').click();
+  await expect(press(page, 'Hear it')).toBeVisible();
+  await press(page, 'Read all again').click();
+  await expect.poll(async () => (await heard(page))[0]!.map(({ file }) => file!.name), { timeout: 20_000 }).toEqual(['Shot 1, Miles.wav', 'Shot 2, Miles.wav']); // prettier-ignore
+  const { voice, words } = (await heard(page))[0]![0]!.file!;
+  expect(voice).toMatchObject({ by: 'miles', speed: 80, pause: 130 });
+  expect(words!.map(({ says }) => says)).toEqual(['Hello', 'there.', 'This', 'is', 'a', 'test.']);
+  // The words after the pause are as much later as it is long.
+  expect(words![2]!.from - words![1]!.to).toBeGreaterThan(1.2 * 3000);
+  // Each choice is a step of its own.
+  await press(page, 'Undo').click();
+  await press(page, 'Undo').click();
+  await expect(page.getByText('Voice: Heart', { exact: true })).toBeVisible();
+  await press(page, 'Redo').click();
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 667],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByText('Voice: Miles', { exact: true }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/aloud-${width}.png`, fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await press(page, 'Projects').click();
+  await Promise.all([page.waitForEvent('load'), press(page, 'New project').click()]);
+  await page.waitForFunction(() => 'cutup' in window);
+  expect(await page.evaluate(() => window.cutup.project().script)).toBeUndefined();
+  expect(await page.evaluate(() => window.cutup.project().aloud)).toEqual({ by: 'miles', speed: 80, pause: 130 });
+});

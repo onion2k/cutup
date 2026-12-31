@@ -6,8 +6,8 @@ export interface Reader {
   readonly rate: number;
   /** How many times as loud it is to be. */
   readonly gain: number;
-  /** One sentence, as sound of one channel. */
-  read(sentence: string): Promise<Said>;
+  /** One sentence, as sound of one channel, at a speed of which 1 is its own. */
+  read(sentence: string, speed?: number): Promise<Said>;
 }
 /** What was said, and from which moment up to which each word of it was, where that is known. */
 export interface Said {
@@ -19,6 +19,18 @@ export interface Heard {
   readonly from: number;
   readonly to: number;
 }
+/** Those that are not kept with the code, each with how many times as loud it is to be, by which all are as loud as Heart. */
+const phonon = (gain: number, model: () => Promise<{ readonly default: string }>) => () =>
+  import('./phonon').then(({ open }) => open(model(), gain));
 export const OPENERS: Readonly<Record<VoiceId, () => Promise<Reader>>> = {
   heart: () => import('./heart').then(({ open }) => open()),
+  wren: phonon(1.4, () => import('virtual:voice/wren')),
+  everly: phonon(1.32, () => import('virtual:voice/everly')),
+  hadley: phonon(1.32, () => import('virtual:voice/hadley')),
+  miles: phonon(1.33, () => import('virtual:voice/miles')),
+  trevor: phonon(1.15, () => import('virtual:voice/trevor')),
+  bryony: phonon(1.2, () => import('virtual:voice/bryony')),
+  maeve: phonon(1.23, () => import('virtual:voice/maeve')),
+  edwin: phonon(1, () => import('virtual:voice/edwin')),
+  hugh: phonon(1, () => import('virtual:voice/hugh')),
 };
