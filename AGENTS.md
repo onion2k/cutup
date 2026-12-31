@@ -60,7 +60,8 @@ pinned to a version whose browser is on this machine.
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
   - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
-    before one is saved: black, silence, a shot that is not in it.
+    before one is saved: black, silence, a shot that is not in it, words over a picture, nothing round one. What only a drawing tells is worked out there too,
+    of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, credits that roll by, a line that runs along, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
@@ -244,6 +245,7 @@ wrote it, and is never written again.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
+- **Checks before saving:** music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
 - **By itself in one shape:** moved in all while it is by itself in one; back to where the others are, which leaves it by itself; whole in one and filling the

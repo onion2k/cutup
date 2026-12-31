@@ -6,6 +6,8 @@
  */
 import { given, isObject, listed, refuse, Refused, shown, type Given, type Takes } from '../core/asking';
 import { cardOf, cardsIn, LATER } from '../core/cards';
+import { checksOf } from '../core/checks';
+import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
 import { endOf, FRAMES, lengthOf, MOST_SHOTS, RATE, type FrameId, type Project } from '../core/project';
 import { filesThatSpeak } from '../core/fromspeech';
@@ -16,6 +18,7 @@ import { EFFECTS } from '../draw/effects';
 import type { Shader } from '../draw/shader';
 import { TRANSITIONS } from '../draw/transitions';
 import { createAssisting } from './assisting';
+import { checksDrawn } from './checking';
 import type { Editor } from './editor';
 import type { Keeping } from './keeping';
 import { isBlank } from './kept';
@@ -211,6 +214,10 @@ export function createAssistant({
     },
   });
 
+  /** All that the checks have to say of a project, with what only drawing it tells. */
+  const worth = async (its: Project) =>
+    [...checksOf(its), ...(await checksDrawn(its, fileOf))].map(({ words, at }) => (at === undefined ? words : `At ${seconds(at)} s: ${words}`)); // prettier-ignore
+
   const TOOLS: Readonly<Record<string, Tool>> = {
     state: tool(
       'All there is to know of the project, in seconds and by ids: its script, what is on each layer, files, captions, steps, checks, and what is going on. Ask it first, and whenever something was changed by somebody else',
@@ -346,7 +353,7 @@ export function createAssistant({
       work: (input) => does(isObject(input) ? input.edits : input),
     },
     look: tool(
-      `Draws moments of the video as they will be in the file, up to ${MOST_SEEN} in one picture. Take a screenshot of the element it names to see them. Fewer are larger`,
+      `Draws moments of the video as they will be in the file, up to ${MOST_SEEN} in one picture. Take a screenshot of the element it names to see them. Fewer are larger. It also says what is worth a look in all of the video`,
       {
         at: { is: 'list', most: MOST_SEEN, words: 'When. The middle of each item, if it is left out', of: { at: { is: 'seconds', words: 'When', needed: true } } }, // prettier-ignore
         shape: { is: 'choice', of: Object.keys(FRAMES), words: 'As it is in another shape' },
@@ -376,6 +383,7 @@ export function createAssistant({
           })),
           ...(small.length ? { words_too_small: [...new Set(small)] } : {}),
           ...(drawn.problem ? { problem: drawn.problem } : {}),
+          worth_a_look: await worth(setFrame(its, shape as FrameId)),
         };
       },
     ),

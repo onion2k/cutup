@@ -1,7 +1,8 @@
 /** The Save button, what it asks before it begins, and the line that says how far it is and can call it off. */
 import { setFrame } from '../core/edits';
 import { lengthOf, type FrameId, type Project } from '../core/project';
-import { checksOf } from '../core/checks';
+import { checksOf, type Check } from '../core/checks';
+import { checksDrawn } from './checking';
 import { button, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
@@ -158,17 +159,23 @@ export function createSaver({
     wanted = new Set([project().frame, ...last]);
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
-    const found = checksOf(project());
+    const its = project();
+    const line = ({ words, at, script: there }: Check) => {
+      const line = document.createElement('p');
+      line.textContent = words;
+      if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
+      if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
+      return line;
+    };
+    const found = checksOf(its);
     checks.hidden = !found.length;
-    checks.replaceChildren(
-      ...found.map(({ words, at, script: there }) => {
-        const line = document.createElement('p');
-        line.textContent = words;
-        if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
-        if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
-        return line;
-      }),
-    );
+    checks.replaceChildren(...found.map(line));
+    // What takes drawing comes after, as nobody is to wait for it to save.
+    checksDrawn(its, fileOf).then((more) => {
+      if (!more.length || !dialog.open || project() !== its) return;
+      checks.append(...more.map(line));
+      checks.hidden = false;
+    }, console.warn); // prettier-ignore
     dialog.showModal();
     all.focus();
   });

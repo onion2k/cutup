@@ -5,7 +5,7 @@
 import { seenAt } from '../core/at';
 import { setFrame } from '../core/edits';
 import { FRAMES, RATE, type FrameId, type Project } from '../core/project';
-import { createStage } from './stage';
+import { createStage, type Stage } from './stage';
 
 /** How large the whole of it can be, in pixels, between two of them, and what the time under each takes. */
 const [WIDE, HIGH, GAP, UNDER] = [1240, 860, 8, 22] as const;
@@ -23,6 +23,36 @@ export function rowsFor(many: number, ratio: number): { readonly across: number;
     if (width > best.width) best = { across, width };
   }
   return best;
+}
+
+/** Has something done with a stage of its own, where this project is at hand at these frames, and lets go of that after it. */
+export async function onStage<T>(
+  project: Project,
+  width: number,
+  fileOf: (media: string) => Blob | undefined,
+  frames: readonly number[],
+  work: (stage: Stage) => Promise<T>,
+  {
+    said = () => {},
+    small = () => {},
+  }: { said?: (problem: string) => void; small?: (ids: readonly string[]) => void } = {},
+): Promise<T> {
+  const stage = createStage(document.createElement('canvas'), fileOf, said, small);
+  try {
+    stage.resize(width);
+    const shown = frames.flatMap((frame) => seenAt(project, frame)).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to])); // prettier-ignore
+    const videos = new Set(shown.flatMap(({ what }) => (what.kind === 'video' ? [what.media] : [])));
+    for (const media of videos) {
+      const file = fileOf(media);
+      if (file) await stage.open(media, file);
+    }
+    await stage.set(project);
+    // A video that turns out to need a player is only there from the second time on.
+    if (videos.size) for (const frame of frames) await stage.still(frame);
+    return await work(stage);
+  } finally {
+    stage.close();
+  }
 }
 
 export interface Looked {
@@ -44,40 +74,28 @@ export async function drawSheet(
   const height = Math.round(width / ratio);
   const small = new Set<string>();
   let problem = '';
-  const stage = createStage(document.createElement('canvas'), fileOf, (words) => (problem = words), (ids) => ids.forEach((id) => small.add(id))); // prettier-ignore
-  try {
-    stage.resize(width);
-    const all = frames.map((frame) => seenAt(project, frame));
-    const shown = all.flat().flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
-    const videos = new Set(shown.flatMap(({ what }) => (what.kind === 'video' ? [what.media] : [])));
-    for (const media of videos) {
-      const file = fileOf(media);
-      if (file) await stage.open(media, file);
-    }
-    await stage.set(project);
-    // A video that turns out to need a player is only there from the second time on.
-    if (videos.size) for (const frame of frames) await stage.still(frame);
-    const pictures: ImageData[] = [];
-    for (const seen of all) {
-      const its = await stage.see(seen);
+  const pictures = await onStage(project, width, fileOf, frames, async (stage) => {
+    const all: ImageData[] = [];
+    for (const frame of frames) {
+      const its = await stage.see(seenAt(project, frame));
       if (!its.data.length) return undefined;
-      pictures.push(new ImageData(new Uint8ClampedArray(its.data), its.width, its.height));
+      all.push(new ImageData(new Uint8ClampedArray(its.data), its.width, its.height));
     }
-    const rows = Math.ceil(frames.length / across);
-    canvas.width = Math.min(across, frames.length) * (width + GAP) - GAP;
-    canvas.height = rows * (height + UNDER + GAP) - GAP;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#000';
-    context.font = '600 15px system-ui, sans-serif';
-    pictures.forEach((picture, i) => {
-      const [x, y] = [(i % across) * (width + GAP), Math.floor(i / across) * (height + UNDER + GAP)];
-      context.putImageData(picture, x, y);
-      context.fillText(`${(frames[i]! / RATE).toFixed(2)} s`, x + 2, y + height + 16);
-    });
-    return { small: [...small], problem };
-  } finally {
-    stage.close();
-  }
+    return all;
+  }, { said: (words) => (problem = words), small: (ids) => ids.forEach((id) => small.add(id)) }); // prettier-ignore
+  if (!pictures) return undefined;
+  const rows = Math.ceil(frames.length / across);
+  canvas.width = Math.min(across, frames.length) * (width + GAP) - GAP;
+  canvas.height = rows * (height + UNDER + GAP) - GAP;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#000';
+  context.font = '600 15px system-ui, sans-serif';
+  pictures.forEach((picture, i) => {
+    const [x, y] = [(i % across) * (width + GAP), Math.floor(i / across) * (height + UNDER + GAP)];
+    context.putImageData(picture, x, y);
+    context.fillText(`${(frames[i]! / RATE).toFixed(2)} s`, x + 2, y + height + 16);
+  });
+  return { small: [...small], problem };
 }

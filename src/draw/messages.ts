@@ -45,6 +45,8 @@ export type ToDraw =
       readonly read: boolean;
       /** Whether it is the next frame of the video that is being saved. */
       readonly keep: boolean;
+      /** What is behind all of it, where that is not black, by which what nothing covers can be told from what is black itself. */
+      readonly ground?: 'white';
     }
   /** Begins a video of this size, of each frame that is drawn to be kept, and ends it. */
   | { readonly type: 'film'; readonly id: number; readonly size: Size }

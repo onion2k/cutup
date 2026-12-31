@@ -29,7 +29,7 @@ export interface Compositor {
    */
   ready(shaders: readonly Shader[]): string[];
   /** The passes are in pixels of this frame, which is the project's, whatever size it is drawn at. */
-  draw(passes: readonly Pass[], frame: Size): void;
+  draw(passes: readonly Pass[], frame: Size, ground?: 'white'): void;
   /** What was drawn, from the top left. To be asked for before anything else is awaited. */
   read(): Uint8ClampedArray<ArrayBuffer>;
   /**
@@ -377,11 +377,12 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       gl.finish();
       return refused.map(({ name }) => name);
     },
-    draw(passes, whole) {
+    draw(passes, whole, ground) {
       frame = whole;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.clearColor(0, 0, 0, 1);
+      const behind = ground ? 1 : 0;
+      gl.clearColor(behind, behind, behind, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (const pass of passes) {
         if (pass.kind === 'place') lay(pass);

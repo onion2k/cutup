@@ -1,6 +1,6 @@
 # Cutup: videos made by an assistant
 
-State: building, part 3 of 7.
+State: building, part 4 of 7.
 
 Written 2026-12-31. Facts hold on `a75f325`. An assistant, such as Claude Code, is given a pack, some files and a sentence, and leaves a project that is ready to be looked over, or a saved video. It works on the page that people use, by tools the page has for it, through a connector of Chrome's own. Cutup gets no server, no account and no leave to open a connection.
 
@@ -70,8 +70,8 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 
 - **Nothing said for long:** over 1.5 s with no sound in a shot that has a voice. The number is a guess, to be tried on real videos.
-- **Captions over a picture that does not fill the frame:** where the caption's box and the picture's share more than a tenth of the box, by `placeIn` and the card of the captions. A clip that fills the frame is meant to have them on it.
-- **Black round a picture:** a clear picture is not known from the project. The page draws the moment on two grounds, black and white, and where they differ nothing covers it. It is one frame of each item, over a twentieth of the picture. The drawing takes the ground as an option whose usual is black.
+- **Captions over a picture that does not fill the frame:** where more than a tenth of the caption lies on what is seen of the picture. That is by drawing each alone, as a cut-out has clear edges that no sum over boxes knows of. A picture that fills the frame is meant to have them on it.
+- **Black round a picture:** a clear picture is not known from the project. The page draws the moment on two grounds, black and white, and where they differ nothing covers it. It is one frame of each item, 40 at most, over a twentieth of the picture. Save opens at once, and these come after. The drawing takes the ground as an option whose usual is black.
 
 ## The guide
 
@@ -87,7 +87,7 @@ In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 - [ ] **1. The connector on a Mac.** With nothing built: Claude Code, the pinned connector and the built page. _Check: a real clip of over 100 MB goes in by its path from a folder of videos; the profile is there again after a restart; a video of a minute is saved with sound; how long a call can take before it is given up. Where a clip will not go in, stop and think again._
 - [x] **2. The edits, and reasons.** `doing.ts` and `telling.ts`. _Check: criterion 3; each edit by a test worked out by hand; the fuzzer asks by the tools too, with anything at all for input, and keeps to `test/rules.ts`._
 - [x] **3. The tools on the page.** `assistant.ts` and the panel. _Check: criteria 2, 4, 6, 7 and 8, in `smoke/assistant.spec.ts`; the trial's video made by the tools alone; the panel at 1280 and 375; the budget of downloads._
-- [ ] **4. Checks that see more.** _Check: criterion 5, with the trial's two versions as the cases; nothing said of a clip that fills the frame; how long opening Save takes, before and after._
+- [x] **4. Checks that see more.** _Check: criterion 5, with the trial's two versions as the cases; nothing said of a clip that fills the frame; how long opening Save takes, before and after._
 - [ ] **5. The guide, and assistants who have never seen it.** Leans on 1 to 3. _Check: criterion 1, by three sentences of three kinds (told, filmed, pictures only), each in a fresh session. How many calls each took, which failed, and what was wrong with the video are written here, and the tools put right by it._
 - [ ] **6. The pass, and the stop.** The full check with the speed, on a machine with a graphics card. Then one real video is made so, looked over by a person and posted by them, and what was in the way is put right.
 - [ ] **7. The same tools by WebMCP.** Only if the browsers' trial of it still goes on then, and an assistant that is used here calls them without the connector. _Check: the same tools, from the same list, listed and called by a browser with it, and nothing different in one without._
