@@ -1,6 +1,6 @@
 # How words come
 
-State: building, part 4 of 4.
+State: landed at 69b02c5, 2026-12-31.
 
 Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captions, can come on in one of several ways, by the letter, by the word or all at once. Without one they are there at once, as they were.
 
@@ -27,4 +27,8 @@ How words leave. Words timed to speech. A way of coming that a pack has for each
 - [x] 1. The core: the ways, reading, edits, cuts, the fuzzer. Check: `npm run check:quick`.
 - [x] 2. Drawing. Check: `smoke/words.spec.ts`: the last frame of each way is the still card, and the first is not.
 - [x] 3. The details of a card, the captions' panel, and a look at it as it is chosen. Check: a step in `smoke/words.spec.ts` by the real controls.
-- [ ] 4. The pass, and landing.
+- [x] 4. The pass, and landing.
+
+## As measured
+
+On the graphics card of the Mac it is meant for, two cards over a 1080p video with every letter on its way: 30 frames a second, 5 ms of work at the 95th percentile of 16, no stall.
