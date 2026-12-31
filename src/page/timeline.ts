@@ -5,11 +5,12 @@
 import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
-import { endOf, lengthOf, LONGEST, RATE, suits, type Item, type Project } from '../core/project';
+import { allMarks, movePoints } from '../core/motion';
+import { endOf, lengthOf, LONGEST, overlapAt, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
 import { allOf, along, beside, idsOf, isAmong, itemName, layerName, listed, toggled, type Chosen } from './choosing';
 import type { Drag, Editor } from './editor';
-import { CATCHES, caught, clock, edgesIn, fitting, lasting, NEAREST, spoken, stepFor } from './scale';
+import { CATCHES, caught, clock, edgesIn, fitting, lasting, marksAlong, NEAREST, spoken, stepFor } from './scale';
 import { drawStrip, type Drawn } from './strip';
 
 export interface Timeline {
@@ -54,6 +55,8 @@ const BRINK = 28;
 const CREEP = 14;
 /** How far apart the times are at least, in pixels. */
 const APART = 64;
+/** How wide what a mark is pressed by is, for a mouse and where fingers are. The style has how high. */
+const AIM = { mouse: 20, finger: 44 } as const;
 const icon = '<svg aria-hidden="true"><path d="M3 5v10l7-5zM17 5v10l-7-5z" /></svg>';
 
 export function createTimeline(around: Around): Timeline {
@@ -68,6 +71,9 @@ export function createTimeline(around: Around): Timeline {
   /** What is being drawn round those to be chosen. */
   let box: HTMLElement | undefined;
   let frame = 0;
+  /** The marks on the item that is chosen, by the frame of the video each is at, and the one the line is at. */
+  const marks = new Map<number, HTMLElement>();
+  let lit: HTMLElement | undefined;
   /** Each head, lane, item and join, by what it shows, so that one that has the keyboard keeps it. */
   const shown = new Map<string, HTMLElement>();
 
@@ -92,6 +98,11 @@ export function createTimeline(around: Around): Timeline {
     const made = button('item');
     made.append(document.createElement('canvas'), document.createElement('span'));
     made.querySelector('span')!.className = 'name';
+    // Under the ends, by which it is trimmed wherever its marks are. The details have them for the keyboard.
+    const its = document.createElement('span');
+    its.className = 'marks';
+    its.setAttribute('aria-hidden', 'true');
+    made.append(its);
     for (const edge of ['start', 'end']) {
       const grip = document.createElement('span');
       grip.dataset.edge = edge;
@@ -207,6 +218,31 @@ export function createTimeline(around: Around): Timeline {
     window.addEventListener('pointercancel', () => finish('cancel'), { signal });
   };
 
+  const narrow = () => matchMedia('(max-width: 899px)').matches;
+  /** Where a join lies along its layer, wide enough to be pressed, however short it is. */
+  const joinAt = (items: readonly Item[], i: number) => {
+    const lasts = overlapAt(items, i) * scale;
+    const width = Math.max(narrow() ? 44 : 24, lasts);
+    return { left: items[i]!.at * scale + lasts / 2 - width / 2, width };
+  };
+  /** Its points of movement, along its bottom edge, or above what joins it to another where that lies over them. */
+  const showMarks = (project: Project, items: readonly Item[], item: Item) => {
+    const i = items.indexOf(item);
+    const joins = [i, i + 1].flatMap((k) => (overlapAt(items, k) ? [joinAt(items, k)] : []));
+    const frames = allMarks(item, project.frame);
+    const all = marksAlong(frames, scale, item.lasts, narrow() ? AIM.finger : AIM.mouse).map(({ at, left, width }, k) => {
+      const one = element(`mark ${k}`, () => document.createElement('span'));
+      one.dataset.mark = String(frames[k]);
+      one.style.left = `${left}px`;
+      one.style.width = `${width}px`;
+      one.style.setProperty('--at', `${at - left}px`);
+      const from = item.at * scale + left;
+      one.classList.toggle('above', joins.some((join) => from < join.left + join.width && join.left < from + width));
+      marks.set(item.at + frames[k]!, one);
+      return one;
+    }); // prettier-ignore
+    fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, all);
+  };
   const showItem = (project: Project, item: Item) => {
     const key = `item ${item.id}`;
     const one = element(key, makeItem);
@@ -223,9 +259,8 @@ export function createTimeline(around: Around): Timeline {
     const lasts = endOf(before) - item.at;
     const what = item.what.kind === 'sound' ? 'Crossfade' : transitionBy(item.transition!.id).name;
     name(one, { kind: 'join', id: item.id }, `${what}, ${itemName(project, before)} into ${itemName(project, item)}, lasts ${lasting(lasts)}`); // prettier-ignore
-    // Wide enough to be pressed, however short it is.
-    const width = Math.max(matchMedia('(max-width: 899px)').matches ? 44 : 24, lasts * scale);
-    one.style.left = `${(item.at + lasts / 2) * scale - width / 2}px`;
+    const { left, width } = joinAt(items, i);
+    one.style.left = `${left}px`;
     one.style.width = `${width}px`;
     return one;
   };
@@ -259,7 +294,16 @@ export function createTimeline(around: Around): Timeline {
     }
     fill(ruler, times);
   };
+  /** Fills the mark the line is at. It is done with each frame as it plays, so only the two that change are touched. */
+  const light = () => {
+    const now = marks.get(frame);
+    if (now === lit) return;
+    lit?.classList.remove('on');
+    now?.classList.add('on');
+    lit = now;
+  };
   const showLine = () => {
+    light();
     line.style.transform = `translateX(${frame * scale}px)`;
     const length = lengthOf(editor.project);
     ruler.setAttribute('aria-valuemax', String(Math.max(0, length - 1)));
@@ -275,6 +319,7 @@ export function createTimeline(around: Around): Timeline {
     rows.style.setProperty('--long', `${Math.max(wide(), Math.ceil((length + 5 * RATE) * scale))}px`);
     // What the keyboard is at may be moved to another row, which would let go of it.
     const held = document.activeElement;
+    marks.clear();
     const all: HTMLElement[] = [rows.querySelector<HTMLElement>('.corner')!, ruler, ...showCaptions(project)];
     for (const { id, items } of listed(project)) {
       const words = layerName(project, id);
@@ -294,6 +339,12 @@ export function createTimeline(around: Around): Timeline {
         const i = items.findIndex((item) => item.id === one.id);
         return one.kind === 'join' ? showJoin(project, items, i) : showItem(project, items[i]!);
       })); // prettier-ignore
+      // One that is chosen alone has its marks, and no other.
+      const alone = chosen?.kind === 'item' && !chosen.also?.length ? chosen.id : undefined;
+      for (const item of items) {
+        if (item.id === alone) showMarks(project, items, item);
+        else shown.get(`item ${item.id}`)!.querySelector('.marks')!.replaceChildren();
+      }
       all.push(head, lane);
     }
     fill(rows, [...all, line, ...(box ? [box] : [])]);
@@ -338,6 +389,11 @@ export function createTimeline(around: Around): Timeline {
     const one = target instanceof Element ? target.closest<HTMLElement>('[data-kind]') : null;
     return one ? { kind: one.dataset.kind as Chosen['kind'], id: one.dataset.id! } : undefined;
   };
+  /** Which frame of its item the mark is at that is pressed. */
+  const markOf = (target: EventTarget | null): number | undefined => {
+    const mark = target instanceof Element && target.closest<HTMLElement>('[data-mark]')?.dataset.mark;
+    return mark ? Number(mark) : undefined;
+  };
   let over: (() => void) | undefined;
   let dragged = false;
   rows.addEventListener('pointerdown', (event) => {
@@ -352,8 +408,13 @@ export function createTimeline(around: Around): Timeline {
     const ready = event.pointerType === 'mouse' || (!!chosen && isAmong(editor.chosen, chosen));
     if (!chosen || chosen.kind !== 'item' || !ready) return;
     const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge;
+    // A finger moves the whole item, wherever on it that begins.
+    const mark = event.pointerType === 'mouse' ? markOf(target) : undefined;
     const { project } = editor;
     const { item } = findItem(project, chosen.id)!;
+    /** Where the line was before a mark took it along, and where that mark is now. */
+    const stood = frame;
+    let stands = mark ?? 0;
     // Taken hold of by one of them, all that are chosen come along.
     const ids = isAmong(editor.chosen, chosen) ? idsOf(editor.chosen) : [chosen.id];
     const grabbed = frameAt(event.clientX);
@@ -361,7 +422,22 @@ export function createTimeline(around: Around): Timeline {
     let [x, y] = [startX, startY];
     let drag: Drag | undefined;
 
+    const goMark = (from: number) => {
+      // No farther than what is in sight, or the line would have the timeline jump to it.
+      const [first, last] = [Math.ceil(scroll.scrollLeft / scale), Math.floor((scroll.scrollLeft + wide()) / scale)];
+      const seen = Math.max(first, Math.min(last, item.at + from + Math.round(frameAt(inSight(x)) - grabbed)));
+      const to = Math.max(0, Math.min(item.lasts - 1, seen - item.at));
+      drag!.to((project) => {
+        const next = movePoints(project, item.id, from, to);
+        // Over another it stays beside it, until it is past that.
+        if (next === project && to !== from) return movePoints(project, item.id, from, stands);
+        stands = to;
+        return next;
+      });
+      goTo(item.at + stands);
+    };
     const go = () => {
+      if (mark !== undefined) return goMark(mark);
       const by = Math.round(frameAt(x) - grabbed);
       if (edge) {
         const was = edge === 'start' ? item.at : endOf(item);
@@ -386,6 +462,8 @@ export function createTimeline(around: Around): Timeline {
       const { left, right } = scroll.getBoundingClientRect();
       const by = x > right - BRINK ? CREEP : x < left + headWide() + BRINK ? -CREEP : 0;
       const was = scroll.scrollLeft;
+      // A mark goes no farther than its item does.
+      if (mark !== undefined && stands === (by > 0 ? item.lasts - 1 : 0)) return;
       if (by) scroll.scrollLeft += by;
       if (scroll.scrollLeft !== was) go();
     }, 30);
@@ -395,7 +473,10 @@ export function createTimeline(around: Around): Timeline {
       abort();
       over = undefined;
       drag?.[how]();
-      if (drag && how === 'end') tellAll(ids);
+      if (drag && mark !== undefined) {
+        if (how === 'end') say(`Point at ${spoken(item.at + stands)}`);
+        else goTo(stood);
+      } else if (drag && how === 'end') tellAll(ids);
     };
     over = () => finish('cancel');
     window.addEventListener('pointermove', (move) => {
@@ -416,7 +497,9 @@ export function createTimeline(around: Around): Timeline {
     // The press that ended a drag may have come up over anything.
     if (dragged) return;
     const chosen = chosenOf(event.target);
+    const mark = markOf(event.target);
     if (!adds(event)) {
+      if (chosen && mark !== undefined) return goTo(findItem(editor.project, chosen.id)!.item.at + mark);
       editor.choose(chosen);
       if (chosen?.kind === 'item') around.see(chosen.id);
     } else if (chosen?.kind === 'item') choose(toggled(editor.chosen, chosen.id));
