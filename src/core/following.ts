@@ -4,7 +4,7 @@
  * a word that was typed since, is shared out between those beside it by its letters, so that every caption can be shown so.
  */
 import { wayOf } from './appearing';
-import { letters, type Captioned, type Spoken } from './captions';
+import { captionOf, letters, type Captioned, type Spoken } from './captions';
 import { cutShort, LONGEST_CAPTION, MOST_HEARD, PARTS, type Caption, type Media, type Project } from './project';
 
 interface Follow {
@@ -167,7 +167,7 @@ export function followingAt(project: Project, { caption, place, speed }: Spoken)
 /** The first frame at which a caption, or the first word of one that has them one at a time, is wholly there. */
 export function settledFrom(project: Project, one: Captioned): number {
   const style = followOf(project);
-  const caption = project.media.find(({ id }) => id === one.media)?.captions?.[one.i];
+  const caption = captionOf(project, one);
   if (!caption || !style || !followBy(style)!.usual) return one.at;
   const begins = beginsIn(project, one);
   const from = (style === 'arrive' ? begins.at(-1) : begins[0]) ?? caption.from;

@@ -20,7 +20,17 @@ import {
   type Joins,
   type Packed,
 } from './pack';
-import { cutShort, FRAMES, MOST_MEDIA, USUAL_TRANSITION, type FrameId, type Look, type Media } from './project';
+import { USUAL_ACROSS } from './sitting';
+import {
+  cutShort,
+  FRAMES,
+  MOST_MEDIA,
+  USUAL_TRANSITION,
+  type Across,
+  type FrameId,
+  type Look,
+  type Media,
+} from './project';
 
 /** Something on a card: one of its marks or lines, by which it is, or its picture. */
 export type Part = { readonly of: 'marks' | 'lines'; readonly at: number } | { readonly of: 'picture' };
@@ -109,6 +119,12 @@ export function setJoins(pack: Packed, changes: { readonly [key in keyof Joins]?
 export function setFollows(pack: Packed, id: string): Packed {
   if (id && !followBy(id)) return pack;
   return id ? but(pack, { follows: id }) : pack.follows === undefined ? pack : without(pack, 'follows');
+}
+
+/** How the lines of its captions lie. As they do without a pack is said by nothing. */
+export function setAcross(pack: Packed, across: Across): Packed {
+  if (across === (pack.across ?? USUAL_ACROSS)) return pack;
+  return across === USUAL_ACROSS ? without(pack, 'across') : but(pack, { across });
 }
 
 /** Adds a file by the id that `nextId` gives, so that whoever asked has it at hand by then. */

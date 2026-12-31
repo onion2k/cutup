@@ -19,9 +19,11 @@ import {
   type Media,
   type Place,
   type Project,
+  type Sits,
   type What,
 } from './project';
 import { placeIn } from './shapes';
+import { sitsOf } from './sitting';
 import { settingsAt, valueAt, type Varying } from './varying';
 
 /** One item as it is at a frame, with each number that varies as it is then. */
@@ -39,6 +41,8 @@ export interface Shown {
   readonly arriving?: Arriving;
   /** Of a caption that goes by the words as they are said. */
   readonly following?: Following;
+  /** Where a caption is. */
+  readonly sits?: Required<Sits>;
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
 /** What one layer shows: an item, or one that is becoming another. */
@@ -107,6 +111,7 @@ export function captionShown(project: Project, frame: number): Shown | undefined
     opacity: 1,
     ...(arriving ? { arriving } : {}),
     ...(following ? { following } : {}),
+    sits: sitsOf(project, caption.sits),
     effects: [],
   };
 }

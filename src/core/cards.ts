@@ -5,7 +5,7 @@
  * Places are in pixels of the whole frame, from the left and the top: how far, how wide and how high.
  */
 import { offered, packOf, type CardStart, type Colour, type Font, type Pack } from './pack';
-import type { FrameId, Project, What } from './project';
+import type { Across, FrameId, Project, What } from './project';
 
 export type Box = readonly [left: number, top: number, width: number, height: number];
 export type Boxes = { readonly [shape in FrameId]: Box };
@@ -31,6 +31,10 @@ export interface Line {
   readonly at: Boxes;
   /** Laid as credits are, by `listing.ts`: who did what, a line each. */
   readonly list?: true;
+  /** How it lies in its box, whichever way it is read. Where nothing is said it begins at the side it is read from. */
+  readonly across?: Across;
+  /** Whether it is in the middle between the top and the bottom of its box, and not at the top. */
+  readonly middle?: true;
 }
 export interface Card {
   readonly name: string;

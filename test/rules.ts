@@ -56,6 +56,10 @@ export function broken(project: Project): string[] {
     });
   }
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
+  const placed = (sits: Project['sits'], of: string) =>
+    say(!sits || (Object.keys(sits).length > 0 && (Object.values(sits) as string[]).every((one) => ['left', 'centre', 'right', 'top', 'middle', 'bottom'].includes(one))), `${of} are nowhere that is known`); // prettier-ignore
+  placed(project.sits, 'its captions');
+  for (const { id, captions = [] } of project.media) for (const { sits } of captions) placed(sits, `captions of ${id}`);
   for (const { id, kind, lasts, captions } of project.media) {
     if (!captions) continue;
     say(kind === 'video' || kind === 'sound', `${id} has captions and no time for them`);
