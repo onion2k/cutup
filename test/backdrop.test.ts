@@ -93,8 +93,10 @@ describe('the background', () => {
       Object.fromEntries(Object.entries(FRAMES).map(([id, { width, height }]) => [id, part(width, height)])) as Record<FrameId, readonly [number, number, number, number]>; // prettier-ignore
     const side = { colour: 'accent', at: box((_, height) => [0, 0, 40, height]) } as const;
     const block = { colour: 'second', at: box(() => [100, 100, 300, 300]) } as const;
-    const look = { name: 'Title', ground: 'ink', marks: [side, block], lines: [], asks: {} } as const;
+    const line = { colour: 'paper', at: box((width) => [50, 50, Math.ceil(0.9 * width), 4]) } as const;
+    const short = { colour: 'paper', at: box((width) => [50, 90, Math.ceil(0.9 * width) - 1, 4]) } as const;
+    const look = { name: 'Title', ground: 'ink', marks: [side, block, line, short], lines: [], asks: {} } as const;
     const pack: Pack = { ...USUAL_PACK, cards: { title: { text: 'x', look } } };
-    expect(cardOf({ style: BACKDROP }, pack)).toMatchObject({ ground: 'ink', marks: [side], lines: [] });
+    expect(cardOf({ style: BACKDROP }, pack)).toMatchObject({ ground: 'ink', marks: [side, line], lines: [] });
   });
 });

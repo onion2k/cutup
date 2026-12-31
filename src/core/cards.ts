@@ -157,10 +157,12 @@ export function closingAt(items: readonly { readonly what: What }[], styles: rea
 }
 export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
+/** As much of the frame as this is from one side to the other, as the lines of a frame a little way in are. */
+const ACROSS = 0.9;
 /** What is behind a voice with nothing filmed for it. No card of a pack can be called this, as it is no name. */
 export const BACKDROP = 'no clip';
 /**
- * The title card with nothing of any one video on it: its ground, the bars that go from one side of the frame to the other,
+ * The title card with nothing of any one video on it: its ground, what goes from one side of the frame to the other,
  * and whose series it is. A line under a title that is not there would only look as if something were missing.
  */
 function backdropOf(pack: Pack | undefined): Card {
@@ -168,7 +170,7 @@ function backdropOf(pack: Pack | undefined): Card {
   const crosses = ({ at }: Mark) =>
     Object.entries(FRAMES).every(([shape, { width, height }]) => {
       const [, , wide, high] = at[shape as FrameId];
-      return wide === width || high === height;
+      return wide >= ACROSS * width || high >= ACROSS * height;
     });
   return { name: 'Background', ground, marks: marks.filter(crosses), lines: lines.filter(({ name }) => name === 'series'), asks: {} }; // prettier-ignore
 }
