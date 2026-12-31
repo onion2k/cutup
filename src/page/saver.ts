@@ -171,7 +171,9 @@ export function createSaver({
     checks.hidden = !found.length;
     checks.replaceChildren(...found.map(line));
     // What takes drawing comes after, as nobody is to wait for it to save.
-    checksDrawn(its, fileOf).then((more) => {
+    const off = new AbortController();
+    dialog.addEventListener('close', () => off.abort(), { once: true });
+    checksDrawn(its, fileOf, off.signal).then((more) => {
       if (!more.length || !dialog.open || project() !== its) return;
       checks.append(...more.map(line));
       checks.hidden = false;

@@ -10,8 +10,15 @@ const WIDE = 160;
 /** What was found of each project, as Save is opened more than once on the same one. */
 const known = new WeakMap<Project, Promise<readonly Check[]>>();
 
-/** Nothing is found where nothing can be drawn, as a check that cannot be done is not one that failed. */
-export function checksDrawn(project: Project, fileOf: (media: string) => Blob | undefined): Promise<readonly Check[]> {
+/**
+ * Nothing is found where nothing can be drawn, as a check that cannot be done is not one that failed. It is given up by
+ * `signal`, as whoever saves is not to share the graphics card with it.
+ */
+export function checksDrawn(
+  project: Project,
+  fileOf: (media: string) => Blob | undefined,
+  signal?: AbortSignal,
+): Promise<readonly Check[]> {
   const was = known.get(project);
   if (was) return was;
   const moments = momentsOf(project);
@@ -26,6 +33,10 @@ export function checksDrawn(project: Project, fileOf: (media: string) => Blob | 
         };
         const drawn: Drawn[] = [];
         for (const { at, all, alone, caption } of moments) {
+          if (signal?.aborted) {
+            known.delete(project);
+            return [];
+          }
           const [whole, one] = [await covered(all), await covered(alone)];
           const words = caption && (await covered([caption]));
           if (!whole || !one) return [];

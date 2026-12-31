@@ -71,7 +71,7 @@ In `checks.ts`, so that whoever saves by hand is told as well, in `saver.ts`:
 
 - **Nothing said for long:** over 1.5 s with no sound in a shot that has a voice. The number is a guess, to be tried on real videos.
 - **Captions over a picture that does not fill the frame:** where more than a tenth of the caption lies on what is seen of the picture. That is by drawing each alone, as a cut-out has clear edges that no sum over boxes knows of. A picture that fills the frame is meant to have them on it.
-- **Black round a picture:** a clear picture is not known from the project. The page draws the moment on two grounds, black and white, and where they differ nothing covers it. It is one frame of each item, 40 at most, over a twentieth of the picture. Save opens at once, and these come after. The drawing takes the ground as an option whose usual is black.
+- **Black round a picture:** a clear picture is not known from the project. The page draws the moment on two grounds, black and white, and where they differ nothing covers it. It is one frame of each item, 40 at most, over a twentieth of the picture. Save opens at once, and these come after, and are given up as it is closed. The drawing takes the ground as an option whose usual is black.
 
 ## The guide
 
