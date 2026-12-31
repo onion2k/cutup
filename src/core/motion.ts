@@ -29,11 +29,11 @@ const whole = (from: number, to: number, lasts: number): Varying => [
   { at: 0, value: near(from), ease: 'straight' },
   { at: lasts, value: near(to), ease: 'straight', ends: true },
 ];
-/** The first and the last of what goes straight all through it. */
-const endsOf = (one: Varying, lasts: number): readonly [number, number] | undefined =>
-  varies(one) && one.length === 2 && through(one, lasts) && one[0]!.ease === 'straight'
-    ? [one[0]!.value, one[1]!.value]
-    : undefined;
+/** Whether it is ready-made, or what a cut left of that. */
+const isMade = (one: Varying): one is readonly Point[] => varies(one) && !!one.at(-1)!.ends;
+/** The first and the last of what goes straight on, ready-made. */
+const endsOf = (one: Varying): readonly [number, number] | undefined =>
+  isMade(one) && one.length === 2 && one[0]!.ease === 'straight' ? [one[0]!.value, one[1]!.value] : undefined;
 
 interface Moves {
   readonly kind: Movement;
@@ -43,12 +43,12 @@ interface Moves {
   readonly place: Place;
 }
 const still = (place: Place): Moves => ({ kind: 'still', by: FAR.usual, place });
-function movesOf(place: Place, lasts: number): Moves {
+function movesOf(place: Place): Moves {
   const { x, y, size } = place;
   const moving = PLACED.filter((key) => varies(place[key]));
   if (!moving.length) return still(place);
   const [key] = moving;
-  const ends = moving.length === 1 && key !== 'turn' ? endsOf(place[key!], lasts) : undefined;
+  const ends = moving.length === 1 && key !== 'turn' ? endsOf(place[key!]) : undefined;
   if (ends && key === 'size' && !alike(...ends)) {
     const [small, large] = [Math.min(...ends), Math.max(...ends)];
     return { kind: ends[0] < ends[1] ? 'in' : 'out', by: near(large / small - 1), place: { ...place, size: small } };
@@ -63,8 +63,9 @@ function movesOf(place: Place, lasts: number): Moves {
 }
 /** How it moves in a shape, and how far. */
 export function movementOf(item: Item, frame: FrameId): Pick<Moves, 'kind' | 'by'> {
-  const { kind, by } = movesOf(placeIn(item, frame).place, item.lasts);
-  return varies(item.opacity) ? { kind: 'own', by } : { kind, by };
+  const { kind, by } = movesOf(placeIn(item, frame).place);
+  // How solid it is goes for every shape, and points of it put in another are no reason for this one to be told otherwise.
+  return kind === 'still' && varies(item.opacity) ? { kind: 'own', by } : { kind, by };
 }
 
 /** A place that moves so. It is larger by as much as it goes, or what is beside the picture would come in sight. */
@@ -89,11 +90,17 @@ function moving(place: Place, kind: Movement, by: number, lasts: number): Place 
       return place;
   }
 }
-/** What went all through it, with its last point at the last frame there is, where it can be gone to and moved. */
+/**
+ * What was ready-made, as points that are all at frames there are, where they can be gone to and moved. What a cut left out of
+ * sight has one in its place at the edge.
+ */
 const within = (one: Varying, lasts: number): Varying => {
-  if (!varies(one) || !through(one, lasts)) return one;
-  const all = one.map((point) => (point.ends ? { at: lasts - 1, value: point.value, ease: point.ease } : point));
-  return all.filter(({ at }, i) => at !== all[i - 1]?.at);
+  if (!isMade(one)) return one;
+  const ease = one[0]!.ease;
+  const last = through(one, lasts) ? one.at(-1)!.value : near(valueAt(one, lasts - 1));
+  const all = one.filter(({ at }) => at > 0 && at < lasts - 1).map(({ at, value, ease }) => ({ at, value, ease }));
+  const first = { at: 0, value: near(valueAt(one, 0)), ease };
+  return lasts > 1 ? [first, ...all, { at: lasts - 1, value: last, ease }] : [first];
 };
 const pictureOf = (project: Project, id: string) => {
   const found = findItem(project, id);
@@ -108,7 +115,7 @@ const other = (project: Project, next: Project): Project =>
   JSON.stringify(next.layers) === JSON.stringify(project.layers) ? project : next;
 
 /**
- * Has an item move so all through itself, in every shape, from where it is in each. What moved by points of its own stands
+ * Has an item move so all through itself, in every shape but one that has points of its own, from where it is in each. What moved by points of its own stands
  * as it does at this frame of the video. With `own` what it does already is there as points, or there is a first one.
  */
 export function setMovement(project: Project, id: string, kind: Movement, line: number, by?: number): Project {
@@ -124,19 +131,25 @@ export function setMovement(project: Project, id: string, kind: Movement, line: 
   const to = (own: Own): Own => {
     const { place } = own;
     if (kind === 'own') return { ...own, place: eachOf(place, (one) => within(one, lasts)) };
-    const moves = movesOf(place, lasts);
+    const moves = movesOf(place);
     const stands = moves.kind === 'own' ? eachOf(place, (one) => valueAt(one, into)) : moves.place;
     const next = moving(stands, kind, far, lasts);
     // At the limits of how large a thing can be it goes no farther.
     return { ...own, place: eachOf(next, (one, key) => limited(one, key) ?? one) };
   };
   const { place, opacity } = item;
-  const shapes = Object.entries(item.shapes ?? {}).map(([shape, own]) => [shape, to(own)] as const);
+  // Another shape in which it goes by points of its own keeps them, and only what is on show is made into points.
+  const on = item.shapes?.[project.frame] ? project.frame : undefined;
+  const goes = (shape: string | undefined, own: Own) =>
+    shape === on || (kind !== 'own' && movesOf(own.place).kind !== 'own') ? to(own) : own;
+  const shapes = Object.entries(item.shapes ?? {}).map(([shape, own]) => [shape, goes(shape, own)] as const);
+  const every = { place: goes(undefined, { place }).place, ...(shapes.length ? { shapes: Object.fromEntries(shapes) } : {}) }; // prettier-ignore
+  // Points of how solid it is go with those that are left, but where it is to stand still here.
+  const solid = [every.place, ...shapes.map(([, own]) => own.place)].some((one) => movesOf(one).kind === 'own');
   return other(project, swapped(project, {
     ...item,
-    place: to({ place }).place,
-    opacity: kind === 'own' ? opacity : valueAt(opacity, into),
-    ...(shapes.length ? { shapes: Object.fromEntries(shapes) } : {}),
+    ...every,
+    opacity: kind === 'own' || (kind !== 'still' && solid) ? opacity : valueAt(opacity, into),
   })); // prettier-ignore
 }
 const eachOf = ({ x, y, size, turn }: Place, go: (one: Varying, key: keyof Place) => Varying): Place => ({
@@ -148,21 +161,18 @@ const intoOf = ({ at, lasts }: Item, line: number) => Math.max(0, Math.min(lasts
 // Effects.
 
 /** What an effect does as its item plays, and how strong it is where it is strongest. */
-export function comingOf(
-  { strength, settings }: Effect,
-  lasts: number,
-): { readonly kind: Coming; readonly most: number } {
+export function comingOf({ strength, settings }: Effect): { readonly kind: Coming; readonly most: number } {
   const all = varies(strength) ? strength.map(({ value }) => value) : [strength];
   const most = Math.max(...all);
   if (Object.values(settings).some(varies)) return { kind: 'own', most };
   if (!varies(strength)) return { kind: 'steady', most };
-  const ends = endsOf(strength, lasts);
+  const ends = endsOf(strength);
   if (ends?.[0] === 0) return { kind: 'on', most };
   if (ends?.[1] === 0) return { kind: 'off', most };
   // In a few frames the two in the middle come to one.
   const [first, last, middle] = [all[0], all.at(-1), all.slice(1, -1)];
   const flat = (middle.length === 1 || middle.length === 2) && middle.every((value) => value === most);
-  const both = flat && through(strength, lasts) && !first && !last;
+  const both = flat && isMade(strength) && !first && !last;
   return { kind: both ? 'both' : 'own', most };
 }
 function coming(kind: Coming, most: number, lasts: number): Varying {
@@ -171,17 +181,21 @@ function coming(kind: Coming, most: number, lasts: number): Varying {
   if (kind !== 'both') return most;
   const quarter = Math.max(1, Math.round(lasts / 4));
   const all = [[0, 0], [quarter, most], [lasts - quarter, most], [lasts, 0]] as const; // prettier-ignore
-  return all
+  const points = all
     .map(([at, value]): Point => ({ at, value, ease: 'soft', ...(at === lasts ? { ends: true } : {}) }))
-    .filter(({ at }, i) => !i || at > all[i - 1]![0]);
+    .filter(({ at }, i) => all[i + 1]?.[0] !== at);
+  return points;
 }
+/** What comes or goes with another most to it, at the same moments, as it may be a piece of what does. */
+const stronger = (one: Varying, was: number, is: number): Varying =>
+  varies(one) ? one.map((point) => ({ ...point, value: point.value === was ? Math.max(LEAST, is) : point.value })) : is;
 /** Has an effect come on, go off, or do both, all through its item. */
 export function setComing(project: Project, id: string, i: number, kind: Coming, line: number): Project {
   const item = pictureOf(project, id)?.item;
   const effect = item?.effects[i];
   if (!item || !effect) return project;
   const { lasts } = item;
-  const was = comingOf(effect, lasts);
+  const was = comingOf(effect);
   if (was.kind === kind) return project;
   if (kind === 'own' && was.kind === 'steady') return addPoint(project, id, i, line);
   const strength = kind === 'own' ? within(effect.strength, lasts) : coming(kind, was.most || 1, lasts);
@@ -216,7 +230,7 @@ const framesIn = (tracks: Tracks): readonly number[] =>
 const byOwn = (item: Item, track: Track, frame: FrameId): boolean => {
   const effect = track === 'place' ? undefined : item.effects[track];
   if (track === 'place') return movementOf(item, frame).kind === 'own';
-  return !!effect && comingOf(effect, item.lasts).kind === 'own';
+  return !!effect && comingOf(effect).kind === 'own';
 };
 export interface Mark {
   /** In frames from the start of its item, all of them in sight. */
@@ -246,7 +260,12 @@ function pinned(tracks: Tracks, one: Varying, at: number, value: number): Varyin
   const points = varies(one)
     ? one
     : framesIn(tracks).map((at): Point => ({ at, value: one, ease: easeIn(tracks, at) }));
-  const all = [...points.filter((point) => point.at !== at), { at, value, ease: easeIn(tracks, at) }];
+  // It goes on as it did itself, where it was on its way already.
+  const before = varies(one) && one[0]!.at <= at;
+  const all = [
+    ...points.filter((point) => point.at !== at),
+    { at, value, ease: easeIn(before ? { one } : tracks, at) },
+  ];
   return all.sort((a, b) => a.at - b.at);
 }
 
@@ -287,8 +306,8 @@ export function removePoint(project: Project, id: string, track: Track, at: numb
 /** Has all go on from a point in another way. */
 export function setEase(project: Project, id: string, track: Track, at: number, ease: Ease): Project {
   const item = pictureOf(project, id)?.item;
-  if (!item) return project;
-  const tracks = ownOf(item, track, project.frame);
+  if (!item || !marksOf(item, track, project.frame).some((mark) => mark.at === at)) return project;
+  const tracks = tracksOf(item, track, project.frame);
   return withTracks(project, item, track, each(tracks, (one) => varies(one) ? one.map((point) => (point.at === at ? { ...point, ease } : point)) : one)); // prettier-ignore
 }
 /** Moves all the points somebody put at one frame of an item to another, where it has none yet. */
@@ -357,7 +376,7 @@ export function effectAt(
   const item = pictureOf(project, id)?.item;
   const effect = item?.effects[i];
   if (!item || !effect) return project;
-  const { kind } = comingOf(effect, item.lasts);
+  const { kind, most } = comingOf(effect);
   const own = kind === 'own';
   const tracks = { ...tracksOf(item, i, project.frame) };
   const at = intoOf(item, line);
@@ -366,6 +385,6 @@ export function effectAt(
   for (const [key, to] of Object.entries(settings))
     next[key] = own && !steady ? pinned(tracks, tracks[key] ?? usual[key] ?? to, at, to) : to;
   // One that comes and goes is set as it is where it is strongest.
-  if (strength !== undefined) next[STRENGTH] = own ? pinned(tracks, tracks[STRENGTH]!, at, strength) : coming(kind, kind === 'steady' ? strength : Math.max(LEAST, strength), item.lasts); // prettier-ignore
+  if (strength !== undefined) next[STRENGTH] = own ? pinned(tracks, tracks[STRENGTH]!, at, strength) : stronger(tracks[STRENGTH]!, most, strength); // prettier-ignore
   return withTracks(project, item, i, next);
 }

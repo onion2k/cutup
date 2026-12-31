@@ -275,7 +275,7 @@ export function createInspector(
     if (shader) {
       row(numberRow('Strength', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => write({ strength: to }, 'strength') }), (from) => {
         // Where it comes or goes ready-made, it is how strong it gets.
-        const { kind, most } = comingOf(all(from)[at]!, now(from).lasts);
+        const { kind, most } = comingOf(all(from)[at]!);
         return kind === 'own' ? valueAt(all(from)[at]!.strength, intoOf(now(from))) : most;
       }); // prettier-ignore
       pointing.rows(id, at, add, row, (show) => refresh.push(show));

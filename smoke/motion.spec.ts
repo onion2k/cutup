@@ -29,7 +29,7 @@ async function put(page: Page, picture: string, place = { x: 0.5, y: 0.5, size: 
 test('a picture moves by one press, as far as is said, and shows nothing beside itself', async ({ page }) => {
   await put(page, RED);
   await expect(details(page).getByLabel('How far').first()).toBeHidden();
-  await expect(details(page).getByRole('group', { name: 'Points' })).toHaveCount(0);
+  await expect(details(page).getByRole('group', { name: 'Points of movement' })).toHaveCount(0);
   await press(page, 'Zoom in').click();
   await expect(press(page, 'Zoom in')).toHaveAttribute('aria-pressed', 'true');
   await go(page, 30);
@@ -73,14 +73,16 @@ test('what moves by points of its own is set for the moment the line is at, and 
   await expect(box(page, 'Across')).toHaveValue('65');
   await type(page, 'Opacity', '50');
   await expect(details(page).getByText('3 points.', { exact: false })).toBeVisible();
-  await press(page, 'Previous point').click();
+  await press(page, 'Previous point of movement').click();
   await expect(box(page, 'Across')).toHaveValue('50');
   await expect(box(page, 'Opacity')).toHaveValue('100');
-  await expect(press(page, 'Previous point')).toBeDisabled();
+  await expect(press(page, 'Previous point of movement')).toBeDisabled();
+  // The keyboard stays where it was, though there is nowhere to go.
+  await expect(press(page, 'Previous point of movement')).toBeFocused();
   await press(page, 'All at once').click();
   await go(page, 59);
   await expect(box(page, 'Across')).toHaveValue('50');
-  await press(page, 'Next point').click();
+  await press(page, 'Next point of movement').click();
   await expect(box(page, 'Across')).toHaveValue('65');
   await press(page, 'Take point out').click();
   await expect(press(page, 'Add a point')).toBeEnabled();
@@ -119,4 +121,41 @@ test('an effect comes on by one press, and its settings go from point to point',
   await expect(slider).toHaveValue(String(was));
   await go(page, 100);
   await expect(slider).toHaveValue(String(now));
+});
+
+test('the line is put somewhere on the ruler, and what is typed is for where it was', async ({ page }) => {
+  await put(page, BRICKS);
+  await press(page, 'My own points').click();
+  const ruler = page.locator('#ruler');
+  const { width } = (await page.locator('.item').boundingBox())!;
+  const at = (frame: number) => ruler.click({ position: { x: ((frame + 0.5) * width) / 90, y: 8 } });
+  await at(60);
+  await expect(press(page, 'My own points')).toBeVisible();
+  await box(page, 'Across').fill('80');
+  await at(107);
+  await expect(ruler).toHaveAttribute('aria-valuenow', '107');
+  expect((await first(page)).place.x).toMatchObject([{ at: 0, value: 0.5 }, { at: 30, value: 0.8 }]); // prettier-ignore
+});
+
+test('a point is moved, and the last one taken out, by the keyboard alone', async ({ page }) => {
+  await put(page, BRICKS);
+  await press(page, 'My own points').click();
+  await go(page, 60);
+  await type(page, 'Across', '80');
+  const when = box(page, 'Point is at');
+  await expect(when).toHaveValue('2');
+  await when.fill('3');
+  await page.keyboard.press('Enter');
+  expect((await first(page)).place.x).toMatchObject([{ at: 0 }, { at: 60, value: 0.8 }]);
+  await expect(page.locator('#ruler')).toHaveAttribute('aria-valuenow', '90');
+  await when.focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  expect((await first(page)).place.x).toMatchObject([{ at: 0 }, { at: 62 }]);
+  await expect(when).toBeFocused();
+  await press(page, 'Take point out').press('Enter');
+  await press(page, 'Previous point of movement').press('Enter');
+  await press(page, 'Take point out').press('Enter');
+  await expect(press(page, 'None')).toBeFocused();
+  expect((await first(page)).place.x).toBe(0.5);
 });

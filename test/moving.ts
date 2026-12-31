@@ -153,11 +153,21 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
     track_ = track,
     made = false,
   ) => {
-    if (made) return undefined;
+    // Those out of sight are gone from it then, and it is as it was at all that is seen but the last.
+    if (made)
+      frames =
+        into < lasts - 1 && !Object.values(was).some((one) => pointsOf(one).some(({ ease }) => ease !== 'straight'))
+          ? [into]
+          : [];
     const [a, b] = [numbersOf(item, track_, frame), numbersOf(now(next), track_, frame)];
     for (const key of Object.keys(b))
-      for (const at of [...frames, ...pointsBy(a[key], a)])
-        if (!close(valueAt(b[key]!, at), valueAt(a[key] ?? usual[key]!, at))) return `${key} is another at ${at} of it`;
+      for (const at of [...frames, ...(made ? [] : pointsBy(a[key], a))]) {
+        const [is, before] = [valueAt(b[key]!, at), valueAt(a[key] ?? usual[key]!, at)];
+        // As it comes to its end a frame sooner, it may be as far on as it was a frame later, and no farther.
+        const all = pointsOf(a[key] ?? 0).map(({ value }) => value);
+        const step = made && all.length ? (Math.max(...all) - Math.min(...all)) / (lasts - 1) : 0;
+        if (!close(is, before) && Math.abs(is - before) > step) return `${key} is another at ${at} of it`;
+      }
     return undefined;
   };
   const heard = item.what.kind === 'sound';
@@ -180,13 +190,23 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
           if (ready.kind === 'still') return differs(next, all, {}, 'place');
           const [from, to] = [numbersOf(item, 'place', frame), numbersOf(now(next), 'place', frame)];
           for (const key of Object.keys(from)) {
-            if (lasts > 1 && !close(valueAt(to[key]!, lasts - 1), valueAt(from[key]!, lasts))) return `${key} does not get to its end`; // prettier-ignore
+            // A piece of what goes all through ends where it is seen to.
+            const last = pointsOf(from[key]!).at(-1);
+            const end = last?.at === lasts ? lasts : lasts - 1;
+            if (lasts > 1 && !close(valueAt(to[key]!, lasts - 1), valueAt(from[key]!, end))) return `${key} does not get to its end`; // prettier-ignore
             if (!close(valueAt(to[key]!, 0), valueAt(from[key]!, 0))) return `${key} begins somewhere else`;
           }
           return motion.marksOf(now(next), 'place', frame).length ? undefined : 'it has no points';
         }
-        if (opacity !== valueAt(item.opacity, into)) return 'it is not as solid as it was';
-        for (const shape of [undefined, ...Object.keys(its ?? {})] as (FrameId | undefined)[]) {
+        // One that somebody put points in keeps them, but for that on show, and so does how solid it is.
+        const on = item.shapes?.[frame] ? frame : undefined;
+        const kept = (shape: FrameId | undefined) =>
+          shape !== on && motion.movementOf({ ...item, opacity: 1, ...(shape ? {} : { shapes: undefined! }) }, shape ?? frame).kind === 'own'; // prettier-ignore
+        const names = [undefined, ...Object.keys(its ?? {})] as (FrameId | undefined)[];
+        if (names.some((shape) => kept(shape) && !same(shape ? its![shape]!.place : now(next).place, shape ? shapes![shape]!.place : item.place))) return 'the points of another shape were changed'; // prettier-ignore
+        const left = kind !== 'still' && names.some(kept);
+        if (!same(opacity, left ? item.opacity : valueAt(item.opacity, into))) return 'it is not as solid as it was';
+        for (const shape of names.filter((one) => !kept(one))) {
           const of = (one: Item) => (shape ? one.shapes![shape]! : one).place;
           const [before, after] = [of(item), of(now(next))];
           const when = (at: number) => Object.fromEntries(PLACED.map((key) => [key, valueAt(after[key], at)])) as Record<keyof Place, number>; // prettier-ignore
@@ -229,9 +249,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
         const most = Math.max(...(typeof before.strength === 'number' ? [before.strength] : before.strength.map(({ value }) => value))) || 1; // prettier-ignore
         if (kind === 'own') {
           if (steady) return differs(next, all, {}, i);
-          // In so few frames that there is a point at the last one already, that is left.
-          const there = pointsOf(before.strength).find(({ at }) => at === lasts - 1);
-          const end = there?.value ?? valueAt(before.strength, lasts);
+          const end = valueAt(before.strength, pointsOf(before.strength).at(-1)?.at === lasts ? lasts : lasts - 1); // prettier-ignore
           return close(strong(lasts - 1), end) ? undefined : 'it does not get to its end';
         }
         for (const [key, one] of Object.entries(after.settings))
@@ -249,7 +267,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
     }
     case 'addPoint': {
       // What is ready-made comes to its end a frame sooner, as the points of somebody.
-      const made = Object.values(was).some((one) => pointsOf(one).at(-1)?.at === lasts && pointsOf(one).at(-1)?.ends);
+      const made = Object.values(was).some((one) => pointsOf(one).at(-1)?.ends);
       const next = motion.addPoint(project, id, track, line);
       const check = () => {
         const soft = Object.values(was).some((one) => pointsOf(one).some(({ ease }) => ease === 'soft'));
@@ -347,7 +365,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
           const { x, y, size } = lies(now(next), item.at + at, frame) as unknown as Record<string, number>;
           if ([x!, y!].some((middle) => Math.abs(middle - 0.5) > size! / 2 - 0.5 + 1e-5)) return `it leaves some of the frame at ${at} of it`; // prettier-ignore
         }
-        return only(next, 'place', alone) ?? (same(now(next).opacity, item.opacity) ? undefined : 'it is not as solid');
+        return only(next, 'place', alone) ?? ([into, ...pointsOf(item.opacity).map(({ at }) => at)].every((at) => close(valueAt(now(next).opacity, at), valueAt(item.opacity, at))) ? undefined : 'it is not as solid'); // prettier-ignore
       };
       return { name: `laid ${id} ${fit} at ${line} ${alone ? 'alone' : ''}`, next, check };
     }
@@ -365,7 +383,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
         if (other) return other;
         const effect = item.effects[i]!;
         const [before, after] = [numbersOf(item, i, frame), numbersOf(now(next), i, frame)];
-        const { kind } = motion.comingOf(effect, lasts);
+        const { kind } = motion.comingOf(effect);
         for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
           const strong = key === ' strength';
           const [its, one] = [after[key]!, before[key]];
@@ -382,7 +400,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
           } else if (!strong || kind === 'steady') {
             if (its !== (strong ? within(to, [0, 1]) : to)) return `${key} is not ${to} all through`;
           } else {
-            const how = motion.comingOf(now(next).effects[i]!, lasts);
+            const how = motion.comingOf(now(next).effects[i]!);
             if (how.kind !== kind || !close(how.most, within(to, [0.01, 1]))) return `it goes ${how.kind} up to ${how.most}`; // prettier-ignore
           }
         }

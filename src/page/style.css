@@ -113,7 +113,8 @@ button.icon {
   border-color: var(--ink);
   color: var(--on-ink);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   border-style: dashed;
   color: var(--soft);
   cursor: default;

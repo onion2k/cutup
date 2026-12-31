@@ -494,8 +494,8 @@ export function createTimeline(around: Around): Timeline {
     window.addEventListener('pointercancel', (up) => up.pointerId === event.pointerId && finish('cancel'), { signal });
   });
   rows.addEventListener('click', (event) => {
-    // The press that ended a drag may have come up over anything.
-    if (dragged) return;
+    // The press that ended a drag may have come up over anything, and one to go somewhere else leaves chosen what is.
+    if (dragged || ruler.contains(event.target as Element)) return;
     const chosen = chosenOf(event.target);
     const mark = markOf(event.target);
     if (!adds(event)) {
@@ -578,6 +578,8 @@ export function createTimeline(around: Around): Timeline {
   };
   ruler.addEventListener('pointerdown', (event) => {
     if (event.button) return;
+    // What is being typed is for the moment that it was typed at, and is done before the line goes on.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     ruler.setPointerCapture(event.pointerId);
     goTo(frameAt(inSight(event.clientX)) - 0.5);
   });

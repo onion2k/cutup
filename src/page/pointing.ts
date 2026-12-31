@@ -4,8 +4,9 @@
  * moment the line is at, which the row says, as nothing else on the page would.
  */
 import { findItem } from '../core/edits';
-import { addPoint, comingOf, FAR, marksOf, movementOf, removePoint, setComing, setEase, setMovement, type Coming, type Movement, type Track } from '../core/motion'; // prettier-ignore
-import type { Item, Project } from '../core/project';
+import { addPoint, comingOf, FAR, marksOf, movementOf, movePoints, removePoint, setComing, setEase, setMovement, type Coming, type Movement, type Track } from '../core/motion'; // prettier-ignore
+import { LONGEST, RATE, type Item, type Project } from '../core/project';
+import { EFFECTS } from '../draw/effects';
 import type { Point } from '../core/varying';
 import type { Editor } from './editor';
 import { button, choiceRow, group, numberRow, type Row } from './rows';
@@ -33,6 +34,11 @@ export function createPointing(
 ): Pointing {
   return {
     rows(id, track, add, row, shows) {
+      /** The row of what is ready-made, which has the keyboard when the points go. */
+      let first: HTMLElement;
+      // There can be points of several things at once, and each says whose it is.
+      const effect = track === 'place' ? undefined : findItem(editor.project, id)!.item.effects[track]!.id;
+      const whose = effect === undefined ? 'movement' : (EFFECTS.get(effect)?.name ?? effect);
       const now = (project: Project): Item => findItem(project, id)!.item;
       const marks = (project: Project) => marksOf(now(project), track, project.frame);
       const into = (project: Project) => frame() - now(project).at;
@@ -44,23 +50,27 @@ export function createPointing(
         const set = (kind: Movement) =>
           make((from) => setMovement(from, id, kind, frame()), kind === 'own' ? 'It goes from point to point' : 'It moves so all through'); // prettier-ignore
         const kind = (from: Project) => movementOf(now(from), from.frame).kind;
-        row(choiceRow('Movement', MOVEMENTS, set), kind);
+        const all = choiceRow('Movement', MOVEMENTS, set);
+        first = all.element;
+        row(all, kind);
         const far = numberRow('How far', { ...FAR, most: 0.6, step: 0.01, unit: '%', shown: 100, settle: () => editor.settle(), set: (to) => editor.edit((from) => setMovement(from, id, kind(from), frame(), to), { doing: `${id} far` }) }); // prettier-ignore
         row(far, (from) => movementOf(now(from), from.frame).by);
         shows((from) => (far.element.hidden = kind(from) === 'still' || kind(from) === 'own'));
       } else {
         const set = (kind: Coming) =>
           make((from) => setComing(from, id, track, kind, frame()), 'So all through the item');
-        row(choiceRow('Over time', COMINGS, set), (from) => {
+        const all = choiceRow('Over time', COMINGS, set);
+        first = all.element;
+        row(all, (from) => {
           const item = now(from);
-          return comingOf(item.effects[track]!, item.lasts).kind;
+          return comingOf(item.effects[track]!).kind;
         });
       }
 
       const held = document.createElement('div');
       held.className = 'points';
       held.setAttribute('role', 'group');
-      held.setAttribute('aria-label', 'Points');
+      held.setAttribute('aria-label', `Points of ${whose}`);
       const note = document.createElement('p');
       const beside = (way: -1 | 1) => (project: Project) => {
         const all = marks(project).map(({ at }) => at);
@@ -77,7 +87,10 @@ export function createPointing(
         one.setAttribute('aria-label', label);
         return one;
       };
-      const [back, on] = [step('Previous', 'Previous point', before), step('Next', 'Next point', after)];
+      const [back, on] = [
+        step('Previous', `Previous point of ${whose}`, before),
+        step('Next', `Next point of ${whose}`, after),
+      ];
       const mine = (project: Project) => marks(project).find(({ at }) => at === into(project));
       const put = button('', () => {
         const there = mine(editor.project);
@@ -89,27 +102,52 @@ export function createPointing(
         const there = mine(editor.project);
         if (there) make((from) => setEase(from, id, track, there.at, to), 'So up to the next point');
       });
-      held.append(note, group(back, put, on), ease.element);
+      let moving = false;
+      const when = numberRow('Point is at', {
+        ...{ least: 0, most: LONGEST / RATE, step: 1 / RATE, unit: 's', slider: false },
+        words: 'Moves the point, and the line with it',
+        settle: () => editor.settle(),
+        set(to) {
+          const [{ at, lasts }, there] = [now(editor.project), mine(editor.project)];
+          if (!there) return;
+          const next = Math.max(0, Math.min(lasts - 1, Math.round(to * RATE) - at));
+          // Between the two there is no point where the line is, and this row is not to go from under whoever is in it.
+          moving = true;
+          const done = editor.edit((from) => movePoints(from, id, there.at, next), { doing: `${id} point` });
+          moving = false;
+          if (done) go(at + next);
+          else if (next !== there.at) tell('There is a point there already.');
+        },
+      });
+      held.append(note, group(back, put, on), when.element, ease.element);
       add(held);
       shows((project) => {
+        if (moving) return;
         const all = marks(project);
-        const own = track === 'place' ? movementOf(now(project), project.frame).kind === 'own' : comingOf(now(project).effects[track]!, now(project).lasts).kind === 'own'; // prettier-ignore
+        const own = track === 'place' ? movementOf(now(project), project.frame).kind === 'own' : comingOf(now(project).effects[track]!).kind === 'own'; // prettier-ignore
+        const had = !own && held.contains(document.activeElement);
         held.hidden = !own;
+        if (had) first.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
         if (!own) return;
         const [there, inside] = [mine(project), over(project)];
         const count = all.length === 1 ? '1 point' : `${all.length} points`;
         // What to do next, as one point alone does nothing that can be seen.
         note.textContent = !inside
           ? 'Go to a moment of this item to set how it is then.'
-          : all.length < 2
-            ? `${count}. Go to another moment and change something, and it goes from the one to the other.`
-            : `${count}. What you change now is for this moment.`;
-        back.disabled = before(project) === undefined;
-        on.disabled = after(project) === undefined;
+          : !all.length
+            ? 'No point in this part of it. Add one to set how it is here.'
+            : all.length < 2
+              ? `${count}. Go to another moment and change something, and it goes from the one to the other.`
+              : `${count}. What you change now is for this moment.`;
+        // Still there for the keyboard that has just pressed it.
+        back.setAttribute('aria-disabled', String(before(project) === undefined));
+        on.setAttribute('aria-disabled', String(after(project) === undefined));
         put.textContent = there ? 'Take point out' : 'Add a point';
         put.disabled = !inside;
         ease.element.hidden = !there || after(project) === undefined;
         ease.show(there?.ease);
+        when.element.hidden = !there;
+        when.show(frame() / RATE);
       });
     },
   };

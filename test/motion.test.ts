@@ -54,7 +54,7 @@ const ats = (project: Project, id: string, track: 'place' | number = 'place') =>
   marksOf(its(project, id), track, project.frame).map(({ at }) => at);
 const KINDS = ['in', 'out', 'left', 'right', 'up', 'down'] as const;
 const kind = (project: Project, id: string) => movementOf(its(project, id), project.frame);
-const coming = (project: Project, id: string) => comingOf(its(project, id).effects[0]!, its(project, id).lasts);
+const coming = (project: Project, id: string) => comingOf(its(project, id).effects[0]!);
 
 describe('a movement that is ready-made', () => {
   const { project, id } = still();
@@ -629,4 +629,29 @@ it('has a switch be so at all of the points', () => {
   const worn = setEffects(project, id, [{ id: 'Grain', settings: { soft: 1 }, strength }]);
   const next = effectAt(worn, id, 0, { settings: { soft: 0 } }, { soft: 1 }, 70, true);
   expect(findItem(next, id)!.item.effects[0]).toEqual({ id: 'Grain', settings: { soft: 0 }, strength });
+});
+
+it('places a piece of what was cut in two without having it drift, and goes on being what it was', () => {
+  const { project, id } = still();
+  const cut = split(setMovement(project, id, 'in', 50, 0.2), id, 90);
+  const after = idOf(cut);
+  for (const one of [id, after]) {
+    expect(movementOf(findItem(cut, one)!.item, 'wide')).toEqual({ kind: 'in', by: 0.2 });
+    expect(findItem(placedAt(cut, one, { x: 0.8 }, false, 100), one)!.item.place.x).toBe(0.8);
+  }
+  // Made into points it has them where they are seen, worth what it was there.
+  const own = findItem(setMovement(cut, after, 'own', 100), after)!.item;
+  expect(own.place.size).toEqual([p(0, 1.08), p(59, 1.198)]);
+});
+it('leaves the points that somebody put in one shape alone, whatever moves in the others', () => {
+  const { project, id } = still();
+  const x = [p(0, 0.3), p(50, 0.7)];
+  const tall = placed(setFrame(project, 'tall'), id, { x }, true);
+  const next = setMovement(setFrame(tall, 'wide'), id, 'in', 50, 0.2);
+  const its = findItem(next, id)!.item;
+  expect(its.shapes!.tall!.place.x).toEqual(x);
+  expect([movementOf(its, 'wide').kind, movementOf(its, 'tall').kind]).toEqual(['in', 'own']);
+  // And points of how solid it is, put in the one, do not take the movement of the other away.
+  const seen = findItem(placedAt(setFrame(next, 'tall'), id, { opacity: 0.5 }, false, 80), id)!.item;
+  expect(movementOf(seen, 'wide').kind).toBe('in');
 });
