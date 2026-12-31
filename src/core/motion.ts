@@ -140,12 +140,14 @@ export function setMovement(project: Project, id: string, kind: Movement, line: 
   const { place, opacity } = item;
   // Another shape in which it goes by points of its own keeps them, and only what is on show is made into points.
   const on = item.shapes?.[project.frame] ? project.frame : undefined;
-  const goes = (shape: string | undefined, own: Own) =>
-    shape === on || (kind !== 'own' && movesOf(own.place).kind !== 'own') ? to(own) : own;
+  const stays = (shape: string | undefined, { place }: Own) =>
+    shape !== on && (kind === 'own' || movesOf(place).kind === 'own');
+  const goes = (shape: string | undefined, own: Own) => (stays(shape, own) ? own : to(own));
   const shapes = Object.entries(item.shapes ?? {}).map(([shape, own]) => [shape, goes(shape, own)] as const);
   const every = { place: goes(undefined, { place }).place, ...(shapes.length ? { shapes: Object.fromEntries(shapes) } : {}) }; // prettier-ignore
-  // Points of how solid it is go with those that are left, but where it is to stand still here.
-  const solid = [every.place, ...shapes.map(([, own]) => own.place)].some((one) => movesOf(one).kind === 'own');
+  // Points of how solid it is go with those that are left, but where it is to stand still here. What is ready-made is asked of
+  // how it was before, as at the limit of how large a thing can be it does not look like that any more.
+  const solid = stays(undefined, item) || Object.entries(item.shapes ?? {}).some(([shape, own]) => stays(shape, own));
   return other(project, swapped(project, {
     ...item,
     ...every,
