@@ -82,7 +82,10 @@ export function broken(project: Project): string[] {
       ['letter', 'word', 'all'].includes(one.by) && !(one.id === 'type' && one.by === 'all'),
       'words come by nothing',
     );
-    say(one.gone === undefined || (one.gone > 0 && one.gone < one.lasts), 'words go on coming that were all there');
+    const goes = ['across', 'ticker', 'roll', 'turns', 'drift', 'grow'].includes(one.id);
+    say(one.gone === undefined || (one.gone > 0 && one.gone < (goes ? (one.whole ?? 0) : one.lasts)), 'words go on coming that were all there'); // prettier-ignore
+    say(one.whole === undefined || (goes && Number.isInteger(one.whole) && one.whole > 0), 'a card was cut that says it was not'); // prettier-ignore
+    say(!goes || one !== project.appears, 'captions move for as long as they are there');
   }
   if (project.pack) {
     const { colours, fonts, always } = project.pack;

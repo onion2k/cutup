@@ -1,7 +1,7 @@
 /** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
-import { appearAlike, setAppears, setCaptionsAppear, trimEnd } from '../src/core/edits';
+import { appearAlike, enoughOf, lengthen, setAppears, setCaptionsAppear, trimEnd } from '../src/core/edits';
 import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silences';
 import { addSound, punch, setFades, setUnder, soundApart, withMusic, addCards, missing } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
@@ -48,6 +48,7 @@ export const TOOLS = [
   'comes',
   'allCome',
   'captionsCome',
+  'lengthen',
 ];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
@@ -58,7 +59,7 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
-  switch (oneOf(random, [...TOOLS, 'look', 'look', 'comes', 'comes'])) {
+  switch (oneOf(random, [...TOOLS, 'look', 'look', 'comes', 'comes', 'lengthen', 'lengthen', 'apart'])) {
     case 'moveAll': {
       const far = between(random, -200, 200);
       const next = moveAll(project, ids, far, layer);
@@ -155,10 +156,23 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       };
       return { name: `follow a trim of ${ids[0]}`, next, check };
     }
+    case 'lengthen': {
+      // One that rolls by, as nothing else has a length that it ought to have.
+      const one = items.find(({ what }) => what.kind === 'title') ?? mine[0]!;
+      const before = setAppears(project, one.id, { id: 'roll' });
+      const next = lengthen(before, one.id);
+      const check = () => {
+        const [was, now] = [before, next].map((from) => all(from).find(({ id }) => id === one.id)!) as [Item, Item];
+        const enough = enoughOf(before, one.id) ?? 0;
+        if (now.lasts < was.lasts || now.lasts > Math.max(was.lasts, enough)) return 'it is not as long as it is to be';
+        return same({ ...self(now), lasts: 0 }, { ...self(was), lasts: 0 }) ? undefined : 'more of it was changed';
+      };
+      return { name: `lengthen ${one.id}`, next, check };
+    }
     case 'comes':
     case 'allCome':
     case 'captionsCome': {
-      const changes = random() < 0.2 ? 'none' : { id: oneOf(random, ['fade', 'drop', 'type', 'unheard']), ...oneOf(random, [{}, { by: oneOf(random, ['letter', 'word', 'all'] as const) }, { lasts: between(random, -5, 400) }]) }; // prettier-ignore
+      const changes = random() < 0.2 ? 'none' : { id: oneOf(random, ['fade', 'drop', 'type', 'unheard', 'roll', 'turns', 'across']), ...oneOf(random, [{}, { by: oneOf(random, ['letter', 'word', 'all'] as const) }, { lasts: between(random, -5, 400) }]) }; // prettier-ignore
       const titles = items.filter(({ what }) => what.kind === 'title');
       const wayOf = ({ what }: Item) => (what.kind === 'title' ? what.appears : undefined);
       const one = titles.length ? oneOf(random, titles) : undefined;
@@ -170,7 +184,7 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         const others = all(next).filter((its, i) => !same(wayOf(its), wayOf(items[i]!)));
         if (kind === 'captionsCome') return others.length ? 'a card was changed' : undefined;
         if (kind === 'comes') return others.some(({ id }) => id !== one!.id) ? 'another was changed' : undefined;
-        const its = (item: Item) => ({ ...wayOf(item), gone: 0 });
+        const its = (item: Item) => ({ ...wayOf(item), gone: 0, whole: 0 });
         return all(next).some((item) => item.what.kind === 'title' && !same(its(item), its(all(next).find(({ id }) => id === one!.id)!))) ? 'one comes otherwise' : undefined; // prettier-ignore
       };
       return { name: `${kind} ${one?.id} ${JSON.stringify(changes)}`, next, check };

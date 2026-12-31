@@ -6,9 +6,10 @@
  * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
-import { comes, comingAfter, USUAL_COMING } from './appearing';
-import { startOf, unpictured, type Title } from './cards';
+import { comes, cutIn, isThroughout, USUAL_COMING } from './appearing';
+import { CARDS, cardOf, closingAt, CLOSING, isTitleOf, LATER, startOf, unpictured, type Title } from './cards';
 import { fadesWithin } from './fades';
+import { enoughFor } from './going';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
@@ -105,9 +106,11 @@ function begunLater(item: Item, by: number): Item {
     ...varied(item, place, go),
   };
 }
-/** What is left of a card so many frames after it had wholly come, so that its words do not come on twice. */
-function wentOn(what: What, by: number): What {
-  return what.kind === 'title' && what.appears ? coming(what, comingAfter(what.appears, by)) : what;
+/** What a card says in each of two that it is cut into, so that its words go on in the second and do not come twice. */
+function wentOn(what: What, by: number, over: number, lasts: number): readonly [What, What] {
+  if (what.kind !== 'title' || !what.appears) return [what, what];
+  const [first, second] = cutIn(what.appears, by, over, lasts);
+  return [coming(what, first), coming(what, second)];
 }
 /** An item that no longer says these things of itself. */
 export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes')[]): Item {
@@ -286,7 +289,8 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   if (!layer || !what || !suits(what, layer.kind)) return project;
   const { items } = layer;
   const last = items.at(-1);
-  if (at === undefined && last && isCredits(last.what) && !isCredits(what)) return addBefore(project, layer, given);
+  const end = closingAt(items, isTitleOf(what, 'list') ? ['credits'] : CLOSING);
+  if (at === undefined && end < items.length && !isTitleOf(what, 'credits')) return addBefore(project, layer, given, end); // prettier-ignore
   let lasts = Math.min(
     footageOf(what, project.media),
     what.kind === 'image' || what.kind === 'title' ? STILL : LONGEST,
@@ -318,10 +322,10 @@ export function add(project: Project, layerId: string, given: Given, at?: number
  * Puts a card where one of its kind goes: a title before all there is, credits after it, and any other at a frame, on a
  * layer in front of the rest. `layerId` is where the first two go. It is `idOf` the project that comes of it.
  */
-const isCredits = (what: What) => what.kind === 'title' && what.style === 'credits';
-/** Puts something at the end but for the credits, which stay last and make way as far as they must. */
-function addBefore(project: Project, layer: Layer, given: Given): Project {
-  const [items, last] = [layer.items.slice(0, -1), layer.items.at(-1)!];
+/** Puts something before the cards that end a video, which stay last and make way as far as they must. */
+function addBefore(project: Project, layer: Layer, given: Given, end: number): Project {
+  const [items, rest] = [layer.items.slice(0, end), layer.items.slice(end)];
+  const last = rest[0]!;
   const next = add({ ...project, layers: [{ ...layer, items }] }, layer.id, given);
   const all = next.layers[0]!.items;
   const item = all.at(-1);
@@ -332,7 +336,7 @@ function addBefore(project: Project, layer: Layer, given: Given): Project {
     Math.floor(room),
   );
   const made = { ...project, made: next.made };
-  const done = put(made, { [layer.id]: [...all, { ...last, at: Math.max(last.at, endOf(item) - over) }] });
+  const done = put(made, { [layer.id]: [...all, ...later(rest, Math.max(0, endOf(item) - over - last.at))] });
   return done === made ? project : done;
 }
 export function addCard(project: Project, style: string, at: number, layerId?: string): Project {
@@ -356,9 +360,29 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
     return all === made ? project : all;
   }
   if (style === 'credits' && mine) return add(project, mine.id, given);
+  if (style === 'list' && mine) return going(add(project, mine.id, given), project);
   const from = layers.length > 1 ? project : addLayer(project, 'picture');
   const next = add(from, from.layers.findLast(({ kind }) => kind === 'picture')!.id, given, at);
-  return next === from ? project : next;
+  return next === from ? project : going(next, project);
+}
+/** A card that was just put in, moving as one of its kind does from the start, and there for long enough to be read. */
+function going(next: Project, before: Project): Project {
+  if (next === before) return before;
+  const its = findItem(next, idOf(next))?.item.what;
+  const style = its?.kind === 'title' && LATER.find((id) => id === its.style);
+  if (!style) return next;
+  return lengthen(setAppears(next, idOf(next), { id: CARDS[style].moves }), idOf(next));
+}
+/** How long a card would have to be for all of it to be read as it goes by, or nothing where that is not known. */
+export function enoughOf(project: Project, id: string): number | undefined {
+  const what = findItem(project, id)?.item.what;
+  if (what?.kind !== 'title' || !what.appears || what.appears.whole) return undefined;
+  return enoughFor(what.appears.id, what, cardOf(what, project.pack), project.frame);
+}
+/** Has a card be there for long enough, or as near to it as there is room for. One that is longer stays as it is. */
+export function lengthen(project: Project, id: string): Project {
+  const lasts = enoughOf(project, id);
+  return lasts && lasts > findItem(project, id)!.item.lasts ? setLength(project, id, lasts) : project;
 }
 
 /** Moves an item to begin at a frame, on its own layer or on another. */
@@ -454,9 +478,12 @@ export function split(project: Project, id: string, at: number): Project {
   const { items, i, item, layer } = found;
   if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
   const made = project.made + 1;
-  const first = pieceOf(item, 0, at - item.at);
-  const rest = pieceOf(item, at - item.at, item.lasts);
-  const second = { ...rest, id: `n${made}`, what: wentOn(rest.what, at - item.at - overlapAt(items, i)) };
+  const by = at - item.at;
+  const [a, b] = [pieceOf(item, 0, by), pieceOf(item, by, item.lasts)];
+  // A title has no place in a file, and so both have all of what it says.
+  const [was, goes] = wentOn(b.what, by, overlapAt(items, i), item.lasts);
+  const first = a.what.kind === 'title' ? { ...a, what: was } : a;
+  const second = { ...b, id: `n${made}`, what: goes };
   const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
   if (!fits(all)) return project;
   const next = put({ ...project, made }, { [layer.id]: all });
@@ -623,6 +650,7 @@ export function appearAlike(project: Project, id: string): Project {
 /** How the words of all captions come on, as `setAppears` has it of a card. */
 export function setCaptionsAppear(project: Project, changes: Partial<Appearing> | 'none'): Project {
   const { appears: was, ...rest } = project;
+  if (changes !== 'none' && isThroughout(changes.id ?? '')) return project;
   const appears = changes === 'none' ? undefined : comes(was, changes, USUAL_COMING.caption);
   if ((changes !== 'none' && !appears) || alike(appears, was)) return project;
   return appears ? { ...rest, appears } : rest;

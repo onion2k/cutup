@@ -2,7 +2,7 @@
  * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
  * tests all go by these two, so that they cannot differ.
  */
-import { arrivingAt, comingOf, type Arriving } from './appearing';
+import { arrivingAt, comingOf, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
 import { fadeAt } from './fades';
@@ -66,7 +66,7 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project, come
   const now = (varying: Varying) => valueAt(varying, into);
   const { place, fit } = placeIn(item, shape);
   const { x, y, size, turn } = place;
-  const arriving = item.what.kind === 'title' ? arrivingAt(item.what.appears, into - comes) : undefined;
+  const arriving = item.what.kind === 'title' ? movingAt(item.what.appears, into, comes, item.lasts) : undefined;
   return {
     item: item.id,
     what: item.what,

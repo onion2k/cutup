@@ -231,7 +231,7 @@ test('a pack is made of what an answer says, and what is wrong in that is named'
   await press(page, 'Redo');
   await press(page, 'Keep');
   const { pack } = await exported(page, 'Gazette');
-  expect(Object.keys(pack.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'quote']);
+  expect(Object.keys(pack.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'list', 'ticker', 'quote']);
   expect(pack.colours).toMatchObject({ paper: '#fbf3dd', ink: '#0a0a0a' });
   expect(pack.transitions!.map(({ id }) => id)).toEqual(['BookFlip']);
 });
@@ -277,7 +277,7 @@ test('how long shots and cards take is set, gone back on, and gone by in a video
   await page.getByRole('button', { name: 'Use My pack' }).click();
   await page.getByLabel('Add files').first().setInputFiles(['smoke/clips/thirty.mp4', 'smoke/clips/twenty-four.mp4']);
   await expect.poll(async () => (await project(page)).layers[1]!.items.length).toBe(2);
-  await page.locator('#cards').getByRole('button', { name: 'Credits' }).click();
+  await page.locator('#cards').getByRole('button', { name: 'Credits', exact: true }).click();
   const [one, two, credits] = (await project(page)).layers[1]!.items as [Item, Item, Item];
   expect([one.at + one.lasts - two.at, two.at + two.lasts - credits.at]).toEqual([15, 0]);
 

@@ -468,7 +468,7 @@ function edit(project: Project, random: Random): Done {
     }
     const title = items.find(({ what }) => what.kind === 'title');
     if (!title || random() < 0.1) {
-      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter'] as const);
+      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter', 'list', 'ticker'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
         const made = all(next).find((one) => one.id === edits.idOf(next));

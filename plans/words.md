@@ -1,6 +1,6 @@
 # How words come
 
-State: landed on main at 69b02c5, 2026-12-31.
+State: building, part 7 of 7.
 
 Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captions, can come on in one of several ways, by the letter, by the word or all at once. Without one they are there at once, as they were.
 
@@ -18,6 +18,16 @@ Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captio
 - `draw/card.ts` lays a card once and draws it for each frame meanwhile: the ground, the marks and the picture are kept, and only words are drawn anew. Each run of words on a card (its text, its label) comes by itself, all at the same time.
 - Letters are as they are seen, so an emoji or an accent is one. Scripts read from right to left come by the word, as their letters join, and a line of both directions comes whole.
 
+## Moving for as long as the card is there
+
+- Seven more ways in: from the right, flying in from either edge of the frame, zoom, spin, wipe, flicker.
+- Six ways that go on `throughout`, in `core/going.ts`: across the screen, along in one line, rolling up, one part at a time, a slow drift, a slow growth. They move all the words as one, by how much of the card is over, so its length is how fast it goes. They have no use for by what or how long, which are kept for going back to another way. Captions have none of them.
+- On a card with nothing behind it the marks go along, so a name strip slides whole.
+- A cut keeps `whole`, how long the card was, on both parts, so nothing jumps. Choosing a way again drops it.
+- A card `list`, Rolling credits: `Filmed by: Ada`, a line each, laid by `core/listing.ts` in two columns where there is room, and rolling from the start. A card `ticker`, Running line, along the top, as captions are at the bottom. Neither can be left out by a pack, as those that were made before them say nothing of it.
+- Both come long enough to be read. One that is too brief says so, with a button that gives it the time.
+- Rolling credits go last, before still ones, and what is added later goes before both.
+
 ## Out of scope
 
 How words leave. Words timed to speech. A way of coming that a pack has for each of its cards.
@@ -28,6 +38,9 @@ How words leave. Words timed to speech. A way of coming that a pack has for each
 - [x] 2. Drawing. Check: `smoke/words.spec.ts`: the last frame of each way is the still card, and the first is not.
 - [x] 3. The details of a card, the captions' panel, and a look at it as it is chosen. Check: a step in `smoke/words.spec.ts` by the real controls.
 - [x] 4. The pass, and landing.
+- [x] 5. The ways that go on throughout, and credits as a list. Check: `test/going.test.ts`.
+- [x] 6. Drawing them, the two cards and the controls. Check: `smoke/words.spec.ts`.
+- [ ] 7. The pass, and landing.
 
 ## As measured
 
