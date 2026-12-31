@@ -40,3 +40,8 @@ declare module '*?bytes' {
   const text: string;
   export default text;
 }
+/** The model of a voice that is not kept with the code, in the same way. See `VOICES` in `vite.config.ts`. */
+declare module 'virtual:voice/*' {
+  const text: string;
+  export default text;
+}

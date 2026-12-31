@@ -2,12 +2,12 @@
  * When each word of a voice is said, for voices that were read before that was kept. A voice says the same words in the same
  * way each time, so it is asked to read them again, and what it says of their times is as good as if it had been kept.
  */
+import { readsBy } from '../core/aloud';
 import { putWords, untimed } from '../core/following';
 import type { Project } from '../core/project';
 import { createReads, type Reads } from './reading';
-import { VOICES, type VoiceId } from './voices';
+import { voiceBy } from './voices';
 
-const voiceBy = (by: string): VoiceId | undefined => VOICES.find(({ id }) => id === by)?.id;
 export const toTime = (project: Project) => untimed(project, (by) => !!voiceBy(by));
 
 let reads: Reads | undefined;
@@ -16,10 +16,11 @@ export async function timesOf(project: Project): Promise<(project: Project) => P
   const all: ((project: Project) => Project)[] = [];
   for (const { id, voice, lasts } of toTime(project)) {
     reads ??= createReads();
-    const { by, parts } = voice!;
+    const { by, speed, pause } = readsBy(voice!);
+    const { parts } = voice!;
     try {
       const sentences = parts.map(({ says }) => says);
-      const its = await reads.read(voiceBy(by)!, sentences, new AbortController().signal);
+      const its = await reads.read({ voice: voiceBy(by)!.id, speed, pause }, sentences, new AbortController().signal);
       // Another version of the voice, or a file that was changed since, would have other times.
       const same = its?.voice.parts.every(({ ends }, i) => Math.abs(Math.min(ends, lasts) - parts[i]!.ends) < 100);
       if (same && its?.words) all.push((project) => putWords(project, id, its.words!));

@@ -55,6 +55,11 @@ export function broken(project: Project): string[] {
       say(from >= (words[i - 1]?.to ?? 0) && !!says.trim() && says.length <= 200, `a word of ${id} is over another`);
     });
   }
+  const { aloud } = project;
+  const reads = [...(aloud ? [aloud] : []), ...project.media.flatMap(({ voice }) => (voice ? [voice] : []))];
+  for (const { by, speed = 101, pause = 31 } of reads)
+    say(!!by.trim() && Number.isInteger(speed) && speed >= 70 && speed <= 140 && speed !== 100 && Number.isInteger(pause) && pause >= 10 && pause <= 150 && pause !== 30, 'it is read as nothing can, or as usual and says so'); // prettier-ignore
+  say(!aloud || aloud.by !== 'heart' || Object.keys(aloud).length > 1, 'it is read as usual, and says so');
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
   for (const { id, kind, lasts, captions } of project.media) {
     if (!captions) continue;

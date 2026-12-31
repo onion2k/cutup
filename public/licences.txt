@@ -82,11 +82,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The voice that reads a script is Heart 5.9 of mesm-tts, copyright 2026 mesmer.tools, https://huggingface.co/mesmertech/mesm-tts, at its
+The first voice that reads a script is Heart 5.9 of mesm-tts, copyright 2026 mesmer.tools, https://huggingface.co/mesmertech/mesm-tts, at its
 commit ddaed5a. It is under the Apache License 2.0, which is in apache-2.0.txt beside this file, as are all it was made from:
 
 Kokoro-82M, by hexgrad, which taught it: https://huggingface.co/hexgrad/Kokoro-82M
 Paradee-8M v1.1, by Sahil Mahendrakar, which it began from: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.1
 misaki, by hexgrad, which says how words are said: https://github.com/hexgrad/misaki
 
-It is a made voice. It is not to be used to pass for a real person, or to mislead whoever listens about who is speaking.
+So are the other voices of mesm-tts, from the same place and commit and under the same licence, which were taught by these:
+
+Phonon-31m-en, by Gradium, for Wren: https://huggingface.co/gradium/phonon-31m-en
+phonon-voices, by Gradium, for Everly, Hadley, Miles, Trevor, Bryony, Maeve, Edwin and Hugh: https://huggingface.co/gradium/phonon-voices
+
+They are made voices. None is to be used to pass for a real person, or to mislead whoever listens about who is speaking.

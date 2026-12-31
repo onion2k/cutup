@@ -3,6 +3,7 @@
  * version of this. What cannot be made sense of is left out and named, and the rest still opens. Nothing is taken over
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
+import { FIRST, mannerOf } from './aloud';
 import { BYS, COMING, comes, isThroughout } from './appearing';
 import { limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
@@ -39,11 +40,14 @@ import {
   MOST_SHOTS,
   overlapAt,
   PARTS,
+  PAUSES,
   SPEEDS,
   suits,
+  TEMPO,
   USUAL_PLACE,
   USUAL_TRANSITION,
   VERSION,
+  type Aloud,
   type Appearing,
   type Caption,
   type Effect,
@@ -198,11 +202,19 @@ function heardOf(value: unknown, lasts: number): Pick<Media, 'words'> {
   const words = wordsWithin(all, lasts);
   return words.length ? { words } : {};
 }
+/** Which voice reads and how, each as usual where it cannot be read. */
+export function aloudFrom(value: unknown): Aloud | undefined {
+  const { by, speed, pause } = loose(value) ?? {};
+  const name = nameOf(by);
+  if (!name) return undefined;
+  const so = wholeIn(speed, TEMPO.least, TEMPO.most) ? speed : TEMPO.usual;
+  return { by: name, ...mannerOf({ speed: so, pause: wholeIn(pause, PAUSES.least, PAUSES.most) ? pause : PAUSES.usual }) }; // prettier-ignore
+}
 /** All of what it says or none, as the times of some alone would be wrong. */
 function voiceOf(value: unknown, lasts: number): Voice | undefined {
-  const { by, parts } = loose(value) ?? {};
-  const name = nameOf(by);
-  if (!name || !Array.isArray(parts) || !parts.length || parts.length > LONGEST_SAID) return undefined;
+  const { parts } = loose(value) ?? {};
+  const aloud = aloudFrom(value);
+  if (!aloud || !Array.isArray(parts) || !parts.length || parts.length > LONGEST_SAID) return undefined;
   const all: Said[] = [];
   let long = 0;
   for (const one of parts) {
@@ -211,7 +223,7 @@ function voiceOf(value: unknown, lasts: number): Voice | undefined {
     if ((long += says.length) > LONGEST_SAID) return undefined;
     all.push({ says, ends });
   }
-  return { by: name, parts: all };
+  return { ...aloud, parts: all };
 }
 
 /** The name of a pack, as the letters and numbers that browsers make up. */
@@ -349,10 +361,12 @@ export function readProject(value: unknown): Read {
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
   if (wholeIn(given.made, made, Number.MAX_SAFE_INTEGER / 2)) made = given.made;
+  const aloud = aloudFrom(given.aloud);
   const project = {
     ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
     ...(pack ? { pack } : {}),
     ...(script.length ? { script } : {}),
+    ...(aloud && (aloud.by !== FIRST || Object.keys(mannerOf(aloud)).length) ? { aloud } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
   };

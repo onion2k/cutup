@@ -51,6 +51,7 @@ pinned to a version whose browser is on this machine.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
+  - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
     the words that were said and where in it each part of them ends.
   - `captions.ts`: what is said, as words on the picture. A caption belongs to the file it is said in, by its place there, so that an item takes its captions along
@@ -107,8 +108,10 @@ pinned to a version whose browser is on this machine.
   - `decode.ts`: the frames by `VideoDecoder`. It owns every frame: one is lent until the next is asked for. It begins again from the last
     frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
-- `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `heart.ts` is the one there is, from the files in `mesm/`,
+- `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `english.ts` is what they share: how words are said, and when each word was.
+  `heart.ts` is the first, from the files in `mesm/`,
   which are as they came and are held to their checksums. They come as scripts, by `?bytes` in `vite.config.ts`, as the page may open no connection. `tidy.ts`: how loud, and how long a pause.
+  `phonon.ts`: the nine others, on an engine of their own. Their models, 6 MB each, are not kept here: `SPEAK` in `vite.config.ts` has what they are fetched into `models/` by, once, and held to.
   `engine.ts`: runs the model in place of its makers' own code, to the same sound bit for bit, and reads out of its memory how long it gave each sound, which nothing else tells. It is checked against a second list there, and
   where the two differ, as they might in another version of the model, no times are given. `lettered.ts`: names that are said by their letters, as AI is, by a list of those there are.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
@@ -144,7 +147,7 @@ pinned to a version whose browser is on this machine.
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
-    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `reading.ts` and
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time.
@@ -198,7 +201,7 @@ pinned to a version whose browser is on this machine.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
-- **A voice:** `heart` in `voices.ts`, `openers.ts`, and a file beside `heart.ts`. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
+- **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
@@ -294,7 +297,8 @@ wrote it, and is never written again.
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Voices:** a shot whose clip is heard, or was, or whose sound was taken off; one with nothing filmed, at the end or between two; a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
-  letters in it, another language, a sentence longer than the model has room for, called off, words it does not know.
+  letters in it, another language, a sentence longer than the model has room for, called off, words it does not know. Read otherwise: a voice
+  not known here; its settings changed as it reads, or as it is heard; one sentence, which no pause changes; what was recorded, which is left alone.
 - **Captions:** none; a shot with no words, or that is gone; a word cut in half; an item with no volume, or some of the time; one file twice, for two shots or for one;
   at another speed; a take that is silent, or whose loudness is not known; more words than time; no sound in the file; two people at once; begun twice; undone as one is typed.
 - **Writing down what is said:** no words; music or a hum alone; captions there already, typed or begun; a clip cut, moved or taken out meanwhile; stopped as it is fetched, or as it listens; a sentence
@@ -325,7 +329,7 @@ wrote it, and is never written again.
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
 | scripts and styles, gzipped   | 500 KB      | none             | none      | `smoke/page.spec.ts`    |
-| a voice, gzipped, to read     | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
+| Heart, gzipped, to read       | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
 | what a voice says             | none: exact | `heart.test.ts`  | none      | `test/heart.test.ts`    |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
@@ -387,7 +391,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
-- How a voice says names and rare words, which it guesses. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` It speaks American English alone.
+- How a voice says names and rare words, which it guesses. Nobody has listened to any but Heart, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` All of them are asked for the sounds of American English, the British ones too.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and

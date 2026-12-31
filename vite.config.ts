@@ -41,14 +41,15 @@ const shaders: Plugin = {
   },
 };
 
+const scriptOf = (path: string) =>
+  `export default '${deflateRawSync(readFileSync(path), { level: 9 }).toString('base64')}'`;
 /** A file as a script that has its bytes, squeezed, as text. `bytesOf` in `src/voices/bytes.ts` makes them bytes again. */
 const bytes: Plugin = {
   name: 'bytes',
   enforce: 'pre',
   load(id) {
     if (!id.endsWith('?bytes')) return undefined;
-    const text = deflateRawSync(readFileSync(id.slice(0, -'?bytes'.length)), { level: 9 }).toString('base64');
-    return { code: `export default ${JSON.stringify(text)}`, map: null };
+    return { code: scriptOf(id.slice(0, -'?bytes'.length)), map: null };
   },
 };
 
@@ -61,37 +62,73 @@ const noFiles: Plugin = {
   load: (id) => (id === '\0no-files' ? 'export {}' : undefined),
 };
 
-/** The model that hears words: 57 MB, too much to keep with the code, at one commit of where it is given out. */
+/** A model that is too much to keep with the code, at one commit of where it is given out, by what it does. */
+interface Model {
+  readonly does: string;
+  readonly path: string;
+  readonly url: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+/** What hears words, 57 MB. */
 const MODEL = {
+  does: 'hears words',
   path: 'models/ggml-base.en-q5_1.bin',
   url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin',
   size: 59_721_011,
   sha256: '4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f',
   part: 4_000_000,
 };
-const isModel = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex') === MODEL.sha256;
+/** The voices beside Heart, some 6 MB each. */
+const SPEAK: Readonly<Record<string, readonly [sha256: string, size: number]>> = {
+  wren: ['9a48ecf23b295d7d1c6f5f59d87bcf88fa0b8d43b88d2f04bc77530e4b6b6340', 5753308],
+  everly: ['a3a06359a091039a0e4a18822a93b9da7819b87e8ec8ef7be30cae32ad7b05ec', 5753308],
+  hadley: ['585aea65fef7f6b7482b738da9810c60424c41d2ded416e558a21911ab01b4d4', 5753308],
+  miles: ['6a7d64b949e11cc03d6997f723c6cc4c431a9d8e337efc41e0e7c796d89db54e', 5753308],
+  trevor: ['44423ad1ebf9bbcd50fd10abc5b7718d26edecf2a7875eed0b32dfbbd4129055', 5753308],
+  bryony: ['78e91f5027a260912d360632f7e72f5e1121b69f3a371a3b520a48c893e25c32', 5753308],
+  maeve: ['ae22f81f29eef92d9908fff3b57ee1a293fd3a32de558bedc8768905005b4b90', 5753308],
+  edwin: ['504402db4acb29f69e73247a8782b13d9ef22a881de94f53c2f6802c51f5d38c', 6914412],
+  hugh: ['4d6e7ec992c973ef097fbc08b838367160708f6f1a1ce0ddc31eef086f94e328', 5753308],
+};
+const voiceModel = (name: string): Model => ({
+  does: `has the voice ${name}`,
+  path: `models/${name}.pdn`,
+  url: `https://huggingface.co/mesmertech/mesm-tts/resolve/ddaed5ab13f595e2913afa1915325c9ee3c14ed0/web/voices/${name}.pdn`,
+  sha256: SPEAK[name]![0],
+  size: SPEAK[name]![1],
+});
 
-/** Has the model where it is looked for, fetched if it never was. It is by curl, which goes by the proxies there are. */
-async function modelHere(): Promise<void> {
-  if (existsSync(MODEL.path)) {
-    if (isModel(MODEL.path)) return;
-    throw new Error(`${MODEL.path} is not the model that it ought to be. Delete it, and it is fetched again.`);
+/** Has a model where it is looked for, fetched if it never was. It is by curl, which goes by the proxies there are. */
+async function fetched({ does, path, url, size, sha256 }: Model): Promise<void> {
+  const isIt = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex') === sha256;
+  if (existsSync(path)) {
+    if (isIt(path)) return;
+    throw new Error(`${path} is not the model that it ought to be. Delete it, and it is fetched again.`);
   }
   // To another name first, so that one cut short is never taken for it, whoever else is at it.
-  const coming = `${MODEL.path}.${process.pid}`;
+  const coming = `${path}.${process.pid}`;
   mkdirSync('models', { recursive: true });
-  console.log(`Fetching the model that hears words, ${Math.round(MODEL.size / 1e6)} MB, once.`);
+  console.log(`Fetching the model that ${does}, ${Math.round(size / 1e6)} MB, once.`);
   try {
-    await promisify(execFile)('curl', ['-sSfL', '--retry', '3', '-o', coming, MODEL.url]);
-    if (!isModel(coming)) throw new Error('what came is not what was asked for');
-    renameSync(coming, MODEL.path);
+    await promisify(execFile)('curl', ['-sSfL', '--retry', '5', '-o', coming, url]);
+    if (!isIt(coming)) throw new Error('what came is not what was asked for');
+    renameSync(coming, path);
   } catch (error) {
-    throw new Error(`The model that hears words could not be fetched from ${MODEL.url}: ${String(error)}`);
+    throw new Error(`The model that ${does} could not be fetched from ${url}: ${String(error)}`);
   } finally {
     rmSync(coming, { force: true });
   }
 }
-let modelIsHere: Promise<void> | undefined;
+/** One after another, as whoever gives them out turns away many at once. One that failed is tried again when it is next wanted. */
+const here = new Map<string, Promise<void>>();
+let last: Promise<unknown> = Promise.resolve();
+function modelHere(model: Model): Promise<void> {
+  const is = here.get(model.path) ?? last.then(() => fetched(model));
+  here.set(model.path, is);
+  last = is.catch(() => here.delete(model.path));
+  return is;
+}
 
 /**
  * That model as scripts of 4 MB, as the page may open no connection to fetch it by, and as one script of all of it would take
@@ -104,10 +141,7 @@ const model: Plugin = {
   resolveId: (id) => (/^virtual:ears-model(\/ears-\d+)?$/.test(id) ? `\0${id}` : undefined),
   async load(id) {
     if (!id.startsWith('\0virtual:ears-model')) return undefined;
-    await (modelIsHere ??= modelHere().catch((error: unknown) => {
-      modelIsHere = undefined;
-      throw error;
-    }));
+    await modelHere(MODEL);
     const which = /\d+$/.exec(id);
     if (!which) {
       const parts = Array.from({ length: Math.ceil(MODEL.size / MODEL.part) }, (_, i) => {
@@ -123,13 +157,27 @@ const model: Plugin = {
   },
 };
 
+/** The model of a voice, as a script of its own, as those that are kept with the code are. */
+const voices: Plugin = {
+  name: 'voices',
+  enforce: 'pre',
+  resolveId: (id) =>
+    id.startsWith('virtual:voice/') && Object.hasOwn(SPEAK, id.split('/')[1]!) ? `\0${id}` : undefined,
+  async load(id) {
+    if (!id.startsWith('\0virtual:voice/')) return undefined;
+    const its = voiceModel(id.split('/')[1]!);
+    await modelHere(its);
+    return { code: scriptOf(its.path), map: null };
+  },
+};
+
 export default defineConfig({
-  plugins: [shaders, bytes, noFiles, model],
+  plugins: [shaders, bytes, noFiles, model, voices],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
-  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 5400 }, // A part of what hears words is one, fetched as it is wanted.
-  worker: { format: 'es', plugins: () => [bytes, noFiles, model] },
+  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 8000 }, // A voice is one, fetched as it is wanted.
+  worker: { format: 'es', plugins: () => [bytes, noFiles, model, voices] },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {

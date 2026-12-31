@@ -5,11 +5,12 @@
  * There is no tool here to post anything, or to delete what is kept.
  */
 import { given, isObject, listed, refuse, Refused, shown, type Given, type Takes } from '../core/asking';
+import { setAloud, toReadAgain } from '../core/aloud';
 import { cardOf, cardsIn, LATER } from '../core/cards';
 import { checksOf } from '../core/checks';
 import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
-import { endOf, FRAMES, lengthOf, MOST_SHOTS, RATE, type FrameId, type Project } from '../core/project';
+import { endOf, FRAMES, lengthOf, MOST_SHOTS, PAUSES, RATE, TEMPO, type FrameId, type Project } from '../core/project';
 import { filesThatSpeak } from '../core/fromspeech';
 import { COLOURS, isColour, offered, packOf } from '../core/pack';
 import { differs, framesOf, nameOf, seconds, telling } from '../core/telling';
@@ -30,6 +31,7 @@ import { Unheard } from './recording';
 import type { Saver } from './saver';
 import { drawSheet, MOST_SEEN } from './sheet';
 import { keepVoices, readShots, type TakeFiles } from './speaking';
+import { VOICES } from './voices';
 import { createWriting, type Heard } from './writing';
 
 /** How long a call waits for what it asked for, or for its turn, before it says that it goes on, in milliseconds. */
@@ -328,15 +330,24 @@ export function createAssistant({
         shots.length ? does(shots.map((one) => ({ do: 'film', ...one }))) : refuse('Say which, by shots.'),
     ),
     read_aloud: tool(
-      'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English',
-      {},
-      async () => {
-        const shots = unread(project());
-        if (!shots.length) return { done: 'Every shot with words is heard already, so nothing was changed.' };
+      'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English. How it reads is kept for the whole project',
+      {
+        voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${VOICES.map(({ id, who, like }) => `${id} is ${like}, of the ${who}`).join('; ')}` }, // prettier-ignore
+        speed: { is: 'number', least: TEMPO.least / 100, most: TEMPO.most / 100, words: 'How fast, 1 being as the voice is by itself' }, // prettier-ignore
+        pause: { is: 'number', least: PAUSES.least / 100, most: PAUSES.most / 100, words: 'How long it stops between two sentences, in seconds. 0.3 is usual' }, // prettier-ignore
+        again: { is: 'flag', words: 'Whether those that a voice read otherwise are read again as well. What somebody recorded never is' }, // prettier-ignore
+      },
+      async ({ voice, speed, pause, again }) => {
+        const hundredths = (value: number | undefined) => (value === undefined ? undefined : value * 100);
+        await own(() => editor.edit((from) => setAloud(from, { by: voice, speed: hundredths(speed), pause: hundredths(pause) }))); // prettier-ignore
+        const shots = again ? toReadAgain(project()) : unread(project());
+        const more = toReadAgain(project()).length - shots.length;
+        const left = more ? ` ${more} ${more > 1 ? 'were' : 'was'} read otherwise, and ${more > 1 ? 'are' : 'is'} as before. again reads ${more > 1 ? 'them' : 'it'} as well.` : ''; // prettier-ignore
+        if (!shots.length) return { done: `Every shot with words is heard already, so none was read.${left}` };
         const number = (id: string) => project().script!.findIndex((one) => one.id === id) + 1;
         const all = await readShots(editor, reads, shots, new AbortController().signal, ({ id }, i) => (going = `Reading shot ${number(id)}, ${i + 1} of ${shots.length}`)); // prettier-ignore
         await own(() => keepVoices(editor, take, all!));
-        return { done: `${shots.length === 1 ? '1 shot was' : `${shots.length} shots were`} read: ${listed(all!.map(({ id, reading }) => `shot ${number(id)} takes ${seconds((reading.sound.length / reading.rate) * RATE)} s`), MOST_SHOTS)}.` }; // prettier-ignore
+        return { done: `${shots.length === 1 ? '1 shot was' : `${shots.length} shots were`} read: ${listed(all!.map(({ id, reading }) => `shot ${number(id)} takes ${seconds((reading.sound.length / reading.rate) * RATE)} s`), MOST_SHOTS)}.${left}` }; // prettier-ignore
       },
     ),
     line_up: tool(DOINGS.line_up.words, DOINGS.line_up.takes, (its) => does([{ do: 'line_up', ...its }])),

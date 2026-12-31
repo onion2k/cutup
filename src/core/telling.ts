@@ -23,6 +23,7 @@ import { runs } from './script';
 import { placeIn } from './shapes';
 import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
+import { aloudOf, isReadSo } from './aloud';
 import { speaksItself, voiceOf } from './voice';
 
 const round = (value: number, by = 100) => Math.round(value * by) / by + 0;
@@ -113,9 +114,9 @@ export function telling(project: Project): Record<string, unknown> {
   const used = new Set(all.map(({ what }) => ('media' in what ? what.media : what.picture)));
   const heard = (shot: string) => {
     const voice = voiceOf(project, shot)?.media.voice;
-    return voice ? (voice.by === 'me' ? 'recorded' : `read by ${voice.by}`) : speaksItself(project, shot) ? 'the clip' : 'nothing'; // prettier-ignore
+    return voice ? (voice.by === 'me' ? 'recorded' : `read by ${voice.by}${isReadSo(voice, aloudOf(project)) ? '' : ', not as read_aloud has it now'}`) : speaksItself(project, shot) ? 'the clip' : 'nothing'; // prettier-ignore
   };
-  const step = nextStep(project);
+  const [step, aloud] = [nextStep(project), aloudOf(project)];
   return {
     shape: `${frame}, ${FRAMES[frame].width} by ${FRAMES[frame].height}`,
     seconds: seconds(lengthOf(project)),
@@ -133,6 +134,7 @@ export function telling(project: Project): Record<string, unknown> {
           })),
         }
       : {}),
+    ...(script.length ? { read_aloud: { voice: aloud.by, speed: aloud.speed / 100, pause: aloud.pause / 100 } } : {}),
     layers: layers.map((layer) => layerOf(project, layer)),
     files: media.map(({ id, name, kind, lasts, width, height, heard, voice }) => ({
       ...{ id, name: cut(name), kind },

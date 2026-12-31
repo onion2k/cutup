@@ -1,5 +1,6 @@
 /** Shots read aloud, and what is heard for a shot put in the project and on the timeline, whoever asked for it. */
 import { writeWav } from '../clipkit/wav';
+import { aloudOf } from '../core/aloud';
 import { LONGEST, RATE, type Media, type Project, type Shot } from '../core/project';
 import { putWords } from '../core/following';
 import { voicedInLine } from '../core/shots';
@@ -7,7 +8,7 @@ import { sentencesOf } from '../core/voice';
 import type { Editor } from './editor';
 import type { Reading, Reads } from './reading';
 import { Unheard } from './recording';
-import { VOICES } from './voices';
+import { voiceBy, VOICES } from './voices';
 
 /** Quieter than this all through, nothing was said into it. */
 export const SILENT = 0.01;
@@ -47,6 +48,13 @@ export async function keepVoices(editor: Editor, take: TakeFiles, all: readonly 
   if (wrong) throw new Unheard(`${wrong} A voice needs a sound layer with nothing else on it, and the video can be ${LONGEST / RATE / 60} minutes at most.`); // prettier-ignore
 }
 
+/** The voice that a project is read by, or the first there is where that one is not known here, and how it reads. */
+export function readerFor(project: Project) {
+  const { by, speed, pause } = aloudOf(project);
+  const voice = voiceBy(by) ?? VOICES[0];
+  return { voice, how: { voice: voice.id, speed, pause } };
+}
+
 /** Has shots read one after another, and tells of each before it is. Nothing where it is called off. */
 export async function readShots(
   editor: Editor,
@@ -55,11 +63,12 @@ export async function readShots(
   signal: AbortSignal,
   next: (shot: Shot, i: number) => void,
 ): Promise<readonly Spoken[] | undefined> {
-  const [voice] = VOICES;
+  // All by the one, whatever is chosen meanwhile.
+  const { voice, how } = readerFor(editor.project);
   const all: Spoken[] = [];
   for (const [i, shot] of shots.entries()) {
     next(shot, i);
-    const reading = await reads.read(voice.id, sentencesOf(shot.says), signal);
+    const reading = await reads.read(how, sentencesOf(shot.says), signal);
     if (!reading) return undefined;
     // Another language, or marks that are no words to it.
     if (!reading.sound.some((value) => Math.abs(value) > SILENT)) throw new Unheard(`${voice.name} could not say shot ${placeOf(editor.project, shot.id) + 1}. It reads English alone.`); // prettier-ignore

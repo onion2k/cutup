@@ -51,7 +51,7 @@ A script made a video of 20 s from a pack, three of its pictures and the voice, 
 | `write_script` | all of the script. A shot with its id goes on being that shot |
 | `files` | shows where files are handed over, and says what has come: length, size and sound. It also brings clips of the pack and the library |
 | `film` | puts files on their shots, by `film` in `shots.ts` |
-| `read_aloud` | reads the shots that are left, as the button does |
+| `read_aloud` | reads the shots that are left, as the button does, by a voice, speed and pause of its choice |
 | `line_up` | as the button does |
 | `caption` | begins them, from the script or from what is heard. One is put right by `edit` |
 | `edit` | a list of edits as one step, all or none |

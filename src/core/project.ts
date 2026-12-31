@@ -42,6 +42,9 @@ export type FrameId = keyof typeof FRAMES;
 /** Places in a file are counted in hundredths of a frame, and speeds in hundredths, so that one times the other is whole. */
 export const PARTS = 100;
 export const SPEEDS = { least: 25, most: 400, usual: 100 } as const;
+/** How fast a voice reads, in hundredths of how fast it is by itself, and how long it stops after a sentence, in hundredths of a second. */
+export const TEMPO = { least: 70, most: 140, usual: 100 } as const;
+export const PAUSES = { least: 10, most: 150, usual: 30 } as const;
 
 /** The least and the most each number can be. */
 export const LIMITS = {
@@ -80,9 +83,17 @@ export interface Caption {
   readonly from: number;
   readonly to: number;
 }
-/** Who says it, by the name of a voice or `me`, and what, in the parts it was said in. */
-export interface Voice {
+/** How a voice reads, by `TEMPO` and `PAUSES`. What is as usual is not said. */
+export interface Manner {
+  readonly speed?: number;
+  readonly pause?: number;
+}
+/** A voice by its id, and how it reads. */
+export interface Aloud extends Manner {
   readonly by: string;
+}
+/** Who says it, by the name of a voice or `me`, and what, in the parts it was said in. */
+export interface Voice extends Aloud {
   readonly parts: readonly Said[];
 }
 export interface Said {
@@ -209,6 +220,8 @@ export interface Project {
   readonly pack?: Pack;
   /** What is to be said and seen, in order, where any of it was written. */
   readonly script?: readonly Shot[];
+  /** How it is read aloud, where that is not as usual. See `aloudOf`. */
+  readonly aloud?: Aloud;
   /** How the words of its captions come on, where they are not there at once. */
   readonly appears?: Appearing;
   /** How its captions go by the words as they are said, where it is not for its pack to say. `following.ts` has which there are. */
