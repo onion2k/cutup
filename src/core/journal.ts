@@ -48,6 +48,8 @@ export interface Entry extends Marked {
   readonly name: string;
   readonly topic: string;
   readonly note: string;
+  /** The id of the project that it was saved from, where that is known. It may be gone, or be in another browser. */
+  readonly project?: string;
   readonly posts: readonly (Post | Gone)[];
 }
 export type Journal = readonly (Entry | Gone)[];
@@ -79,6 +81,7 @@ const linkOf = (value: unknown): string => {
   const words = line(value, LONGEST_LINK);
   return /^https?:\/\/[^\s/]/i.test(words) ? words : '';
 };
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,60}$/.test(value);
 const isMoment = (value: unknown): value is number => Number.isInteger(value) && Math.abs(value as number) <= LAST;
 const isCount = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MOST_COUNT;
@@ -90,7 +93,7 @@ const anyOf = (counts: Counts) => COUNTS.some((one) => counts[one] !== undefined
 /** Each of these has its keys in one order, so that two that are the same are the same as text. */
 const lookOf = ({ id, changed }: Marked, at: number, counts: Loose | Counts): Look => ({ id, changed, at, ...countsOf(counts) }); // prettier-ignore
 const postOf = ({ id, changed }: Marked, at: number, its: { place?: unknown; link?: unknown }, looks: Post['looks']): Post => ({ id, changed, place: typeof its.place === 'string' && /^[a-z]{1,20}$/.test(its.place) ? its.place : 'other', link: linkOf(its.link), at, looks }); // prettier-ignore
-const entryOf = ({ id, changed }: Marked, its: { name?: unknown; topic?: unknown; note?: unknown }, posts: Entry['posts']): Entry => ({ id, changed, name: line(its.name, LONGEST_NAME_HERE), topic: line(its.topic, LONGEST_TOPIC), note: several(its.note, LONGEST_NOTE), posts }); // prettier-ignore
+const entryOf = ({ id, changed }: Marked, its: { name?: unknown; topic?: unknown; note?: unknown; project?: unknown }, posts: Entry['posts']): Entry => ({ id, changed, name: line(its.name, LONGEST_NAME_HERE), topic: line(its.topic, LONGEST_TOPIC), note: several(its.note, LONGEST_NOTE), ...(isId(its.project) ? { project: its.project } : {}), posts }); // prettier-ignore
 
 /** What was read, and how many things in it could not be. */
 interface Read<T> {
@@ -106,7 +109,7 @@ function eachOf<T extends Marked>(
   for (const each of listOf(value)) {
     const its = loose(each);
     const { id, changed } = its ?? {};
-    const marked = typeof id === 'string' && /^[\w-]{1,60}$/.test(id) && isMoment(changed) ? { id, changed } : undefined; // prettier-ignore
+    const marked = isId(id) && isMoment(changed) ? { id, changed } : undefined; // prettier-ignore
     const read =
       !its || !marked || all.has(marked.id)
         ? undefined
@@ -202,11 +205,11 @@ export const markOf = (journal: Journal): string => {
 /** Later than it was, also where the clock was set back, or the change would be lost as soon as it is joined. */
 const stamp = ({ changed }: Marked, now: number) => Math.min(LAST, Math.max(now, changed + 1));
 
-export type Said = Partial<Pick<Entry, 'name' | 'topic' | 'note'>>;
+export type Said = Partial<Pick<Entry, 'name' | 'topic' | 'note' | 'project'>>;
 export const newEntry = (id: string, said: Said, now: number): Entry => entryOf({ id, changed: now }, said, []);
 export function setEntry(entry: Entry, said: Said, now: number): Entry {
   const next = entryOf(entry, { ...entry, ...said }, entry.posts);
-  const same = next.name === entry.name && next.topic === entry.topic && next.note === entry.note;
+  const same = (['name', 'topic', 'note', 'project'] as const).every((key) => next[key] === entry[key]);
   return same ? entry : { ...next, changed: stamp(entry, now) };
 }
 export type Posted = Partial<Pick<Post, 'place' | 'link' | 'at'>>;
@@ -300,6 +303,10 @@ export function topicAs(journal: Journal, typed: string): string {
   const words = line(typed, LONGEST_TOPIC);
   return topicsOf(journal).find((one) => one.toLowerCase() === words.toLowerCase()) ?? words;
 }
+
+/** The video that was saved from this project, the last to be posted where that is several. */
+export const savedFrom = (journal: Journal, project: string): Entry | undefined =>
+  videosOf(journal).find((one) => one.project === project);
 
 // What is typed and pasted.
 

@@ -47,6 +47,7 @@ export function createSaver({
   say,
   go,
   lead,
+  posted,
 }: {
   readonly project: () => Project;
   /** What the file is to be called, with its shape where there are others. */
@@ -57,6 +58,8 @@ export function createSaver({
   readonly go: (frame: number) => void;
   /** Goes to where something is put right that is not on the timeline. */
   readonly lead: (to: NonNullable<Check['to']>) => void;
+  /** Has it put in the journal, which is offered once it is saved. */
+  readonly posted: () => void;
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [save, cancel, line, words] = [find<HTMLButtonElement>('save'), find('cancel'), find('saving'), find('doing')];
@@ -127,6 +130,7 @@ export function createSaver({
       // There is nothing to be had from it, and whoever called it off knows.
       if (mine.signal.aborted && !done.length) line.hidden = true;
     }
+    if (done.length) links.append(button('Add it to the journal', posted));
     words.textContent = [...done, ...said, wrong].filter(Boolean).join(' ');
     going = undefined;
     show();

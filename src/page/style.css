@@ -1586,6 +1586,13 @@ button.head[aria-pressed='true'] {
   padding: 0;
   border-color: transparent;
 }
+.its-blanks {
+  display: grid;
+  gap: 8px;
+}
+.its-blanks:empty {
+  display: none;
+}
 .its-shots {
   display: grid;
   gap: 2px;

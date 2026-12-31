@@ -29,7 +29,7 @@ Whoever makes a video sees on the timeline where things go in one that people wa
 - **`planrow.ts` (new, page):** the row, the lines and the places. **`planning.ts` (new, page):** the details of a part.
 - **On a phone** all of the video stays in sight and as large as before, and only the edge of the place for the hook is seen until it is swiped to.
 
-**Out of scope:** a word about a missing hook before saving; ready-made hooks or closes; chapters in the saved file; a part dragged on its row.
+**Out of scope:** a word about a missing hook before saving; ready-made closes; chapters in the saved file; a part dragged on its row.
 
 _Edge cases:_ under _The plan_ in `AGENTS.md`.
 
@@ -44,3 +44,5 @@ _Edge cases:_ under _The plan_ in `AGENTS.md`.
 ## As built
 
 The lengths, 5 to 10 seconds for a hook and a close and up to 20 for a chapter, are a judgement. Nothing was measured on a graphics card. Nobody but whoever built it has used it. In the pass 453 of 455 browser tests passed. The other two, the sound of a saved file and a WebM as it is saved, fail on the machine it was built on without any of this too.
+
+Ready-made hooks came after it, the same day, in `hooks.ts`: five ways to begin, with blanks that are filled in where a hook is missing. Which five is a judgement. Nothing is kept but the words, so they can be taken out again by that file and `beginnings` in `planning.ts`. An assistant is not offered them.

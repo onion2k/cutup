@@ -54,6 +54,7 @@ pinned to a version whose browser is on this machine.
     Its `part` is what it is for, the hook or the close, and in the chapters it has none. **The hook is always first and the close last,** which `placedIn` and `lifted` see to for whatever puts
     a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
   - `plan.ts`: the plan of a video, a hook, the title, chapters, a close and the credits, by `planOf`: where each is, how long, and which are still to come. `without` of a project has those it is to do without.
+  - `hooks.ts`: ready-made ways to begin, each with blanks, which `planning.ts` in `src/page/` offers where a hook is missing. Only the words that come of one are kept.
   - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
     the words that were said and where in it each part of them ends.
@@ -186,6 +187,7 @@ pinned to a version whose browser is on this machine.
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
   - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
     is kept, in a database of its own, which names no files. Each change is held in `localStorage` first, at once, until the database has it, as the page may be gone before that. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
+    `saver.ts` offers to put a video in it once that is saved. `project` of an entry says what it was saved from, so that one is not put there twice.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -269,6 +271,7 @@ wrote it, and is never written again.
 - **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
 - **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
   video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; a box drawn from an empty place; a phone, where all of the video stays in sight.
+- **A ready-made hook:** a blank left empty, or that ends in `?` or in dots, or has a `$` in it; one's own words typed first, which come back; the words changed by hand after, when the blanks go.
 - **The page of settings:** nothing chosen; what is chosen gone by undoing while it is open; opened from what is not there any more as it closes; Escape in a dialog over it; typed in and closed at once; a phone, where the way back has to be in sight; the graphics card drawing at another size.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
@@ -289,7 +292,7 @@ wrote it, and is never written again.
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **The library:** none; nothing found; one twice, by where it lies or by all that is known of it; called something else since; in several packs; a pack brought or deleted while it is
   on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
-- **The journal:** nothing in it; loaded again right after something was typed; no room; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
+- **The journal:** nothing in it; offered a video that is there already, or was deleted there, or as another is half written; loaded again right after something was typed; no room; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
   here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
@@ -402,7 +405,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
-- How long a hook, a chapter and a close are best is a judgement, and nothing that was measured. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
+- How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - A shot with a voice and nothing filmed is heard over black.
 - Where a clip is shorter than the voice of its shot, nothing is seen for the rest, and nothing says so but the gap.

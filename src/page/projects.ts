@@ -40,6 +40,8 @@ export interface Projects {
   fresh(): Promise<string>;
   /** Has the one that is open be downloaded as a file, and says what that is called. */
   export(): Promise<string>;
+  /** Has the one that is open be put in the journal, as it was saved and may be posted. */
+  posted(): void;
   /** Says what the one that is open is called, which can go by what is in it. */
   show(): void;
 }
@@ -255,7 +257,7 @@ export function createProjects({
     room.textContent = store ? `They stay in this browser, on this device, and take ${sizeOf(used)}. There is room for ${sizeOf(left)} more.` : 'This browser keeps nothing for this page.'; // prettier-ignore
   };
   /** The projects, or the journal of those that were posted, which is fetched once it is wanted. */
-  const view = (which: 'projects' | 'journal') => {
+  const view = (which: 'projects' | 'journal', shows = (its: Journal) => its.show()) => {
     const is = which === 'journal';
     [find('all-projects').hidden, find('journal').hidden] = [is, !is];
     find('to-projects').setAttribute('aria-pressed', String(!is));
@@ -266,16 +268,14 @@ export function createProjects({
     journal ??= import('./journal').then(({ createJournal }) =>
       createJournal(find('journal'), {
         ...{ download, say: (words) => (said.textContent = words) },
-        suggested: () => (blank() ? '' : keeping.title),
+        suggested: () => (blank() ? undefined : { project: keeping.id, name: keeping.title.replace(/^Untitled$/, '') }),
       }),
     );
-    journal
-      .then((its) => its.show())
-      .catch((error: unknown) => {
-        console.warn(error);
-        journal = undefined;
-        said.textContent = 'The journal could not be opened. Reload the page to try again.';
-      });
+    journal.then(shows).catch((error: unknown) => {
+      console.warn(error);
+      journal = undefined;
+      said.textContent = 'The journal could not be opened. Reload the page to try again.';
+    });
   };
   let journal: Promise<Journal> | undefined;
   const open = async (words = '') => {
@@ -430,6 +430,14 @@ export function createProjects({
       make({ id: fresh });
       if (words || (await store.list()).length) await open(words);
       return keeping;
+    },
+    posted() {
+      if (dialog.open) return;
+      warned = false;
+      view('journal', (its) => its.posted());
+      dialog.showModal();
+      // It is one press away from there.
+      void keeping.flush().then(show);
     },
     show: entitle,
     fresh: async () => ((await goNew()) ? '' : said.textContent),

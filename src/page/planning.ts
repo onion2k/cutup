@@ -4,6 +4,7 @@
  */
 import { addPart, joinChapter, KINDS, planOf, setChapter, setPart, spare, type Section } from '../core/plan';
 import { idOf } from '../core/edits';
+import { filled, HOOKS } from '../core/hooks';
 import { lengthOf, LONGEST_NAME, LONGEST_SAID, type Project, type Shot } from '../core/project';
 import { lineUp } from '../core/shots';
 import type { Editor } from './editor';
@@ -19,6 +20,49 @@ type Written = 'hook' | 'chapter' | 'close';
 /** A shot in a list, by its number and how it begins. */
 const named = ({ says, sees }: Shot, i: number) =>
   `${i + 1}. ${(says || sees).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Nothing yet'}`;
+const OWN = '';
+/**
+ * The ready-made ways to begin, over the box that says it all: one is chosen, and its blanks are filled in. The words in the
+ * box are what counts, and can be changed by hand at any time, when the blanks go away. What was typed there is never lost by looking at one.
+ */
+function beginnings(box: HTMLTextAreaElement, enter: () => void) {
+  const blanks = document.createElement('div');
+  blanks.className = 'its-blanks';
+  const words = new Map<string, string[]>();
+  let own = '';
+  const all = [[OWN, 'Your own words'], ...HOOKS.map(({ id, name }) => [id, name] as const)] as const;
+  const pick = selectRow('Begin with', (id) => {
+    const hook = HOOKS.find((one) => one.id === id);
+    if (!hook) {
+      blanks.replaceChildren();
+      box.value = own;
+      return box.focus();
+    }
+    const its = words.get(id) ?? hook.blanks.map(() => '');
+    words.set(id, its);
+    const write = () => (box.value = filled(hook, its));
+    const rows = hook.blanks.map(({ asks, such }, i) => {
+      const one = textRow(asks, { set: (to) => ((its[i] = to), write()), settle: () => {} });
+      const typed = one.element.querySelector('input')!;
+      [typed.placeholder, typed.maxLength] = [such, 200];
+      typed.addEventListener('keydown', (event) => event.key === 'Enter' && !event.isComposing && enter());
+      one.show(its[i]!);
+      return one.element;
+    });
+    blanks.replaceChildren(...rows);
+    write();
+    rows[0]!.querySelector('input')!.focus();
+  });
+  pick.show({ now: OWN, all });
+  box.addEventListener('input', () => {
+    own = box.value;
+    blanks.replaceChildren();
+    pick.show({ now: OWN, all });
+  });
+  /** The first blank with nothing in it. */
+  const empty = () => [...blanks.querySelectorAll('input')].find((one) => !one.value.trim());
+  return { rows: [pick.element, blanks], empty };
+}
 const paragraph = (words: string) => Object.assign(document.createElement('p'), { textContent: words });
 
 export function createPlanning(
@@ -42,13 +86,15 @@ export function createPlanning(
     const written = kind as Written;
     const adds = button(kind === 'chapter' ? 'Add this chapter' : `Add the ${kind}`, () => {
       const says = box.value.trim();
-      if (!says) return box.focus();
+      const empty = ready?.empty();
+      if (empty || !says) return (empty ?? box).focus();
       const choose = (next: Project) => part(kind === 'chapter' ? idOf(next) : kind);
       const done = editor.edit((from) => addPart(from, written, says), { choose });
       does.say(done ? `The ${KINDS[kind].name.toLowerCase()} is in the script` : full);
     });
     adds.classList.add('strong');
-    add(box, group(adds));
+    const ready = kind === 'hook' ? beginnings(box, () => adds.click()) : undefined;
+    add(...(ready?.rows ?? []), box, group(adds));
     const others = (project.script ?? []).filter((one) => (one.part ?? 'chapter') !== kind);
     if (others.length) {
       const pick = selectRow('Or take a shot you have', (id) => {
