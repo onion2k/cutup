@@ -120,6 +120,7 @@ pinned to a version whose browser is on this machine.
   where the two differ, as they might in another version of the model, no times are given. `lettered.ts`: names that are said by their letters, as AI is, by a list of those there are.
   `full.ts`: the full voices, which are Phonon itself, the model that taught those nine, run by the package `phonon-tts` of its makers. One model of 65 MB says them all, and comes in parts as that of `ears.ts` does,
   each voice being a quarter of a megabyte more, by `FULLS` in `vite.config.ts`. It reads words as they are written, without `english.ts`, says nothing of when each is said, and has one speed. `stretch.ts` makes what it said faster or slower.
+  `align.ts`: when each word was, by a small voice that says the same and does tell: the two are laid beside each other by how they sound. What hears words was tried for it, and had one in thirty wrong by up to 0.6 s.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
   that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `models` in `vite.config.ts` fetches it into `models/` once, holds it to its
   checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
@@ -155,7 +156,6 @@ pinned to a version whose browser is on this machine.
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
-    `listening.ts`: has a full voice listened to by `hearing.ts` once it has read, while it reads the next shot, and `wordsOf` in `following.ts` says from that when each word that was written is said.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
@@ -208,7 +208,7 @@ pinned to a version whose browser is on this machine.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
-- **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, and says `full` in `voices.ts`.
+- **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, says `full` in `voices.ts`, and has a small one in `openers.ts` to time its words by.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
@@ -305,8 +305,7 @@ wrote it, and is never written again.
   emoji; two too long to be one; undone as it is typed; a script with no files yet, which is kept, named and exported.
 - **Voices:** a shot whose clip is heard, or was, or whose sound was taken off; one with nothing filmed, at the end or between two; a shot that is cut, joined, moved or taken out, also as it is recorded; other words since; again over one that was cut up on the timeline; both sound
   layers taken; no room in five minutes; no microphone, one not allowed, or one that hears nothing. Read aloud: no
-  letters in it, another language, a sentence longer than the model has room for, called off, also as it is fetched, words it does not know. Listened to for its words: a number
-  that is heard in digits; one word heard as another; a sentence of which nothing is heard; longer than can be heard at once; what hears words not to be had, when it goes on without. Read otherwise: a voice
+  letters in it, another language, a sentence longer than the model has room for, called off, also as it is fetched, words it does not know. Read otherwise: a voice
   not known here; its settings changed as it reads, or as it is heard; one sentence, which no pause changes; what was recorded, which is left alone.
 - **Read again in a video that is laid out:** slower, faster, and back; a clip with no more to show, or cut in two; a voice that is cut, moved, louder or faster; two over each other; a card over a word; music to the end;
   no word times; a caption put right by hand; past five minutes, which is refused; a voice at so much another length that a clip cannot go slowly enough, which leaves a gap.
@@ -405,7 +404,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - How a voice says names and rare words, which it guesses. Nobody has listened to any but Heart, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` All of them are asked for the sounds of American English, the British ones too.
 - Nobody has listened to a full voice slowed down or sped up, only what hears words, which understood five from 70% to 140%. How long one takes over a script on a Mac or a phone is not known: on the machine it was built on it read 1.5 times as fast
-  as it is said. When its words are said was off by 0.04 s at the middle and 0.11 s for one in ten, going by voices whose times are known. It says A.I. wrong, and AI right.
+  as it is said. When its words are said was off by 0.04 s at the middle, 0.08 s for one in ten and 0.17 s at most, going by small voices timed by each other, at 189 words. It says A.I. wrong, and AI right.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
 - What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and

@@ -94,8 +94,7 @@ export function createSpeaker(
   both.append(hears, again);
   const large = document.createElement('p');
   large.className = 'soft';
-  large.textContent =
-    'The first time, some 70 MB is fetched for it. It takes longer over a script than the others do, and its words are timed by listening to it afterwards, for which another 60 MB is fetched.';
+  large.textContent = 'The first time, some 75 MB is fetched for it. It takes longer over a script than the others do.';
   element.append(by.element, large, speed.element, pause.element, both);
   document.getElementById('read-all')!.parentElement!.after(element);
 

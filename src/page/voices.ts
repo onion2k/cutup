@@ -2,7 +2,7 @@
  * The voices that can read a script. Another is a line here and one in `openers.ts` in `src/voices/`, with a file beside
  * `heart.ts` there that opens it. An id is kept with what it said, so one that was given out is not given to another voice.
  * What each is like is in the words of whoever made them. Those that are `full` are said by one large model, which is fetched
- * once for all of them, and which takes longer over it. It does not say when each word is said, so that is listened for.
+ * once for all of them, and which takes longer over it.
  */
 interface Voice {
   readonly id: string;

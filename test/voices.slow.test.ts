@@ -35,7 +35,7 @@ describe.each(VOICES.filter((one) => !('full' in one)))('$name', ({ id }) => {
   });
 });
 
-/** Those of the one large model, which are held to being understood, as they say no words' times by themselves. */
+/** Those of the one large model, which are held to being understood as well. */
 it('the full voices are as loud as Heart, the same each time, and are understood at any speed', async () => {
   const heart = await OPENERS.heart();
   const level = loud(tidied(await heart.read(SAYS), heart).sound);
@@ -52,7 +52,20 @@ it('the full voices are as loud as Heart, the same each time, and are understood
     const other = await reader.read(SAYS, speed);
     expect(other.sound.length, id).toBe(Math.round(one.sound.length / speed));
     if (speed === 1) expect(other.sound).toEqual(one.sound);
-    expect(plain(says(await ears.hear(await said({ ...reader, read: () => Promise.resolve(other) }, SAYS)))), id).toBe(plain(SAYS)); // prettier-ignore
+    expect(
+      other.words!.map(({ says }) => says),
+      id,
+    ).toEqual(SAYS.split(' '));
+    // By the ear of another model, which is off by some tenths of a second at times, and has what it hears without the quiet
+    // before. A word is over within its time, which goes on through a pause after it, as those of the small voices do.
+    const before = other.sound.findIndex((value) => Math.abs(value) > 0.01) / reader.rate;
+    const heard = await ears.hear(await said({ ...reader, read: () => Promise.resolve(other) }, SAYS));
+    expect(plain(says(heard)), id).toBe(plain(SAYS));
+    heard.forEach(({ to }, i) => {
+      const its = other.words![i]!;
+      expect(before + to, `${id}, ${its.says}`).toBeGreaterThan(its.from / reader.rate);
+      expect(before + to, `${id}, ${its.says}`).toBeLessThan(its.to / reader.rate + 0.3);
+    });
   }
   // It is fetched once for all of them, and a voice with nothing to say says nothing.
   expect(came.filter((part) => part === 1)).toHaveLength(1);
