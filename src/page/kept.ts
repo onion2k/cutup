@@ -19,6 +19,13 @@ export interface KeptPicture extends KeptFile {
   /** What it is a picture of, by which it is known if another is to be made. */
   readonly of: string;
 }
+/** A project as it was before a pack was put on it from the list of those, and when that was changed last. */
+export interface Before {
+  readonly project: Project;
+  /** Those that went as the pack came are among them. */
+  readonly files: Readonly<Record<string, KeptFile>>;
+  readonly changed: number;
+}
 export interface Kept {
   readonly id: string;
   /** As its owner calls it, or nothing. */
@@ -30,6 +37,8 @@ export interface Kept {
   readonly files: Readonly<Record<string, KeptFile>>;
   /** There is none until it was made, nor of a project with nothing to see in it. */
   readonly picture?: KeptPicture;
+  /** There is one only until the project is changed by anything else. */
+  readonly before?: Before;
 }
 /** The pack that a project goes by, as much of it as is said in a list. */
 export interface Worn {
@@ -45,6 +54,8 @@ export interface Listed {
   readonly lasts: number;
   readonly picture?: KeptPicture;
   readonly pack?: Worn;
+  /** Whether it can be put back as it was before the pack that it has on. */
+  readonly back?: true;
   readonly refused?: 'newer' | 'not a project';
 }
 
@@ -87,9 +98,14 @@ export function keptFile(value: unknown): KeptFile | undefined {
   return typeof key === 'string' && Number.isInteger(size) ? { key, type: typeOf(type), size: size as number } : undefined; // prettier-ignore
 }
 
+/** Of all these, by the id of the file in a project, only those that this one names. */
+export const filesOf = ({ media }: Project, all: ReadonlyMap<string, KeptFile>): Readonly<Record<string, KeptFile>> =>
+  Object.fromEntries(media.flatMap(({ id }) => (all.has(id) ? [[id, all.get(id)!]] : [])));
+
+const whenOf = (value: unknown): number => (Number.isFinite(value) ? (value as number) : 0);
 const about = (value: unknown) => {
   const { id, name, changed } = loose(value);
-  return { id: String(id), name: nameOf(name), changed: Number.isFinite(changed) ? (changed as number) : 0 };
+  return { id: String(id), name: nameOf(name), changed: whenOf(changed) };
 };
 const pictureOf = (value: unknown): { picture?: KeptPicture } => {
   const { key, type, size, of } = loose(loose(value).picture);
@@ -97,18 +113,32 @@ const pictureOf = (value: unknown): { picture?: KeptPicture } => {
   return whole ? { picture: { key, type: typeOf(type), size: size as number, of } } : {};
 };
 
+function filesIn(value: unknown, { media }: Project): Readonly<Record<string, KeptFile>> {
+  const files: Record<string, KeptFile> = {};
+  const given = loose(loose(value).files);
+  for (const { id } of media) {
+    const its = keptFile(Object.hasOwn(given, id) ? given[id] : undefined);
+    if (its) files[id] = its;
+  }
+  return files;
+}
+/** One that cannot be read is no way back, and is left out. */
+function beforeOf(value: unknown): { before?: Before } {
+  const { before } = loose(value);
+  if (before === undefined) return {};
+  const read = readProject(loose(before).project);
+  if ('refused' in read) return {};
+  return { before: { project: read.project, files: filesIn(before, read.project), changed: whenOf(loose(before).changed) } }; // prettier-ignore
+}
+
 export function readKept(
   value: unknown,
 ): { kept: Kept; problems: readonly string[] } | { refused: 'newer' | 'not a project' } {
   const read = readProject(loose(value).project);
   if ('refused' in read) return read;
-  const files: Record<string, KeptFile> = {};
-  const given = loose(loose(value).files);
-  for (const { id } of read.project.media) {
-    const its = keptFile(Object.hasOwn(given, id) ? given[id] : undefined);
-    if (its) files[id] = its;
-  }
-  return { kept: { ...about(value), project: read.project, files, ...pictureOf(value) }, problems: read.problems };
+  const { project, problems } = read;
+  const kept = { ...about(value), project, files: filesIn(value, project), ...pictureOf(value), ...beforeOf(value) };
+  return { kept, problems };
 }
 
 export function listedOf(value: unknown): Listed {
@@ -116,7 +146,11 @@ export function listedOf(value: unknown): Listed {
   const read = readProject(loose(value).project);
   if ('refused' in read) return { id, title: titleOf(name), changed, lasts: 0, refused: read.refused };
   const pack = wornBy(read.project.pack);
-  const more = { ...pictureOf(value), ...(pack ? { pack } : {}) };
+  const more = {
+    ...pictureOf(value),
+    ...(pack ? { pack } : {}),
+    ...(beforeOf(value).before ? { back: true as const } : {}),
+  };
   return { id, title: titleOf(name, read.project), changed, lasts: lengthOf(read.project), ...more };
 }
 /**
@@ -125,9 +159,14 @@ export function listedOf(value: unknown): Listed {
  */
 export const isBeside = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && 'project' in value && !('files' in value);
-/** The names of all the files it has, for what is to be let go of, whatever else of it cannot be read. */
-export const keysOf = (value: unknown): string[] =>
-  [...Object.values(loose(loose(value).files)), loose(value).picture].flatMap((one) => {
+/**
+ * The names of all the files it has, for what is to be let go of, whatever else of it cannot be read. Those of how it was
+ * before are its own too, or it could be put back and lack them.
+ */
+export function keysOf(value: unknown): string[] {
+  const { files, picture, before } = loose(value);
+  return [...Object.values(loose(files)), picture, ...Object.values(loose(loose(before).files))].flatMap((one) => {
     const { key } = loose(one);
     return typeof key === 'string' ? [key] : [];
   });
+}
