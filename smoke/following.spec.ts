@@ -126,8 +126,8 @@ test('a script is read aloud, and its captions follow the voice, by its own time
   const { captions } = await voice();
   expect(captions![0]).toMatchObject({ says: 'Our costs fell by 62%,', from: words![0]!.from });
 
-  const panel = page.locator('#captions-panel');
-  await panel.locator('summary', { hasText: 'Text animation' }).evaluate((one) => ((one.parentElement as HTMLDetailsElement).open = true)); // prettier-ignore
+  const panel = page.locator('#settings-captions');
+  await page.locator('#captions-look').click();
   const follow = panel.getByLabel('Follow the voice');
   await expect(follow).toHaveValue('none');
   await follow.selectOption('Spoken word in a box');
@@ -209,7 +209,7 @@ test('each frame has the words that are said by then, whatever is made ready for
 });
 
 test('a pack says how its captions follow the voice', async ({ page }) => {
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'New pack' }).click();
   const maker = page.locator('#making');
   const follow = maker.getByLabel('Follow the voice');

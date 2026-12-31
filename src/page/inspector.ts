@@ -51,27 +51,6 @@ export interface Inspector {
 }
 type Refresh = (project: Project) => void;
 
-const KEYS = [
-  ['Space', 'Play or pause, anywhere'],
-  ['Arrows', 'Go between items'],
-  ['Shift and a press', 'Choose one more, or one less'],
-  ['Ctrl or Cmd, Shift and arrows', 'Choose what is beside it too'],
-  ['Ctrl or Cmd, and A', 'Choose all'],
-  ['Shift and arrows', 'Move an item'],
-  ['S', 'Split at the line'],
-  ['[ and ]', 'Begin or end at the line'],
-  ['P', 'Punch in at the line, and with Shift out again'],
-  ['K', 'Put a point of movement at the line, or take it out'],
-  ['A', 'Take the sound off a video'],
-  ['U', 'Have a sound layer go quieter under speech'],
-  ['Q', 'Find the silences in what is chosen, and again to cut them'],
-  ['Ctrl or Cmd, and D', 'Duplicate'],
-  ['And C, or V', 'Copy, or paste at the line'],
-  ['And Shift and V', 'Paste only the look'],
-  ['Delete', 'Delete'],
-  ['Shift and Delete', 'Delete and close the gap'],
-] as const;
-
 export function createInspector(
   editor: Editor,
   {
@@ -93,7 +72,7 @@ export function createInspector(
     /** Whether the words of a card are smaller than they are meant to be read at. */
     small: (id: string) => boolean;
     /** What the pack has for cards. */
-    more: Parameters<typeof cardRows>[5];
+    more: Parameters<typeof cardRows>[6];
     clipboard: Clipboard;
     tools: Tools;
     hushing: Hushing;
@@ -106,6 +85,8 @@ export function createInspector(
 ): Inspector {
   // prettier-ignore
   const box = document.getElementById('details-panel')!;
+  /** What is wanted a few times only is on the page of settings, away from the timeline. */
+  const [apart, fields, called] = ['settings-clip', 'settings-fields', 'settings-clip-title'].map((id) => document.getElementById(id)!) as [HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
   const settle = () => editor.settle();
   let made = '';
   /** How many effects what it was last made for had. */
@@ -123,6 +104,27 @@ export function createInspector(
     rows();
     room = was;
     return held;
+  };
+  /** Puts what `rows` makes on the page of settings, under this name. */
+  const away = (name: string, rows: () => void, of = name) => {
+    const [held, title, was] = [document.createElement('div'), document.createElement('h4'), room];
+    held.className = 'set';
+    held.setAttribute('role', 'group');
+    held.setAttribute('aria-label', name);
+    // What it is found by, as two effects can be of one name.
+    held.dataset.of = of;
+    title.textContent = name;
+    held.append(title);
+    fields.append(held);
+    room = held;
+    rows();
+    room = was;
+  };
+  /** Goes to that page, and to what is under this name there. */
+  const further = (words: string, to = 'clip') => {
+    const one = button(words, () => undefined);
+    one.dataset.settings = to;
+    return one;
   };
   /** A row, and how it finds what it is to show. */
   const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
@@ -145,7 +147,8 @@ export function createInspector(
       note.setAttribute('role', 'status');
       add(note);
       refresh.push(() => (note.hidden = !small(id)));
-      cardRows(editor, id, title, row, add, more);
+      cardRows(editor, id, title, row, add, away, more);
+      add(further('Name and fonts on every card', 'look'));
       add(heading('In the video'));
     }
     const seconds = { step: 1 / RATE, unit: 's', slider: false, shown: 1, settle };
@@ -198,7 +201,7 @@ export function createInspector(
         still = movementOf(now(from), from.frame).kind === 'still';
       });
     }
-    folded('Time and speed', 'time', () => {
+    away('Time and speed', () => {
       row(numberRow('Start', { ...seconds, least: 0, most: LONGEST / RATE, set: (to) => editor.edit((from) => move(from, id, Math.round(to * RATE)), { doing: `${id} start` }) }), (from) => now(from).at / RATE); // prettier-ignore
       if (!still) setsLength();
       if ('speed' in what) {
@@ -228,19 +231,20 @@ export function createInspector(
       }
     });
     if (heard)
-      folded('Fades and sound', 'sound', () => {
+      away('Fades and sound', () => {
         for (const [name, key] of [['Fade in', 'in'], ['Fade out', 'out']] as const)
           row(numberRow(name, { least: 0, most: LONGEST_FADE / RATE, step: 1 / RATE, unit: 's', settle, set: (to) => editor.edit((from) => setFades(from, id, { [key]: Math.round(to * RATE) }), { doing: `${id} fade ${key}` }) }), (from) => (now(from).fades?.[key] ?? 0) / RATE); // prettier-ignore
         if (!sound) add(button('Take the sound off', () => tools.soundApart()));
       });
     if (!sound)
-      folded('Place and size', 'place', () => {
+      away('Place and size', () => {
         part('Opacity', 'opacity', ...LIMITS.opacity, parts);
         part('Size', 'size', 0.05, 3, parts);
         part('Across', 'x', -0.5, 1.5, parts);
         part('Down', 'y', -0.5, 1.5, parts);
         part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
       });
+    add(further('More settings'));
     const look = button('Paste the look', () => clipboard.pasteLook());
     look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
     refresh.push(() => (look.disabled = !clipboard.full));
@@ -294,8 +298,19 @@ export function createInspector(
       }); // prettier-ignore
       pointing.rows(id, at, add, row, (show) => refresh.push(show));
       const settings = (from: Project) => settingsAt(all(from)[at]!.settings, intoOf(now(from)));
-      for (const setting of shader.settings)
-        showSetting(setting, settings, (changes) => write({ settings: changes }, Object.keys(changes).join(), setting.kind === 'switch' || setting.kind === 'direction')); // prettier-ignore
+      if (shader.settings.length) {
+        away(
+          name,
+          () => {
+            for (const setting of shader.settings)
+            showSetting(setting, settings, (changes) => write({ settings: changes }, Object.keys(changes).join(), setting.kind === 'switch' || setting.kind === 'direction')); // prettier-ignore
+          },
+          String(at),
+        );
+        const to = further('Settings', `clip ${at}`);
+        to.setAttribute('aria-label', `Settings of ${name}`);
+        add(to);
+      }
     } else add(heading('', `${its.id} is not known here, and is left out.`));
     const named = (words: string, label: string, press: () => void) => {
       const one = button(words, press);
@@ -353,9 +368,14 @@ export function createInspector(
         return overlapAt(found.items, found.i) / RATE;
       },
     );
-    if (!sound && known) 
-      for (const setting of shader.settings)
-        showSetting(setting, (from) => findItem(from, id)!.item.transition?.settings ?? {}, (changes) => withSetting(editor, id, changes)); // prettier-ignore
+    if (!sound && known)
+      if (shader.settings.length) {
+        away(shader.name, () => {
+          for (const setting of shader.settings)
+            showSetting(setting, (from) => findItem(from, id)!.item.transition?.settings ?? {}, (changes) => withSetting(editor, id, changes)); // prettier-ignore
+        });
+        add(further('Settings'));
+      }
     add(
       group(
         ...(sound ? [] : [button('Pick another', () => open('transitions'))]),
@@ -398,13 +418,6 @@ export function createInspector(
     const steps = guiding.panel();
     add(steps.element);
     refresh.push(steps.show);
-    const keys = document.createElement('dl');
-    for (const [key, words] of KEYS) {
-      const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
-      [dt.textContent, dd.textContent] = [key, words];
-      keys.append(dt, dd);
-    }
-    folded('Keyboard shortcuts', 'keys', () => add(keys));
   };
 
   let shownAt = -1;
@@ -428,13 +441,18 @@ export function createInspector(
         worn = { id: chosen?.id, many };
         refresh = [];
         const held = box.contains(document.activeElement);
+        const there = fields.contains(document.activeElement);
         box.replaceChildren();
+        fields.replaceChildren();
         if (!chosen) showNothing();
         else if (chosen.kind === 'part') planning.rows(chosen.id, add, row, (by) => refresh.push(by));
         else if (chosen.kind === 'layer') showLayer(project, chosen.id);
         else if (chosen.kind === 'join') showJoin(project, chosen.id);
         else if (chosen.also) showSeveral(project, idsOf(chosen));
         else showItem(project, found!.item);
+        apart.hidden = !fields.childElementCount;
+        called.textContent = box.querySelector('h2')?.textContent ?? '';
+        if (there) (apart.hidden ? document.getElementById('settings-title')! : called).focus({ preventScroll: true });
         // One that was just put on is not to be out of sight, with all there is to set above it.
         if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
         if (hushing.on) box.querySelector('[aria-label="Silences"]')?.scrollIntoView({ block: 'nearest' });

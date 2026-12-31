@@ -1,4 +1,4 @@
-/** The rows that say how words come on, which a card has in its details and all captions have in their panel. */
+/** The rows that say how words come on, which a card and all captions have on the page of settings. */
 import { COMING, isThroughout, wayOf, WAYS } from '../core/appearing';
 import { RATE, type Appearing, type By, type Project } from '../core/project';
 import { choiceRow, numberRow, selectRow, type Row } from './rows';

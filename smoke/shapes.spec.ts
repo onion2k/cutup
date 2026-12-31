@@ -1,7 +1,7 @@
 /** One video in every shape: something moved in one of them alone, all of them in a row, and what is in the files. */
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { BRICKS, colourAt, expect, go, item, lay, LEAVES, mediaOf, open, project, see, shown, test, video, type Drawn } from './app'; // prettier-ignore
+import { BRICKS, colourAt, expect, go, item, lay, LEAVES, mediaOf, open, project, see, shown, test, video, type Drawn, settings } from './app'; // prettier-ignore
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -57,12 +57,12 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   await expect.poll(() => redAt(page, 0.5, 0.85)).toEqual([false, false, false, true]);
   expect(await redAt(page, 0.5, 0.5)).toEqual([true, true, true, false]);
   await expect(details(page).getByText('Placed by itself in Tall.')).toBeVisible();
-  await expect(details(page).getByLabel('Down').first()).toHaveValue(/^8[45]/);
+  await expect(settings(page).getByLabel('Down').first()).toHaveValue(/^8[45]/);
 
   // Moved in the others, it stays put there. The details go by the shape on show.
   await only(page).click();
   await shapeOf(page).selectOption('wide');
-  await expect(details(page).getByLabel('Down').first()).toHaveValue('50');
+  await expect(settings(page).getByLabel('Down').first()).toHaveValue('50');
   await expect(details(page).getByRole('button', { name: 'Place it as in the other shapes' })).toBeHidden();
   await page.locator('#handles .box').focus();
   await page.keyboard.press('Shift+ArrowUp');

@@ -78,13 +78,21 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
   };
   await page.getByRole('tab', { name: 'Captions' }).click();
   const panel = page.locator('#captions-panel');
-  const all = panel.getByLabel('Place of all captions');
+  const all = page.getByLabel('Place of all captions');
+  const place = async (where: string) => {
+    await press(page, 'How they look').click();
+    await all.selectOption(where);
+    await press(page, 'Back to editing').click();
+  };
+  await expect(all).toBeHidden();
+  await press(page, 'How they look').click();
   await expect(all).toHaveValue('bottom centre');
+  await press(page, 'Back to editing').click();
   const usual = await at(5);
   expect(Math.abs(usual.left + usual.right - 1)).toBeLessThan(0.01);
   expect(usual.top).toBeGreaterThan(0.75);
 
-  await all.selectOption('Top, on the left');
+  await place('Top, on the left');
   await expect.poll(its).toEqual([{ across: 'left', down: 'top' }, undefined, undefined]);
   expect((await at(5)).bottom).toBeLessThan(0.3);
 
@@ -116,12 +124,12 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
   }
   await one.selectOption({ index: 0 });
   await expect.poll(its).toEqual([{ across: 'left', down: 'top' }, undefined, undefined]);
-  await all.selectOption('Bottom, centred');
+  await place('Bottom, centred');
   await expect.poll(async () => 'sits' in (await project(page))).toBe(false);
 });
 
 test('a pack says how the lines of its captions lie', async ({ page }) => {
-  await press(page, 'Packs').click();
+  await page.locator('#wearing').click();
   await press(page, 'New pack').click();
   const maker = page.locator('#making');
   const lines = maker.getByLabel('Lines of captions');

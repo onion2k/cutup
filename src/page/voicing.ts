@@ -61,7 +61,7 @@ export function createVoicing(
   });
   const every = document.getElementById('read-all') as HTMLButtonElement;
   const showAll = () => {
-    speaker.show(!!busy);
+    speaker.show(!!busy, busy?.reads);
     every.textContent = busy?.reads ? 'Stop reading' : 'Read aloud what is left';
     every.disabled = busy ? !busy.reads : !unread(editor.project).length;
   };

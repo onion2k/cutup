@@ -1,5 +1,5 @@
 /**
- * How the script is read aloud, folded away under it: by which voice, how fast, and how long it stops between sentences, with a
+ * How the script is read aloud, on the page of settings: by which voice, how fast, and how long it stops between sentences, with a
  * button to hear that before any of it is read. What was read by then is as it was until all of it is read again.
  */
 import { writeWav } from '../clipkit/wav';
@@ -7,7 +7,6 @@ import { aloudOf, setAloud, toReadAgain, type Reads as Chosen } from '../core/al
 import { PAUSES, TEMPO } from '../core/project';
 import { sentencesOf, speaks, unread } from '../core/voice';
 import type { Editor } from './editor';
-import { fold } from './folds';
 import { createReads } from './reading';
 import { button, numberRow, selectRow } from './rows';
 import { readerFor } from './speaking';
@@ -19,7 +18,7 @@ const put = (to: HTMLElement, words: string) => {
 };
 export interface Speaker {
   /** `busy` is that another shot is being recorded or read, which this makes way for. */
-  show(busy: boolean): void;
+  show(busy: boolean, doing?: string): void;
 }
 /** What is said where no shot says anything yet. Two sentences, for the stop between them to be heard. */
 const SAMPLE = ['This is how your script sounds.', 'Each shot is read like this.'];
@@ -28,8 +27,9 @@ export function createSpeaker(
   editor: Editor,
   { quiet, tell, readAgain }: { quiet: () => void; tell: (words: string) => void; readAgain: () => void },
 ): Speaker {
-  const element = fold('Voice', 'aloud');
-  const summary = element.querySelector('summary')!;
+  const element = document.getElementById('settings-voice')!;
+  /** What leads there, under the script, and says which it is. */
+  const leads = document.getElementById('voice-of')!;
   const settle = () => editor.settle();
   const set = (changes: Partial<Chosen>, doing?: string) => {
     stop();
@@ -96,15 +96,14 @@ export function createSpeaker(
   large.className = 'soft';
   large.textContent = 'The first time, some 75 MB is fetched for it. It takes longer over a script than the others do.';
   element.append(by.element, large, speed.element, pause.element, both);
-  document.getElementById('read-all')!.parentElement!.after(element);
 
   return {
-    show(busy) {
+    show(busy, doing) {
       if (busy) stop();
       hears.disabled = busy;
       const { project } = editor;
       const now = aloudOf(project);
-      put(summary, `Voice: ${readerFor(project).voice.name}`);
+      put(leads, `Voice: ${readerFor(project).voice.name}`);
       const all = VOICES.map(({ id, name, who, like }) => [id, `${name}, ${like}`, who] as const);
       by.show({ now: now.by, all: voiceBy(now.by) ? all : [...all, [now.by, `${now.by}, not known here`]] });
       large.hidden = !voiceBy(now.by)?.full;
@@ -113,6 +112,8 @@ export function createSpeaker(
       const some = toReadAgain(project).length > unread(project).length;
       // One that has the keyboard would lose it as it goes.
       again.hidden = !some && document.activeElement !== again;
+      // Who pressed it there sees how far it is there.
+      put(again, busy && doing ? `${doing}…` : 'Read all again');
       again.disabled = busy || (!some && again.hidden);
       again.setAttribute('aria-disabled', String(!some));
     },

@@ -43,7 +43,10 @@ export function createScripting(
   const [list, about, said] = [find('shots'), find('script-about'), find('script-said')];
   const [adds, reads] = [find<HTMLButtonElement>('add-shot'), find<HTMLButtonElement>('read')];
   const prompter = createPrompter();
-  const voicing = createVoicing(editor, around, say, (words) => (said.textContent = words));
+  const voicing = createVoicing(editor, around, say, (words) => {
+    said.textContent = words;
+    find('settings-said').textContent = words;
+  });
   const filming = createFilming(editor, around, say, (words) => (said.textContent = words));
   const rows = new Map<string, Row>();
   const script = () => editor.project.script ?? [];
@@ -278,7 +281,11 @@ export function createScripting(
   let shown: readonly Shot[] | undefined;
   return {
     show() {
-      if (!list.parentElement!.checkVisibility()) return;
+      if (!list.parentElement!.checkVisibility()) {
+        // How it is read aloud is on another page, which is seen without this.
+        if (find('settings').checkVisibility()) voicing.show();
+        return;
+      }
       filming.show();
       const all = script();
       voicing.show();

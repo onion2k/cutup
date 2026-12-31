@@ -1324,6 +1324,82 @@ dd {
   color: var(--soft);
 }
 
+/* The page of settings, in the place of the timeline and the panels, with the picture beside it. */
+.setting :is(#timeline, #panels, #every, #onward:not([hidden])) {
+  display: none;
+}
+#to-settings[aria-expanded='true'] {
+  --fill: var(--item);
+}
+.setting main {
+  grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr);
+}
+#settings {
+  grid-area: 1 / 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 24px 32px;
+}
+#settings .top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 12px;
+  background: var(--ground);
+}
+#settings [tabindex='-1']:focus-visible {
+  outline: none;
+}
+#settings-said:empty {
+  display: none;
+}
+.sets {
+  display: grid;
+  gap: 40px;
+  max-width: 560px;
+}
+.sets > section,
+#settings-fields {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 64px;
+}
+#settings-fields {
+  gap: 28px;
+}
+.set {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 64px;
+}
+.sets h3 {
+  font-size: 1rem;
+}
+.sets h4 {
+  color: var(--soft);
+  font-weight: 400;
+}
+/* The name of each beside what it is set by, as there is room for both here. */
+.sets {
+  --names: 180px;
+}
+.sets .row:not(:has(input[type='range'], .choices, textarea)) {
+  grid-template-columns: var(--names) minmax(0, 1fr);
+}
+.sets .row:has(input[type='range']) {
+  grid-template-columns: var(--names) minmax(0, 1fr) 90px;
+}
+.sets .row input[type='range'] {
+  grid-area: 1 / 2;
+}
+#script-panel > [data-settings],
+#captions-panel > [data-settings] {
+  margin-top: 12px;
+}
+
 /* The timeline. */
 #timeline {
   grid-area: 2 / 1 / 3 / -1;
@@ -2010,7 +2086,7 @@ button.head[aria-pressed='true'] {
     flex: 1 1 0;
   }
   #wearing {
-    max-width: 50%;
+    max-width: 34%;
   }
   /* The second line. */
   #open-now {
@@ -2070,6 +2146,44 @@ button.head[aria-pressed='true'] {
   #scroll {
     max-height: none;
     min-height: 0;
+  }
+  /* The picture stays in sight above what is set, and is small enough to leave room for it. */
+  .setting #view {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    border-bottom: 1px solid var(--rule);
+  }
+  .setting #picture {
+    width: min(100cqw, 26vh * var(--ratio, 1.7778));
+  }
+  .setting :is(#sizes, #frame, #only, #every, #guide, #status) {
+    display: none;
+  }
+  #settings {
+    overflow: visible;
+    padding: 0 12px 80px;
+  }
+  .sets {
+    --names: 108px;
+  }
+  /* The way back is always at hand, where the next step is on the page it leads to. */
+  #settings-done {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    min-height: 60px;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: var(--ground);
+  }
+  #settings .top {
+    position: static;
+  }
+  .sets > section,
+  .set {
+    scroll-margin-top: calc(26vh + 72px);
   }
   #panels {
     display: block;

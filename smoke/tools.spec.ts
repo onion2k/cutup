@@ -1,7 +1,7 @@
 /** The editing tools, each by its button and by its key, and each of them one step back. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BRICKS, expect, go, LEAVES, project, talk, test } from './app';
+import { BRICKS, expect, go, LEAVES, project, talk, test, further, settings } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -37,7 +37,8 @@ test('a video goes at another speed, by a slider and by a number', async ({ page
   await put(page, clip('thirty.mp4'));
   const was = (await itemsOf(page))[0]!;
   await at(page, 'thirty').click();
-  const box = details(page).getByRole('spinbutton', { name: 'Speed' });
+  await page.getByRole('button', { name: 'More settings' }).click();
+  const box = settings(page).getByRole('group', { name: 'Time and speed' }).getByRole('spinbutton', { name: 'Speed' });
   await box.fill('50');
   await press(page, 'Tab');
   const speed = async () => {
@@ -47,7 +48,7 @@ test('a video goes at another speed, by a slider and by a number', async ({ page
   expect(await speed()).toEqual([was.lasts * 2, 50]);
   await undo(page).click();
   // There and back in one pull, it is as it was to the frame.
-  const slider = details(page).getByRole('slider', { name: 'Speed' });
+  const slider = settings(page).getByRole('group', { name: 'Time and speed' }).getByRole('slider', { name: 'Speed' });
   const { x, y, width, height } = (await slider.boundingBox())!;
   await page.mouse.move(x + 8 + ((width - 16) * 75) / 375, y + height / 2);
   await page.mouse.down();
@@ -104,14 +105,18 @@ test('only the look is pasted, and words in a field are copied as words', async 
   await details(page).getByRole('heading').dblclick();
   await press(page, 'ControlOrMeta+c');
   expect(await page.locator('#said').textContent()).not.toContain('copied');
-  const size = details(page).getByRole('spinbutton', { name: 'Size' });
-  await size.fill('50');
-  await press(page, 'Tab');
+  await further(page, async (more) => {
+    await more.getByRole('spinbutton', { name: 'Size' }).fill('50');
+    await press(page, 'Tab');
+  });
   await details(page).getByRole('button', { name: 'Fill the frame' }).focus();
   await at(page, 'Leaves').focus();
   await press(page, 'ControlOrMeta+c');
-  await size.click({ clickCount: 3 });
-  await press(page, 'ControlOrMeta+c', 'ControlOrMeta+v');
+  // Nor are they those that are typed.
+  await further(page, async (more) => {
+    await more.getByRole('spinbutton', { name: 'Size' }).click({ clickCount: 3 });
+    await press(page, 'ControlOrMeta+c', 'ControlOrMeta+v');
+  });
   expect((await laid(page))[0]).toBe(FIRST);
   const sizes = async () => (await itemsOf(page)).map(({ place }) => place.size);
   await at(page, 'Bricks').click();
@@ -129,9 +134,10 @@ test('a sound comes in and goes, is taken off its picture, and the picture is pu
   await put(page, clip('heard.mp4'));
   await at(page, 'heard').click();
   const { lasts } = (await itemsOf(page))[0]!;
-  await details(page).getByRole('spinbutton', { name: 'Fade in' }).fill('0.5');
+  await page.getByRole('button', { name: 'More settings' }).click();
+  await settings(page).getByRole('spinbutton', { name: 'Fade in' }).fill('0.5');
   await press(page, 'Tab');
-  await details(page).getByRole('slider', { name: 'Fade out' }).focus();
+  await settings(page).getByRole('slider', { name: 'Fade out' }).focus();
   await press(page, 'ArrowRight', 'ArrowRight');
   const fades = async () => (await itemsOf(page)).map(({ fades }) => fades);
   expect(await fades()).toEqual([{ in: 15, out: 2 }]);
@@ -149,7 +155,8 @@ test('a sound comes in and goes, is taken off its picture, and the picture is pu
   expect(rest!).toBeGreaterThan(0.05);
   expect(first!).toBeLessThan(rest! / 3);
 
-  await details(page).getByRole('button', { name: 'Take the sound off' }).click();
+  await settings(page).getByRole('button', { name: 'Take the sound off' }).click();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   expect((await laid(page)).map((all) => all.length > 0)).toEqual([true, true]);
   await expect(details(page).getByText('Sound 1')).toBeVisible();
   const [sound, video] = await itemsOf(page);
@@ -239,8 +246,10 @@ test('a sound layer goes quieter under what is said on another', async ({ page }
   // It is put after the other, and goes under it on the layer that was added.
   await at(page, 'Voice').click();
   await press(page, 'Shift+ArrowDown');
-  await details(page).getByRole('spinbutton', { name: 'Start' }).fill('0');
-  await press(page, 'Tab');
+  await further(page, async (more) => {
+    await more.getByLabel('Start').fill('0');
+    await press(page, 'Tab');
+  });
   expect((await project(page)).layers.map(({ items }) => items.map(({ at }) => at))).toEqual([[0], [], [0]]);
   /** How loud it is in the first second, and in the last half of the one after the voice. */
   const loud = async () => {
@@ -354,9 +363,10 @@ test.describe('several at once', () => {
 
   test('are chosen, moved, copied, dressed and deleted by the keyboard', async ({ page }) => {
     await at(page, 'Bricks').click();
-    const size = details(page).getByRole('spinbutton', { name: 'Size' });
-    await size.fill('50');
-    await press(page, 'Tab');
+    await further(page, async (more) => {
+      await more.getByRole('spinbutton', { name: 'Size' }).fill('50');
+      await press(page, 'Tab');
+    });
     await at(page, 'Bricks').focus();
     await press(page, 'ControlOrMeta+c', 'ControlOrMeta+Shift+ArrowRight', 'ControlOrMeta+Shift+ArrowRight');
     expect(await chosen(page)).toBe('Bricks,Ferns,Moss');

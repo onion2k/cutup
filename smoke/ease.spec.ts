@@ -1,7 +1,7 @@
 /** The way through it for somebody who has never been here: what there is to do is said, and each step of it is one press. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BRICKS, expect, go, item, lay, LEAVES, mediaOf, open, project, talk, test, video } from './app';
+import { BRICKS, expect, go, item, lay, LEAVES, mediaOf, open, project, settings, talk, test, video } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -73,9 +73,6 @@ test('what is used seldom is folded away until it is wanted, and stays as it was
   const page = await context.newPage();
   await page.goto('/');
   await page.waitForFunction(() => 'cutup' in window);
-  await expect(details(page).getByText('Go between items')).toBeHidden();
-  await details(page).getByText('Keyboard shortcuts').click();
-  await expect(details(page).getByText('Go between items')).toBeVisible();
   await expect(press(page, 'Snap')).toBeHidden();
   await press(page, 'More').click();
   await expect(press(page, 'Snap')).toBeVisible();
@@ -83,9 +80,6 @@ test('what is used seldom is folded away until it is wanted, and stays as it was
   await lay(page, [item('n101', 0, 60, video((await mediaOf(page))[0]!.id))]);
   await page.locator('.item').click();
   await expect(details(page).getByRole('slider', { name: 'Volume' })).toBeVisible();
-  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeHidden();
-  await details(page).getByText('Time and speed').click();
-  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
   // Movement is folded away as well, until something moves.
   await expect(details(page).getByRole('button', { name: 'Slow zoom in' })).toBeHidden();
   await page.locator('.item').press('k');
@@ -94,11 +88,89 @@ test('what is used seldom is folded away until it is wanted, and stays as it was
   await page.reload();
   await page.waitForFunction(() => 'cutup' in window);
   await page.locator('.item').click();
-  await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
-  await expect(details(page).getByRole('spinbutton', { name: 'Turned' })).toBeHidden();
   await expect(press(page, 'Less')).toBeVisible();
   await context.close();
 });
+
+for (const [width, height] of [
+  [1280, 800],
+  [375, 667],
+  [320, 568],
+] as const)
+  test(`what is seldom set has a page of its own, beside the picture and away from the timeline, at ${width} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 'heard.mp4');
+    await lay(page, [
+      item('n101', 0, 60, video((await mediaOf(page))[0]!.id)),
+      item('n102', 60, 30, { kind: 'title', style: 'title', text: 'Hello' }),
+    ]);
+    const [leads, more, timeline] = [
+      press(page, 'Settings'),
+      settings(page),
+      page.getByRole('region', { name: 'Timeline' }),
+    ];
+    // Nothing is chosen, so there is only what goes for all of the video.
+    await leads.click();
+    await expect(more).toBeVisible();
+    await expect(page.locator('#stage')).toBeVisible();
+    await expect(timeline).toBeHidden();
+    await expect(page.locator('#settings-clip')).toBeHidden();
+    await expect(more.getByRole('heading', { name: 'Settings' })).toBeFocused();
+    await expect(more.getByText('Go between items')).toBeVisible();
+    // Fetched with the script, whose panel nobody has opened.
+    await expect(more.getByRole('button', { name: 'Hear it' })).toBeVisible();
+    await more.getByLabel('Your name').fill('Ada');
+    await more.getByLabel('Your name').press('ControlOrMeta+z');
+    expect((await project(page)).pack).toBeUndefined();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeHidden();
+    await expect(leads).toBeFocused();
+
+    // What is chosen has its own there, and is gone from there with it.
+    await page.locator('.item').first().click();
+    if (width < 900) await page.getByRole('tab', { name: 'Details' }).click();
+    await expect(details(page).getByRole('slider', { name: 'Volume' })).toBeVisible();
+    await expect(details(page).getByRole('slider', { name: 'Speed' })).toHaveCount(0);
+    await press(page, 'More settings').click();
+    await expect(more.getByRole('heading', { name: 'heard' })).toBeInViewport();
+    await more.getByRole('group', { name: 'Time and speed' }).getByRole('spinbutton', { name: 'Speed' }).fill('200');
+    await page.keyboard.press('Tab');
+    expect((await pictures(page))[0]!.lasts).toBe(30);
+    // The picture is over none of what is set, and nothing is wider than the page.
+    const under = await page.evaluate(() => {
+      const [view, first] = ['view', 'settings-clip-title'].map((id) =>
+        document.getElementById(id)!.getBoundingClientRect(),
+      );
+      return [innerWidth > 900 || view!.bottom <= first!.top, document.documentElement.scrollWidth <= innerWidth];
+    });
+    expect(under).toEqual([true, true]);
+    const small = await page
+      .locator('button, select, #settings input')
+      .evaluateAll(
+        (all, least) =>
+          all
+            .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < least)
+            .map((one) => one.outerHTML.slice(0, 90)),
+        width < 900 ? 44 : 24,
+      );
+    expect(small).toEqual([]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings-${width}.png` });
+    await press(page, 'Back to editing').click();
+    await expect(timeline).toBeVisible();
+    await expect(press(page, 'More settings')).toBeFocused();
+    await expect(page.locator('.item')).toHaveCount(2);
+
+    // With what was chosen gone, nothing of it is left there.
+    await page.evaluate(() =>
+      window.cutup.editor.edit((from) => ({ ...from, layers: from.layers.map((layer) => ({ ...layer, items: [] })) })),
+    );
+    await expect(press(page, 'More settings')).toBeHidden();
+    await leads.click();
+    await expect(page.locator('#settings-clip')).toBeHidden();
+    await expect(more.getByRole('heading', { name: 'Settings' })).toBeFocused();
+  });
 
 test('the project is called something else where its name stands', async ({ page }) => {
   await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);

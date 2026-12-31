@@ -19,7 +19,7 @@ const box = async (page: Page) => {
   return all;
 };
 const begin = async (page: Page) => {
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'New pack' }).click();
   await expect(maker(page).getByRole('heading', { name: 'My pack' })).toBeVisible();
 };
@@ -55,12 +55,12 @@ test('a pack is made from nothing, and is the same in another browser', async ({
   // It is seen on the cards beside it, in the font that was only just added.
   const drawn = () => maker(page).locator('.seen canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()); // prettier-ignore
   const plain = await drawn();
-  await page.getByLabel('Title font').selectOption('blocks.ttf');
+  await maker(page).getByLabel('Title font').selectOption('blocks.ttf');
   const once = await drawn();
   expect(once).not.toBe(plain);
-  await page.getByLabel('Title font').selectOption('This device’s own');
+  await maker(page).getByLabel('Title font').selectOption('This device’s own');
   expect(await drawn()).toBe(plain);
-  await page.getByLabel('Title font').selectOption('blocks.ttf');
+  await maker(page).getByLabel('Title font').selectOption('blocks.ttf');
 
   await press(page, 'Cards');
   await press(page, 'New card');
@@ -283,7 +283,7 @@ test('how long shots and cards take is set, gone back on, and gone by in a video
 
   // Emptied, it is as usual again, and the pack says nothing of it.
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'Edit My pack' }).click();
   await press(page, 'Transitions');
   for (const one of [shots, cards]) {
@@ -304,7 +304,7 @@ test('one that is changed changes no video until it is updated, and nothing is l
   await page.locator('#cards').getByRole('button', { name: 'Title' }).click();
   const before = await picture(page);
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'Edit My pack' }).click();
   await page.getByLabel('Paper, behind words').fill('#ffcc00');
   // Escape asks first, and goes on with it.
@@ -315,12 +315,16 @@ test('one that is changed changes no video until it is updated, and nothing is l
   await press(page, 'Cards');
   await press(page, 'Add words');
   await press(page, 'Keep');
-  await expect(page.locator('#packs-said')).toHaveText('My pack is kept. This video is as it was until you press Update, beside the pack.'); // prettier-ignore
+  await expect(page.locator('#packs-said')).toHaveText('My pack is kept. This video is as it was until you press Update, in Settings.'); // prettier-ignore
   await page.locator('#packs-close').click();
   expect(await picture(page)).toBe(before);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Update to what the pack is now' }).click();
-  // The card is still chosen, and what is new on it is asked for at once.
-  await expect(page.locator('#details-panel').getByLabel('What you do')).toHaveCount(1);
+  // What is new on the card is asked for right there, and the card is still chosen.
+  await page.locator('#settings').getByLabel('What you do').fill('Writer');
+  await page.getByRole('button', { name: 'Back to editing' }).click();
+  await expect(page.locator('.item').first()).toHaveAttribute('aria-pressed', 'true');
+  expect((await project(page)).pack!.always).toEqual({ role: 'Writer' });
   expect((await project(page)).pack!.colours.paper).toBe('#ffcc00');
   expect(await picture(page)).not.toBe(before);
 
@@ -339,7 +343,7 @@ test('one that is changed changes no video until it is updated, and nothing is l
           };
         }),
     );
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'Edit My pack' }).click();
   await press(page, 'Files');
   await page.getByLabel('Add files').last().setInputFiles('smoke/fonts/blocks.ttf');
@@ -363,7 +367,7 @@ test('one that is changed changes no video until it is updated, and nothing is l
   await page.evaluate(() => window.cutup.keeping.flush());
   await page.reload();
   await page.waitForFunction(() => 'cutup' in window);
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await expect(page.getByRole('button', { name: 'Edit My pack' })).toBeVisible();
 });
 

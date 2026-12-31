@@ -56,14 +56,20 @@ test('a card is put in and changed by its controls, and all of it can be undone'
   await expect(box).toHaveValue('Two days');
   await box.blur();
   await details.getByLabel('Subject').fill('Work');
-  await details.getByLabel('Your name').fill('Ada');
-  await details.getByLabel('Your name').blur();
+  const every = page.getByRole('button', { name: 'Name and fonts on every card' });
+  await every.click();
+  await expect(page.getByRole('heading', { name: 'Look' })).toBeFocused();
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Your name').blur();
   expect(await first()).toEqual(title('Two days', { words: { topic: 'Work' } }));
   expect((await project(page)).pack!.always).toEqual({ name: 'Ada' });
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   const typed = await drawn();
   expect(typed).not.toBe(before);
 
-  await details.getByLabel('Title font').selectOption('blocks.ttf');
+  await every.click();
+  await page.getByRole('combobox', { name: 'Title font' }).selectOption('blocks.ttf');
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   expect(await drawn()).not.toBe(typed);
   // What was typed in one go is one step.
   for (const text of ['Two days', 'Two days', 'Two days', 'Your title']) {
@@ -87,7 +93,9 @@ test('credits go last and a name strip over the rest, and both are what they say
   // It says nothing before it has a name, and then nothing of it is seen.
   const strip = () => page.evaluate(() => window.cutup.pixels().then(({ data, width, height }) => [...data.slice((Math.floor(height * 0.79) * width + Math.floor(width * 0.2)) * 4)].slice(0, 3))); // prettier-ignore
   const without = await strip();
+  await page.getByRole('button', { name: 'Name and fonts on every card' }).click();
   await page.getByLabel('Your name').fill('Ada');
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   // Its edge is near, and is a little in it where it is drawn small.
   await expect.poll(async () => (await strip()).every((part) => part > 235)).toBe(true);
   expect(without.every((part) => part > 235)).toBe(false);

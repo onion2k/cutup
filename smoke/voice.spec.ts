@@ -259,32 +259,39 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   const lasting = async () => (await heard(page))[0]!.map(({ lasts }) => lasts);
   const own = await lasting();
 
-  await page.getByText('Voice: Heart', { exact: true }).click();
+  await press(page, 'Voice: Heart').click();
   await expect(press(page, 'Read all again')).toBeHidden();
   const speed = page.getByRole('spinbutton', { name: 'Speed' });
   await speed.fill('80');
   await speed.press('Enter');
-  await expect(state(page, 1)).toContainText('at another speed or pause');
   await press(page, 'Read all again').click();
+  await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
+  await expect(press(page, 'Read aloud what is left')).toBeVisible({ timeout: 20_000 });
   const slow = await lasting();
   expect(slow[0]! / own[0]!).toBeGreaterThan(1.08);
   // The pause is between two sentences, so the shot that has one alone is left as it is.
+  await press(page, 'Voice: Heart').click();
   const pause = page.getByRole('spinbutton', { name: 'Pause between sentences' });
   await pause.fill('1.3');
   await pause.press('Enter');
+  await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toContainText('at another speed or pause');
   await expect(state(page, 2)).toHaveText(/ s$/);
+  await press(page, 'Voice: Heart').click();
   await press(page, 'Read all again').click();
+  await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
   const halting = await lasting();
   expect(halting[1]).toBe(slow[1]);
   // A second more, and a frame either way.
   expect(Math.abs(halting[0]! - slow[0]! - 30)).toBeLessThanOrEqual(1);
 
+  await press(page, 'Voice: Heart').click();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Miles, resonant' });
-  await expect(page.getByText('Voice: Miles', { exact: true })).toBeVisible();
+  await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toContainText('by Heart');
+  await press(page, 'Voice: Miles').click();
   await press(page, 'Hear it').click();
   await expect(press(page, 'Stop')).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => document.documentElement.dataset.played)).toBe('1');
@@ -300,7 +307,8 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   // Each choice is a step of its own.
   await press(page, 'Undo').click();
   await press(page, 'Undo').click();
-  await expect(page.getByText('Voice: Heart', { exact: true })).toBeVisible();
+  await press(page, 'Back to editing').click();
+  await expect(press(page, 'Voice: Heart')).toBeVisible();
   await press(page, 'Redo').click();
   for (const [width, height] of [
     [1280, 800],
@@ -308,9 +316,11 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
     [320, 568],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await page.getByText('Voice: Miles', { exact: true }).scrollIntoViewIfNeeded();
+    await press(page, 'Voice: Miles').click();
+    await expect(press(page, 'Hear it')).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/aloud-${width}.png`, fullPage: true });
+    await press(page, 'Back to editing').click();
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -327,7 +337,7 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
   const asked: string[] = [];
   page.on('request', (request) => asked.push(request.url()));
   await write(page, 'Hello there. This is a test.');
-  await page.getByText('Voice: Heart', { exact: true }).click();
+  await press(page, 'Voice: Heart').click();
   const more = page.getByText('some 75 MB is fetched for it');
   await expect(more).toBeHidden();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Hadley full, calm, American woman' });
@@ -342,6 +352,7 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${width}.png`, fullPage: true });
   }
+  await press(page, 'Back to editing').click();
   await press(page, 'Read aloud what is left').click();
   await expect(state(page, 1)).toContainText(/Fetching the voice, \d+%…/, { timeout: 20_000 });
   await press(page, 'Stop reading').click();
@@ -402,11 +413,12 @@ test('a video that is laid out stays together as its voice is read again slower'
   const before = await laid();
   expect(before.captions.length).toBeGreaterThan(1);
   await page.getByRole('tab', { name: 'Script' }).click();
-  await page.getByText('Voice: Heart', { exact: true }).click();
+  await press(page, 'Voice: Heart').click();
   const speed = page.getByRole('spinbutton', { name: 'Speed' });
   await speed.fill('80');
   await speed.press('Enter');
   await press(page, 'Read all again').click();
+  await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
   const after = await laid();
   expect(after.captions).toEqual(before.captions);

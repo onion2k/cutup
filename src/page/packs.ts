@@ -218,7 +218,7 @@ export function createPacks({
           dialog.showModal();
           show();
           said.textContent =
-            pack.from.id === editor.project.pack?.from?.id ? `${pack.from.name} is kept. This video is as it was until you press Update, beside the pack.` : `${pack.from.name} is kept. Press Use to put it on this video.`; // prettier-ignore
+            pack.from.id === editor.project.pack?.from?.id ? `${pack.from.name} is kept. This video is as it was until you press Update, in Settings.` : `${pack.from.name} is kept. Press Use to put it on this video.`; // prettier-ignore
         },
       }),
     ));
