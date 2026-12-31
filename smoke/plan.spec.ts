@@ -53,6 +53,44 @@ test('shows all of a video before there is any, and has the hook written where i
   await expect(page.locator('#shots .its-part:visible')).toHaveText([/^Hook/, /^The how/]);
 });
 
+test('has a hook begun in a ready-made way, by filling in its blanks', async ({ page }) => {
+  await part(page, 'Hook').click();
+  const [begin, says, adds] = [details(page).getByLabel('Begin with'), details(page).getByLabel('What you say in the hook'), details(page).getByRole('button', { name: 'Add the hook' })]; // prettier-ignore
+  const blank = (name: string) => details(page).getByLabel(name, { exact: true });
+  await says.fill('My own.');
+  await begin.selectOption({ label: 'What went wrong' });
+  await expect(blank('What you did')).toBeFocused();
+  await expect(says).toHaveValue('___. Then ___. Here is what went wrong.');
+  // What was typed before is still there, and so is what was filled in.
+  await page.keyboard.type('we built a boat');
+  await begin.selectOption({ label: 'Your own words' });
+  await expect(says).toHaveValue('My own.');
+  await expect(blank('What you did')).toHaveCount(0);
+  await begin.selectOption({ label: 'What went wrong' });
+  await expect(says).toHaveValue('We built a boat. Then ___. Here is what went wrong.');
+  // It is not put in with a blank in it, and goes to that instead.
+  await adds.click();
+  await expect(blank('What happened')).toBeFocused();
+  expect((await project(page)).script).toBeUndefined();
+  await page.keyboard.type('it sank');
+  await page.keyboard.press('Enter');
+  expect((await project(page)).script).toMatchObject([{ says: 'We built a boat. Then it sank. Here is what went wrong.', part: 'hook' }]); // prettier-ignore
+
+  // Changed by hand, it is of one's own words.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await part(page, 'Hook').click();
+  await begin.selectOption({ label: 'Before and after' });
+  await says.fill('This was a door.');
+  await expect(begin).toHaveValue('');
+  await expect(blank('What it was')).toHaveCount(0);
+  await adds.click();
+  expect((await project(page)).script).toMatchObject([{ says: 'This was a door.', part: 'hook' }]);
+  // Only a hook has them.
+  await part(page, 'Close').click();
+  await expect(details(page).getByLabel('What you say in the close')).toBeVisible();
+  await expect(begin).toHaveCount(0);
+});
+
 test('has what is missing stand before the first frame, and a shot that is taken for it before the title', async ({
   page,
 }) => {
