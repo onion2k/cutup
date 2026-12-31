@@ -1,32 +1,36 @@
 /*
- * The look named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink, or has a ring of
- * it. One size of type but for the name, one height of control, no shadows. Every colour is a token, for light and for dark.
+ * The look named Quiet: nothing has a colour but the pictures, and nothing is as loud as they are. Buttons are a tint with no edge, or
+ * no more than their words where many stand in a row. What is chosen has a thin ring. Only what is to be pressed next is filled
+ * with the ink. One size of type, one height of control, no shadows. Every colour is a token, for light and for dark.
  */
 :root {
   color-scheme: light dark;
   --ground: #ffffff;
-  --field: #f2f2f2;
-  --item: #e4e4e4;
-  --ink: #141414;
-  --soft: #474747;
-  --edge: #767676;
-  --rule: #cfcfcf;
+  --field: #f7f7f7;
+  --tint: #f0f0f0;
+  --item: #e6e6e6;
+  --ink: #1f1f1f;
+  --soft: #525252;
+  --edge: #8a8a8a;
+  --rule: #e6e6e6;
   --on-ink: #ffffff;
   --night: #141414;
   --day: #f3f3f3;
-  --corner: 3px;
+  --fill: var(--tint);
+  --corner: 6px;
   --control: 32px;
   --gap: 8px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #1b1b1b;
-    --field: #262626;
+    --field: #222222;
+    --tint: #2b2b2b;
     --item: #3a3a3a;
-    --ink: #f3f3f3;
-    --soft: #c4c4c4;
-    --edge: #8a8a8a;
-    --rule: #454545;
+    --ink: #e8e8e8;
+    --soft: #b8b8b8;
+    --edge: #808080;
+    --rule: #323232;
     --on-ink: #1b1b1b;
     --night: #141414;
     --day: #f3f3f3;
@@ -43,7 +47,7 @@ body {
   background: var(--ground);
   color: var(--ink);
   font:
-    500 0.875rem/1.4 system-ui,
+    400 0.875rem/1.4 system-ui,
     sans-serif;
 }
 .icons {
@@ -61,11 +65,12 @@ body {
   flex: 1;
 }
 h1 {
-  font-size: 1.125rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 h2 {
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 p,
@@ -95,42 +100,92 @@ input[type='color'] {
   min-height: var(--control);
   min-width: var(--control);
   padding: 0 12px;
-  border: 1px solid var(--edge);
+  border: 1px solid transparent;
   border-radius: var(--corner);
-  background: var(--ground);
+  background: var(--fill);
   color: var(--ink);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
+/* What is typed in has an edge, as it is not known by its words. */
+textarea,
+input[type='text'],
+input[type='number'],
+input[type='datetime-local'],
+input[type='color'] {
+  border-color: var(--edge);
+  background: var(--ground);
+}
+/* A tint would not be seen on a tint. */
+@media (min-width: 900px) {
+  #view {
+    --fill: var(--ground);
+  }
+}
+#checks,
+#journal .due,
+#shots .held {
+  --fill: var(--ground);
+}
+/* Where many stand in a row they are their words alone, until one is pointed at. */
+header,
+.tabs,
+.tools,
+.steps ol,
+#shots .top {
+  --fill: transparent;
+}
+/* But for the two that a video begins and ends with. */
+#add,
+#save {
+  --fill: var(--tint);
+}
+@media (hover: hover) {
+  #add:hover,
+  #save:hover:not(:disabled),
+  button:hover:not(:disabled, [aria-disabled='true']),
+  .button:hover,
+  select:hover {
+    --fill: var(--item);
+  }
+}
 button.icon {
   width: calc(var(--control) + 8px);
   padding: 0;
 }
-.strong,
-[aria-pressed='true'],
-[aria-selected='true'] {
+.strong {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--on-ink);
+  font-weight: 500;
+}
+[aria-pressed='true'] {
+  background: var(--item);
+  border-color: var(--edge);
+}
+[role='tab'] {
+  color: var(--soft);
+}
+[role='tab'][aria-selected='true'] {
+  border-radius: 0;
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
 }
 button:disabled,
 button[aria-disabled='true'] {
-  border-style: dashed;
-  color: var(--soft);
+  color: var(--edge);
   cursor: default;
 }
 /* Nothing that cannot be pressed is filled, however much it will matter. */
 .strong:disabled {
-  background: none;
-  border-color: var(--edge);
+  background: var(--fill);
 }
 button svg {
   width: 20px;
   height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -142,14 +197,14 @@ button svg {
 }
 :focus-visible,
 .button:focus-within {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 input[type='range'] {
   width: 100%;
   min-width: 0;
   height: var(--control);
-  accent-color: var(--ink);
+  accent-color: var(--soft);
 }
 input[type='number'] {
   width: 76px;
@@ -260,7 +315,7 @@ input[type='text']#called {
   padding: 0 8px;
   border-color: transparent;
   background: none;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
 }
 input[type='text']#called:is(:hover, :focus) {
@@ -382,11 +437,11 @@ main {
   background: var(--night);
 }
 #sizes [aria-pressed='true'] canvas {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 #sizes [aria-pressed='true'] span {
-  font-weight: 700;
+  font-weight: 600;
 }
 .transport {
   flex-wrap: wrap;
@@ -451,7 +506,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 summary::before {
@@ -485,7 +540,7 @@ details[open]::details-content {
   list-style: none;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .steps li {
   display: grid;
@@ -494,9 +549,13 @@ details[open]::details-content {
 .steps li button {
   justify-content: flex-start;
 }
+.steps li span {
+  padding-left: 13px;
+}
 .steps li.done button::after {
   content: '\2713';
   margin-left: auto;
+  color: var(--soft);
 }
 
 /* Files, transitions and effects. */
@@ -639,11 +698,11 @@ details[open]::details-content {
   background: var(--item);
 }
 .grid [aria-pressed='true'] canvas {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .grid [aria-pressed='true'] span {
-  font-weight: 700;
+  font-weight: 600;
 }
 .grid span {
   white-space: normal;
@@ -702,6 +761,18 @@ details[open]::details-content {
 }
 #shots label span {
   color: var(--soft);
+}
+/* Each has its name beside it, and with an edge round every one of them a long list would be all edges. */
+:is(#shots, #captions) textarea {
+  border-color: transparent;
+  background: var(--field);
+}
+:is(#shots, #captions) textarea:is(:hover, :focus) {
+  border-color: var(--edge);
+  background: var(--ground);
+}
+#shots .held textarea {
+  background: var(--ground);
 }
 /* As tall as what is in it, or with a bar to scroll by in a browser that cannot do that. */
 #shots textarea {
@@ -800,8 +871,7 @@ details[open]::details-content {
 }
 /* What is on the picture now. */
 #captions [aria-current] > button {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--item);
 }
 #captions textarea {
   width: 100%;
@@ -977,7 +1047,7 @@ dialog .top {
   border-top: 1px solid var(--rule);
 }
 .listed .name {
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .listed label {
@@ -1140,7 +1210,7 @@ dialog .top {
 /* Details. */
 h3 {
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 .points:not([hidden]) {
   display: grid;
@@ -1199,7 +1269,7 @@ dl {
   gap: 4px 12px;
 }
 dt {
-  font-weight: 700;
+  font-weight: 600;
 }
 dd {
   margin: 0;
@@ -1277,7 +1347,7 @@ button.head {
   text-align: left;
 }
 button.head[aria-pressed='true'] {
-  background: var(--ink);
+  background: var(--item);
 }
 #ruler {
   position: sticky;
@@ -1296,7 +1366,7 @@ button.head[aria-pressed='true'] {
   bottom: 0;
   height: 20px;
   padding-left: 4px;
-  border-left: 1px solid var(--edge);
+  border-left: 1px solid var(--item);
   line-height: 1.2;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
@@ -1343,7 +1413,7 @@ button.head[aria-pressed='true'] {
   pointer-events: none;
 }
 #timeline .item[aria-pressed='true']::after {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
 }
 #timeline .item canvas {
   position: absolute;
@@ -1412,8 +1482,12 @@ button.head[aria-pressed='true'] {
 #timeline .item [data-edge='end'] {
   right: 0;
 }
-#timeline .item[aria-pressed='true'] [data-edge] {
-  background: var(--ink);
+/* All of its width can be taken hold of, and half of it is seen. */
+#timeline .item[aria-pressed='true'] [data-edge='start'] {
+  border-left: 5px solid var(--ink);
+}
+#timeline .item[aria-pressed='true'] [data-edge='end'] {
+  border-right: 5px solid var(--ink);
 }
 #timeline .captions {
   height: var(--control);
@@ -1427,7 +1501,8 @@ button.head[aria-pressed='true'] {
   min-height: 0;
   padding: 0 6px;
   overflow: hidden;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--field);
+  background: var(--item);
   cursor: grab;
 }
 #timeline .caption > :first-child {
@@ -1456,7 +1531,7 @@ button.head[aria-pressed='true'] {
   top: auto;
   height: var(--join);
   z-index: 3;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   background: var(--ground);
   color: var(--ink);
 }

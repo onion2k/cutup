@@ -36,6 +36,8 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect(start(page)).toContainText('2 shots');
   await expect(step(page, 'Write a script')).toContainText('Done. 2 shots');
   await expect(step(page, 'Add your clips').getByRole('button')).toHaveClass(/strong/);
+  // One thing at a time stands out.
+  await expect(press(page, 'Save video')).not.toHaveClass(/strong/);
 
   const chooser = page.waitForEvent('filechooser');
   await start(page).getByRole('button', { name: 'Add clips' }).click();
@@ -60,6 +62,7 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'leaves.svg', 'credits']);
   await step(page, 'Add captions').getByRole('button').click();
   await expect(step(page, 'Add captions')).toContainText(/Done\. \d captions/);
+  await expect(press(page, 'Save video')).toHaveClass(/strong/);
   await step(page, 'Save your video').getByRole('button').click();
   await expect(page.getByRole('dialog', { name: 'Save your video' })).toBeVisible();
 });
