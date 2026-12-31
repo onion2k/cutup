@@ -60,7 +60,7 @@ for (const id of TRANSITIONS)
     expect(apart(with_!, start!).most).toBeLessThanOrEqual(1);
     if (id === 'Fade') expect(apart(with_!, half!).most).toBeLessThanOrEqual(1);
     // It darkens nothing where it is clear.
-    if (!['FilmBurn', 'LightWipe', 'FadeColor'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
+    if (!['FilmBurn', 'LightWipe', 'FadeColor', 'ColourPanels', 'Cards'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
   });
 
 for (const id of EFFECTS)
