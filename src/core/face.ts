@@ -4,6 +4,7 @@
  */
 import { layersAt, type Seen, type Shown } from './at';
 import { cardOf } from './cards';
+import { atRest } from './edits';
 import { endOf, lengthOf, overlapAt, type Project } from './project';
 
 export interface Face {
@@ -39,7 +40,11 @@ export function faceOf(project: Project): Face | undefined {
   const frame = clear ?? under ?? card;
   if (frame === undefined) return undefined;
   const ids = new Set(shownIn(layersAt(project, frame)).map(({ item }) => item));
-  const layers = project.layers.map((layer) => ({ ...layer, items: layer.items.filter(({ id }) => ids.has(id)) }));
+  // Its words are all there, or a card would be known by none of them.
+  const layers = project.layers.map((layer) => ({
+    ...layer,
+    items: layer.items.flatMap((item) => (ids.has(item.id) ? [atRest(item)] : [])),
+  }));
   return { project: { ...project, layers }, frame };
 }
 

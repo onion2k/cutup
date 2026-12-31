@@ -2,6 +2,7 @@
  * Several items at once, kept as they are to each other: moved, copied, and put down again. What was one after another
  * stays so, and what was seen while something was heard still is, on however many layers they are.
  */
+import { unpictured } from './cards';
 import { among, findItem, put } from './edits';
 import { endOf, suits, type Item, type Layer, type Project } from './project';
 
@@ -84,8 +85,7 @@ const whatIsLeft = (project: Project, all: Copied): Copied =>
     const there = (media: string | undefined) => project.media.some(({ id }) => id === media);
     if (what.kind !== 'title') return there(what.media) ? [one] : [];
     if (!what.picture || there(what.picture)) return [one];
-    const { kind, text, style, words } = what;
-    return [{ ...one, item: { ...one.item, what: { kind, text, style, ...(words ? { words } : {}) } } }];
+    return [{ ...one, item: { ...one.item, what: unpictured(what) } }];
   });
 
 /**

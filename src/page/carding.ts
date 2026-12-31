@@ -1,8 +1,10 @@
 /** The cards as they are worked on: the buttons that put one in, and the rows in the details that say what is on it. */
 import { ALWAYS, cardOf, cardsIn, type Title } from '../core/cards';
-import { addCard, findItem, idOf, setPack, setTitle } from '../core/edits';
+import { wayOf } from '../core/appearing';
+import { addCard, appearAlike, findItem, idOf, setAppears, setPack, setTitle } from '../core/edits';
 import { FONTS, hadFrom, packOf, type Font } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
+import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { button, group, heading, selectRow, textRow, type Row } from './rows';
 
@@ -47,6 +49,9 @@ export function cardRows(
   more: {
     readonly pictures: () => readonly { readonly id: string; readonly name: string }[];
     readonly take: (id: string) => Promise<string | undefined>;
+    /** Plays the words of a card as they come. */
+    readonly watch: (id: string) => void;
+    readonly say: (words: string) => void;
   },
 ): void {
   const settle = () => editor.settle();
@@ -82,6 +87,37 @@ export function cardRows(
       (from) => ({ now: now(from).picture ?? '', all: all(from) }),
     );
   }
+  comingRows({
+    ...{ settle, row, now: (from) => now(from).appears },
+    set(changes, doing) {
+      const done = editor.edit((from) => setAppears(from, id, changes), doing ? { doing: `${id} ${doing}` } : {});
+      // One that is dragged is watched once it is let go of.
+      if (done && !doing && changes !== 'none') more.watch(id);
+    },
+  });
+  const short = document.createElement('p');
+  short.setAttribute('role', 'status');
+  short.textContent = 'This card is over before all of its words are in their place. Have them come sooner, or the card be longer.'; // prettier-ignore
+  const others = button('Same on every card', () => {
+    const done = editor.edit((from) => appearAlike(from, id));
+    more.say(done ? 'The words of every card come in like these.' : 'Those of every card do already.');
+  });
+  const watch = button('Watch it', () => more.watch(id));
+  const both = group(watch, others);
+  add(short, both);
+  row({ element: short, show: (is: boolean) => (short.hidden = !is) }, (from) => {
+    const { items, i, item } = findItem(from, id)!;
+    const { appears } = now(from);
+    return !!appears && !!wayOf(appears.id) && appears.lasts - (appears.gone ?? 0) > item.lasts - overlapAt(items, i);
+  });
+  row({ element: both, show: ([some, many]: readonly [boolean, boolean]) => {
+    [watch.hidden, others.hidden] = [!some, !many];
+    both.hidden = !some && !many;
+  } }, (from) => {
+    const titles = from.layers.flatMap(({ items }) => items.filter(({ what }) => what.kind === 'title'));
+    const its = (what: unknown) => JSON.stringify((what as Title).appears ?? 0);
+    return [!!now(from).appears, titles.some(({ what }) => its(what) !== its(now(from)))] as const;
+  }); // prettier-ignore
   add(heading('On every card', 'Typed once, for all the cards of this project.'));
   for (const [name, words] of Object.entries(ALWAYS))
     if (names.has(name))

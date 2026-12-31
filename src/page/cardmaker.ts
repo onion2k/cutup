@@ -98,12 +98,13 @@ export function createCardMaker(box: HTMLElement, bench: Bench, came: () => void
     drawn.set(canvas, from);
     const whole = FRAMES[to];
     [canvas.width, canvas.height] = [width, Math.round((width * whole.height) / whole.width)];
-    const { picture, small } = drawer.draw({ key: style, title, card: look }, pack, to);
+    const laid = drawer.lay({ key: style, title, card: look }, pack, to);
+    const picture = laid.draw();
     const context = canvas.getContext('2d')!;
     context.imageSmoothingQuality = 'high';
     if (picture) context.drawImage(picture, 0, 0, canvas.width, canvas.height);
     picture?.close();
-    return small;
+    return laid.small;
   };
 
   const shapes = SHAPES.map((to) => {
