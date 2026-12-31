@@ -21,6 +21,19 @@ import { laid, line } from './scene';
 
 const LOOK = { id: 'InkBleed', settings: {} };
 
+it('has what follows a change go along with it, but with one that is to be left alone', () => {
+  const { project } = laid([0, 100]);
+  const editor = createEditor(
+    project,
+    () => {},
+    (_, next) => ({ ...next, frame: 'tall' }),
+  );
+  const other = { ...project, made: 900 };
+  editor.edit(() => other);
+  expect(editor.project.frame).toBe('tall');
+  editor.edit(() => other, { alone: true });
+  expect(editor.project).toBe(other);
+});
 it('has a drag as one step, each part of it from where it began', () => {
   const { project, ids } = laid([0, 100]);
   const editor = createEditor(project, () => {});

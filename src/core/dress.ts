@@ -21,6 +21,13 @@ function withFiles(project: Project, packed: Packed, ready: Ready): Pick<Project
 }
 const usedIn = ({ layers }: Project): ReadonlySet<string> =>
   new Set(layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? what.media : (what.picture ?? []))))); // prettier-ignore
+/** As text, whatever order its keys are in, as those of a project that was kept and read again are in another. */
+const written = (value: unknown): string =>
+  JSON.stringify(value, (_, its: unknown) =>
+    its && typeof its === 'object' && !Array.isArray(its)
+      ? Object.fromEntries(Object.entries(its).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : its,
+  );
 
 /**
  * Has a project go by a pack, or by what that is now. Another it went by is let go of, with those of its files that nothing
@@ -48,7 +55,7 @@ export function wear(project: Project, packed: Packed, ready: Ready): Project {
   const used = usedIn(project);
   const before = again ? [] : Object.values(project.pack?.from?.files ?? {}).filter((id) => !used.has(id));
   const next = { ...project, ...withAll, media: withAll.media.filter(({ id }) => !before.includes(id)), pack };
-  return JSON.stringify([next.media, next.pack]) === JSON.stringify([project.media, project.pack]) ? project : next;
+  return written([next.media, next.pack]) === written([project.media, project.pack]) ? project : next;
 }
 
 /** Goes on with no pack: with all there is on offer, and its cards as they were. */

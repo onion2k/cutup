@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { cardOf } from '../src/core/cards';
 import type { Packed } from '../src/core/pack';
+import type { Item } from '../src/core/project';
 import { readPackFile } from '../src/page/bundle';
 import { expect, LEAVES, project, test } from './app';
 
@@ -233,6 +234,67 @@ test('a pack is made of what an answer says, and what is wrong in that is named'
   expect(Object.keys(pack.cards!)).toEqual(['title', 'credits', 'strip', 'captions', 'quote']);
   expect(pack.colours).toMatchObject({ paper: '#fbf3dd', ink: '#0a0a0a' });
   expect(pack.transitions!.map(({ id }) => id)).toEqual(['BookFlip']);
+});
+
+test('how long shots and cards take is set, gone back on, and gone by in a video', async ({ page }) => {
+  await begin(page);
+  await press(page, 'Transitions');
+  const [shots, cards] = [number(page, 'From one shot to the next'), number(page, 'To and from a card')];
+  await expect(shots).toHaveValue('');
+  await expect(cards).toHaveValue('');
+  // By letters it is changed once they are all there, and that is one step.
+  await shots.click();
+  await page.keyboard.type('0.5');
+  await page.keyboard.press('Tab');
+  await expect(cards).toBeFocused();
+  await page.keyboard.type('0');
+  await page.keyboard.press('Enter');
+  await press(page, 'Undo');
+  await expect(cards).toHaveValue('');
+  await expect(shots).toHaveValue('0.5');
+  await press(page, 'Undo');
+  await expect(shots).toHaveValue('');
+  await expect(maker(page).getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await press(page, 'Redo');
+  await press(page, 'Redo');
+  await expect(cards).toHaveValue('0');
+  // More than there can be is brought to the most, and what is no number changes nothing.
+  await cards.fill('9');
+  await cards.press('Enter');
+  await expect(cards).toHaveValue('5');
+  await cards.press('Control+a');
+  await page.keyboard.type('-');
+  await page.keyboard.press('Enter');
+  await expect(cards).toHaveValue('5');
+  await cards.fill('0');
+  await cards.press('Enter');
+  // They are there whatever is on offer.
+  await maker(page).getByLabel('Every transition there is, and any to come').check();
+  await expect(shots).toHaveValue('0.5');
+  await press(page, 'Keep');
+  expect((await exported(page, 'My pack')).pack.joins).toEqual({ shots: 15, cards: 0 });
+
+  await page.getByRole('button', { name: 'Use My pack' }).click();
+  await page.getByLabel('Add files').first().setInputFiles(['smoke/clips/thirty.mp4', 'smoke/clips/twenty-four.mp4']);
+  await expect.poll(async () => (await project(page)).layers[1]!.items.length).toBe(2);
+  await page.locator('#cards').getByRole('button', { name: 'Credits' }).click();
+  const [one, two, credits] = (await project(page)).layers[1]!.items as [Item, Item, Item];
+  expect([one.at + one.lasts - two.at, two.at + two.lasts - credits.at]).toEqual([15, 0]);
+
+  // Emptied, it is as usual again, and the pack says nothing of it.
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.getByRole('button', { name: 'Edit My pack' }).click();
+  await press(page, 'Transitions');
+  for (const one of [shots, cards]) {
+    await one.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Tab');
+    await expect(one).toHaveValue('');
+  }
+  await press(page, 'Keep');
+  expect((await exported(page, 'My pack')).pack).not.toHaveProperty('joins');
 });
 
 test('one that is changed changes no video until it is updated, and nothing is lost by the way', async ({ page }) => {

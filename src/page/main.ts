@@ -258,7 +258,7 @@ let store: Store | undefined;
 const withPacks = (): Promise<Packs> =>
   (packing ??= import('./packs').then(async ({ createPacks }) => {
     const made = createPacks({
-      ...{ store, editor, fileOf, download, tell, say, changed: later },
+      ...{ store, editor, fileOf, download, tell, say, changed: later, keeping: () => keeping },
       // It is listened to under a name that no file of a project has, and let go of.
       look: (file) => look(file, (lasts) => sound.open('a pack', file, lasts)).finally(() => sound.close('a pack')),
       ready,

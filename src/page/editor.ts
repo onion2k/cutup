@@ -22,9 +22,10 @@ export interface Editor {
   readonly busy: boolean;
   /**
    * Makes a change, and says if there was any. With `doing`, all that follow by the same word are one step with it, up to
-   * `settle`. `choose` says what is chosen after it.
+   * `settle`. `choose` says what is chosen after it. `alone` has nothing go along with it, for a project that is to be just
+   * as it is given.
    */
-  edit(change: (project: Project) => Project, more?: { doing?: string; choose?: (next: Project) => Chosen | undefined }): boolean; // prettier-ignore
+  edit(change: (project: Project) => Project, more?: { doing?: string; alone?: boolean; choose?: (next: Project) => Chosen | undefined }): boolean; // prettier-ignore
   settle(): void;
   /** An id that nothing else will be given, for what is to be known by it before it is in the project. */
   reserve(): string;
@@ -80,12 +81,12 @@ export function createEditor(
     get busy() {
       return dragging !== undefined || history.doing !== undefined;
     },
-    edit(change, { doing, choose } = {}) {
+    edit(change, { doing, choose, alone } = {}) {
       cancel();
       const from = now();
       const made = change(from);
       if (made === from) return false;
-      const next = follow(from, made);
+      const next = alone ? made : follow(from, made);
       if (choose) chosen = choose(next);
       set(did(history, next, doing));
       return true;

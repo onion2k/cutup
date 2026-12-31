@@ -333,6 +333,27 @@
       <p id="packs-said" role="status"></p>
       <ul id="all-packs" class="listed"></ul>
     </dialog>
+    <dialog id="across" aria-labelledby="across-title">
+      <div class="top">
+        <h2 id="across-title">One pack on many videos</h2>
+        <button id="across-close" type="button">Close</button>
+      </div>
+      <p>
+        Each video says what would be done to it. It can be put back as it was until you change something else in it.
+      </p>
+      <div class="choices">
+        <label class="pair"><input id="across-joins" type="checkbox" checked />Cuts and transitions too</label>
+        <button id="across-choose" type="button" hidden>Choose all</button>
+      </div>
+      <ul id="across-all" class="listed" aria-label="Your videos"></ul>
+      <div class="foot">
+        <p id="across-said" role="status"></p>
+        <div class="choices">
+          <button id="across-go" type="button" class="strong" disabled>Put it on</button>
+          <button id="across-back" type="button" hidden>Put them all back</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="shapes" aria-labelledby="shapes-title">
       <div class="top">
         <h2 id="shapes-title">Save your video</h2>

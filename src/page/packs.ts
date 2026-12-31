@@ -3,6 +3,7 @@
  * that whoever has no pack does not wait for it. A project has a copy of what its pack says, and only the clips are had
  * from the pack that is kept.
  */
+import { alike } from '../core/alike';
 import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
 import { add, idOf } from '../core/edits';
 import { newPack } from '../core/packing';
@@ -11,9 +12,11 @@ import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS } from '../draw/transitions';
+import type { Across } from './across';
 import { layerFor } from './bin';
 import { readPackFile, writePackFile } from './bundle';
 import type { Editor } from './editor';
+import type { Keeping } from './keeping';
 import type { PackMaker } from './packmaker';
 import { fileNameOf, NotABundle, typeOf, type KeptFile } from './kept';
 import { button, group } from './rows';
@@ -38,7 +41,7 @@ export interface Packs {
   every(): readonly { readonly pack: Packed; readonly files: Readonly<Record<string, KeptFile>> }[];
   /** Whether a file of the project is among the clips on show here, and so need not be listed twice. */
   lists(media: string): boolean;
-  /** Whether one is being made that is not kept yet. */
+  /** Whether one is being made that is not kept yet, or is being put on many videos. */
   readonly risky: boolean;
 }
 interface Held {
@@ -51,6 +54,7 @@ interface Held {
 export function createPacks({
   store,
   editor,
+  keeping,
   fileOf,
   ready,
   look,
@@ -61,6 +65,7 @@ export function createPacks({
 }: {
   readonly store: Store | undefined;
   readonly editor: Editor;
+  readonly keeping: () => Keeping | undefined;
   readonly fileOf: (media: string) => File | undefined;
   /** Makes a file known everywhere by the id it is to have, before the project has it. */
   readonly ready: (id: string, media: Media, file: File, had: KeptFile | undefined) => Promise<void>;
@@ -214,6 +219,31 @@ export function createPacks({
     maker.open(held?.pack ?? newPack(crypto.randomUUID(), 'My pack'), files, !held);
   };
 
+  /** And so is the window that has one put on many videos. */
+  let across: Across | undefined;
+  let crossing: Promise<Across> | undefined;
+  const spread = async (held: Held, among: Store) => {
+    across = await (crossing ??= import('./across').then(({ createAcross }) =>
+      createAcross({
+        ...{ store: among, editor, keeping, fileOf, ready, changed },
+        async putOn(pack, joins) {
+          const { ids } = await reach(all.get(pack.from.id)!, neededBy(pack));
+          const was = keeping()?.asItIs();
+          const done = editor.edit((from) => alike(from, pack, ids, { joins }).project);
+          if (done && was) keeping()?.putOn(was);
+          return done;
+        },
+        // The list was made again if the pack was put on what is open, so the button that opened this may be another by now.
+        closed: ({ from }) => list.querySelector<HTMLElement>(`[data-across="${CSS.escape(from.id)}"]`)?.focus(),
+      }),
+    ).catch((error: unknown) => {
+      // It may only be out of reach for now.
+      crossing = undefined;
+      throw error;
+    })); // prettier-ignore
+    await across.open(held.pack, held.kept);
+  };
+
   const row = (held: Held): HTMLElement => {
     const { from, media } = held.pack;
     const [line, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -226,6 +256,12 @@ export function createPacks({
       made.setAttribute('aria-label', what);
       return made;
     };
+    const onMany = (among: Store) => {
+      const made = press('Put on many videos', `Put ${from.name} on many videos`, () => void does('Opening…', () => spread(held, among))); // prettier-ignore
+      made.dataset.across = from.id;
+      made.setAttribute('aria-haspopup', 'dialog');
+      return made;
+    };
     const usual = [
       on
         ? press('Take off', `Take off ${from.name}`, () => {
@@ -234,6 +270,7 @@ export function createPacks({
           })
         : press('Use', `Use ${from.name}`, () => void does('Opening…', () => use(held))),
       ...(on ? [press('Keep these words in it', `Keep the words, colours and fonts of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
+      ...(store ? [onMany(store)] : []),
       press('Edit', `Edit ${from.name}`, () => void does('Opening…', () => make(held))),
       press('Export', `Export ${from.name}`, () => void does('Making the file…', () => exported(held))),
       press('Delete', `Delete ${from.name}`, () => {
@@ -319,7 +356,7 @@ export function createPacks({
 
   return {
     get risky() {
-      return !!maker?.risky;
+      return !!maker?.risky || !!across?.busy;
     },
     async begin() {
       for (const one of (await store?.packs.all()) ?? []) {

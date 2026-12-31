@@ -205,6 +205,24 @@ describe('what is kept', () => {
     for (const odd of [new Blob(['a']), 7, null, { key: 'p', size: 9 }, { ...picture, size: '9' }])
       expect(listedOf({ ...one, picture: odd }).picture).toBeUndefined();
   });
+  it('has how it was before a pack was put on it, with the files of that, or nothing where that cannot be read', () => {
+    const { long, image } = scene();
+    const was = { project: { ...kept().project, frame: 'tall' as const }, files: { [image]: { key: 'b', type: 'image/png', size: 3 } }, changed: 2 }; // prettier-ignore
+    const one: Kept = { ...kept(), before: was };
+    expect(readKept(one)).toEqual({ kept: one, problems: [] });
+    expect([listedOf(one).back, 'back' in listedOf(kept())]).toEqual([true, false]);
+    // What is let go of is what neither of them names, whatever else of it cannot be read.
+    expect(keysOf(one)).toEqual(['k', 'b']);
+    expect(keysOf({ ...one, before: { ...was, project: 7 } })).toEqual(['k', 'b']);
+    for (const odd of [7, null, 'a', [], {}, { ...was, project: { version: 2 } }, { files: was.files }]) {
+      expect(readKept({ ...one, before: odd })).toEqual({ kept: kept(), problems: [] });
+      expect(listedOf({ ...one, before: odd }).back).toBeUndefined();
+      expect(keysOf({ ...one, before: odd })).toContain('k');
+    }
+    const loosely = { ...was, changed: 'x', files: { [long]: { key: 'k', type: 'text/html', size: 2 }, n99: { key: 'z', size: 1 }, [image]: 4 } }; // prettier-ignore
+    const got = readKept({ ...one, before: loosely });
+    expect('kept' in got && got.kept.before).toEqual({ ...was, changed: 0, files: { [long]: { key: 'k', type: '', size: 2 } } }); // prettier-ignore
+  });
   it('takes no kind of file for a page, and none by a name that everything has', () => {
     const { long } = scene();
     const odd = { ...kept(), files: { [long]: { key: 'k', type: 'text/html', size: 2 }, n99: { key: 'z', size: 1 } } };
@@ -233,8 +251,8 @@ describe('what is kept', () => {
 describe('keeping it as it is worked on', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
-  function setUp(more: Partial<Store> = {}) {
-    let { project } = scene();
+  function setUp(more: Partial<Store> = {}, from: Kept | { id: string } = { id: 'a' }) {
+    let project = 'project' in from ? from.project : scene().project;
     const written: Kept[] = [];
     const said: string[] = [];
     let keys = 0;
@@ -243,7 +261,7 @@ describe('keeping it as it is worked on', () => {
       keep: (file: Blob) => Promise.resolve({ key: `k${++keys}`, type: file.type, size: file.size }),
       ...more,
     } as Store;
-    const keeping = createKeeping({ store, from: { id: 'a' }, project: () => project, trouble: (words) => said.push(words) }); // prettier-ignore
+    const keeping = createKeeping({ store, from, project: () => project, trouble: (words) => said.push(words) }); // prettier-ignore
     const set = (next: Project) => {
       project = next;
       keeping.changed();
@@ -337,6 +355,54 @@ describe('keeping it as it is worked on', () => {
     await keeping.picture();
     await keeping.flush();
     expect(written.at(-1)).not.toHaveProperty('picture');
+  });
+  const had = (): Kept => {
+    const { project, long } = scene();
+    const files = { [long]: { key: 'k', type: 'video/mp4', size: 22 } };
+    const before = { project: { ...project, frame: 'tall' as const }, files, changed: 2 };
+    return { id: 'a', name: 'A walk', changed: 5, project, files, before };
+  };
+  it('goes on keeping how it was before the pack through another picture and another name, up to the first change', async () => {
+    const from = had();
+    const { keeping, written, set, now } = setUp({}, from);
+    expect(keeping.before).toBe(from.before);
+    await keeping.picture({ file: new Blob(['a']), of: '1-a' });
+    keeping.name = 'A run';
+    await keeping.flush();
+    expect(written.at(-1)).toMatchObject({ name: 'A run', before: from.before, picture: { of: '1-a' } });
+    const packed = now();
+    // A drag that is called off was no change.
+    set({ ...packed, made: 700 });
+    expect(keeping.before).toBeUndefined();
+    set(packed);
+    await keeping.flush();
+    expect(keeping.before).toBe(from.before);
+    set({ ...packed, made: 701 });
+    await keeping.flush();
+    expect(written.at(-1)).not.toHaveProperty('before');
+    // One that is kept has no way back any more, and says so also where the change is undone.
+    set(packed);
+    await keeping.flush();
+    expect([keeping.before, 'before' in written.at(-1)!]).toEqual([undefined, false]);
+  });
+  it('has the one that is open be put on and back, as old as it was then', async () => {
+    const from = had();
+    const { keeping, written, set, now } = setUp({}, from);
+    const [was, packed] = [keeping.asItIs(), { ...now(), made: 800 }];
+    expect(was).toEqual({ project: from.project, files: from.files, changed: 5 });
+    set(packed);
+    keeping.putOn(was);
+    await keeping.flush();
+    // What was right before this one, and not before the one that it had on already.
+    expect(written.at(-1)).toMatchObject({ project: packed, before: was });
+    expect(written.at(-1)!.changed).toBeGreaterThan(5);
+    set(was.project);
+    keeping.putBack(was.changed);
+    await keeping.flush();
+    expect(written.at(-1)).toEqual({ id: 'a', name: 'A walk', changed: 5, project: from.project, files: from.files });
+    keeping.name = 'A run';
+    await keeping.flush();
+    expect(written.at(-1)!.changed).toBeGreaterThan(5);
   });
   it('has no place in the list for one that nothing was done in, nor keeps one it was told to stop', async () => {
     const { keeping, written, set, now } = setUp();
