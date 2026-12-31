@@ -294,7 +294,7 @@ function readBy(project: Project, random: Random): Done {
   const changes = oneOf(random, [{ by: oneOf(random, ['heart', 'miles', 'gone', ' ']) }, { speed: between(random, 40, 200) }, { pause: between(random, -20, 300) }, { speed: NaN }]); // prettier-ignore
   const next = setAloud(project, changes);
   const check = () => {
-    if (!same({ ...next, aloud: 0 }, { ...project, aloud: 0 })) return 'something else was changed';
+    if (!same({ ...next, aloud: undefined }, { ...project, aloud: undefined })) return 'something else was changed';
     const again = new Set(toReadAgain(next));
     return unread(next).every((shot) => again.has(shot)) ? undefined : 'what is left would not be read';
   };
