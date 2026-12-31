@@ -280,6 +280,7 @@ const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say, go },
   script: () => tabs.go('script'),
+  posted: () => projects?.posted(),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape) =>
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), 'mp4'),

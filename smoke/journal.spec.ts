@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { readJournal } from '../src/core/journal';
-import { expect, test } from './app';
+import { expect, item, lay, open, save, svg, test } from './app';
 
 const DAY = 86_400_000;
 /** A Wednesday, at noon. */
@@ -349,6 +349,75 @@ test('what was typed last is there again though the page goes before it could be
   expect((await held()).sort()).toEqual(['cutup journal, damaged', 'cutup journal, newer']);
 });
 
+test('a video that was saved is offered to the journal, by its name, and is there only once', async ({ page }) => {
+  const [media] = (await open(page, svg('<rect width="320" height="180" fill="#369"/>'))) as [string];
+  await lay(page, [item('n101', 0, 2, { kind: 'image', media })]);
+  await page.locator('#called').fill('Stop opening with your logo');
+  const line = page.getByRole('region', { name: 'Saving' });
+  const offer = line.getByRole('button', { name: 'Add it to the journal' });
+  const saved = async () => {
+    await save(page);
+    await expect(line).toContainText('Saved as ');
+  };
+  await saved();
+  await offer.click();
+  await expect(page.getByRole('dialog', { name: 'Journal' })).toBeVisible();
+  await expect(box(page, 'Video')).toHaveValue('Stop opening with your logo');
+  await expect(box(page, 'Link to the post')).toBeFocused();
+  await expect(panel(page).getByLabel('When')).toHaveValue('2026-12-30T12:00');
+  await expect(panel(page).getByRole('button', { name: 'LinkedIn' })).toHaveAttribute('aria-pressed', 'true');
+
+  // What is half written is there again, and not begun anew.
+  await box(page, 'Link to the post').fill(linkOf(NOW - 60_000));
+  await box(page, 'Video').fill('No logo first');
+  await page.keyboard.press('Escape');
+  await offer.click();
+  await expect(said(page)).toHaveText('This one is not in the journal yet. Add it, or go back to the journal.');
+  await expect(box(page, 'Video')).toHaveValue('No logo first');
+  await press(page, 'Add to the journal');
+  await expect(videos(page)).toHaveCount(1);
+  // The projects are one press away, as ever.
+  await page.getByRole('dialog').getByRole('button', { name: 'Projects' }).click();
+  await expect(page.locator('#all li')).toHaveCount(1);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+  // Saved again, under another name than it has there, it is known to be the same.
+  await saved();
+  await offer.click();
+  await expect(said(page)).toHaveText('No logo first is in the journal already.');
+  await expect(panel(page).getByRole('button', { name: 'I posted it somewhere else too' })).toBeVisible();
+  await press(page, 'Back to the journal');
+  await expect(videos(page)).toHaveCount(1);
+  // One of another name that is added by hand is not taken for it.
+  await press(page, 'No logo first');
+  await press(page, 'Delete this video from the journal');
+  await press(page, 'Delete for good, this video from the journal');
+  await add(page, 'Made elsewhere', NOW - DAY);
+  await page.keyboard.press('Escape');
+  await offer.click();
+  await expect(box(page, 'Video')).toHaveValue('Stop opening with your logo');
+  await page.keyboard.press('Escape');
+  // The line is put away with what it offers.
+  await line.getByRole('button', { name: 'Close' }).click();
+  await expect(offer).toHaveCount(0);
+});
+
+test('nothing is offered to the journal where nothing was saved', async ({ page }) => {
+  await page.route('**/assets/draw.worker-*.js', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `delete self.VideoEncoder;${await answer.text()}` });
+  });
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  const [media] = (await open(page, svg('<rect width="320" height="180" fill="#369"/>'))) as [string];
+  await lay(page, [item('n101', 0, 2, { kind: 'image', media })]);
+  await save(page);
+  const line = page.getByRole('region', { name: 'Saving' });
+  await expect(line.getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect(line).toContainText('The video could not be saved.');
+  await expect(line.getByRole('button', { name: 'Add it to the journal' })).toHaveCount(0);
+});
+
 test('two tabs that change it do not undo each other', async ({ page, context }) => {
   await journal(page);
   await add(page, 'One', NOW - 3 * DAY);
@@ -411,4 +480,5 @@ for (const [width, height, scheme] of [
     await press(page, 'I posted it somewhere else too');
     await expect(panel(page).getByRole('heading')).toHaveCount(2);
     await fits('one');
+    await page.keyboard.press('Escape');
   });

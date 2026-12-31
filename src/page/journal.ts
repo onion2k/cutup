@@ -26,6 +26,7 @@ import {
   readLink,
   removeLook,
   removePost,
+  savedFrom,
   setEntry,
   setLook,
   setPost,
@@ -49,6 +50,8 @@ import { button, group } from './rows';
 export interface Journal {
   /** Shows what there is now, unless something is being written in it. */
   show(): Promise<void>;
+  /** Has the video that is open added, or goes to it where it is there already. */
+  posted(): Promise<void>;
 }
 
 /** How many videos are listed at a time, and how many topics are there to be pressed. */
@@ -172,8 +175,8 @@ export async function createJournal(
   }: {
     readonly download: (file: Blob, name: string) => void;
     readonly say: (words: string) => void;
-    /** What the project that is open is called, or nothing where there is nothing in it. */
-    readonly suggested: () => string;
+    /** The project that is open, unless there is nothing in it. It has no name where it would only be an untitled one. */
+    readonly suggested: () => { readonly project: string; readonly name: string } | undefined;
   },
 ): Promise<Journal> {
   const pickers = window as unknown as Pickers;
@@ -187,7 +190,7 @@ export async function createJournal(
   let most = PAGE;
   let lasting = false;
   /** What is on show, where it is not the list: something that is being written, which is not to be made again. */
-  let page: { readonly leave: () => void } | undefined;
+  let page: { readonly leave: () => void; readonly draft?: () => boolean } | undefined;
 
   const refresh = async (more: All = []) => {
     if (more.length) await store.join(more);
@@ -354,7 +357,12 @@ export async function createJournal(
       );
     });
     panel.replaceChildren(
-      group(Object.assign(button('Add a post', add), { className: 'strong' })),
+      group(
+        Object.assign(
+          button('Add a post', () => add()),
+          { className: 'strong' },
+        ),
+      ),
       ...due.map(({ entry, post }) => asks(entry, post)),
       videos.length
         ? make('ul', { className: 'listed' }, ...rows)
@@ -435,9 +443,9 @@ export async function createJournal(
   const about = (its: Pick<Entry, 'name' | 'topic'>, changed: () => void) => {
     let topic = its.topic;
     const name = make('input', { type: 'text', autocomplete: 'off', maxLength: LONGEST_NAME_HERE, value: its.name });
-    const other = make('input', { type: 'text', autocomplete: 'off', maxLength: LONGEST_TOPIC, placeholder: 'Another' }); // prettier-ignore
-    other.setAttribute('aria-label', 'Another topic');
     const used = topicsOf(all).slice(0, TOPICS);
+    const other = make('input', { type: 'text', autocomplete: 'off', maxLength: LONGEST_TOPIC, placeholder: used.length ? 'Another' : 'Such as how-to' }); // prettier-ignore
+    other.setAttribute('aria-label', 'Another topic');
     if (topic && !used.includes(topic)) used.push(topic);
     // Pressed again it is let go of, as a video can be about nothing that has a name.
     const topics = chips('What it is about', used.map((one) => [one, one] as const), topic, (id) => {
@@ -469,19 +477,22 @@ export async function createJournal(
       panel.querySelector('button')?.focus();
     });
   };
-  const show = (leave: () => void, ...inside: Child[]) => {
-    page = { leave };
+  const show = (its: NonNullable<typeof page>, ...inside: Child[]) => {
+    page = its;
     say('');
     panel.replaceChildren(group(button('Back to the journal', back)), make('div', { className: 'video' }, ...inside));
     panel.closest('dialog')?.scrollTo(0, 0);
   };
 
-  const add = () => {
+  /** `ours` is whether it is known to be the video that is open, and is so under any name. */
+  const add = (ours = false) => {
     if (videosOf(all).length >= MOST_VIDEOS) return say(`The journal is full, at ${MOST_VIDEOS.toLocaleString()} videos.`); // prettier-ignore
-    const its = about({ name: suggested(), topic: '' }, () => {});
+    const from = suggested();
+    let touched = false;
+    const its = about({ name: from?.name ?? '', topic: '' }, () => (touched = true));
     const at = Date.now();
     const place = postsOf(videosOf(all)[0] ?? newEntry('', {}, 0)).at(-1)?.place ?? 'linkedin';
-    const where = whereabouts({ place, link: '', at }, () => {});
+    const where = whereabouts({ place, link: '', at }, () => (touched = true));
     const boxes = numbers();
     // There is nothing to say of one that was only just posted.
     const so = make('div', { className: 'field' }, 'Its numbers now, if you have them', make('div', { className: 'counts' }, ...boxes.elements)); // prettier-ignore
@@ -497,7 +508,10 @@ export async function createJournal(
       if (!counts) return say(NO_NUMBER);
       const now = Date.now();
       const said = its.read();
-      const video = newEntry(id, { ...said, name: said.name.trim() || 'Untitled' }, now);
+      const name = said.name.trim() || 'Untitled';
+      // Else, under another name, it is some other video, that was not made here.
+      const project = from && (ours || said.name.trim() === from.name) ? { project: from.project } : {};
+      const video = newEntry(id, { ...said, ...project, name }, now);
       const next = addPost(video, post, where.read(at), now);
       if (next === video) return say('That is no time that can be kept.');
       done = true;
@@ -509,7 +523,8 @@ export async function createJournal(
         panel.querySelector('button')?.focus();
       });
     }), { className: 'strong' }); // prettier-ignore
-    show(() => {}, its.name, ...where.elements, its.topics, so, group(adds));
+    show({ leave: () => {}, draft: () => touched }, its.name, ...where.elements, its.topics, so, group(adds));
+    panel.querySelector('.video')?.addEventListener('input', () => (touched = true));
     (its.box.value ? where.link : its.box).focus();
   };
 
@@ -592,7 +607,7 @@ export async function createJournal(
     parts.push((video) => setEntry(video, { note: note.value }, Date.now()));
     const free = Object.keys(PLACES).find((place) => !postsOf(entry).some((post) => post.place === place)) ?? 'other';
     show(
-      () => commit(true),
+      { leave: () => commit(true) },
       ...[its.name, its.topics, named('Worth remembering', note)],
       ...posts,
       postsOf(entry).length < MOST_POSTS && group(button('I posted it somewhere else too', () => does((video) => addPost(video, crypto.randomUUID(), { place: free, at: Date.now() }, Date.now())))), // prettier-ignore
@@ -612,17 +627,36 @@ export async function createJournal(
   panel.closest('dialog')?.addEventListener('close', () => page?.leave());
   window.addEventListener('pagehide', () => page?.leave());
 
+  const reread = async () => {
+    const could = await after(async () => {
+      await refresh();
+      if (behind()) await writeFile(false);
+      return true;
+    });
+    // With no room for what is held there is still all the rest to show.
+    if (!could) await after(async () => void ({ journal: all, left } = await store.join([])));
+  };
   return {
     async show() {
       if (page) return;
-      const could = await after(async () => {
-        await refresh();
-        if (behind()) await writeFile(false);
-        return true;
-      });
-      // With no room for what is held there is still all the rest to show.
-      if (!could) await after(async () => void ({ journal: all, left } = await store.join([])));
+      await reread();
       list();
+    },
+    async posted() {
+      // One that is half written is not to be lost for it.
+      if (page?.draft?.()) return say('This one is not in the journal yet. Add it, or go back to the journal.');
+      const leaves = page;
+      page = undefined;
+      leaves?.leave();
+      await reread();
+      const from = suggested();
+      const had = from && savedFrom(all, from.project);
+      if (!had) {
+        list();
+        return add(true);
+      }
+      open(had.id);
+      say(`${had.name || 'Untitled'} is in the journal already.`);
     },
   };
 }

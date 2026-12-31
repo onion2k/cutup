@@ -1,8 +1,8 @@
 # Cutup: a journal of what was posted
 
-State: parked, part 1 done, until there are posts in it and a word for part 2.
+State: parked, parts 1 and 2 done, until there are ten posts to look at.
 
-Part 1 was agreed 2026-12-31. Facts hold on `7722637`. Parts 2 and 3 wait for a word of their own.
+Parts 1 and 2 were agreed 2026-12-31. Facts hold on `7722637`. Part 3 waits for a word of its own.
 
 ## What it is for
 
@@ -36,8 +36,10 @@ _Edge cases:_ none yet; no numbers known, or only one of the three; a number wit
 
 Part 1, 2026-12-31. Whether the file has all there is is known by a mark of everything in it, `markOf`, and not by the time of the last change: with a file from a clock that is ahead, what is changed here would seem to be in it already. Numbers typed for today and not added are added as the page of the video is left. Untried: a real window for choosing a file, a folder in a cloud, real links.
 
+Part 2, 2026-12-31. The line that says a video was saved has a button that opens the form with the name, the time and the place of the last post filled in. It is a button and not a question, so that nothing is in the way of whoever does not want it. A video keeps the id of its project, so that one saved again leads to where it is in the journal. What it is about is not guessed.
+
 ## Parts, in order
 
 - [x] **1. The journal and its file.** _Check: `test/journal.test.ts`, with two journals changed at random and joined in any order, one of version 1 in `test/journals/`, and `smoke/journal.spec.ts` by the real controls._
-- [ ] **2. Filling in from a saved video,** and being asked whether it was posted.
+- [x] **2. Filling in from a saved video,** and being asked whether it was posted.
 - [ ] **3. Patterns,** once there are ten posts to look at.
