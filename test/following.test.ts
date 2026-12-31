@@ -83,6 +83,12 @@ describe('what is seen', () => {
     expect(wordsAt(project, 1, 2, 3, 7, 8, 19, 20, 29, 30)).toEqual([undefined, -1, 0, 0, 1, 1, 2, 2, undefined]);
     expect(following(project, 8)).toEqual({ style: 'box', word: 1 });
   });
+  it('goes by the times that are had later, for a caption that was seen before they were', () => {
+    const project = setFollows(spoken(undefined, []), 'box');
+    // By letters: 4, 6 and 5 of 15, over the 2,800 that the caption is there, so from 947 and from 2,067.
+    expect(wordsAt(project, 8, 9, 20, 21)).toEqual([0, 1, 1, 2]);
+    expect(wordsAt(putWords(project, 'n101', WORDS), 8, 9, 19, 20)).toEqual([1, 1, 1, 2]);
+  });
   it('has words come for five frames each, and says nothing of them after that', () => {
     const project = setFollows(spoken(), 'arrive');
     // At 8 the middle is 50 past 800, half a frame, and a half is added: 1 of 5.

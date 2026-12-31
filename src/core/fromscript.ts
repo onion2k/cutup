@@ -265,10 +265,18 @@ function laid(pieces: readonly Piece[], over: readonly Stretch[]): (Caption & { 
 
 /**
  * Has captions for all that is known to be said, in place of those that were there. `loud` is how loud a file is at each of
- * its frames, where that is known. Where there are more of them than a file can have, nothing is changed.
+ * its frames, where that is known. Where there are more of them than a file can have, nothing is changed. With `only`, it is of
+ * those files alone.
  */
-export function begun(project: Project, loud: (media: string) => ArrayLike<number> | undefined): Project {
-  const takes = takesOf(project).filter(({ over }) => over.length);
+export function begun(
+  project: Project,
+  loud: (media: string) => ArrayLike<number> | undefined,
+  only?: ReadonlySet<string>,
+): Project {
+  const takes = takesOf(project).flatMap(({ says, over }) => {
+    const its = only ? over.filter(({ media }) => only.has(media)) : over;
+    return its.length ? [{ says, over: its }] : [];
+  });
   const fresh = takes.flatMap(({ says, over }) => {
     const pieces = piecesOf(says);
     return pieces.length ? (timed(pieces, over, project.media) ?? laid(pieces, spokenIn(over, loud))) : [];

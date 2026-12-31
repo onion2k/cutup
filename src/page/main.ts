@@ -208,7 +208,11 @@ const guiding = createGuiding(() => editor.project, {
     } else {
       tabs.go('captions');
       void captioned?.then(() => {
-        if (!captionsIn(editor.project).length) find('begin-captions').click();
+        if (captionsIn(editor.project).length) return;
+        const [begins, hears] = [find<HTMLButtonElement>('begin-captions'), find('hear-captions')];
+        // By the words that were written, where there are any.
+        if (!begins.disabled) begins.click();
+        else if (!captioning?.listening) hears.click();
       });
     }
     if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
@@ -376,6 +380,7 @@ function withCaptions(): void {
     .then(({ createCaptioning }) => {
       captioning = createCaptioning(editor, {
         ...{ frame, go, say, watch, small: (name) => small.includes(name) },
+        speech: (media, from, to) => sound.speech(media, from, to),
         loud(media) {
           const its = editor.project.media.find(({ id }) => id === media);
           return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';

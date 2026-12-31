@@ -83,15 +83,18 @@ for (const [width, height, scheme] of [
     }
   });
 
-test('all there is to download is small, but for a voice, which is only fetched to read', () => {
-  const size = (is: boolean) =>
+test('all there is to download is small, but for a voice and what hears words, which are only fetched to read and to hear', () => {
+  const size = (is: RegExp) =>
     readdirSync('dist/assets')
-      .filter((name) => /^heart-/.test(name) === is)
+      .filter((name) => is.test(name))
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
-  expect(size(false).reduce((sum, one) => sum + one, 0)).toBeLessThan(500);
+  expect(size(/^(?!heart-|ears-)/).reduce((sum, one) => sum + one, 0)).toBeLessThan(500);
   // There is one of it, and not another for the page.
-  expect(size(true)).toHaveLength(1);
-  expect(size(true)[0]).toBeLessThan(1000);
+  expect(size(/^heart-/)).toHaveLength(1);
+  expect(size(/^heart-/)[0]).toBeLessThan(1000);
+  // What hears words is a script of code and 15 of its model, and there is one of each.
+  const ears = readdirSync('dist/assets').filter((name) => name.startsWith('ears-'));
+  expect(ears).toHaveLength(16);
 });
 
 // The longest name of a key once took all the room, and what each does was one word to a line.

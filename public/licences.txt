@@ -59,6 +59,29 @@ Note: Individual transitions in the transitions/ directory may have their own
 license specified in their file header comments. When no license is specified,
 the transition is covered by this MIT license.
 
+What hears words in sound is under the MIT License too:
+
+whisper.cpp and ggml, copyright 2023-2026 The ggml authors: https://github.com/ggml-org/whisper.cpp, version 1.9.6, with three changes
+Whisper, copyright 2022 OpenAI, whose model base.en it runs: https://github.com/openai/whisper
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 The voice that reads a script is Heart 5.9 of mesm-tts, copyright 2026 mesmer.tools, https://huggingface.co/mesmertech/mesm-tts, at its
 commit ddaed5a. It is under the Apache License 2.0, which is in apache-2.0.txt beside this file, as are all it was made from:
 

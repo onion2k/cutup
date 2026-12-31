@@ -9,6 +9,17 @@ const title = (text: string): Title => ({ kind: 'title', text, style: 'captions'
 const spoken = (text: string, following?: Following) => [
   { layer: 'captions', one: shown('n50', title(text), following ? { following } : {}) },
 ];
+/** Where one differs from another: how high that is, and how much of it is bright. */
+const where = (one: Drawn, other: Drawn) => {
+  const dots: [x: number, y: number][] = [];
+  for (let i = 0; i < one.data.length; i += 4)
+    if (Math.abs(one.data[i]! - other.data[i]!) > 60) dots.push([(i / 4) % one.width, Math.floor(i / 4 / one.width)]);
+  const [xs, ys] = [dots.map(([x]) => x), dots.map(([, y]) => y)];
+  const [left, right, top, end] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let bright = 0;
+  for (let y = top; y <= end; y++) for (let x = left; x <= right; x++) if (one.data[(y * one.width + x) * 4]! > 150) bright++; // prettier-ignore
+  return { high: end - top + 1, bright: bright / ((right - left + 1) * (end - top + 1)) };
+};
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** A choice plays the caption at the line, which is stopped, so that a frame can be looked at. */
 const stop = (page: Page) => press(page, 'Pause').click();
@@ -21,6 +32,8 @@ const many = ({ data }: Drawn, colour: readonly number[]) => {
 const [INK, YELLOW] = [[10, 10, 10], [255, 229, 0]] as const; // prettier-ignore
 
 test('each way marks or brings the word that is said, and the rest stays where it was', async ({ page }) => {
+  // As large as on a desk, where a word is more than a few dots high.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, 'blocks.ttf');
   const text = 'Two whole days';
   const draw = (...all: (Following | undefined)[]) => see(page, ...all.map((one) => spoken(text, one)));
@@ -30,6 +43,8 @@ test('each way marks or brings the word that is said, and the rest stays where i
   const ink = (one: Drawn) => many(one, INK) - many(still, INK);
   for (const one of [first, second, last]) expect(ink(one)).toBeGreaterThan(100);
   expect(ink(second)).toBeGreaterThan(ink(first));
+  // The word in it is in another colour than the box, or nobody could read it.
+  expect(where(second, still).bright).toBeGreaterThan(0.1);
   expect(apart(first, second).most).toBeGreaterThan(200);
 
   const [none, coloured] = (await draw({ style: 'colour', word: -1 }, { style: 'colour', word: 1 })) as [Drawn, Drawn];
@@ -51,6 +66,8 @@ test('each way marks or brings the word that is said, and the rest stays where i
   const [empty, big, whole, again] = (await draw(alone(-1), alone(0), alone(1), alone(0))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
   expect(many(empty, YELLOW)).toBe(0);
   expect(many(whole, YELLOW)).toBeGreaterThan(many(big, YELLOW));
+  // It is larger than the line it is out of.
+  expect(where(big, empty).high).toBeGreaterThan(1.3 * where(still, empty).high);
   // In the middle of its place across, and a frame is the same whatever was drawn before it.
   expect(colourAt(big, 0.5, 0.94)[2]).toBeLessThan(60);
   expect(colourAt(big, 0.08, 0.89)[0]).toBeLessThan(60);
