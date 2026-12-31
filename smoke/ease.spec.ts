@@ -86,6 +86,10 @@ test('what is used seldom is folded away until it is wanted, and stays as it was
   await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeHidden();
   await details(page).getByText('Time and speed').click();
   await expect(details(page).getByRole('slider', { name: 'Speed' })).toBeVisible();
+  // Movement is folded away as well, until something moves.
+  await expect(details(page).getByRole('button', { name: 'Slow zoom in' })).toBeHidden();
+  await page.locator('.item').press('k');
+  await expect(details(page).getByRole('button', { name: 'My own points' })).toBeVisible();
   await page.evaluate(() => window.cutup.keeping.flush());
   await page.reload();
   await page.waitForFunction(() => 'cutup' in window);

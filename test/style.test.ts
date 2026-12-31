@@ -18,7 +18,7 @@ function contrast(a: string, b: string): number {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high! + 0.05) / (low! + 0.05);
 }
-const TEXT = [['ink', 'ground'], ['ink', 'field'], ['ink', 'item'], ['ink', 'tint'], ['soft', 'ground'], ['soft', 'field'], ['on-ink', 'ink'], ['day', 'night']]; // prettier-ignore
+const TEXT = [['ink', 'ground'], ['ink', 'field'], ['ink', 'item'], ['ink', 'tint'], ['soft', 'ground'], ['soft', 'field'], ['soft', 'tint'], ['ground', 'ink'], ['day', 'night']]; // prettier-ignore
 /** The edges of controls, and of what is chosen or has the keyboard, on whatever they lie. */
 const SHAPES = [['edge', 'ground'], ['edge', 'field'], ['ink', 'field'], ['ink', 'item']]; // prettier-ignore
 
