@@ -158,7 +158,7 @@ pinned to a version whose browser is on this machine.
   varies, and `shown` in `at.ts`. A file written before it goes on being read: `test/shapes/`.
 - **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
-  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone. An id given out is kept.
+  Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone, but for our own, by `Cutup`. An id given out is kept.
 - **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
 - **A way for words to come:** `rise` in `WAYS` in `appearing.ts`: from nought to 1, where it is at rest, in heights of a line. The tests and the rows take it up by
   themselves. Its id is kept once given out.
@@ -167,7 +167,7 @@ pinned to a version whose browser is on this machine.
   through `setCard`, which refuses what could not be read again.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
-  dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves is named in `smoke/draw.spec.ts`.
+  dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
 - **A voice:** `heart` in `voices.ts`, `openers.ts`, and a file beside `heart.ts`. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
@@ -206,6 +206,7 @@ wrote it, and is never written again.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
 - **Transitions:** its first and last frame; every setting at its limits, past them, and no number; one unknown; clear edges, half-clear PNGs;
   one of the two not at hand; one with both from the same file.
+- **Green screen:** shaded; a grey chosen for it, which takes nothing away; green light on what stays.
 - **Effects:** strength of 0 and nearly 0; every setting at its limits and past them; clear edges, which must not darken; one item turned, small, or half out of
   the frame; the same at any size it is drawn; several, in either order; in a transition; eight, the most there can be; one unknown; as the graphics card is lost.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
@@ -299,6 +300,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 ## What is not held
 
 - What LinkedIn's app lays over a tall video. The guide goes by what Meta says of Reels.
+- The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
+- How the 24 looks by `Cutup` do as they play has been seen in stills alone, and not measured on a graphics card.
 - The strength of an effect can go up and down in a project, but not by any control. The colours of cards are changed in their pack alone.
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.
