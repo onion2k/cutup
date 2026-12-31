@@ -1,6 +1,6 @@
 # Captions that follow the voice
 
-State: building, part 4 of 4.
+State: landed on main at 44ec1f5, 2026-12-31.
 
 Agreed 2026-12-31, in all four ways. Facts hold on `2c54599`. A caption can go by the words as they are said: they arrive one by one, or the one that is said is in another colour, or in a box, or is all there is to see. None of it is there until it is chosen, in a project or in its pack.
 
