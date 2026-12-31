@@ -11,9 +11,10 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
     npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
+    npm run test:slow      all that is heard in sound, and all that is not, on the processor (~80 s)
     npm run smoke          a build, and the browser tests against it, WebGL done in software (~45 s)
     npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
-    npm run check          the quick check, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
+    npm run check          the quick check, the slow tests, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~2 min)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
     npm run format         the formatter, writing: by hand, never by the hook
     mutate                 no mutation tool: bugs are planted by hand
@@ -53,6 +54,8 @@ pinned to a version whose browser is on this machine.
     the words that were said and where in it each part of them ends.
   - `captions.ts`: what is said, as words on the picture. A caption belongs to the file it is said in, by its place there, so that an item takes its captions along
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
+    `fromspeech.ts`: captions written down from what is heard: which parts of which files are listened to, 27 s at most at once and cut where it is quietest, and words with times
+    made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are not kept.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
@@ -100,6 +103,9 @@ pinned to a version whose browser is on this machine.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
 - `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `heart.ts` is the one there is, from the files in `mesm/`,
   which are as they came and are held to their checksums. They come as scripts, by `?bytes` in `vite.config.ts`, as the page may open no connection. `tidy.ts`: how loud, and how long a pause.
+- `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
+  that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `model` in `vite.config.ts` fetches it into `models/` once, holds it to its
+  checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
@@ -131,8 +137,9 @@ pinned to a version whose browser is on this machine.
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
+    `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
-  - `captioning.ts`: the captions' panel, made as the script's is. They are timed by the line in the timeline, or dragged on their own row there, which is no layer.
+  - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -271,6 +278,8 @@ wrote it, and is never written again.
   letters in it, another language, a sentence longer than the model has room for, called off, words it does not know.
 - **Captions:** none; a shot with no words, or that is gone; a word cut in half; an item with no volume, or some of the time; one file twice, for two shots or for one;
   at another speed; a take that is silent, or whose loudness is not known; more words than time; no sound in the file; two people at once; begun twice; undone as one is typed.
+- **Writing down what is said:** no words; music or a hum alone; captions there already, typed or begun; a clip cut, moved or taken out meanwhile; stopped as it is fetched, or as it listens; a sentence
+  over a place that was cut; one file twice; a voice of ours beside a clip; longer than can be heard at once; more captions than a file can have; the model not to be had.
 - **Clips by the script:** none; a shot filmed twice, never, or gone since; pieces of one clip; a clip of no shot, before the first or after another; a voice longer than its
   picture, or with none; music on the layer of the voices; past five minutes; a card taken out; a hook before the title; pressed twice; a shot that goes as its file opens.
 - **Fonts:** damaged; taken away while a card uses it; two of one name; none of the letters, which the device's own has instead.
@@ -359,6 +368,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How a voice says names and rare words, which it guesses. It speaks American English alone.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.
 - What drawing the picture of a project costs on a graphics card, as one edits, has not been measured. It waits while anything plays or is saved.
+- What hears words knows English alone. It makes other words of names, of two who speak at once and of who is far from the microphone, leaves out many an "um", and
+  can take laughter or a bark for a word. How long it takes has no gate: 21 s for a minute of sound on the machine it was built on, in 700 MB of memory. No phone was tried.
 - There is no CI, mutation tool or licence script.
 
 ## How a change lands

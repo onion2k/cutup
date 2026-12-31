@@ -237,3 +237,78 @@ for (const [width, height, scheme] of [
     expect(wrong).toEqual([]);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/captions-panel-${width}.png`, fullPage: true }); // prettier-ignore
   });
+
+test.describe('with no script', () => {
+  const hears = (page: Page) => page.locator('#hear-captions');
+  const add = async (page: Page, name: string) => {
+    await page.getByLabel('Add files').setInputFiles([file(name)]);
+    await expect(page.locator('.item')).toHaveCount(1);
+  };
+  test('they are written down from what is said, on the device, and are there as it is said', async ({ page }) => {
+    test.setTimeout(150_000);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
+    await tab(page, 'Captions');
+    await expect(hears(page)).toBeDisabled();
+    await add(page, 'said.mp4');
+    expect(asked.some((one) => one.includes('/ears-'))).toBe(false);
+    await expect(page.getByRole('button', { name: 'Begin from the script' })).toBeDisabled();
+    await hears(page).click();
+    await expect(hears(page)).toHaveText('Stop listening');
+    await expect(page.locator('#captions-heard')).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/hearing.png` });
+    // It is worked on meanwhile, and what is heard goes with the clip.
+    await go(page, 30);
+    await page.getByRole('button', { name: 'Split' }).click();
+    await expect(page.locator('#captions-said')).toContainText('written down from what is said', { timeout: 120_000 });
+    await expect(page.locator('#captions-heard')).toBeHidden();
+    await expect(page.locator('.item')).toHaveCount(2);
+    const all = await captions(page);
+    const plain = (text: string) => text.toLowerCase().replace(/[^a-z ]/g, '');
+    expect(plain(all.map(({ says }) => says).join(' '))).toBe('and so my fellow americans ask not what your country can do for you ask what you can do for your country'); // prettier-ignore
+    for (const { says } of all) expect(says.length).toBeLessThanOrEqual(42);
+    // He says `ask not` at 3.3 s, and `ask what you` at 8.2 s, as is seen in how loud it is.
+    const begins = (words: string) => all.find(({ says }) => plain(says).startsWith(words))!.from / 3000;
+    expect(Math.abs(begins('ask not') - 3.3)).toBeLessThan(0.25);
+    expect(Math.abs(begins('ask what') - 8.2)).toBeLessThan(0.25);
+    await expect(box(page, 1)).toHaveValue(all[0]!.says);
+    await go(page, Math.ceil(all[1]!.from / 100) + 3);
+    await expect.poll(async () => near(await block(page), YELLOW)).toBe(true);
+    if (process.env.SHOTS)
+      for (const [width, height] of [
+        [1280, 800],
+        [375, 667],
+        [320, 568],
+      ] as const) {
+        // prettier-ignore
+        await page.setViewportSize({ width, height });
+        await page.screenshot({ path: `${process.env.SHOTS}/heard-${width}.png`, fullPage: true });
+      }
+    // Only the page's own scripts were asked for, by which nothing can be sent.
+    const own = new URL(page.url()).origin;
+    for (const one of asked)
+      expect(one).toMatch(new RegExp(`^GET (blob:)?${own}/(assets/[\\w.-]+\\.(js|css)$|[\\w-]*$)`));
+    expect(asked.filter((one) => one.includes('/ears-'))).toHaveLength(16);
+    // It is one step back, and is stopped at once.
+    await undo(page).click();
+    expect(await captions(page)).toEqual([]);
+    await expect(page.locator('.item')).toHaveCount(2);
+    await hears(page).press('Enter');
+    await expect(hears(page)).toHaveText('Stop listening');
+    await hears(page).press('Enter');
+    await expect(page.locator('#captions-said')).toHaveText('It was stopped, and nothing was changed.');
+    await expect(hears(page)).toHaveText('Write down what is said');
+    await expect(hears(page)).toBeFocused();
+    expect(await captions(page)).toEqual([]);
+  });
+  test('it says that no words were heard, and leaves what was typed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await add(page, 'heard.mp4');
+    await tab(page, 'Captions');
+    await press(page, 'Add one at the line');
+    await page.keyboard.type('Mine');
+    await hears(page).click();
+    await expect(page.locator('#captions-said')).toContainText('No words were heard', { timeout: 90_000 });
+    expect(await says(page)).toEqual(['Mine']);
+  });
+});

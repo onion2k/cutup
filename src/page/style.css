@@ -795,8 +795,16 @@ details[open]::details-content {
   display: none;
 }
 #captions-panel > .choices,
+#captions-heard,
 #captions-said {
   margin-top: 12px;
+}
+#captions-heard {
+  width: 100%;
+  accent-color: var(--ink);
+}
+#captions-heard[hidden] {
+  display: none;
 }
 
 /* The script to be read from while filming: light on dark whatever the page is, as it stands beside a lens. */

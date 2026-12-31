@@ -1,0 +1,124 @@
+diff --git a/ggml/src/ggml-cpu/arch/wasm/quants.c b/ggml/src/ggml-cpu/arch/wasm/quants.c
+index 0a7119b..dfc6c3d 100644
+--- a/ggml/src/ggml-cpu/arch/wasm/quants.c
++++ b/ggml/src/ggml-cpu/arch/wasm/quants.c
+@@ -518,6 +518,67 @@ void ggml_vec_dot_q5_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const voi
+ #endif
+ }
+ 
++// Cutup: rows of weights by columns, up to 16 of each, where a row is unpacked once for all the columns, and not once for each. It
++// is most of all the work there is, and takes half as long so. The sums of whole numbers are the very same as below.
++void ggml_cutup_mul_q5_1_q8_1(int n, float * GGML_RESTRICT out, size_t bs, const char * GGML_RESTRICT vx, size_t bx, int nx,
++                              const char * GGML_RESTRICT vy, size_t by, int ny) {
++    enum { MOST = 4096 / QK8_1 };
++    const int nb = n / QK8_1;
++    int16_t xq[MOST * QK8_1];
++    float xd[MOST], xm[MOST], yd[16][MOST], ys[16][MOST];
++    assert(nb <= MOST && nb % 4 == 0 && ny <= 16);
++
++    for (int iy = 0; iy < ny; ++iy) {
++        const block_q8_1 * GGML_RESTRICT y = (const block_q8_1 *) (vy + iy * by);
++        for (int ib = 0; ib < nb; ++ib) {
++            yd[iy][ib] = GGML_CPU_FP16_TO_FP32(y[ib].d);
++            ys[iy][ib] = GGML_CPU_FP16_TO_FP32(y[ib].s);
++        }
++    }
++    const v128_t m4b = wasm_i8x16_splat(0x0F);
++    const v128_t bits = wasm_i64x2_splat(0x8040201008040201);
++    const v128_t fifth = wasm_i8x16_splat(0x10);
++    for (int ix = 0; ix < nx; ++ix) {
++        const block_q5_1 * GGML_RESTRICT x = (const block_q5_1 *) (vx + ix * bx);
++        for (int ib = 0; ib < nb; ++ib) {
++            xd[ib] = GGML_CPU_FP16_TO_FP32(x[ib].d);
++            xm[ib] = GGML_CPU_FP16_TO_FP32(x[ib].m);
++            const v128_t qh = wasm_v128_load32_splat(x[ib].qh);
++            const v128_t qhl = wasm_i8x16_shuffle(qh, qh, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1);
++            const v128_t qhh = wasm_i8x16_shuffle(qh, qh, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3);
++            const v128_t q = wasm_v128_load(x[ib].qs);
++            const v128_t ql = wasm_v128_or(wasm_v128_and(q, m4b), wasm_v128_and(wasm_i8x16_eq(wasm_v128_and(qhl, bits), bits), fifth));
++            const v128_t qu = wasm_v128_or(wasm_u8x16_shr(q, 4), wasm_v128_and(wasm_i8x16_eq(wasm_v128_and(qhh, bits), bits), fifth));
++            wasm_v128_store(xq + ib * 32,      wasm_u16x8_extend_low_u8x16(ql));
++            wasm_v128_store(xq + ib * 32 + 8,  wasm_u16x8_extend_high_u8x16(ql));
++            wasm_v128_store(xq + ib * 32 + 16, wasm_u16x8_extend_low_u8x16(qu));
++            wasm_v128_store(xq + ib * 32 + 24, wasm_u16x8_extend_high_u8x16(qu));
++        }
++        for (int iy = 0; iy < ny; ++iy) {
++            const block_q8_1 * GGML_RESTRICT y = (const block_q8_1 *) (vy + iy * by);
++            v128_t sum = wasm_f32x4_splat(0.0f);
++            v128_t sums = wasm_f32x4_splat(0.0f);
++            for (int ib = 0; ib < nb; ++ib) {
++                const int16_t * GGML_RESTRICT q = xq + ib * 32;
++                const int8_t * GGML_RESTRICT r = y[ib].qs;
++                const v128_t a = wasm_i32x4_dot_i16x8(wasm_i16x8_load8x8(r),      wasm_v128_load(q));
++                const v128_t b = wasm_i32x4_dot_i16x8(wasm_i16x8_load8x8(r + 8),  wasm_v128_load(q + 8));
++                const v128_t c = wasm_i32x4_dot_i16x8(wasm_i16x8_load8x8(r + 16), wasm_v128_load(q + 16));
++                const v128_t d = wasm_i32x4_dot_i16x8(wasm_i16x8_load8x8(r + 24), wasm_v128_load(q + 24));
++                sum = wasm_f32x4_add(sum, wasm_f32x4_mul(
++                    wasm_f32x4_convert_i32x4(wasm_i32x4_add(wasm_i32x4_add(a, b), wasm_i32x4_add(c, d))),
++                    wasm_f32x4_splat(xd[ib] * yd[iy][ib])));
++            }
++            for (int ib = 0; ib < nb; ib += 4)
++                sums = wasm_f32x4_add(sums, wasm_f32x4_mul(wasm_v128_load(xm + ib), wasm_v128_load(ys[iy] + ib)));
++            sum = wasm_f32x4_add(sum, sums);
++            *(float *) ((char *) out + iy * bs + ix * sizeof(float)) =
++                wasm_f32x4_extract_lane(sum, 0) + wasm_f32x4_extract_lane(sum, 1) +
++                wasm_f32x4_extract_lane(sum, 2) + wasm_f32x4_extract_lane(sum, 3);
++        }
++    }
++}
++
+ void ggml_vec_dot_q5_1_q8_1(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
+     const int qk = QK8_1;
+     const int nb = n / qk;
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index a76af84..fe73a0d 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1171,6 +1171,7 @@ void ggml_set_f32_nd(const struct ggml_tensor * tensor, int i0, int i1, int i2,
+ 
+ // ggml_compute_forward_mul_mat
+ 
++void ggml_cutup_mul_q5_1_q8_1(int n, float * out, size_t bs, const char * vx, size_t bx, int nx, const char * vy, size_t by, int ny);
+ static void ggml_compute_forward_mul_mat_one_chunk(
+     const struct ggml_compute_params * params,
+     struct ggml_tensor * dst,
+@@ -1214,6 +1215,17 @@ static void ggml_compute_forward_mul_mat_one_chunk(
+ 
+     const size_t src1_col_stride = src1_cont || src1->type != vec_dot_type ? row_size : nb11;
+ 
++    // Cutup: the weights of the model, which are flat, by what was put in a row for them.
++    if (type == GGML_TYPE_Q5_1 && src1->type != vec_dot_type && ne02 == 1 && ne03 == 1 && ggml_is_contiguous(dst) &&
++        ne00 <= 4096 && ne00 % 128 == 0) {
++        for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1)
++            for (int64_t iir0 = ir0_start; iir0 < ir0_end; iir0 += blck_0)
++                ggml_cutup_mul_q5_1_q8_1(ne00, (float *) ((char *) dst->data + iir1 * nb1) + iir0, nb1,
++                    (const char *) src0->data + iir0 * nb01, nb01, MIN(blck_0, ir0_end - iir0),
++                    (const char *) wdata + iir1 * row_size, row_size, MIN(blck_1, ir1_end - iir1));
++        return;
++    }
++
+     // attempt to reduce false-sharing (does not seem to make a difference)
+     // 16 * 2, accounting for mmla kernels
+     float tmp[32];
+diff --git a/src/whisper.cpp b/src/whisper.cpp
+index 0336bf7..bca7687 100644
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -126,7 +126,7 @@ static void whisper_log_callback_default(ggml_log_level level, const char * text
+ // temperature below which we condition on past text history
+ static constexpr float WHISPER_HISTORY_CONDITIONING_TEMP_CUTOFF = 0.5f;
+ 
+-#define WHISPER_MAX_NODES 4096
++#define WHISPER_MAX_NODES 1024 // Cutup: was 4096, for which room is taken four times over
+ 
+ static std::string format(const char * fmt, ...) {
+     va_list ap;
+@@ -927,7 +927,7 @@ struct whisper_context {
+     int64_t t_start_us = 0;
+ 
+     ggml_type wtype = ggml_type::GGML_TYPE_F16; // weight type (FP32 / FP16 / QX)
+-    ggml_type itype = ggml_type::GGML_TYPE_F16; // intermediate type (FP32 or FP16)
++    ggml_type itype = ggml_type::GGML_TYPE_F32; // Cutup: WASM has no quick way to read F16. intermediate type (FP32 or FP16)
+ 
+     whisper_context_params params;
+ 
