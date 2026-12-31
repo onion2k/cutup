@@ -61,7 +61,7 @@ pinned to a version whose browser is on this machine.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `cards.ts`: the cards there are, a title, credits, a name strip, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
-    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. A pack can have a look of its own for any card, and cards of its own,
+    what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. `alike.ts`: that, and its transitions and `joins`, how long they take, on a video that is there already, for many at once. A pack can have a look of its own for any card, and cards of its own,
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
   - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
     `appears` of a title is its own, and that of a project is for its captions. It begins once the card has wholly come. `seenAt` says `arriving` meanwhile, and nothing after.
@@ -140,6 +140,8 @@ pinned to a version whose browser is on this machine.
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
+  - `across.ts`: one pack on many videos, fetched as it is opened. What it says beforehand is `alike` itself, and those that are not open are written where they are kept. `before` of what is
+    kept is how a video was before, up to the first change to the project. Its files count as named.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
     their own, as the clips of the library are in another, with their files among those of the projects. **Whatever lets go of files has to count those of packs and
     of the library too.**
@@ -247,6 +249,8 @@ wrote it, and is never written again.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
+  a gap, or two pieces of one clip, or words, at a cut; put back after a reload, or changed since; written and read again, which has its keys in another order.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
@@ -340,6 +344,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.
+- One pack on many videos: the picture in the list of one that is not open is as it was until that is opened. Nobody has judged the cuts it makes by ear, nor tried it with hundreds of videos.
+- A transition put on a cut by hand takes a second, whatever the pack says of it.
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.

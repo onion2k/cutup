@@ -1037,15 +1037,15 @@ dialog .top {
 }
 
 /* A project has its picture beside all that is said of it. */
-#all li {
+:is(#all, #across-all) li {
   grid-template-columns: 80px minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
 }
-#all li > * {
+:is(#all, #across-all) li > * {
   grid-column: 2;
 }
-#all .face {
+:is(#all, #across-all) .face {
   grid-area: 1 / 1 / span 4;
   display: grid;
   place-items: center;
@@ -1053,7 +1053,7 @@ dialog .top {
   height: 80px;
   background: var(--field);
 }
-#all .face img {
+:is(#all, #across-all) .face img {
   max-width: 100%;
   max-height: 80px;
 }
@@ -1063,6 +1063,38 @@ dialog .top {
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+/* What was chosen is always at hand, and nothing that has the keyboard is behind it. */
+#across {
+  scroll-padding: 64px 0 120px;
+}
+/* What is chosen is of the videos, and not of what stands beside it. */
+#across > .choices {
+  justify-content: space-between;
+}
+#across .foot {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 16px;
+  margin-bottom: -16px;
+  border-top: 1px solid var(--rule);
+  background: var(--ground);
+}
+#across-said:empty {
+  display: none;
+}
+#across label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control);
+}
+#across input {
+  flex: none;
 }
 
 #which .row {

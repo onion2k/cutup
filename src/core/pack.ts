@@ -3,7 +3,7 @@
  * own copy, so that nothing it was not told of can change how it looks. One that carries none goes by `USUAL_PACK`.
  */
 import type { Card } from './cards';
-import { LONGEST_TEXT, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
+import { LONGEST_TEXT, LONGEST_TRANSITION, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
 
 export const COLOURS = ['paper', 'ink', 'accent', 'second', 'subject'] as const;
 export type Colour = (typeof COLOURS)[number];
@@ -26,6 +26,12 @@ export interface CardStart {
   /** What it looks like, where that is not as the card of its name here does. One of a name of its own always says. */
   readonly look?: Card;
 }
+/** For how many frames one thing becomes the next, where a pack says so. 0 is a cut. */
+export interface Joins {
+  readonly shots?: number;
+  /** A card, and whatever is beside it. */
+  readonly cards?: number;
+}
 export interface Pack {
   /** Each as `#rrggbb`. */
   readonly colours: Readonly<Record<Colour, string>>;
@@ -41,6 +47,8 @@ export interface Pack {
   readonly transitions?: readonly Look[];
   /** The effects that are offered, and how each is set as it is put on. */
   readonly effects?: readonly Look[];
+  /** How long it takes. Where nothing is said it is as usual, and nothing that is there already is changed. */
+  readonly joins?: Joins;
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {
@@ -73,6 +81,14 @@ export function wordsFrom(value: Readonly<Record<string, unknown>>): Record<stri
     isName(name) && typeof text === 'string' && text ? [[name, cut(text)] as const] : [],
   );
   return Object.fromEntries(all.slice(0, MOST_WORDS));
+}
+/** How long things take to become each other as it is kept: each by itself, and nothing at all where neither can be. */
+export function joinsFrom({ shots, cards }: { readonly [key in keyof Joins]: unknown }): Joins | undefined {
+  const can = (value: unknown): value is number =>
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) <= LONGEST_TRANSITION;
+  // With 0 added there is no nought below nought, which is not kept as one when it is saved.
+  const all = { ...(can(shots) ? { shots: shots + 0 } : {}), ...(can(cards) ? { cards: cards + 0 } : {}) };
+  return Object.keys(all).length ? all : undefined;
 }
 const cut = (text: string) => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
 

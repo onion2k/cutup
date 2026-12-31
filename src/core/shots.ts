@@ -4,9 +4,10 @@
  * lining all of it up would have it, and doing that once more changes nothing.
  */
 import { startOf, cardsIn } from './cards';
-import { add, addLayer, findItem, fitFor, JOIN, lasting, put, STILL, without } from './edits';
+import { add, addLayer, findItem, fitFor, joinOf, lasting, put, STILL, without } from './edits';
 import {
   endOf,
+  LONGEST_TRANSITION,
   overlapAt,
   RATE,
   type Item,
@@ -53,7 +54,7 @@ export function setShot(project: Project, id: string, shot: string | undefined):
 }
 
 /** The layer that the pictures of the script are on: that which has any of them, or any picture, or the first. */
-function mainOf(project: Project): Layer | undefined {
+export function mainOf(project: Project): Layer | undefined {
   const all = project.layers.filter(isPicture);
   const shots = numbers(project);
   return (
@@ -137,7 +138,11 @@ function voicesOf(project: Project, main: readonly Item[]): ReadonlyMap<number, 
  * The items of a layer where each is to be, one no more over another than they were, and later where it has to be. The pieces
  * of what one shot says stay as far from each other, or there would be less between them each time.
  */
-function laid(items: readonly Item[], to: ReadonlyMap<Item, number>, isVoice: (one: Item) => boolean): readonly Item[] {
+export function laid(
+  items: readonly Item[],
+  to: ReadonlyMap<Item, number>,
+  isVoice: (one: Item) => boolean,
+): readonly Item[] {
   const late = new Map<string, number>();
   const at = (one: Item) => to.get(one) ?? one.at;
   const all: Item[] = [];
@@ -155,6 +160,20 @@ function laid(items: readonly Item[], to: ReadonlyMap<Item, number>, isVoice: (o
   }
   return all;
 }
+
+/** Whether two are of one clip that was filmed for a shot, such as those that are left of it once its silences are cut. */
+export const isPiece = (a: Item, b: Item): boolean => a.shot === b.shot && a.shot !== undefined && 'media' in a.what && 'media' in b.what && a.what.media === b.what.media; // prettier-ignore
+/** Also where its sound was taken off it, as that goes along with it. */
+const isHeard = (project: Project, one: Item): boolean =>
+  (canBeHeard(project, one) && one.volume !== 0) || (one.shot !== undefined && speaksItself(project, one.shot));
+/** The most that one may be over the next with no words lost in it, in frames. */
+export const roomFor = (project: Project, before: Item, one: Item): number => {
+  if (![before, one].some((its) => isHeard(project, its))) return LONGEST_TRANSITION;
+  return [before, one].some(({ what }) => what.kind === 'title') ? BRIEF : 0;
+};
+/** How long one takes to become the next, where nobody has said: as its pack has it, but not at all where words would be lost. */
+export const jointFor = (project: Project, before: Item, one: Item): number =>
+  Math.min(joinOf(project, before.what, one.what), roomFor(project, before, one));
 
 /** All the layers, with the pictures of the script in its order on `main`, whose items are to be `items` in some order. */
 function arranged(project: Project, main: Layer, items: readonly Item[]): Record<string, readonly Item[]> {
@@ -189,17 +208,6 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
     if (!k || !before || main.items[k - 1] !== before || endOf(before) < one.at) return;
     had.set(one, overlapAt(main.items, k));
   });
-  const isPiece = (a: Item, b: Item) => a.shot === b.shot && a.shot !== undefined && 'media' in a.what && 'media' in b.what && a.what.media === b.what.media; // prettier-ignore
-
-  /** Also where its sound was taken off it, as that goes along with it. */
-  const isHeard = (one: Item) =>
-    (canBeHeard(project, one) && one.volume !== 0) || (one.shot !== undefined && speaksItself(project, one.shot));
-  /** How long one may take to become the next, where nobody has said: not at all where words would be lost in it. */
-  const joint = (before: Item, one: Item): number => {
-    if (![before, one].some(isHeard)) return JOIN;
-    return [before, one].some(({ what }) => what.kind === 'title') ? BRIEF : 0;
-  };
-
   const done: Item[] = [];
   const starts = new Map<number, number>();
   /** When what the shots before say has ended, and which of them said it last. */
@@ -212,7 +220,10 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
     if (was !== undefined) return was;
     if (isPiece(before, one)) return 0;
     const room = Math.min(before.lasts - overlapAt(done, i), one.lasts - ((next && had.get(next)) ?? 0));
-    return Math.max(0, Math.min(joint(before, one), Math.floor(Math.min(room, before.lasts / 2, one.lasts / 2))));
+    return Math.max(
+      0,
+      Math.min(jointFor(project, before, one), Math.floor(Math.min(room, before.lasts / 2, one.lasts / 2))),
+    );
   };
   /** Holds the last picture up to a frame, if it is a still of the shot that is heard until then. */
   const hold = (to: number) => {
@@ -228,7 +239,7 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
       at = done.length ? endOf(done.at(-1)!) - over(one, next) : 0;
       if (!i && at < quiet) {
         const still = done.at(-1);
-        hold(quiet + (had.get(one) ?? Math.min(still ? joint(still, one) : 0, Math.floor(one.lasts / 2))));
+        hold(quiet + (had.get(one) ?? Math.min(still ? jointFor(project, still, one) : 0, Math.floor(one.lasts / 2))));
         at = Math.max(quiet, done.length ? endOf(done.at(-1)!) - over(one, next) : 0);
       }
       if (!i && !starts.has(shot)) starts.set(shot, at);
@@ -270,7 +281,7 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
 }
 
 /** The same project where nothing in it is any different. */
-const sameAs = (project: Project, next: Project): Project =>
+export const sameAs = (project: Project, next: Project): Project =>
   JSON.stringify(next.layers) === JSON.stringify(project.layers) ? project : next;
 
 /** With something more on its main layer, or in place of what is there, all of it lined up until that changes nothing. */

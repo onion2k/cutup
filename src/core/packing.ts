@@ -7,6 +7,7 @@ import { ALWAYS, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type L
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES } from './look';
 import {
   isColour,
+  joinsFrom,
   MOST_CARDS,
   MOST_LOOKS,
   nextId,
@@ -15,6 +16,7 @@ import {
   type CardStart,
   type Colour,
   type Font,
+  type Joins,
   type Packed,
 } from './pack';
 import { cutShort, FRAMES, MOST_MEDIA, USUAL_TRANSITION, type FrameId, type Look, type Media } from './project';
@@ -88,6 +90,19 @@ export const setSettings = (pack: Packed, kind: Kind, id: string, settings: Look
   Object.values(settings).every(Number.isFinite) && pack[kind]
     ? but(pack, { [kind]: pack[kind].map((one) => (one.id === id ? { ...one, settings: { ...one.settings, ...settings } } : one)) }) // prettier-ignore
     : pack;
+
+/**
+ * For how many frames shots, or a card and what is beside it, become each other. One that is set to nothing at all is as usual
+ * again. A pack that says neither is as one that never did.
+ */
+export function setJoins(pack: Packed, changes: { readonly [key in keyof Joins]?: Joins[key] | undefined }): Packed {
+  const [was, wanted] = [pack.joins ?? {}, { ...pack.joins, ...changes }];
+  const joins = joinsFrom(wanted);
+  // One that could not be read again would be lost by it, and with it what was there before.
+  if (wanted.shots !== joins?.shots || wanted.cards !== joins?.cards) return pack;
+  if (was.shots === joins?.shots && was.cards === joins?.cards) return pack;
+  return joins ? { ...pack, joins } : without(pack, 'joins');
+}
 
 /** Adds a file by the id that `nextId` gives, so that whoever asked has it at hand by then. */
 export function addFile(pack: Packed, media: Omit<Media, 'id'>): Packed {

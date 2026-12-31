@@ -12,6 +12,7 @@ import {
   COLOURS,
   FONTS,
   isColour,
+  joinsFrom,
   MOST_CARDS,
   MOST_LOOKS,
   USUAL_PACK,
@@ -221,6 +222,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}), ...(its ? { look: its } : {}) }]]; // prettier-ignore
   });
   const from = fromOf(given.from, media);
+  const joins = joinsFrom(loose(given.joins) ?? {});
   const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
     colours: Object.fromEntries(COLOURS.map((name) => [name, isColour(colours[name]) ? colours[name] : USUAL_PACK.colours[name]])) as Pack['colours'], // prettier-ignore
@@ -230,6 +232,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...(cards ? { cards: Object.fromEntries(starts) } : {}),
     ...looks('transitions'),
     ...looks('effects'),
+    ...(joins ? { joins } : {}),
   };
 }
 

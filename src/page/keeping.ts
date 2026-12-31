@@ -3,7 +3,7 @@
  * copied in one after another as they come, and a project names only those that have been.
  */
 import type { Project } from '../core/project';
-import { isBlank, nameOf, titleOf, type Kept, type KeptFile, type KeptPicture } from './kept';
+import { filesOf, isBlank, nameOf, titleOf, type Before, type Kept, type KeptFile, type KeptPicture } from './kept';
 import type { Store } from './store';
 
 /** How long after a change it is kept, with all that came since, in milliseconds. */
@@ -28,6 +28,14 @@ export interface Keeping {
   readonly pictured: string | undefined;
   /** Keeps another picture with it, or none. That is no change to the project. */
   picture(made?: { readonly file: Blob; readonly of: string }): Promise<void>;
+  /** The project as it is now, for it to be put back to. */
+  asItIs(): Before;
+  /** How it was before a pack was put on it from the list, for as long as nothing else was changed. */
+  readonly before: Before | undefined;
+  /** The project as it is now came of a pack that was put on, and can be put back to this. */
+  putOn(before: Before): void;
+  /** The project as it is now is how it was then, and so it is no newer than that. */
+  putBack(changed: number): void;
   /** Keeps what there is at once, and says whether all of it is. */
   flush(): Promise<boolean>;
   /** Keeps nothing from now on, as it was taken away or is to be gone on without. */
@@ -61,6 +69,13 @@ export function createKeeping({
   let was = { project: 'project' in from ? from.project : undefined, name, came, picture };
   let when = 'changed' in from ? from.changed : 0;
   let there = 'project' in from;
+  /**
+   * What is known of the project as it was at one moment, and of no other. It is only forgotten once another is kept, so that
+   * a drag that was called off, or a change undone at once, leaves it as it is in what is kept.
+   */
+  let known: { readonly of: Project; readonly before?: Before; readonly changed?: number } | undefined =
+    'project' in from ? { of: from.project, ...(from.before ? { before: from.before } : {}) } : undefined;
+  const knownOf = (one: Project) => (known?.of === one ? known : undefined);
   let failed = false;
   let stopped = false;
   let copying = 0;
@@ -88,11 +103,14 @@ export function createKeeping({
     // One with nothing in it is not worth a place in the list, unless it was there.
     if (!there && !begun() && !name) return;
     const next = { project: now, name, came, picture };
-    const changed = alike() ? when : Date.now();
-    const its = Object.fromEntries(now.media.flatMap((one) => (files.has(one.id) ? [[one.id, files.get(one.id)!]] : []))); // prettier-ignore
+    const { before, changed: then } = knownOf(now) ?? {};
+    // A name that is given to it later is a change like any other.
+    const changed = alike() ? when : was.project !== now && then !== undefined ? then : Date.now();
+    const its = filesOf(now, files);
     try {
-      await store.write({ id, name, changed, project: now, files: its, ...(picture ? { picture } : {}) });
+      await store.write({ id, name, changed, project: now, files: its, ...(picture ? { picture } : {}), ...(before ? { before } : {}) }); // prettier-ignore
       [was, when] = [next, changed];
+      if (known?.of !== now && known?.of !== project()) known = undefined;
       failed = false;
       there = true;
       wrote();
@@ -160,6 +178,18 @@ export function createKeeping({
     async picture(made) {
       // The one before may be that of a copy as well. It goes with all others that nobody names.
       picture = made && store ? { ...(await store.keep(made.file)), of: made.of } : undefined;
+      changed();
+    },
+    asItIs: () => ({ project: project(), files: filesOf(project(), files), changed: alike() ? when : Date.now() }),
+    get before() {
+      return knownOf(project())?.before;
+    },
+    putOn(before) {
+      known = { of: project(), before };
+      changed();
+    },
+    putBack(then) {
+      known = { of: project(), changed: then };
       changed();
     },
     async flush() {

@@ -15,11 +15,11 @@ import {
 } from '../src/core/edits';
 import { kept, neededBy, takeFile, takeOff, wear } from '../src/core/dress';
 import { did, historyOf, undone } from '../src/core/history';
-import { offered, USUAL_PACK, type Packed } from '../src/core/pack';
+import { offered, USUAL_PACK, type Joins, type Packed } from '../src/core/pack';
 import type { Media, Project } from '../src/core/project';
 import { readPack, readProject, writePack, writeProject } from '../src/core/reading';
 import { broken } from './rules';
-import { files, PICTURES } from './scene';
+import { files, line, PICTURES, SOUNDS } from './scene';
 
 const media = (id: string, kind: Media['kind']): Media => ({ id, kind, name: `${id} of the pack`, lasts: kind === 'video' ? 9000 : 0, width: 9, height: 9, heard: false }); // prettier-ignore
 const PACK: Packed = {
@@ -57,6 +57,10 @@ describe('a pack that is put on', () => {
     expect(worn.layers).toBe(project.layers);
     expect(broken(worn)).toEqual([]);
     expect(wear(worn, PACK, {})).toBe(worn);
+    // Also once it was kept and read again, which has its keys in another order.
+    const again = readProject(JSON.parse(writeProject(worn)));
+    if (!('project' in again)) throw new Error('It is not read.');
+    expect(wear(again.project, PACK, {})).toBe(again.project);
   });
 
   it('is what cards begin with, and how one shot becomes the next', () => {
@@ -82,6 +86,71 @@ describe('a pack that is put on', () => {
   it('is one step back', () => {
     const history = undone(did(historyOf(project), worn));
     expect(history.now).toBe(project);
+  });
+});
+
+describe('how long it takes, as a pack says', () => {
+  const says = (joins: Joins) => wear(project, { ...PACK, joins }, READY);
+  const lined = (from: Project, ...all: string[]) => all.reduce((so, media) => add(so, PICTURES, { media }), from);
+  it('is for shots by one number, and for a card and what is beside it by the other', () => {
+    const shots = lined(says({ shots: 10, cards: 20 }), long, short, image);
+    expect(line(shots)).toBe('0-300 290-350 340-460');
+    const ended = addCard(shots, 'credits', 0);
+    expect(line(ended)).toBe('0-300 290-350 340-460 440-560');
+    // One more shot goes before the credits, which make way.
+    expect(line(lined(ended, image))).toBe('0-300 290-350 340-460 450-570 550-670');
+    expect(line(lined(addCard(says({ cards: 20 }), 'credits', 0), image))).toBe('0-120 100-220');
+    expect(line(lined(says({ shots: 10 }), long, short, image))).toBe('0-300 290-350 340-460');
+    // It is broken nowhere by a card in front, which all the others make way for together.
+    expect(line(addCard(shots, 'title', 0))).toBe('0-120 100-400 390-450 440-560');
+    expect(broken(addCard(ended, 'title', 0))).toEqual([]);
+  });
+  it('is a cut where it is 0', () => {
+    const cut = addCard(lined(says({ shots: 0, cards: 0 }), long, short), 'credits', 0);
+    expect(line(cut)).toBe('0-300 300-360 360-480');
+    expect(findItem(cut, idOf(cut))!.item.transition).toBeUndefined();
+    expect(line(lined(cut, image))).toBe('0-300 300-360 360-480 480-600');
+  });
+  it('is as it always was where the pack does not say', () => {
+    for (const from of [project, worn]) {
+      const all = addCard(lined(from, long, short, image), 'credits', 0);
+      expect(line(all)).toBe('0-300 270-330 300-420 390-510');
+      expect(line(addCard(all, 'title', 0))).toBe('0-120 120-420 390-450 420-540 510-630');
+    }
+    const one = lined(says({ shots: 10 }), long);
+    expect(line(addCard(one, 'credits', 0))).toBe('0-300 270-390');
+    expect(line(addCard(one, 'title', 0))).toBe('0-120 120-420');
+    expect(line(lined(says({ cards: 10 }), long, short))).toBe('0-300 270-330');
+  });
+  it('is no longer than there is room for, half of the shorter of the two', () => {
+    const far = lined(says({ shots: 150, cards: 150 }), long, short, image);
+    expect(line(far)).toBe('0-300 270-330 300-420');
+    // The shot of 60 frames is over by 50 of them already, which leaves 10 for the title.
+    const two = lined(says({ shots: 0, cards: 150 }), short, image);
+    const over = setJoin(two, idOf(two), 50);
+    expect(line(over)).toBe('0-60 10-130');
+    expect(line(addCard(over, 'title', 0))).toBe('0-120 110-170 120-240');
+    expect(broken(addCard(far, 'title', 0))).toEqual([]);
+  });
+  it('is not for what is only heard, nor for what is put at a frame', () => {
+    const from = says({ shots: 10, cards: 10 });
+    const heard = [long, long].reduce((so, media) => add(so, SOUNDS, { media }), from);
+    expect(line(heard, SOUNDS)).toBe('0-300 300-600');
+    expect(line(add(lined(from, long), PICTURES, { media: image }, 300))).toBe('0-300 300-420');
+  });
+  it('comes with the pack, goes with it, and is kept in it', () => {
+    const joins = { shots: 10, cards: 0 };
+    const on = says(joins);
+    expect(on.pack!.joins).toEqual(joins);
+    expect(readProject(JSON.parse(writeProject(on)))).toEqual({ project: on, problems: [] });
+    // What the pack says no longer is said no longer, and nothing that is there is changed by either.
+    const had = lined(on, long, short);
+    expect(wear(had, PACK, READY).pack).not.toHaveProperty('joins');
+    expect(wear(had, PACK, READY).layers).toBe(had.layers);
+    expect(takeOff(had).pack).not.toHaveProperty('joins');
+    const typed = setPack(on, { always: { name: 'Ada' } });
+    expect(typed.pack!.joins).toEqual(joins);
+    expect(kept(typed, { ...PACK, joins }).pack.joins).toEqual(joins);
   });
 });
 
@@ -181,6 +250,21 @@ describe('a pack as text', () => {
     const odd = { version: 1, ...PACK, media: [...PACK.media, media('n1', 'image'), 4], cards: { title: 4, strip: { text: 'x', picture: 'n3' } }, transitions: [4, { id: 'Nothing known' }, { id: 'Later' }], effects: 'all' }; // prettier-ignore
     const got = readPack(odd);
     expect(got).toMatchObject({ pack: { cards: { strip: { text: 'x' } }, transitions: [{ id: 'Later', settings: {} }] }, problems: ['File 4, n1 of the pack, could not be read.', 'File 5 could not be read.'] }); // prettier-ignore
+  });
+  it('says how long things take only as far as that can be read', () => {
+    const joins = (joins: unknown) => {
+      const got = readPack({ version: 1, ...PACK, joins });
+      const its = readProject({ ...worn, pack: { ...worn.pack, joins } });
+      if (!('pack' in got) || !('project' in its)) throw new Error('It was refused.');
+      expect(its.project.pack!.joins).toEqual(got.pack.joins);
+      expect('joins' in got.pack).toBe(got.pack.joins !== undefined);
+      return got.pack.joins;
+    };
+    expect(joins({ shots: 0, cards: 150, more: 4 })).toStrictEqual({ shots: 0, cards: 150 });
+    expect(joins({ shots: 151, cards: 12 })).toStrictEqual({ cards: 12 });
+    expect(joins({ shots: 7, cards: '12' })).toStrictEqual({ shots: 7 });
+    expect(joins(JSON.parse('{"shots":-0}'))).toStrictEqual({ shots: 0 });
+    for (const odd of [undefined, null, 4, 'all', [], [1, 2], {}, { shots: 1.5, cards: -1 }, { shots: null }, JSON.parse('{"__proto__":{"shots":4}}')]) expect(joins(odd)).toBeUndefined(); // prettier-ignore
   });
   it('says nothing new of a project that never had one', () => {
     const plain: Project = setTitle(addCard(project, 'title', 0), 'n8', { picture: image });
