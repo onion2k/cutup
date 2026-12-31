@@ -13,8 +13,10 @@ import tokens from './mesm/frontend/tokenizer.json';
 import { loadTokenizer, tokenize } from './mesm/frontend/tokenizer.mjs';
 import lexicon from './mesm/frontend/us_neon.plx3?bytes';
 import model from './mesm/models/v59_hq.pdn5?bytes';
+import { lettered } from './lettered';
 import type { Heard, Reader } from './openers';
 
+const soundsOf = (text: string) => lettered(text, g2p);
 const NONE = { get: () => undefined, has: () => false, raw: () => undefined };
 
 /** Pieces that the model has room for, cut between words where there are any. */
@@ -62,7 +64,7 @@ async function written(
   const words: Heard[] = [];
   let so = 0;
   for (const says of sentence.match(/\S+/g) ?? []) {
-    const many = spokenIn(await g2p(says));
+    const many = spokenIn(await soundsOf(says));
     const [first, last] = [said[so], said[so + many - 1]];
     if (many && first && last) words.push({ says, from: first.from, to: last.to });
     so += many;
@@ -84,7 +86,7 @@ export async function open(): Promise<Reader> {
     // It speaks at -25 LUFS, and never at more than half of what there is room for.
     gain: 1.8,
     async read(sentence) {
-      const pieces = piecesOf(await g2p(sentence), engine.most - 12);
+      const pieces = piecesOf(await soundsOf(sentence), engine.most - 12);
       const said = pieces.map((one) => engine.speak(tokenize(one)));
       const whole = new Float32Array(said.reduce((sum, { sound }) => sum + sound.length, 0));
       let at = 0;
