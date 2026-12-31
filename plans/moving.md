@@ -1,6 +1,6 @@
 # Cutup: movement and effects that change over time
 
-State: building, part 4 of 4.
+State: landed on main at 75cc50b, 2026-12-31.
 
 Agreed 2026-12-31, as the third of what `mvp.md` left for later. Facts hold on `7722637`. The core could have a number go from point to point since the first version, and nothing on the page made a point, or kept one: whatever was set of such an item took all of them away.
 
@@ -33,4 +33,4 @@ _Edge cases:_ one frame; a movement on an item that is placed by itself in one s
 - [x] **1. The core.** _Check: `test/motion.test.ts`, by frames worked out by hand, and the fuzzer doing all of it._
 - [x] **2. The details, and the box on the picture.** _Check: criteria 1, 2 and 4, in `smoke/motion.spec.ts`._
 - [x] **3. The timeline.** _Check: criterion 6, in `smoke/marks.spec.ts`._
-- [ ] **4. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+- [x] **4. The pass.** _Check: the full check, but for the speed, which wants a graphics card._

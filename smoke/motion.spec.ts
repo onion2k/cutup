@@ -131,7 +131,8 @@ test('the line is put somewhere on the ruler, and what is typed is for where it 
   const at = (frame: number) => ruler.click({ position: { x: ((frame + 0.5) * width) / 90, y: 8 } });
   await at(60);
   await expect(press(page, 'My own points')).toBeVisible();
-  await box(page, 'Across').fill('80');
+  await box(page, 'Across').click({ clickCount: 3 });
+  await page.keyboard.type('80');
   await at(107);
   await expect(ruler).toHaveAttribute('aria-valuenow', '107');
   expect((await first(page)).place.x).toMatchObject([{ at: 0, value: 0.5 }, { at: 30, value: 0.8 }]); // prettier-ignore
