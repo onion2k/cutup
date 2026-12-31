@@ -45,6 +45,9 @@ import { shifted, stretched, type Varying } from './varying';
 /** How long an image or a title is there, and one shot takes to become the next, before anyone says. */
 export const STILL = 120;
 export const JOIN = 30;
+/** The same, or what a pack says of it, for a card and what is beside it or for two shots. Neither says there is room. */
+const joinOf = ({ pack }: Project, a: What, b: What, usual = JOIN): number =>
+  pack?.joins?.[a.kind === 'title' || b.kind === 'title' ? 'cards' : 'shots'] ?? usual;
 
 /** With 0 added there is no nought below nought, which is not kept as one when it is saved. */
 const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value)) + 0;
@@ -269,8 +272,8 @@ export function fitFor({ layers }: Project, what: What): Pick<Item, 'fit'> {
 }
 
 /**
- * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it. One that is too
- * long for what is left of the video is cut short.
+ * Puts a file or a title on a layer: at a frame, or after all that is there, whose last then becomes it, for as long as the
+ * pack says. One that is too long for what is left of the video is cut short.
  */
 export function add(project: Project, layerId: string, given: Given, at?: number): Project {
   const layer = project.layers.find(({ id }) => id === layerId);
@@ -286,7 +289,7 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   let from = whole(at ?? 0, 0, LONGEST - 1);
   if (at === undefined && last) {
     const room = Math.min(last.lasts - overlapAt(items, items.length - 1), last.lasts / 2, lasts / 2);
-    from = endOf(last) - (layer.kind === 'sound' ? 0 : Math.min(JOIN, Math.floor(room)));
+    from = endOf(last) - (layer.kind === 'sound' ? 0 : Math.min(joinOf(project, last.what, what), Math.floor(room)));
   }
   lasts = Math.min(lasts, LONGEST - from);
   if (lasts < 1) return project;
@@ -319,7 +322,10 @@ function addBefore(project: Project, layer: Layer, given: Given): Project {
   const item = all.at(-1);
   if (!item || all.length === items.length) return project;
   const room = Math.min(item.lasts - overlapAt(all, all.length - 1), item.lasts / 2, last.lasts / 2);
-  const over = Math.min(items.length ? overlapAt(layer.items, items.length) : JOIN, Math.floor(room));
+  const over = Math.min(
+    items.length ? overlapAt(layer.items, items.length) : joinOf(project, item.what, last.what),
+    Math.floor(room),
+  );
   const made = { ...project, made: next.made };
   const done = put(made, { [layer.id]: [...all, { ...last, at: Math.max(last.at, endOf(item) - over) }] });
   return done === made ? project : done;
@@ -336,7 +342,10 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
     const next = add(alone, mine.id, given, 0);
     const [item] = next.layers[0]!.items;
     if (!item) return project;
-    const by = items[0] ? Math.max(0, item.lasts - items[0].at) : 0;
+    // It is cut from, but where a pack says how long a card takes to become what is beside it.
+    const room = items[0] ? Math.min(items[0].lasts - overlapAt(items, 1), items[0].lasts / 2, item.lasts / 2) : 0;
+    const over = items[0] ? Math.min(joinOf(project, item.what, items[0].what, 0), Math.floor(room)) : 0;
+    const by = items[0] ? Math.max(0, item.lasts - over - items[0].at) : 0;
     const made = { ...project, made: next.made };
     const all = put(made, { [mine.id]: [item, ...later(items, by)] });
     return all === made ? project : all;

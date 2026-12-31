@@ -6,9 +6,9 @@
 import { ALWAYS, cardOf, type Card } from './cards';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES, SIZES } from './look';
 import { listOf, loose, nameOf, type Loose } from './loose';
-import { COLOURS, FONTS, isColour, MOST_CARDS, type Packed } from './pack';
+import { COLOURS, FONTS, isColour, joinsFrom, MOST_CARDS, type Packed } from './pack';
 import { cardsOf } from './packing';
-import { FRAMES, LONGEST_TEXT, VERSION, type Look } from './project';
+import { FRAMES, LONGEST_TEXT, LONGEST_TRANSITION, RATE, VERSION, type Look } from './project';
 import { readPack } from './reading';
 
 /** A transition or an effect that is known here, which only the page can say. */
@@ -24,7 +24,7 @@ export interface AllKnown {
 }
 /** More than any answer is. What is longer is no answer, and is not gone through. */
 const LONGEST = 400_000;
-const PARTS = ['name', 'colours', 'fonts', 'always', 'cards', 'transitions', 'effects'] as const;
+const PARTS = ['name', 'colours', 'fonts', 'always', 'cards', 'transitions', 'effects', 'joins'] as const;
 
 /** The pack as an answer would have it: files by their names, and every card as it looks. */
 function written(pack: Packed): unknown {
@@ -41,6 +41,7 @@ function written(pack: Packed): unknown {
     cards: Object.fromEntries(cards) as object,
     ...(pack.transitions ? { transitions: pack.transitions } : {}),
     ...(pack.effects ? { effects: pack.effects } : {}),
+    ...(pack.joins ? { joins: pack.joins } : {}),
   };
 }
 
@@ -69,6 +70,7 @@ Answer with one JSON object and nothing else. Its keys are those of the pack bel
 - "at", and "picture" in a look, have a box for each shape of video, as [left, top, width, height] in pixels. The shapes are ${sizes}. Every box has to be inside its frame and at least ${LEAST_BOX} each way, and no words may share room with other words or with the picture. In the tall shape keep all words between 14% and 65% of the height, as phones lay buttons over the rest.
 - "transitions": those on offer, the first of which is the usual one, each as {"id": ..., "settings": {...}}.
 - "effects": the same.
+- "joins": how long a transition takes, as {"shots": ..., "cards": ...}. "shots" is from one shot to the next, and "cards" is between a card and whatever is beside it. Each is a whole number of frames, of which there are ${RATE} in a second, from 0, which is a cut, to ${LONGEST_TRANSITION}. null has it as is usual here.
 
 Text is ${LONGEST_TEXT} characters at most anywhere. A colour on a card is always one of the five names, never a number.
 
@@ -179,6 +181,14 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
     if (nameOf(name) && typeof value === 'string') always[name] = value;
     else say(`The words ${name.slice(0, 60)} could not be read.`);
   }
+  const joins: Record<string, unknown> = { ...pack.joins };
+  for (const [name, value] of Object.entries(part('joins'))) {
+    const which = name === 'shots' || name === 'cards';
+    // One that is said to be none is as usual.
+    if (which && value === null) delete joins[name];
+    else if (which && joinsFrom({ [name]: value })) joins[name] = value;
+    else say(`How long ${name.slice(0, 60)} take could not be read.`);
+  }
   const looks = (kind: 'transitions' | 'effects'): { [key in typeof kind]?: readonly Look[] } => {
     if (given[kind] === undefined) return pack[kind] ? { [kind]: pack[kind] } : {};
     if (!Array.isArray(given[kind])) say(`The ${kind} could not be read.`);
@@ -203,6 +213,7 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
       media: pack.media,
       ...looks('transitions'),
       ...looks('effects'),
+      joins,
     },
     from: { ...pack.from, name },
   });

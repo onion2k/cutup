@@ -3,7 +3,7 @@
  * own copy, so that nothing it was not told of can change how it looks. One that carries none goes by `USUAL_PACK`.
  */
 import type { Card } from './cards';
-import { LONGEST_TEXT, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
+import { LONGEST_TEXT, LONGEST_TRANSITION, USUAL_TRANSITION, type Look, type Media, type Project } from './project';
 
 export const COLOURS = ['paper', 'ink', 'accent', 'second', 'subject'] as const;
 export type Colour = (typeof COLOURS)[number];
@@ -81,6 +81,14 @@ export function wordsFrom(value: Readonly<Record<string, unknown>>): Record<stri
     isName(name) && typeof text === 'string' && text ? [[name, cut(text)] as const] : [],
   );
   return Object.fromEntries(all.slice(0, MOST_WORDS));
+}
+/** How long things take to become each other as it is kept: each by itself, and nothing at all where neither can be. */
+export function joinsFrom({ shots, cards }: { readonly [key in keyof Joins]: unknown }): Joins | undefined {
+  const can = (value: unknown): value is number =>
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) <= LONGEST_TRANSITION;
+  // With 0 added there is no nought below nought, which is not kept as one when it is saved.
+  const all = { ...(can(shots) ? { shots: shots + 0 } : {}), ...(can(cards) ? { cards: cards + 0 } : {}) };
+  return Object.keys(all).length ? all : undefined;
 }
 const cut = (text: string) => text.slice(0, LONGEST_TEXT).replace(/[\uD800-\uDBFF]$/, '');
 
