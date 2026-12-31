@@ -5,16 +5,7 @@
  */
 import { wayOf } from './appearing';
 import { captionOf, letters, type Captioned, type Spoken } from './captions';
-import {
-  cutShort,
-  LONGEST_CAPTION,
-  MOST_HEARD,
-  PARTS,
-  type Caption,
-  type Media,
-  type Project,
-  type Voice,
-} from './project';
+import { cutShort, LONGEST_CAPTION, MOST_HEARD, PARTS, type Caption, type Media, type Project } from './project';
 
 interface Follow {
   readonly name: string;
@@ -104,54 +95,6 @@ export function matched(a: readonly string[], b: readonly string[]): ReadonlyMap
   }
   return all;
 }
-/**
- * What a voice was given to say, as words with their times, by what was heard of it. A word that was heard as another, as a
- * number that is written out is, has a share by its letters of what is between those beside it. Nothing where nothing was heard.
- */
-export function wordsOf(parts: Voice['parts'], heard: readonly Caption[]): readonly Caption[] {
-  if (!heard.length) return [];
-  let start = 0;
-  return parts.flatMap(({ says, ends }) => {
-    const [from, to] = [start, ends];
-    start = ends;
-    const near = heard.filter((one) => one.from + one.to >= 2 * from && one.from + one.to < 2 * to);
-    const words = writtenIn(says);
-    const its = matched(
-      words.map(plainWord),
-      near.map((one) => plainWord(one.says)),
-    );
-    const all: Caption[] = [];
-    /** Up to which word, and which of those heard, it is done, and from when on it is free. */
-    let [done, next, free] = [0, 0, from];
-    for (let i = 0; i <= words.length; i++) {
-      const j = i < words.length ? its.get(i) : near.length;
-      if (j === undefined) continue;
-      const known = near[j];
-      const until = Math.max(free, Math.min(to, known?.from ?? to));
-      if (i > done) {
-        // They were said as what was heard there, and not in the quiet before it or after.
-        const others = near.slice(next, j);
-        const [a, b] = [Math.max(free, others[0]?.from ?? free), Math.min(until, others.at(-1)?.to ?? until)];
-        all.push(...shared(words.slice(done, i), ...(b > a ? ([a, b] as const) : ([free, until] as const))));
-      }
-      if (known) {
-        free = Math.max(until, Math.min(to, known.to));
-        all.push({ says: words[i]!, from: until, to: free });
-      }
-      [done, next] = [i + 1, j + 1];
-    }
-    return all;
-  });
-}
-/** Words with a share each of what is between two places, by how many letters they have. */
-function shared(words: readonly string[], from: number, to: number): Caption[] {
-  const sizes = words.map((word) => letters(word) + 1);
-  const sum = sizes.reduce((all, one) => all + one, 0);
-  let so = 0;
-  const at = () => Math.round(from + ((to - from) * so) / sum);
-  return words.map((says, i) => ({ says, from: at(), to: ((so += sizes[i]!), at()) }));
-}
-
 /** More words than anyone says while one caption is there. */
 const AT_ONCE = 400;
 /** The least that a word has of a time that is shared out, in hundredths of a frame. */

@@ -11,7 +11,6 @@ import {
   putWords,
   setFollows,
   settledFrom,
-  wordsOf,
   wordsWithin,
   type FollowId,
 } from '../src/core/following';
@@ -21,7 +20,6 @@ import { newProject, type Caption, type Project } from '../src/core/project';
 import { readPack, readProject, writePack, writeProject } from '../src/core/reading';
 import { wear } from '../src/core/dress';
 import { addShot } from '../src/core/script';
-import { randomFrom } from './random';
 import { broken } from './rules';
 
 /** Words of so many hundredths of a frame each, right after another. */
@@ -45,61 +43,6 @@ const following = (project: Project, frame: number) => {
   return one && 'one' in one ? one.one.following : undefined;
 };
 const wordsAt = (project: Project, ...frames: number[]) => frames.map((frame) => following(project, frame)?.word);
-
-describe('what was read, by what was heard of it', () => {
-  const plain = (words: readonly Caption[]) => words.map(({ says, from, to }) => [says, from, to]);
-  it('has the words that were written, when they were heard', () => {
-    const parts = [{ says: 'Two whole, days', ends: 3000 }];
-    expect(plain(wordsOf(parts, WORDS))).toEqual([['Two', 300, 700], ['whole,', 800, 1500], ['days', 2000, 2600]]); // prettier-ignore
-  });
-  it('shares out by letters what was heard as another word, and not the quiet beside that', () => {
-    // 'a', 'hundred' and 'two' are 2, 8 and 4 of 14, of what '102' takes: 1000 to 2400.
-    const heard = said('has 102 levels', [100, 600], [1000, 2400], [2500, 3400]);
-    expect(plain(wordsOf([{ says: 'Has a hundred two levels.', ends: 4000 }], heard))).toEqual([['Has', 100, 600], ['a', 1000, 1200], ['hundred', 1200, 2000], ['two', 2000, 2400], ['levels.', 2500, 3400]]); // prettier-ignore
-  });
-  it('gives one that was not heard at all what is between those beside it, or up to the end', () => {
-    const heard = said('one three', [100, 400], [900, 1200]);
-    expect(plain(wordsOf([{ says: 'One two three four', ends: 1500 }], heard))).toEqual([['One', 100, 400], ['two', 400, 900], ['three', 900, 1200], ['four', 1200, 1500]]); // prettier-ignore
-  });
-  it('takes each sentence by itself, though a word is in both', () => {
-    const parts = [{ says: 'go on', ends: 1000 }, { says: 'go', ends: 2000 }]; // prettier-ignore
-    expect(plain(wordsOf(parts, said('on go', [600, 900], [1100, 1700])))).toEqual([['go', 0, 600], ['on', 600, 900], ['go', 1100, 1700]]); // prettier-ignore
-  });
-  it('does not take a word for that of another sentence, where its own was not heard', () => {
-    const parts = [{ says: 'go', ends: 1000 }, { says: 'on go', ends: 2000 }]; // prettier-ignore
-    expect(plain(wordsOf(parts, said('on go', [1100, 1300], [1400, 1700])))).toEqual([['go', 0, 1000], ['on', 1100, 1300], ['go', 1400, 1700]]); // prettier-ignore
-  });
-  it('is nothing where nothing was heard', () => expect(wordsOf([{ says: 'One', ends: 900 }], [])).toEqual([]));
-  it('has every word in order and within its sentence, whatever was heard', () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const chance = randomFrom(seed);
-      const some = (most: number) => Math.floor(chance() * most);
-      const text = (many: number) => Array.from({ length: many }, () => ['a', 'to', 'three', 'Hundred,', '…'][some(5)]!).join(' '); // prettier-ignore
-      let ends = 0;
-      const parts = Array.from({ length: 1 + some(4) }, () => ({ says: text(1 + some(6)), ends: (ends += 100 + some(4000)) })); // prettier-ignore
-      let at = 0;
-      const heard = text(1 + some(12)).split(' ').map((says) => ({ says, from: (at += some(600)), to: (at += 1 + some(500)) })); // prettier-ignore
-      const words = wordsOf(parts, heard);
-      expect(words.map(({ says }) => says).join(' '), `seed ${seed}`).toBe(parts.map(({ says }) => says).join(' '));
-      let before = 0;
-      for (const { from, to } of words) {
-        expect(from, `seed ${seed}`).toBeGreaterThanOrEqual(before);
-        expect(to, `seed ${seed}`).toBeGreaterThanOrEqual(from);
-        before = to;
-      }
-      expect(before).toBeLessThanOrEqual(ends);
-      let [i, start] = [0, 0];
-      for (const { says, ends } of parts) {
-        for (const word of says.split(' ')) {
-          expect(words[i]!.says).toBe(word);
-          expect(words[i]!.from, `seed ${seed}`).toBeGreaterThanOrEqual(start);
-          expect(words[i++]!.to, `seed ${seed}`).toBeLessThanOrEqual(ends);
-        }
-        start = ends;
-      }
-    }
-  });
-});
 
 describe('when each word is said', () => {
   const caption = { says: 'Two whole days', from: 200, to: 3000 };
