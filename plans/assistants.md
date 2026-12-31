@@ -1,6 +1,6 @@
 # Cutup: videos made by an assistant
 
-State: parked, until the word to build it is given.
+State: agreed 2026-12-31.
 
 Written 2026-12-31. Facts hold on `a75f325`. An assistant, such as Claude Code, is given a pack, some files and a sentence, and leaves a project that is ready to be looked over, or a saved video. It works on the page that people use, by tools the page has for it, through a connector of Chrome's own. Cutup gets no server, no account and no leave to open a connection.
 
