@@ -6,7 +6,7 @@
  */
 import { given, isObject, listed, refuse, Refused, shown, type Given, type Takes } from '../core/asking';
 import { setAloud, toReadAgain } from '../core/aloud';
-import { cardOf, cardsIn, LATER } from '../core/cards';
+import { BACKDROP, cardOf, cardsIn, LATER } from '../core/cards';
 import { checksOf } from '../core/checks';
 import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
@@ -402,7 +402,9 @@ export function createAssistant({
         panel.looked(moments);
         panel.log(`It looked at ${moments}.`);
         const names = new Map(items().map(({ item }) => [item.id, `${item.id}, “${nameOf(its, item)}”`]));
-        const small = drawn.small.map((id) => names.get(id) ?? 'a caption');
+        const small = drawn.small.map(
+          (id) => names.get(id) ?? (id === BACKDROP ? 'the background of a shot with no clip' : 'a caption'),
+        );
         return {
           done: `They are drawn. Take a screenshot of the element named “${panel.pictured}”.`,
           moments: frames.map((frame) => ({

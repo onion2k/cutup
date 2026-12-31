@@ -65,7 +65,9 @@ describe('what is worth a look before it is saved', () => {
     expect(hushesIn(spoken(150, music))).toEqual([]);
     expect(hushesIn(spoken(150, { ...music, volume: 0 }))).toEqual([{ from: 60, to: 150 }]);
     // Its picture ends before its words do, which is said by its number.
-    expect(words(spoken(30))).toEqual(['The picture is black for 1.0 s in shot 1.', 'There are no captions, for whoever watches with no sound.']); // prettier-ignore
+    expect(words(spoken(30))).toEqual(['Only the background is seen for 1.0 s in shot 1.', 'There are no captions, for whoever watches with no sound.']); // prettier-ignore
+    // Less than half a second of that would be a flash, and stays black.
+    expect(words(spoken(50))[0]).toBe('The picture is black for 0.3 s in shot 1.');
     const said1 = { ...media, captions: [{ from: 0, to: 60 * PARTS, says: 'One.' }] };
     const captioned = spoken(60);
     expect(words({ ...captioned, media: captioned.media.map((one) => (one.id === media.id ? said1 : one)) })).toEqual([]); // prettier-ignore

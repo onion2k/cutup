@@ -2,6 +2,8 @@
  * The timeline: a row for each layer, with what is on it, the times along the top and the line where it stands. It is
  * dragged by a pointer and worked by the keyboard, and all that comes of either goes through the editor.
  */
+import { backdropsIn } from '../core/backdrop';
+import { mainOf } from '../core/shots';
 import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
@@ -335,6 +337,20 @@ export function createTimeline(around: Around): Timeline {
     ruler.setAttribute('aria-valuetext', `${spoken(frame)}, of ${spoken(length)}`);
   };
 
+  /** Where the picture is the background of the pack, as nothing was filmed. There is nothing to press: a clip takes its place. */
+  const showBackdrops = (project: Project) =>
+    backdropsIn(project).map(({ from, to }, i) => {
+      const one = element(`backdrop ${i}`, () => {
+        const made = document.createElement('div');
+        made.className = 'backdrop';
+        made.textContent = 'Background';
+        return made;
+      });
+      one.style.left = `${from * scale}px`;
+      one.style.width = `${(to - from) * scale}px`;
+      return one;
+    });
+
   const show = () => {
     const { project, chosen } = editor;
     const length = lengthOf(project);
@@ -352,6 +368,7 @@ export function createTimeline(around: Around): Timeline {
     // What the keyboard is at may be moved to another row, which would let go of it.
     const held = document.activeElement;
     marks.clear();
+    const main = mainOf(project)?.id;
     const planned = plan.show(project, editor.chosen, scale);
     const all: HTMLElement[] = [
       rows.querySelector<HTMLElement>('.corner')!,
@@ -373,10 +390,11 @@ export function createTimeline(around: Around): Timeline {
       lane.dataset.layer = id;
       lane.setAttribute('aria-label', words);
       const its = along({ id, items, kind: 'picture' });
-      fill(lane, its.map((one) => {
+      const behind = id === main ? showBackdrops(project) : [];
+      fill(lane, [...behind, ...its.map((one) => {
         const i = items.findIndex((item) => item.id === one.id);
         return one.kind === 'join' ? showJoin(project, items, i) : showItem(project, items[i]!);
-      })); // prettier-ignore
+      })]); // prettier-ignore
       // One that is chosen alone has its marks, and no other.
       const alone = chosen?.kind === 'item' && !chosen.also?.length ? chosen.id : undefined;
       for (const item of items) {

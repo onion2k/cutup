@@ -274,3 +274,20 @@ export function frozen<T>(value: T): T {
   }
   return value;
 }
+
+/** Whether a voice is heard over nothing at a frame, for long enough to have a background, by going from frame to frame. */
+export function backedAt(project: Project, frame: number): boolean {
+  const voices = project.layers.flatMap(({ items }) => items.filter(({ what, shot, volume }) => what.kind === 'sound' && !!shot && volume !== 0 && !!project.media.find(({ id }) => id === what.media)?.voice)); // prettier-ignore
+  if (!voices.length) return false;
+  const all = project.layers.flatMap(({ kind, items }) => items.map((item) => ({ kind, item })));
+  const looks = project.pack?.cards;
+  const over = ({ what }: Item) => what.kind === 'title' && (Object.hasOwn(looks ?? {}, what.style) && looks![what.style]!.look ? !looks![what.style]!.look!.ground : ['strip', 'ticker', 'captions'].includes(what.style)); // prettier-ignore
+  const full = all.filter(({ kind, item }) => kind === 'picture' && !over(item)).map(({ item }) => item);
+  const ends = Math.max(...all.map(({ item }) => item.at + item.lasts));
+  const bare = (at: number) => at >= 0 && at < ends && !full.some((item) => item.at <= at && at < item.at + item.lasts);
+  if (!bare(frame)) return false;
+  let [from, to] = [frame, frame];
+  while (bare(from - 1)) from--;
+  while (bare(to + 1)) to++;
+  return to - from + 1 >= 15 && voices.some(({ at, lasts }) => at <= to && at + lasts > from);
+}

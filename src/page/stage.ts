@@ -4,6 +4,7 @@
  * come from here, as pictures do. One frame is drawn at a time, and of those that wait only the newest is.
  */
 import type { SoundTrack } from '../clipkit/mp4';
+import { backdropShown } from '../core/backdrop';
 import { captionShown, seenAt, type Seen, type Shown } from '../core/at';
 import { cardOf, filesOfCards } from '../core/cards';
 import { sat } from '../core/sitting';
@@ -162,6 +163,7 @@ export function createStage(
       kind === 'picture' ? items.filter(({ at }) => at > frame && at <= frame + SOON) : [],
     );
     const shown = coming.flatMap(({ id, at }) => shownIn(seenAt(project!, at)).filter(({ item }) => item === id));
+    shown.push(...[backdropShown(project, frame, SOON) ?? []].flat());
     for (let by = LOOKS; by <= SOON_SAID; by += LOOKS) shown.push(...[captionShown(project, frame + by) ?? []].flat());
     return shown;
   };

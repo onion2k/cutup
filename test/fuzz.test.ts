@@ -26,7 +26,7 @@ import { setAloud, toReadAgain } from '../src/core/aloud';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
-import { broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
+import { backedAt, broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
@@ -601,7 +601,9 @@ function shows(project: Project, frame: number): string | undefined {
   const its = (item: string) => all(project).find(({ id }) => id === item)!;
   const [caption, those] = [captionAt(project, frame)?.says, saidAt(project, frame)];
   if (caption === undefined ? those.length : !those.includes(caption)) return `${caption} is said at ${frame} and not ${those.join()}`; // prettier-ignore
-  if (seenAt(project, frame).length !== layersAt(project, frame).length + (caption === undefined ? 0 : 1)) return `the caption is not seen at ${frame}`; // prettier-ignore
+  const backed = backedAt(project, frame);
+  if ((seenAt(project, frame)[0]?.layer === 'backdrop') !== backed) return `there is ${backed ? 'nothing' : 'a background'} behind what is said at ${frame}`; // prettier-ignore
+  if (seenAt(project, frame).length !== layersAt(project, frame).length + (caption === undefined ? 0 : 1) + (backed ? 1 : 0)) return `the caption is not seen at ${frame}`; // prettier-ignore
   const seen = layersAt(project, frame);
   // What is said to stand still is to be drawn the same at the next frame, and what is not is to differ in something.
   const plain = (frame: number) => layersAt(project, frame).map((one) => ('one' in one ? { ...one.one, seconds: 0, clock: 0 } : undefined)); // prettier-ignore

@@ -1640,6 +1640,20 @@ button.head[aria-pressed='true'] {
   pointer-events: none;
 }
 
+/* Where the pack is behind a voice, as nothing was filmed for it. */
+#timeline .backdrop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 1px dashed var(--edge);
+  border-radius: 6px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
 #timeline .item,
 #timeline .join {
   position: absolute;

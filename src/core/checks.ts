@@ -4,6 +4,7 @@
  * What only a picture of it tells is found by `drawnChecks`, of moments that the page has drawn. None of it is wrong for certain, so it is said and never put right by itself.
  */
 import { heardIn, layersAt, captionShown, type Seen } from './at';
+import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { filesToHear } from './fromscript';
 import { KINDS, planOf } from './plan';
@@ -24,18 +25,10 @@ const BRIEF = 15 * RATE;
 /** The most moments that are drawn to be looked at. */
 const MOST = 40;
 
-/** Stretches of the video where there is nothing to see, each from a frame up to another. */
-export function gapsIn(project: Project): readonly { readonly from: number; readonly to: number }[] {
-  const all = project.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : []));
-  const gaps = [];
-  let seen = 0;
-  for (const one of [...all].sort((a, b) => a.at - b.at)) {
-    if (one.at - seen >= BLINK) gaps.push({ from: seen, to: one.at });
-    seen = Math.max(seen, endOf(one));
-  }
-  const ends = lengthOf(project);
-  if (ends - seen >= BLINK) gaps.push({ from: seen, to: ends });
-  return gaps;
+/** Stretches of the video that are black, each from a frame up to another. Where a voice has a background there is that. */
+export function gapsIn(project: Project): readonly Stretch[] {
+  const backed = new Set(backdropsIn(project).map(({ from }) => from));
+  return emptyIn(project).filter(({ from, to }) => to - from >= BLINK && !backed.has(from));
 }
 /** The shots that are written and are nowhere in the video, by their numbers from 1. */
 export function leftOut(project: Project): readonly number[] {
@@ -164,12 +157,14 @@ export function checksOf(project: Project): readonly Check[] {
     return [{ words: all.length === 1 ? `${words} for ${lasts}${where}.` : `${words} ${all.length} times${whereAll}, for ${lasts} at most.`, at: longest.from }]; // prettier-ignore
   };
   const [gaps, stills] = [gapsIn(project), longStills(project)];
-  const over = heardOver(project, gaps);
+  const backed = backdropsIn(project);
+  const [over, plain] = [gaps, backed].map((all) => heardOver(project, all)) as [number[], number[]];
   const silent = lengthOf(project) > 0 && isSilent(project);
   return [
     ...hookChecks(project),
     ...(out.length ? [{ words: out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `S${listed(out).slice(1)} of the script are not in it.`, to: 'script' as const }] : []), // prettier-ignore
     ...said(gaps, 'The picture is black', over.length ? ` in ${listed(over)}` : ''),
+    ...said(backed, 'Only the background is seen', plain.length ? ` in ${listed(plain)}` : ''),
     ...said(stills.filter(({ card }) => card), 'A card stands still'), // prettier-ignore
     ...said(stills.filter(({ card }) => !card), 'A picture stands still'), // prettier-ignore
     ...said(hushesIn(project), 'Nothing is heard', ' in a shot that is spoken', ' in shots that are spoken'),
