@@ -26,6 +26,12 @@ export interface CardStart {
   /** What it looks like, where that is not as the card of its name here does. One of a name of its own always says. */
   readonly look?: Card;
 }
+/** For how many frames one thing becomes the next, where a pack says so. 0 is a cut. */
+export interface Joins {
+  readonly shots?: number;
+  /** A card, and whatever is beside it. */
+  readonly cards?: number;
+}
 export interface Pack {
   /** Each as `#rrggbb`. */
   readonly colours: Readonly<Record<Colour, string>>;
@@ -41,6 +47,8 @@ export interface Pack {
   readonly transitions?: readonly Look[];
   /** The effects that are offered, and how each is set as it is put on. */
   readonly effects?: readonly Look[];
+  /** How long it takes. Where nothing is said it is as usual, and nothing that is there already is changed. */
+  readonly joins?: Joins;
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {
