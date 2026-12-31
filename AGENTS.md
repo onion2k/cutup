@@ -183,8 +183,8 @@ pinned to a version whose browser is on this machine.
   - `assistant.ts`: the tools an assistant works the page by, fetched as `window.cutup.assistant()` is first called. One call is done after another, and one that takes long goes on by itself.
     **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
     sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
-  - `style.css`: the look, named Quiet: nothing has a colour but the pictures, and what is chosen is filled with the ink or ringed by it. Every colour is a
-    token, for light and for dark. Under 900px it is one column, with 44px controls.
+  - `style.css`: the look, named Quiet: nothing has a colour but the pictures. A button is a tint with no edge, by `--fill`, which a row of many sets to nothing; what is chosen
+    has a thin ring; and only what is to be pressed next is filled with the ink, by `strong`. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
 
 ## Model features
 
