@@ -1425,9 +1425,19 @@ dd {
   gap: 8px;
   padding: 12px;
   background: var(--field);
+  /* However much is said, Save is not to be pushed out of sight by it. */
+  max-height: 45vh;
+  overflow: auto;
 }
 #checks p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--ink);
+}
+#checks button {
+  flex: none;
 }
 #scroll {
   overflow: auto;

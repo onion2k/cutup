@@ -279,7 +279,11 @@ const inspector = createInspector(editor, {
 const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, fileOf, sound, say, go },
-  script: () => tabs.go('script'),
+  lead: (to) => {
+    if (to === 'hook') return toPart(to);
+    tabs.go(to);
+    find('panels').scrollIntoView({ block: 'nearest' });
+  },
   posted: () => projects?.posted(),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape) =>
