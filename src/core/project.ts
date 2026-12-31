@@ -111,7 +111,10 @@ export interface Look {
   readonly id: string;
   readonly settings: Readonly<Record<string, number>>;
 }
-export interface Effect extends Look {
+/** One of these on an item, where all that is chosen can go from point to point. */
+export interface Effect {
+  readonly id: string;
+  readonly settings: Readonly<Record<string, Varying>>;
   readonly strength: Varying;
 }
 

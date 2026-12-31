@@ -3,7 +3,7 @@
  * version of this. What cannot be made sense of is left out and named, and the rest still opens. Nothing is taken over
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
-import { limited } from './edits';
+import { limited, settingsFrom } from './edits';
 import { fading } from './fades';
 import { lookFrom } from './look';
 import { listOf, loose, nameOf, textOf } from './loose';
@@ -69,15 +69,18 @@ const isId = (value: unknown): value is string => typeof value === 'string' && /
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
 
-function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefined {
-  if (value === undefined) return usual;
-  if (typeof value === 'number') return limited(value, of);
+/** A number, or points. Whether they are any good is still to be asked. */
+function pointsOf(value: unknown): Varying | undefined {
+  if (typeof value === 'number') return value;
   if (!Array.isArray(value)) return undefined;
-  const points = value.map((one): Point => {
+  return value.map((one): Point => {
     const { at, value, ease } = loose(one) ?? {};
     return { at: at as number, value: value as number, ease: EASES.find((known) => known === ease) ?? 'straight' };
   });
-  return limited(points, of);
+}
+function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefined {
+  const points = value === undefined ? usual : pointsOf(value);
+  return points === undefined ? undefined : limited(points, of);
 }
 
 /** Only what says something is taken, so that it is written again just as it was. */
@@ -96,8 +99,15 @@ function lookOf(value: unknown): Look | undefined {
 }
 function effectOf(value: unknown): Effect | undefined {
   const look = lookOf(value);
-  const strength = varyingOf(loose(value)?.strength, 'strength', 1);
-  return look && strength !== undefined ? { ...look, strength } : undefined;
+  const { strength: given, settings } = loose(value) ?? {};
+  const strength = varyingOf(given, 'strength', 1);
+  if (!look || strength === undefined) return undefined;
+  // One that cannot be read is left out, and the shader has its usual for it.
+  const all = Object.entries(loose(settings) ?? {}).flatMap(([key, one]) => {
+    const points = nameOf(key) ? pointsOf(one) : undefined;
+    return Object.entries((points !== undefined && settingsFrom({ [key]: points })) || {});
+  });
+  return { id: look.id, settings: Object.fromEntries(all.slice(0, 50)), strength };
 }
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {

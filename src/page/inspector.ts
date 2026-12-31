@@ -24,7 +24,7 @@ import {
   type Shot,
 } from '../core/project';
 import { placeIn } from '../core/shapes';
-import { valueAt } from '../core/varying';
+import { settingsAt, valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
@@ -260,7 +260,7 @@ export function createInspector(
       editor.edit((from) => dressed(from, id, (effects) => effects.map((one, i) => (i === at ? { ...one, ...to } : one))), { doing: `${id} ${at} ${doing}` }); // prettier-ignore
     if (shader) {
       row(numberRow('Strength', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => write({ strength: to }, 'strength') }), (from) => valueAt(all(from)[at]!.strength, 0)); // prettier-ignore
-      const settings = (from: Project) => all(from)[at]!.settings;
+      const settings = (from: Project) => settingsAt(all(from)[at]!.settings, 0);
       for (const setting of shader.settings)
         showSetting(setting, settings, (changes) => write({ settings: { ...settings(editor.project), ...changes } }, Object.keys(changes).join())); // prettier-ignore
     } else add(heading('', `${its.id} is not known here, and is left out.`));

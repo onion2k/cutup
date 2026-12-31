@@ -24,9 +24,27 @@ export function valueAt(varying: Varying, frame: number): number {
   return from.value + (to.value - from.value) * (from.ease === 'soft' ? part * part * (3 - 2 * part) : part);
 }
 
+/** All of these as they are at a frame, and the very same where none of them varies. */
+export function settingsAt(
+  settings: Readonly<Record<string, Varying>>,
+  frame: number,
+): Readonly<Record<string, number>> {
+  const all = Object.entries(settings);
+  if (all.every((one): one is [string, number] => typeof one[1] === 'number'))
+    return settings as Record<string, number>;
+  return Object.fromEntries(all.map(([key, one]) => [key, valueAt(one, frame)]));
+}
+
 /** The same, for an item that begins so many frames later in it. */
 export const shifted = (varying: Varying, later: number): Varying =>
   typeof varying === 'number' || !later ? varying : varying.map((point) => ({ ...point, at: point.at - later }));
+
+/** Whether it goes from the first frame of an item to its very end, which is after the last frame that there is to put a point at. */
+export const through = (varying: Varying, lasts: number): boolean =>
+  typeof varying !== 'number' && varying.length > 1 && varying[0]!.at === 0 && varying.at(-1)!.at === lasts;
+/** The same, for an item that lasts longer or less: what went all through it goes on doing so, and all else stays where it is. */
+export const fitted = (varying: Varying, was: number, is: number): Varying =>
+  was !== is && through(varying, was) ? stretched(varying, is / was) : varying;
 
 /** The same, for an item gone through in `by` of the time. Where two points come to one frame, the later stays. */
 export function stretched(varying: Varying, by: number): Varying {
