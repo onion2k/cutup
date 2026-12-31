@@ -5,6 +5,9 @@ import { expect, project, test } from './app';
 const start = (page: Page) => page.locator('#start');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Packs' });
 const looks = (page: Page) => dialog(page).getByRole('region', { name: 'Ready-made looks' }).getByRole('button');
+/** All there are, in the order they are offered. */
+const NAMES = ['Playbill', 'Blueprint', 'Margin', 'Front page', 'Receipt', 'Departures', 'Comic', 'Whiteboard', 'Silent film', 'Groove', 'Gallery']; // prettier-ignore
+const called = (names: readonly string[]) => names.map((name) => new RegExp(`^${name}`));
 const worn = (page: Page) => page.locator('#worn');
 /** How many colours there are in the picture of each, of which there is one where nothing is drawn. */
 const drawn = (page: Page) => page.locator('#looks canvas').evaluateAll((all) => all.map((one) => {
@@ -28,7 +31,7 @@ for (const [width, height] of [
   test(`one is chosen before there is anything else, at ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page).getByRole('button', { name: 'Choose a look' }).click();
-    await expect(looks(page)).toHaveText([/^Playbill/, /^Blueprint/, /^Margin/]);
+    await expect(looks(page)).toHaveText(called(NAMES));
     await expect.poll(async () => Math.min(...(await drawn(page)))).toBeGreaterThan(8);
     expect(await dialog(page).evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/looks-${width}.png` });
@@ -81,16 +84,45 @@ test('one that is changed is changed on its picture too, and is as it came once 
   await page.getByLabel('Name of the pack').fill('Mine');
   await page.getByLabel('Name of the pack').blur();
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
-  await expect(looks(page)).toHaveText([/^Playbill/, /^Blueprint/, /^Mine/]);
+  await expect(looks(page)).toHaveText(called(NAMES.map((name) => (name === 'Margin' ? 'Mine' : name))));
   await dialog(page).getByRole('button', { name: 'Delete Mine' }).click();
   await dialog(page).getByRole('button', { name: 'Delete Mine for good' }).click();
-  await expect(looks(page)).toHaveText([/^Playbill/, /^Blueprint/, /^Margin/]);
+  await expect(looks(page)).toHaveText(called(NAMES));
 });
 
 test('an assistant finds them among the packs, and puts one on by its name', async ({ page }) => {
   const call = (name: string, input: unknown) => page.evaluate(async ([name, input]) => (await window.cutup.assistant()).call(name as string, input), [name, input]); // prettier-ignore
   const { packs } = (await call('choices', { of: 'packs' })) as unknown as { packs: { name: string }[] };
-  expect(packs.map(({ name }) => name)).toEqual(['Playbill', 'Blueprint', 'Margin']);
+  expect(packs.map(({ name }) => name)).toEqual(NAMES);
   expect(await call('pack', { pack: 'Blueprint' })).toMatchObject({ done: 'Blueprint is on.' });
   expect((await project(page)).pack!.from!.id).toBe('ready-blueprint');
+});
+
+test('a picture comes with its title card and is there after a reload, and so does a card that no other look has', async ({
+  page,
+}) => {
+  await page.locator('#wearing').click();
+  await looks(page).filter({ hasText: 'Gallery' }).click();
+  await expect(worn(page)).toHaveText('Gallery is on. Only what is in it is on show.');
+  await page.locator('#cards').getByRole('button', { name: 'Title', exact: true }).click();
+  /** How much of the frame is as blue as the sea in the painting. */
+  const blue = () => page.evaluate(async () => {
+    await window.cutup.go(20);
+    const { data } = await window.cutup.pixels();
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i]! < 60 && data[i + 1]! < 100 && data[i + 2]! > 110) count++;
+    return count / (data.length / 4);
+  }); // prettier-ignore
+  expect(await blue()).toBeGreaterThan(0.03);
+  await again(page);
+  expect(await blue()).toBeGreaterThan(0.03);
+  const { media, layers } = await project(page);
+  const titles = (from: typeof layers) => from.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what] : []))); // prettier-ignore
+  const [title] = titles(layers);
+  expect(media.find(({ id }) => id === title!.picture)).toMatchObject({ name: 'Painting.svg', kind: 'image' });
+  // A card that is only in this look goes over the video like all others.
+  await page.locator('#cards').getByRole('button', { name: 'Plaque', exact: true }).click();
+  expect(titles((await project(page)).layers).map(({ style }) => style)).toEqual(
+    expect.arrayContaining(['title', 'plaque']),
+  );
 });

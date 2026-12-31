@@ -11,7 +11,7 @@ import { newProject, type Project } from '../src/core/project';
 import { readPack, writePack } from '../src/core/reading';
 import { EFFECTS } from '../src/draw/effects';
 import { TRANSITIONS } from '../src/draw/transitions';
-import { FONT_FILES } from '../src/looks/fonts';
+import { FONT_FILES } from '../src/looks/files';
 import { LOOKS } from '../src/looks/looks';
 import { broken } from './rules';
 
@@ -19,7 +19,7 @@ const packs = LOOKS.map(({ pack }) => pack);
 const ready = ({ media }: Packed, from: number) => Object.fromEntries(media.map(({ id }, i) => [id, `n${from + i}`]));
 
 it('those there are go by ids that are kept once given out', () => {
-  expect(packs.map(({ from }) => [from.id, from.name])).toEqual([['ready-playbill', 'Playbill'], ['ready-blueprint', 'Blueprint'], ['ready-margin', 'Margin']]); // prettier-ignore
+  expect(packs.map(({ from }) => [from.id, from.name])).toEqual([['ready-playbill', 'Playbill'], ['ready-blueprint', 'Blueprint'], ['ready-margin', 'Margin'], ['ready-front-page', 'Front page'], ['ready-receipt', 'Receipt'], ['ready-departures', 'Departures'], ['ready-comic', 'Comic'], ['ready-whiteboard', 'Whiteboard'], ['ready-silent-film', 'Silent film'], ['ready-groove', 'Groove'], ['ready-gallery', 'Gallery']]); // prettier-ignore
 });
 
 describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pack) => {
@@ -28,7 +28,7 @@ describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pa
   });
 
   it('has every card there is, and transitions and effects that are known here, set within their limits', () => {
-    expect(Object.keys(pack.cards!).sort()).toEqual([...CARD_IDS].sort());
+    expect(Object.keys(pack.cards!)).toEqual(expect.arrayContaining([...CARD_IDS]));
     for (const [all, known] of [
       [pack.transitions!, TRANSITIONS],
       [pack.effects!, EFFECTS],
@@ -50,7 +50,7 @@ describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pa
 
   it('has words that can be read on whatever is behind them, in every shape', () => {
     const inside = ([x, y, w, h]: Box, [x2, y2, w2, h2]: Box) => x >= x2 && y >= y2 && x + w <= x2 + w2 && y + h <= y2 + h2; // prettier-ignore
-    for (const style of CARD_IDS)
+    for (const style of Object.keys(pack.cards!))
       for (const shape of SHAPES) {
         const { ground, marks, lines } = cardOf({ style }, pack);
         for (const { name, colour, block, at } of lines) {
@@ -69,6 +69,24 @@ describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pa
     }
   });
 
+  it('has a picture of its own wherever a card of it has room for one', () => {
+    for (const style of Object.keys(pack.cards!)) {
+      const [{ picture }, { look }] = [pack.cards![style]!, pack.cards![style]!] as const;
+      expect(pack.media.find(({ id }) => id === picture)?.kind, style).toBe(look?.picture ? 'image' : undefined);
+    }
+  });
+
+  it('has cards of its own that go over a video, clear of the name strip and the captions', () => {
+    for (const style of Object.keys(pack.cards!).filter((one) => !(CARD_IDS as readonly string[]).includes(one))) {
+      const { ground, marks } = cardOf({ style }, pack);
+      expect(ground).toBeUndefined();
+      for (const shape of SHAPES) {
+        const starts = Math.min(...cardOf({ style: 'strip' }, pack).marks.map(({ at }) => at[shape][1]));
+        expect(Math.max(...marks.map(({ at }) => at[shape][1] + at[shape][3]))).toBeLessThanOrEqual(starts);
+      }
+    }
+  });
+
   it('is put on a project that breaks no rule by it', () => {
     const worn = wear(newProject(), pack, ready(pack, 20));
     expect(worn.pack!.from).toMatchObject({ id: pack.from.id, made: 1 });
@@ -77,13 +95,25 @@ describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pa
   });
 });
 
-it('every font is here, is asked for by a look, and says whose it is', () => {
-  const asked = [...new Set(packs.flatMap(({ media }) => media.map(({ name }) => name)))].sort();
-  expect(asked).toEqual([...FONT_FILES].sort());
-  expect(asked).toEqual(readdirSync('src/looks/fonts').sort());
+it('every file is here and is asked for by a look, and each font says whose it is', () => {
+  const asked = (kind: string) => [...new Set(packs.flatMap(({ media }) => media.filter((one) => one.kind === kind).map(({ name }) => name)))].sort(); // prettier-ignore
+  const [fonts, art] = [asked('font'), asked('image')];
+  expect(fonts).toEqual([...FONT_FILES].sort());
+  expect(fonts).toEqual(readdirSync('src/looks/fonts').sort());
+  expect(art).toEqual(readdirSync('src/looks/art').sort());
   const licences = readFileSync('public/licences.txt', 'utf8');
-  for (const name of asked)
+  for (const name of fonts)
     expect(licences).toContain(name.replace(/[-.].*$/, '').replace(/(?<=[a-z])(?=[A-Z])/g, ' '));
+});
+
+it('each picture is as large as its look says, and brings in nothing from elsewhere', () => {
+  const pictures = packs.flatMap(({ media }) => media.filter(({ kind }) => kind === 'image'));
+  expect(pictures.length).toBeGreaterThan(0);
+  for (const { name, width, height } of pictures) {
+    const svg = readFileSync(`src/looks/art/${name}`, 'utf8');
+    expect(svg).toContain(`width="${width}" height="${height}"`);
+    expect(svg.replace('http://www.w3.org/2000/svg', '')).not.toMatch(/https?:|href|<script/);
+  }
 });
 
 it('what was typed on one goes along to the next, and what a pack of one’s own says does not', () => {

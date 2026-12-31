@@ -119,8 +119,8 @@ pinned to a version whose browser is on this machine.
   - `decode.ts`: the frames by `VideoDecoder`. It owns every frame: one is lent until the next is asked for. It begins again from the last
     frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
-- `src/looks/` has the looks that come with Cutup, for whoever has no pack: `looks.ts` is all of each, as a pack, and `fonts.ts` its fonts, from the files in
-  `fonts/`, which come as those of voices do. One is kept among the packs as it is first put on, and is as any other from then on. Only `packs.ts` and `looks.ts` in `src/page/` know of them, so they
+- `src/looks/` has the looks that come with Cutup, for whoever has no pack: `looks.ts` is all there are, each a pack, with one file each but for the first three. `kit.ts` has what they are put
+  together from, and `files.ts` their files: the fonts in `fonts/`, which come as those of voices do, and the pictures in `art/`, which are our own. One is kept among the packs as it is first put on, and is as any other from then on. Only `packs.ts` and `looks.ts` in `src/page/` know of them, so they
   can be taken out again. What was typed on one goes along to the next pack, by `isReady` in `pack.ts`, as none of them says words of its own.
 - `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `english.ts` is what they share: how words are said, and when each word was.
   `heart.ts` is the first, from the files in `mesm/`,
@@ -221,7 +221,7 @@ pinned to a version whose browser is on this machine.
 - **A way for captions to follow the voice:** `box` in `FOLLOWS` in `following.ts`, and how it is drawn in `spoken` in `draw/card.ts`. The rows, the packs and the tests take it up by themselves. Its id is kept once given out.
 - **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
   through `setCard`, which refuses what could not be read again.
-- **A look that comes with Cutup:** `margin` in `looks/looks.ts`, with each of its fonts in `fonts/`, in `fonts.ts` and in `public/licences.txt`. `test/looks.test.ts` and `test/lines.test.ts` take it up by themselves. Its id is kept once given out.
+- **A look that comes with Cutup:** `gallery` in `looks/gallery.ts`, and in `LOOKS` in `looks.ts`, with each of its fonts in `fonts/`, in `files.ts` and in `public/licences.txt`, its picture in `art/`, and its name in `smoke/looks.spec.ts`. One that has been given out is not changed, as whoever has put it on keeps it as it was. `test/looks.test.ts` and `test/lines.test.ts` take it up by themselves. Its id is kept once given out.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
@@ -313,7 +313,7 @@ wrote it, and is never written again.
   words goes along; credits before or after a clip that is put in later; a time or a link with a colon in it; 250 lines; a pack from before there were such cards.
 - **One pack on many videos:** none; none that would change; one that is open here, or in another tab; newer, or read in part; no room part of the way; a file of the pack gone; as long as can be;
   a gap, or two pieces of one clip, or words, at a cut; put back after a reload, or changed since; written and read again, which has its keys in another order.
-- **Looks that come with it:** put on before there is anything; over another, with words typed; changed, then deleted, which has it as it came; no room for its fonts; a project with one on in a browser that never had it.
+- **Looks that come with it:** put on before there is anything; over another, with words typed; changed, then deleted, which has it as it came; no room for its files; a picture on its card, which may be swapped for a photo; a project with one on in a browser that never had it.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
@@ -392,7 +392,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.
 - How fast is too fast to read, of credits that roll and a line that runs along, is a guess. A card has room for 500 letters, which is some 20 lines of credits.
-- The fonts of the three looks have the letters of western Europe alone. Others, such as those of Polish, are in the device's own beside them. No card of theirs has room for a picture.
+- The fonts of the looks have the letters of western Europe alone. Others, such as those of Polish, are in the device's own beside them. Playbill, Blueprint and Margin have no room for a picture on their cards. A picture on a card is
+  always whole and never fills its place, so a wide photo is small on a tall card.
 - A pack cannot leave out the rolling credits or the running line, as packs from before them say nothing of either.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
