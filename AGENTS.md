@@ -151,7 +151,9 @@ pinned to a version whose browser is on this machine.
     grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, and on a phone the next of them
     along the bottom. `folds.ts`: what is folded away, remembered by the browser. The tests in `smoke/` have all of it unfolded, but for one.
-  - `inspector.ts`: the details of what is chosen, with what is used most first and the rest folded away, from the rows in `rows.ts`. It is made again only when something else is chosen, or whoever types
+  - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
+    **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
+  - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
@@ -159,12 +161,12 @@ pinned to a version whose browser is on this machine.
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
-    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it. `reading.ts` and
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
-  - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer.
+  - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer. How all of them look is on the page of settings.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -214,11 +216,11 @@ pinned to a version whose browser is on this machine.
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
 - **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, says `full` in `voices.ts`, and has a small one in `openers.ts` to time its words by.
-- **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows.
+- **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows. It goes in an `away` unless nearly every video needs it.
 - **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
   in `smoke/tools.spec.ts`.
-- **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `inspector.ts`, which tells people of it. One letter alone only
+- **A key in the timeline:** `s` in the `keydown` of `timeline.ts`, and in `KEYS` in `settingspage.ts`, which tells people of it. One letter alone only
   works while the keyboard is in the timeline.
 - **A new version of the shape,** only where a default will not do: `VERSION`, and a step in `reading.ts` from the one before.
 
@@ -226,7 +228,7 @@ pinned to a version whose browser is on this machine.
 
 `window.cutup` (`src/page/api.ts`): `open(files)`, `project()`, `load(project)`, `go(frame)`, `pixels()`, which says the frame it is of, `playing`,
 with the clock and the mix, `editor`, `assistant()`, by which all that an assistant can do is done, `keeping`, whose `flush` waits until all is kept, `shaping`, whose `stage` draws the row of all shapes, `saver`, whose `stage` is what the last video was drawn on, and `stage`, whose `see` draws anything at all, `lose` takes the graphics card away, and `state` says how long
-frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it.
+frames took. `smoke/app.ts` has the rest: the clips in `smoke/clips/` say their number in eight bars, light or dark, and `numbers` reads it. `further` does something on the page of settings and comes back from it.
 `smoke/fonts/blocks.ttf` is a font of our own, a block for each letter, made by the script beside it.
 
 `test/clipkit/` has tests in node, and in the browser as `*.browser.test.ts`, where `open()` in `clip.ts` counts the frames nobody has closed.
@@ -266,6 +268,7 @@ wrote it, and is never written again.
 - **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
 - **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
   video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; a box drawn from an empty place; a phone, where all of the video stays in sight.
+- **The page of settings:** nothing chosen; what is chosen gone by undoing while it is open; opened from what is not there any more as it closes; Escape in a dialog over it; typed in and closed at once; a phone, where the way back has to be in sight; the graphics card drawing at another size.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;

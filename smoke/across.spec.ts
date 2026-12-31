@@ -98,7 +98,7 @@ const said = (page: Page) => dialog(page).getByRole('status');
 const spread = async (page: Page, name = 'Field guide') => {
   if (!(await page.locator('#packing').isVisible())) {
     await page.getByRole('tab', { name: 'Files' }).click();
-    await page.getByRole('button', { name: 'Packs' }).click();
+    await page.locator('#wearing').click();
   }
   await page.getByRole('button', { name: `Put ${name} on many videos` }).click();
   await expect(page.getByRole('dialog', { name: `${name} on many videos` })).toBeVisible();
@@ -218,7 +218,7 @@ test('files that went with the pack before are there again as it is put back, th
   const before = await kept(page);
   await bring(page);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'Delete Old look' }).click();
   await page.getByRole('button', { name: 'Delete Old look for good' }).click();
   await spread(page);
@@ -372,7 +372,7 @@ test('all of it is done by the keyboard, pressed twice or not, and has a name fo
 }) => {
   await make(page, 'One', 'Two');
   await bring(page);
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   const opens = page.getByRole('button', { name: 'Put Field guide on many videos' });
   await opens.focus();
   await page.keyboard.press('Enter');
@@ -413,7 +413,7 @@ test('a browser that keeps nothing has no videos to put it on, and does not offe
   await page.goto('/');
   await ready(page);
   await bring(page);
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await expect(page.getByRole('button', { name: 'Edit Field guide' })).toBeVisible();
   await expect(page.getByRole('button', { name: /on many videos/ })).toHaveCount(0);
   await page.context().close();

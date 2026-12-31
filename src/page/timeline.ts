@@ -774,7 +774,8 @@ export function createTimeline(around: Around): Timeline {
   }, { passive: false }); // prettier-ignore
   let width = 0;
   new ResizeObserver(() => {
-    if (scroll.clientWidth === width) return;
+    // It has no width while the page of settings is there in its place, and is as it was after it.
+    if (scroll.clientWidth === width || !scroll.clientWidth) return;
     width = scroll.clientWidth;
     show();
   }).observe(scroll);

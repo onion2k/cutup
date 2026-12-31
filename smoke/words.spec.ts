@@ -2,7 +2,7 @@
 import { isThroughout, WAYS } from '../src/core/appearing';
 import type { Title } from '../src/core/cards';
 import type { Appearing } from '../src/core/project';
-import { apart, expect, go, item, lay, open, project, save, see, shown, test, type Drawn } from './app';
+import { apart, expect, go, item, lay, open, project, save, see, settings, shown, test, type Drawn } from './app';
 
 const title = (more: Partial<Title> = {}): Title => ({ kind: 'title', text: 'Two whole days\nof work', style: 'title', words: { topic: 'Work' }, ...more }); // prettier-ignore
 const LASTS = 30;
@@ -86,10 +86,10 @@ test('credits are put in rolling, typed, given more time and undone', async ({ p
   const details = page.getByRole('region', { name: 'Details' });
   const its = async () => (await project(page)).layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!; // prettier-ignore
   expect((await its()).what).toMatchObject({ style: 'list', appears: { id: 'roll' } });
-  const way = details.getByLabel('Text animation');
+  const way = settings(page).locator('[data-of="Text animation"] select').first();
   await expect(way).toHaveValue('roll');
   await expect(way.locator('optgroup')).toHaveCount(2);
-  for (const name of ['Animate by', 'Takes']) await expect(details.getByRole('group', { name })).toBeHidden();
+  for (const name of ['Animate by', 'Takes']) await expect(settings(page).getByRole('group', { name })).toBeHidden();
   await expect(details.getByText('This card is over before')).toBeHidden();
 
   // More than goes by in that time is said, and put right by a button.
@@ -108,7 +108,7 @@ test('credits are put in rolling, typed, given more time and undone', async ({ p
 
   // The captions have none of those that go on throughout.
   await page.getByRole('tab', { name: 'Captions' }).click();
-  await expect(page.locator('#captions-panel').getByLabel('Text animation').locator('option[value=roll]')).toHaveCount(0); // prettier-ignore
+  await expect(page.locator('#settings-captions').getByLabel('Text animation').locator('option[value=roll]')).toHaveCount(0); // prettier-ignore
 });
 
 test('letters, an emoji and what is read from the right are each where they stay', async ({ page }) => {
@@ -129,9 +129,11 @@ test('how the words of a card come is chosen, watched, given to every card and u
   await page.getByRole('tab', { name: 'Files' }).click();
   await cards.getByRole('button', { name: 'Title', exact: true }).click();
   const details = page.getByRole('region', { name: 'Details' });
-  const way = details.getByLabel('Text animation');
+  await page.getByRole('button', { name: 'More settings' }).click();
+  const more = settings(page).getByRole('group', { name: 'Text animation' });
+  const way = more.getByLabel('Text animation');
   await expect(way).toHaveValue('');
-  await expect(details.getByRole('group', { name: 'Animate by' })).toBeHidden();
+  await expect(more.getByRole('group', { name: 'Animate by' })).toBeHidden();
   const all = async () => (await project(page)).layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what.appears] : []))); // prettier-ignore
 
   await way.selectOption('Drop in');
@@ -143,19 +145,20 @@ test('how the words of a card come is chosen, watched, given to every card and u
   expect(frame).toBeGreaterThanOrEqual(44);
   expect(frame).toBeLessThan(60);
 
-  await details.getByRole('button', { name: 'Letter', exact: true }).click();
-  await details.getByRole('spinbutton', { name: 'Takes' }).fill('1.5');
-  await details.getByRole('spinbutton', { name: 'Takes' }).blur();
+  await more.getByRole('button', { name: 'Letter', exact: true }).click();
+  await more.getByRole('spinbutton', { name: 'Takes' }).fill('1.5');
+  await more.getByRole('spinbutton', { name: 'Takes' }).blur();
   expect((await all())[0]).toEqual({ id: 'drop', by: 'letter', lasts: 45 });
   await way.selectOption('Typewriter');
-  await expect(details.getByRole('button', { name: 'All the text' })).toBeDisabled();
-  await details.getByRole('button', { name: 'Same on every card' }).click();
+  await expect(more.getByRole('button', { name: 'All the text' })).toBeDisabled();
+  await more.getByRole('button', { name: 'Same on every card' }).click();
   expect(await all()).toEqual([
     { id: 'type', by: 'letter', lasts: 45 },
     { id: 'type', by: 'letter', lasts: 45 },
   ]);
-  await expect(details.getByRole('button', { name: 'Same on every card' })).toBeHidden();
+  await expect(more.getByRole('button', { name: 'Same on every card' })).toBeHidden();
 
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   const over = details.getByText('This card is over before');
   await expect(over).toBeHidden();
   await details.getByRole('spinbutton', { name: 'Length' }).fill('1');
@@ -163,6 +166,7 @@ test('how the words of a card come is chosen, watched, given to every card and u
   await expect(over).toBeVisible();
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Undo' }).click();
   expect((await all())[1]).toBeUndefined();
+  await page.getByRole('button', { name: 'More settings' }).click();
   await way.selectOption('None');
   expect(await all()).toEqual([undefined, undefined]);
 });
@@ -177,13 +181,19 @@ test('captions come as their panel says, and the file is as the preview', async 
   }, media);
   await page.getByRole('tab', { name: 'Captions' }).click();
   const panel = page.locator('#captions-panel');
-  await panel.getByLabel('Text animation').selectOption('Rise up');
+  const looks = page.getByRole('button', { name: 'How they look' });
+  await looks.click();
+  const way = settings(page).getByLabel('Text animation');
+  await way.selectOption('Rise up');
   expect((await project(page)).appears).toEqual({ id: 'rise', by: 'word', lasts: 12 });
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
+  await expect(looks).toBeFocused();
   // Gone to, it is there to be read.
   await panel.getByRole('button', { name: 'Go to caption 1' }).click();
   expect(await page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30))).toBe(12);
-  await panel.getByLabel('Text animation').selectOption('None');
+  await looks.click();
+  await way.selectOption('None');
   expect((await project(page)).appears).toBeUndefined();
 });
 

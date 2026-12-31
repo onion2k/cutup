@@ -54,6 +54,7 @@ import { createPreviews } from './previews';
 import { clock } from './scale';
 import type { Scripting } from './scripting';
 import { createSaver } from './saver';
+import { createSettings } from './settingspage';
 import { createShaping } from './shaping';
 import { createSound } from './sound';
 import { createStage } from './stage';
@@ -391,9 +392,9 @@ async function takeFiles(all: readonly File[], after?: (project: Project, media:
 /** The script too, once its panel is opened. */
 let scripting: Scripting | undefined;
 let written: Promise<void> | undefined;
-function withScript(): void {
+function withScript(wanted = find('panels').dataset.tab === 'script'): void {
   scripting?.show();
-  if (find('panels').dataset.tab !== 'script') return;
+  if (!wanted) return;
   if (written) return;
   const done = early('script-panel');
   written = import('./scripting')
@@ -418,9 +419,9 @@ function withScript(): void {
 /** And the captions. */
 let captioning: Captioning | undefined;
 let captioned: Promise<void> | undefined;
-function withCaptions(): void {
+function withCaptions(wanted = find('panels').dataset.tab === 'captions'): void {
   captioning?.show();
-  if (find('panels').dataset.tab !== 'captions') return;
+  if (!wanted) return;
   if (captioned) return;
   const done = early('captions-panel');
   captioned = import('./captioning')
@@ -439,6 +440,16 @@ function withCaptions(): void {
       tell('The captions could not be opened. Reload the page to try again.');
     });
 }
+
+/** What is set once, or seldom, away from the timeline. Some of it comes with the script and the captions. */
+const settings = createSettings(editor, {
+  opened() {
+    withScript(true);
+    withCaptions(true);
+    show();
+  },
+  closed: () => show(),
+});
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
@@ -479,6 +490,7 @@ function show(): void {
   scripting?.show();
   captioning?.show();
   inspector.show();
+  settings.show();
   moved();
 }
 let asked = 0;

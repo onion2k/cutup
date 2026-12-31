@@ -1,6 +1,6 @@
 /** The page with files in it, and what can be read off what it draws. */
 import { readFileSync } from 'node:fs';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Page, type Locator } from '@playwright/test';
 import type { Seen, Shown } from '../src/core/at';
 import type { Item, Media, Project, What } from '../src/core/project';
 import type {} from '../src/page/api';
@@ -14,7 +14,7 @@ const TYPES = {
   ttf: 'font/ttf',
 } as const;
 
-const FOLDS = ['time', 'sound', 'place', 'move', 'keys', 'clips', 'tools', 'coming'];
+const FOLDS = ['move', 'clips', 'tools'];
 
 /** Every test fails on an error that the page says to the console, unless it says that it will. */
 export const test = base.extend<{ wrong: string[] }>({
@@ -179,4 +179,15 @@ export function talk(loud: string): { name: string; mimeType: string; buffer: Bu
   for (let i = 0; i < loud.length * each; i++)
     bytes.writeInt16LE(Math.round(Number(loud[Math.floor(i / each)]) * 3000 * Math.sin(i / 20)), 44 + i * 2);
   return { name: 'Talk.wav', mimeType: 'audio/wav', buffer: bytes };
+}
+
+/** The page of settings, whose rows can be asked for what they show also while it is not open. */
+export const settings = (page: Page) => page.locator('#settings');
+/** What a row there is chosen by, whose name the browser would not say while it is out of sight. */
+export const chooser = (page: Page, name: string) => settings(page).locator('.row, label').filter({ hasText: new RegExp(`^${name}`) }).locator('select'); // prettier-ignore
+/** Goes there by the button at the top, or by one that says `words`, does what is to be done, and comes back. */
+export async function further(page: Page, work: (settings: Locator) => Promise<unknown>, words = 'More settings') {
+  await page.getByRole('button', { name: words, exact: true }).click();
+  await work(settings(page));
+  await page.getByRole('button', { name: 'Back to editing' }).click();
 }

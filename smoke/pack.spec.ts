@@ -55,7 +55,7 @@ const picture = (page: Page) => page.evaluate(() => window.cutup.go(0).then(() =
 test('a pack is opened, has only what is in it on show, and is one step back', async ({ page }) => {
   await expect(worn(page)).toHaveText('No pack, so all there is is on show.');
   await expect(cards(page)).toHaveText(['Title', 'Credits', 'Name strip', 'Rolling credits', 'Running line']);
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page
     .getByRole('dialog', { name: 'Packs' })
     .getByLabel('Open a pack file')
@@ -161,10 +161,10 @@ test('one that has changed changes nothing until Update is pressed, which is one
   await cards(page).filter({ hasText: 'Title' }).click();
   const before = await picture(page);
   // It is changed from another project, with this one as it is.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Your name').fill('Ada');
   await page.getByLabel('Your name').blur();
-  await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await page.getByRole('button', { name: /^Keep the words/ }).click();
   await expect(page.locator('#packs-said')).toHaveText(/has the words, colours and fonts of this project now/);
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
@@ -174,14 +174,19 @@ test('one that has changed changes nothing until Update is pressed, which is one
   expect(mine.pack!.from!.made).toBe(2);
   await page.evaluate((pack) => window.cutup.load({ ...window.cutup.project(), pack }), { ...mine.pack!, always: { series: 'The guide' }, from: { ...mine.pack!.from!, made: 1 } }); // prettier-ignore
   await expect(update).toBeVisible();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   expect(await picture(page)).toBe(before);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await update.click();
   await expect(update).toBeHidden();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   expect((await project(page)).pack!.always).toEqual({ series: 'The guide', name: 'Ada' });
   expect(await picture(page)).not.toBe(before);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(update).toBeVisible();
   expect(await picture(page)).toBe(before);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(update).toBeVisible();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   // The file it came as is older than what is kept by now, which is what is used.
   await page.getByRole('tab', { name: 'Files' }).click();
   await add(page, await packed());
@@ -198,7 +203,7 @@ test('exported and opened in a fresh browser it gives the same cards', async ({ 
     .click();
   const before = await picture(page);
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   const coming = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Field guide' }).click();
   const down = await coming;
@@ -235,7 +240,7 @@ test('it is taken off, and deleted for good, with videos made by it as they were
   await cards(page).filter({ hasText: 'Title' }).click();
   const before = await picture(page);
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   const dialog = page.getByRole('dialog', { name: 'Packs' });
   await dialog.getByRole('button', { name: 'Delete Field guide' }).click();
   await dialog.getByRole('button', { name: 'Delete Field guide for good' }).click();
@@ -248,7 +253,7 @@ test('it is taken off, and deleted for good, with videos made by it as they were
   expect(await picture(page)).toBe(before);
   await wear(page);
   await expect(worn(page)).toHaveText('Field guide is on. Only what is in it is on show.');
-  await page.getByRole('button', { name: 'Packs' }).click();
+  await page.locator('#wearing').click();
   await dialog.getByRole('button', { name: 'Take off Field guide' }).click();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(cards(page).filter({ visible: true })).toHaveCount(5);

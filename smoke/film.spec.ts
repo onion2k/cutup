@@ -1,7 +1,7 @@
 /** From the script to the timeline: clips dropped on their shots, picked for them, and lined up, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, open, project, test } from './app';
+import { expect, open, project, test, chooser } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -86,7 +86,7 @@ test('a clip is picked from the device, or from the project, and gone to', async
   await press(page, 'Go to thirty, shot 1').click();
   const item = (await project(page)).layers[1]!.items[1]!;
   await expect.poll(() => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30 + 1e-6))).toBe(item.at + 12);
-  await expect(page.getByRole('combobox', { name: 'Shot', exact: true })).toHaveValue('n3');
+  await expect(chooser(page, 'Shot')).toHaveValue('n3');
 });
 
 test('shots put in another order are lined up by the button, once and in one step', async ({ page }) => {
@@ -112,9 +112,10 @@ test('shots put in another order are lined up by the button, once and in one ste
 test('what is on the timeline already is said to be of a shot in its details', async ({ page }) => {
   const [a, b] = await open(page, 'thirty.mp4', 'larger.mp4');
   for (const name of ['larger.mp4', 'thirty.mp4']) await press(page, `Add ${name} to the timeline`).click();
-  await expect(page.getByRole('combobox', { name: 'Shot', exact: true })).toHaveCount(0);
+  await expect(chooser(page, 'Shot')).toHaveCount(0);
   await write(page);
-  const row = page.getByRole('combobox', { name: 'Shot', exact: true });
+  const row = chooser(page, 'Shot');
+  await press(page, 'More settings').click();
   await expect(row.locator('option')).toHaveText(['None', '1. Two days in Rome.', '2. We walked.', '3. Bye.']);
   // The one that was put in last is chosen.
   await row.selectOption({ label: '1. Two days in Rome.' });
@@ -122,6 +123,7 @@ test('what is on the timeline already is said to be of a shot in its details', a
   await expect(row).toHaveValue('');
   await row.selectOption({ label: '3. Bye.' });
   expect(await line(page)).toEqual(['larger.mp4', 'thirty.mp4']);
+  await press(page, 'Back to editing').click();
   await script(page);
   await press(page, 'Line up the video').click();
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);

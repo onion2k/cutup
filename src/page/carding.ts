@@ -1,12 +1,12 @@
 /** The cards as they are worked on: the buttons that put one in, and the rows in the details that say what is on it. */
-import { ALWAYS, cardOf, cardsIn, type Title } from '../core/cards';
+import { cardOf, cardsIn, type Title } from '../core/cards';
 import { isThroughout, wayOf } from '../core/appearing';
-import { addCard, appearAlike, enoughOf, findItem, idOf, lengthen, setAppears, setPack, setTitle } from '../core/edits';
-import { FONTS, hadFrom, packOf, type Font } from '../core/pack';
+import { addCard, appearAlike, enoughOf, findItem, idOf, lengthen, setAppears, setTitle } from '../core/edits';
+import { hadFrom } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
 import { comingRows } from './coming';
 import type { Editor } from './editor';
-import { button, group, heading, selectRow, textRow, type Row } from './rows';
+import { button, group, selectRow, textRow, type Row } from './rows';
 
 /** Puts a button for each card that is on offer in `held`, as what it gives is called. Whoever presses one is taken to it. */
 export function createCardButtons(
@@ -37,8 +37,6 @@ export function createCardButtons(
   };
 }
 
-const FACES: Readonly<Record<Font, string>> = { heading: 'Title font', body: 'Text font', label: 'Label font' };
-
 /** The rows of one card. `row` puts each in, with how it finds what it is to show. */
 export function cardRows(
   editor: Editor,
@@ -46,6 +44,8 @@ export function cardRows(
   title: Title,
   row: <T>(row: Row<T>, value: (project: Project) => T) => void,
   add: (...all: HTMLElement[]) => void,
+  /** Puts what is wanted a few times only on the page of settings, under a name. */
+  away: (name: string, rows: () => void) => void,
   /** Pictures that the pack has and the project does not yet, and a way to have one. */
   more: {
     readonly pictures: () => readonly { readonly id: string; readonly name: string }[];
@@ -94,14 +94,6 @@ export function cardRows(
       (from) => ({ now: now(from).picture ?? '', all: all(from) }),
     );
   }
-  comingRows({
-    ...{ settle, row, now: (from) => now(from).appears, throughout: true },
-    set(changes, doing) {
-      const done = editor.edit((from) => setAppears(from, id, changes), doing ? { doing: `${id} ${doing}` } : {});
-      // One that is dragged is watched once it is let go of.
-      if (done && !doing && changes !== 'none') more.watch(id);
-    },
-  });
   const short = document.createElement('p');
   short.setAttribute('role', 'status');
   short.textContent = 'This card is over before all of its words are in their place. Have them come sooner, or the card be longer.'; // prettier-ignore
@@ -120,7 +112,7 @@ export function cardRows(
   });
   const watch = button('Watch it', () => more.watch(id));
   const both = group(watch, others);
-  add(short, fast, longer, both);
+  add(short, fast, longer);
   // A little faster than most would like is no fault.
   row({ element: fast, show: (is: boolean) => (fast.hidden = longer.hidden = !is) }, (from) =>
     (enoughOf(from, id) ?? 0) * 0.8 > findItem(from, id)!.item.lasts); // prettier-ignore
@@ -134,19 +126,23 @@ export function cardRows(
       appears.lasts - (appears.gone ?? 0) > item.lasts - overlapAt(items, i)
     );
   });
-  row({ element: both, show: ([some, many]: readonly [boolean, boolean]) => {
-    [watch.hidden, others.hidden] = [!some, !many];
-    both.hidden = !some && !many;
-  } }, (from) => {
-    const titles = from.layers.flatMap(({ items }) => items.filter(({ what }) => what.kind === 'title'));
-    const its = (what: unknown) => JSON.stringify((what as Title).appears ?? 0);
-    return [!!now(from).appears, titles.some(({ what }) => its(what) !== its(now(from)))] as const;
-  }); // prettier-ignore
-  add(heading('On every card', 'Typed once, for all the cards of this project.'));
-  for (const [name, words] of Object.entries(ALWAYS))
-    if (names.has(name))
-      row(textRow(words, { settle, set: (text) => editor.edit((from) => setPack(from, { always: { [name]: text } }), { doing: `always ${name}` }) }), (from) => packOf(from).always[name] ?? ''); // prettier-ignore
-  for (const font of FONTS)
-    if (card.lines.some((line) => line.font === font))
-      row(selectRow(FACES[font], (media) => editor.edit((from) => setPack(from, { fonts: { [font]: media } }))), (from) => ({ now: packOf(from).fonts[font] ?? '', all: files(from, 'font', 'This device’s own') })); // prettier-ignore
+  away('Text animation', () => {
+    comingRows({
+      ...{ settle, row, now: (from) => now(from).appears, throughout: true },
+      set(changes, doing) {
+        const done = editor.edit((from) => setAppears(from, id, changes), doing ? { doing: `${id} ${doing}` } : {});
+        // One that is dragged is watched once it is let go of.
+        if (done && !doing && changes !== 'none') more.watch(id);
+      },
+    });
+    add(both);
+    row({ element: both, show: ([some, many]: readonly [boolean, boolean]) => {
+      [watch.hidden, others.hidden] = [!some, !many];
+      both.hidden = !some && !many;
+    } }, (from) => {
+      const titles = from.layers.flatMap(({ items }) => items.filter(({ what }) => what.kind === 'title'));
+      const its = (what: unknown) => JSON.stringify((what as Title).appears ?? 0);
+      return [!!now(from).appears, titles.some(({ what }) => its(what) !== its(now(from)))] as const;
+    }); // prettier-ignore
+  });
 }

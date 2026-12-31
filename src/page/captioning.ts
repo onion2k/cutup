@@ -13,7 +13,6 @@ import { LONGEST_CAPTION, type Project } from '../core/project';
 import { setCaptionSits, setSits, sitsOf } from '../core/sitting';
 import { comingRows } from './coming';
 import type { Editor } from './editor';
-import { fold } from './folds';
 import { idOf, placeBy, placeName, PLACES } from './placing';
 import { button, group, ownUndo, selectRow, write } from './rows';
 import { clock, spoken } from './scale';
@@ -294,19 +293,21 @@ export function createCaptioning(
       : one.at + comingOf(editor.project.appears, one.ends - one.at);
   /** Plays the one that is in sight, or the next, or else the first. */
   const watchOne = () => {
+    const all = core.captionsIn(editor.project);
     const one = all.find(({ ends }) => ends > frame()) ?? all[0];
     if (one) watch(one.at, one.ends);
   };
   const places = selectRow('Place of all captions', (id) => {
     settle();
     edit((from) => setSits(from, placeBy(id)));
+    const all = core.captionsIn(editor.project);
     const at = frame();
     const one = all.find(({ ends }) => ends > at) ?? all[0];
     if (one && one.at > at) go(seenFrom(one));
   });
-  list.after(places.element);
-  // How all of them come in, folded away until somebody wants it.
-  const [comes, refresh] = [fold('Text animation', 'coming'), [] as ((project: Project) => void)[]];
+  // How all of them look is on the page of settings, as it is for the most part said once.
+  const [comes, refresh] = [find('settings-captions'), [] as ((project: Project) => void)[]];
+  comes.append(places.element);
   const follow = selectRow('Follow the voice', (id) => {
     void (async () => {
       settle();
@@ -337,10 +338,19 @@ export function createCaptioning(
       if (done && !doing && changes !== 'none') watchOne();
     },
   });
-  places.element.after(comes);
+  let looked: Project | undefined;
+  const showLook = () => {
+    const { project } = editor;
+    if (project === looked || !find('settings').checkVisibility()) return;
+    looked = project;
+    comes.hidden = !core.captionsIn(project).length;
+    places.show({ now: idOf(sitsOf(project)), all: PLACES });
+    for (const one of refresh) one(project);
+  };
 
   const show = () => {
     if (waits) void begin();
+    showLook();
     if (!panel.checkVisibility()) return;
     const { project } = editor;
     if (project !== shown) {
@@ -361,10 +371,8 @@ export function createCaptioning(
       if (on >= all.length) choose(-1);
       // Whoever was typing in one that is gone goes on in the last there is.
       if (had >= all.length && all.length) goTo(all.length - 1);
-      comes.hidden = places.element.hidden = !all.length;
-      places.show({ now: idOf(sitsOf(project)), all: PLACES });
+      find('captions-look').hidden = !all.length;
       showPlace();
-      for (const one of refresh) one(project);
       begins.disabled = !filesToHear(project).length;
       begins.textContent = all.length ? 'Begin again from the script' : 'Begin from the script';
       clears.hidden = !all.length;
@@ -373,7 +381,7 @@ export function createCaptioning(
     }
     const tight = all.flatMap(({ media, i }, k) => (small(`caption ${media} ${i}`) ? [k + 1] : []));
     about.textContent = all.length
-      ? `Captions stay on their words when a clip is cut or moved. ${tight.length ? `The words of caption ${tight.join(', ')} are smaller than they are meant to be read at.` : 'How they look is in the pack.'}` // prettier-ignore
+      ? `Captions stay on their words when a clip is cut or moved.${tight.length ? ` The words of caption ${tight.join(', ')} are smaller than they are meant to be read at.` : ''}` // prettier-ignore
       : !begins.disabled
         ? 'They begin as the words of the script, laid over where you speak, or as what is heard, and are put right here.'
         : hears.disabled

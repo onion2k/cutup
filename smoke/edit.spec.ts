@@ -1,7 +1,7 @@
 /** Everything there is to do on the page, by the mouse and by the keyboard, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, test, video } from './app';
+import { BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, settings as apart, test, video } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -199,10 +199,12 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   const looks = async () => (await project(page)).layers[1]!.items.map(({ transition }) => transition);
   expect((await looks())[1]!.id).toBe('DirectionalWipe');
   await expect(details(page).getByRole('heading')).toHaveText('Soft wipe');
-  await details(page).getByRole('button', { name: 'Right', exact: true }).click();
-  await expect(details(page).getByRole('button', { name: 'Right', exact: true })).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
+  await details(page).getByRole('button', { name: 'Settings' }).click();
+  await apart(page).getByRole('button', { name: 'Right', exact: true }).click();
+  await expect(apart(page).getByRole('button', { name: 'Right', exact: true })).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
   const [x, y] = Object.entries((await looks())[1]!.settings).sort().map(([, value]) => value); // prettier-ignore
   expect([x, y]).toEqual([1, 0]);
+  await page.getByRole('button', { name: 'Back to editing' }).click();
 
   const length = details(page).getByRole('spinbutton', { name: 'Length' });
   await length.fill('0.5');
@@ -253,7 +255,10 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   await press(page, 'Enter');
   expect(await effects()).toBe('Blur,Duotone');
   await expect(details(page).locator('.part')).toHaveCount(2);
-  await part.getByLabel('Highlights').fill('#00ff00');
+  await details(page).getByRole('button', { name: 'Settings of Duotone' }).click();
+  await expect(apart(page).getByRole('group', { name: 'Duotone' })).toBeInViewport();
+  await apart(page).getByLabel('Highlights').fill('#00ff00');
+  await page.getByRole('button', { name: 'Back to editing' }).click();
   const { settings } = (await project(page)).layers[1]!.items[0]!.effects[1]!;
   expect(settings).toEqual({ highlights_r: 0, highlights_g: 1, highlights_b: 0 });
   // With three, only the two beside each other change places.
@@ -273,7 +278,8 @@ test('dragging a slider is one step back, and shows as it goes', async ({ page }
   await three(page);
   await go(page, 30);
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
-  const slider = details(page).getByRole('slider', { name: 'Opacity' });
+  await page.getByRole('button', { name: 'More settings' }).click();
+  const slider = apart(page).getByRole('slider', { name: 'Opacity' });
   await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
@@ -292,7 +298,8 @@ test('dragging a slider is one step back, and shows as it goes', async ({ page }
 test('what is typed is left alone until it is finished, and kept within its limits', async ({ page }) => {
   await three(page);
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
-  const size = details(page).getByRole('spinbutton', { name: 'Size' });
+  await page.getByRole('button', { name: 'More settings' }).click();
+  const size = apart(page).getByRole('spinbutton', { name: 'Size' });
   await size.click({ clickCount: 3 });
   await page.keyboard.type('1');
   expect((await project(page)).layers[1]!.items[0]!.place.size).toBe(1);
@@ -488,7 +495,8 @@ test('a video is no longer than what is left of it, and a waveform and small pic
   await expect.poll(() => inked('sound')).toBeGreaterThan(0.04);
   expect(await inked('sound')).toBeLessThan(0.6);
   await at(page, 'thirty').click();
-  const length = details(page).getByRole('spinbutton', { name: 'Length' });
+  await page.getByRole('button', { name: 'More settings' }).click();
+  const length = apart(page).getByRole('spinbutton', { name: 'Length' });
   await length.fill('60');
   await press(page, 'Enter');
   await expect(length).toHaveValue('3');

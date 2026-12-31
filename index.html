@@ -47,6 +47,7 @@
             title="Press to rename the project"
           />
           <button id="wearing" type="button" aria-haspopup="dialog"></button>
+          <button id="to-settings" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
         </div>
         <span class="space"></span>
         <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
@@ -153,6 +154,38 @@
           </div>
         </section>
 
+        <section id="settings" aria-label="Settings" hidden>
+          <div class="top">
+            <h2 id="settings-title" tabindex="-1">Settings</h2>
+            <button id="settings-done" type="button">Back to editing</button>
+          </div>
+          <p id="settings-said" role="status"></p>
+          <div class="sets">
+            <section id="settings-clip" aria-labelledby="settings-clip-title" hidden>
+              <h3 id="settings-clip-title" tabindex="-1"></h3>
+              <div id="settings-fields"></div>
+            </section>
+            <section id="settings-look" aria-labelledby="settings-look-title">
+              <h3 id="settings-look-title" tabindex="-1">Look</h3>
+              <p id="worn" role="status">No pack, so all there is is on show.</p>
+              <div class="choices">
+                <button id="packs" type="button" aria-haspopup="dialog">Packs</button>
+                <button id="update" type="button" hidden>Update to what the pack is now</button>
+              </div>
+              <h4>On every card</h4>
+            </section>
+            <section id="settings-captions" aria-labelledby="settings-captions-title" hidden>
+              <h3 id="settings-captions-title" tabindex="-1">Captions</h3>
+            </section>
+            <section id="settings-voice" aria-labelledby="settings-voice-title">
+              <h3 id="settings-voice-title" tabindex="-1">Voice that reads the script</h3>
+            </section>
+            <section id="settings-keys" aria-labelledby="settings-keys-title">
+              <h3 id="settings-keys-title" tabindex="-1">Keyboard shortcuts</h3>
+            </section>
+          </div>
+        </section>
+
         <div id="panels" data-tab="files">
           <div class="tabs" role="tablist" aria-label="Panels">
             <button id="tab-files" type="button" role="tab" aria-controls="files-panel" aria-selected="true">
@@ -251,14 +284,6 @@
                 <summary>In the pack</summary>
                 <ul id="clips" aria-label="Clips of the pack"></ul>
               </details>
-              <div id="pack">
-                <h2>Pack</h2>
-                <p id="worn" role="status">No pack, so all there is is on show.</p>
-                <div class="choices">
-                  <button id="packs" type="button" aria-haspopup="dialog">Packs</button>
-                  <button id="update" type="button" hidden>Update to what the pack is now</button>
-                </div>
-              </div>
             </div>
           </section>
           <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
@@ -276,11 +301,13 @@
               <button id="line-up" type="button" disabled>Line up the video</button>
               <span id="out-of-order" role="status" hidden>The video is not in the order of the script.</span>
             </div>
+            <button id="voice-of" type="button" data-settings="voice">Voice</button>
             <a href="./licences.txt">Who made the voices</a>
           </section>
           <section id="captions-panel" role="tabpanel" aria-labelledby="tab-captions">
             <p id="captions-about"></p>
             <ol id="captions" aria-label="All captions"></ol>
+            <button id="captions-look" type="button" data-settings="captions" hidden>How they look</button>
             <p id="captions-said" role="status"></p>
             <progress id="captions-heard" max="1" value="0" aria-label="How much was listened to" hidden></progress>
             <div class="choices">
