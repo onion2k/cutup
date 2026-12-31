@@ -79,7 +79,16 @@ export interface Caption {
   readonly says: string;
   readonly from: number;
   readonly to: number;
+  /** Where it is on the picture, where that is not as all of them are. */
+  readonly sits?: Sits;
 }
+/** Where captions are: how their lines lie, and how far down they are. What is not said is as it is without. */
+export interface Sits {
+  readonly across?: Across;
+  readonly down?: Down;
+}
+export type Across = 'left' | 'centre' | 'right';
+export type Down = 'top' | 'middle' | 'bottom';
 /** Who says it, by the name of a voice or `me`, and what, in the parts it was said in. */
 export interface Voice {
   readonly by: string;
@@ -213,6 +222,8 @@ export interface Project {
   readonly appears?: Appearing;
   /** How its captions go by the words as they are said, where it is not for its pack to say. `following.ts` has which there are. */
   readonly follows?: string;
+  /** Where its captions are, where it is not for its pack to say. */
+  readonly sits?: Sits;
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

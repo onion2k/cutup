@@ -10,9 +10,11 @@ import { followBy, followOf, FOLLOWS, NONE, setFollows, settledFrom, type Follow
 import { begun, filesToHear } from '../core/fromscript';
 import { setCaptionsAppear } from '../core/edits';
 import { LONGEST_CAPTION, type Project } from '../core/project';
+import { setCaptionSits, setSits, sitsOf } from '../core/sitting';
 import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { fold } from './folds';
+import { idOf, placeBy, placeName, PLACES } from './placing';
 import { button, group, ownUndo, selectRow, write } from './rows';
 import { clock, spoken } from './scale';
 import { timesOf, toTime } from './timing';
@@ -117,15 +119,33 @@ export function createCaptioning(
     }),
   );
   timing.setAttribute('role', 'group');
+  // Where that one is on the picture, for one that lies over what is to be seen.
+  const place = selectRow('Place of this one', (id) => {
+    const one = all[on];
+    if (!one) return;
+    settle();
+    edit((from) => setCaptionSits(from, one, id ? placeBy(id) : undefined));
+    // Somewhere it is seen, or nobody would know what came of it.
+    if (frame() < one.at || frame() >= one.ends) go(seenFrom(one));
+  });
+  const showPlace = () => {
+    const one = all[on];
+    if (!one) return;
+    const { project } = editor;
+    const its = core.captionOf(project, one)?.sits;
+    const usual = `As all the others: ${placeName(sitsOf(project)).toLowerCase()}`;
+    place.show({ now: its ? idOf(sitsOf(project, its)) : '', all: [['', usual], ...PLACES] });
+  };
   const choose = (k: number) => {
     if (on === k && rows[k]?.element.contains(timing)) return;
     rows[on]?.element.classList.remove('on');
     on = k;
     const row = rows[k];
-    if (!row) return timing.remove();
+    if (!row) return [timing, place.element].forEach((one) => one.remove());
     row.element.classList.add('on');
     timing.setAttribute('aria-label', `When caption ${k + 1} is there`);
-    row.element.append(timing);
+    row.element.append(timing, place.element);
+    showPlace();
   };
 
   const make = (k: number): Row => {
@@ -277,6 +297,14 @@ export function createCaptioning(
     const one = all.find(({ ends }) => ends > frame()) ?? all[0];
     if (one) watch(one.at, one.ends);
   };
+  const places = selectRow('Place of all captions', (id) => {
+    settle();
+    edit((from) => setSits(from, placeBy(id)));
+    const at = frame();
+    const one = all.find(({ ends }) => ends > at) ?? all[0];
+    if (one && one.at > at) go(seenFrom(one));
+  });
+  list.after(places.element);
   // How all of them come in, folded away until somebody wants it.
   const [comes, refresh] = [fold('Text animation', 'coming'), [] as ((project: Project) => void)[]];
   const follow = selectRow('Follow the voice', (id) => {
@@ -309,7 +337,7 @@ export function createCaptioning(
       if (done && !doing && changes !== 'none') watchOne();
     },
   });
-  list.after(comes);
+  places.element.after(comes);
 
   const show = () => {
     if (waits) void begin();
@@ -333,7 +361,9 @@ export function createCaptioning(
       if (on >= all.length) choose(-1);
       // Whoever was typing in one that is gone goes on in the last there is.
       if (had >= all.length && all.length) goTo(all.length - 1);
-      comes.hidden = !all.length;
+      comes.hidden = places.element.hidden = !all.length;
+      places.show({ now: idOf(sitsOf(project)), all: PLACES });
+      showPlace();
       for (const one of refresh) one(project);
       begins.disabled = !filesToHear(project).length;
       begins.textContent = all.length ? 'Begin again from the script' : 'Begin from the script';

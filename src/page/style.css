@@ -816,6 +816,9 @@ details[open]::details-content {
   flex: auto;
   padding: 0 8px;
 }
+#captions .row {
+  grid-column: 1 / -1;
+}
 #captions-said:empty {
   display: none;
 }

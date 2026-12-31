@@ -9,7 +9,7 @@
 import { FOLLOWS, NONE, setFollows, type FollowId } from './following';
 import { BYS, isThroughout, WAYS } from './appearing';
 import { given, listed, refuse, Refused, shown, isObject, type Field, type Given, type Takes } from './asking';
-import { addCaption, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
+import { addCaption, captionOf, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
 import { ALWAYS, cardOf, cardsIn, LATER } from './cards';
 import * as edits from './edits';
 import { begun, filesToHear } from './fromscript';
@@ -41,6 +41,7 @@ import {
 } from './project';
 import { placeIn } from './shapes';
 import { film, inOrder, lineUp, roomFor, setShot } from './shots';
+import { ACROSS, DOWN, setCaptionSits, setSits, sitsOf } from './sitting';
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair } from './silences';
 import { captionId, cut, fileOf, framesOf, nameOf, seconds } from './telling';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
@@ -642,6 +643,28 @@ export const DOINGS = {
     (project, { way }) => {
       const next = setFollows(project, way);
       return next === project ? already(project, 'Captions go so') : { project: next, said: way === NONE ? 'Captions are there whole.' : `Captions go by what is said: ${FOLLOWS[way].name}.` }; // prettier-ignore
+    },
+  ),
+  captions_place: doing(
+    'Where captions are on the picture, all of them or some, as where they lie over what is to be seen. What is left out stays as it is',
+    {
+      ids: { is: 'texts', words: 'The ids of captions that are to be there by themselves. All of them, if it is left out' }, // prettier-ignore
+      across: { is: 'choice', of: ACROSS, words: 'How their lines lie' },
+      down: { is: 'choice', of: DOWN, words: 'How far down they are. The bottom of a tall video is above what apps lay over it' }, // prettier-ignore
+      as_all: { is: 'flag', words: 'Has those in ids be where all the others are again' },
+    },
+    (project, { ids, across, down, as_all: back }) => {
+      if (back ? across || down || !ids : !across && !down) refuse(back ? 'as_all goes with ids alone.' : 'Say across or down, or as_all with ids.'); // prettier-ignore
+      if (ids && !ids.length) refuse('Say which, by ids, or leave ids out for all of them.');
+      const sits = { ...(across ? { across } : {}), ...(down ? { down } : {}) };
+      const which = ids?.map((id) => captionIn(project, id));
+      const next = which ? which.reduce((all, one) => setCaptionSits(all, one, back ? undefined : sits), project) : setSits(project, sits); // prettier-ignore
+      if (next === project) return already(project, 'They are there');
+      const file = which && captionOf(next, which[0]!)!.sits;
+      const now = sitsOf(next, file);
+      const own = which ? 0 : next.media.reduce((sum, { captions = [] }) => sum + captions.filter(({ sits }) => sits).length, 0); // prettier-ignore
+      const there = `${now.down}, ${now.across}`;
+      return { project: next, said: which ? `${listed(ids!)}: ${back ? 'as all the others, ' : ''}${there}.` : `Captions are at the ${there}${own ? `, but for ${own} with a place of their own` : ''}.` }; // prettier-ignore
     },
   ),
   background: doing(

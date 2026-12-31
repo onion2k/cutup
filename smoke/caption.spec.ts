@@ -28,9 +28,9 @@ const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const captions = async (page: Page) => (await project(page)).media.flatMap(({ captions = [] }) => captions);
 const says = async (page: Page) => (await captions(page)).map((one) => one.says);
 const times = async (page: Page) => (await captions(page)).map(({ from, to }) => [from, to]);
-/** The usual block behind the words, just in from its left edge, in a frame 16 by 9. */
+/** The usual block behind the words, just in from its top edge and over its words, in the middle across, in a frame 16 by 9. */
 const YELLOW = [255, 229, 0];
-async function block(page: Page, x = 118 / 1920, y = 900 / 1080): Promise<number[]> {
+async function block(page: Page, x = 0.5, y = 894 / 1080): Promise<number[]> {
   return page.evaluate(async ([x, y]) => {
     const { data, width, height } = await window.cutup.pixels();
     return [...data.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4)].slice(0, 3);
@@ -188,7 +188,7 @@ test('they are kept, and in the file as the preview shows them', async ({ page }
   }, bytes);
   const got = await see(page, ...frames.map((frame) => [{ layer: 'n1', one: shown('n50', video(id), { seconds: (frame + 0.5) / 30 + 0.001 }) }])); // prettier-ignore
   got.forEach((one, i) => {
-    expect(near(colourAt(one, 118 / 1920, 900 / 1080), YELLOW), `${frames[i]}: ${colourAt(one, 118 / 1920, 900 / 1080).join()}`).toBe(true); // prettier-ignore
+    expect(near(colourAt(one, 0.5, 894 / 1080), YELLOW), `${frames[i]}: ${colourAt(one, 0.5, 894 / 1080).join()}`).toBe(true); // prettier-ignore
     expect(apart(one, previewed[i]!).mean).toBeLessThan(1.5);
   });
 });
@@ -203,7 +203,7 @@ test('they are in the look of the pack, in every shape, and are not among the ca
     const captions = [{ says: 'A caption that is as long as they come, or so', from: 0, to: 9000 }];
     return window.cutup.load({ version: 1, frame: 'wide', made: 999, media: media.map((one) => (one.id === heard ? { ...one, captions } : one)), layers: [{ id: 'n900', kind: 'picture', items }], pack: { fonts: { body: font }, colours: { second: '#00ff00' } } });
   }, [heard, font, [item('n101', 0, 90, video(heard))]] as const); // prettier-ignore
-  const places = { wide: [118 / 1920, 900 / 1080], square: [86 / 1080, 905 / 1080], portrait: [86 / 1080, 1135 / 1350], tall: [86 / 1080, 1098 / 1920] } as const; // prettier-ignore
+  const places = { wide: [0.5, 894 / 1080], square: [0.5, 902 / 1080], portrait: [0.5, 1130 / 1350], tall: [0.5, 1094 / 1920] } as const; // prettier-ignore
   for (const [shape, [x, y]] of Object.entries(places)) {
     await page.getByLabel('Shape of the video').selectOption(shape);
     await expect.poll(async () => near(await block(page, x, y), [0, 255, 0]), shape).toBe(true);

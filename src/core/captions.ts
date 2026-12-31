@@ -50,6 +50,8 @@ function playing(project: Project) {
   return [...all.filter(({ what }) => what.kind === 'video'), ...all.filter(({ what }) => what.kind === 'sound')];
 }
 
+export const captionOf = (project: Project, { media, i }: Which): Caption | undefined => mediaBy(project, media)?.captions?.[i]; // prettier-ignore
+
 export interface Spoken {
   readonly caption: Which & Caption;
   readonly into: number;
@@ -113,6 +115,10 @@ export function putCaptions(project: Project, id: string, captions: readonly Cap
 }
 const captionsOf = (project: Project, id: string) => mediaBy(project, id)?.captions ?? [];
 
+/** With one in place of another. */
+export const withCaption = (project: Project, { media, i }: Which, next: Caption): Project =>
+  putCaptions(project, media, captionsOf(project, media).with(i, next));
+
 export function setCaption(project: Project, { media, i }: Which, says: string): Project {
   const all = captionsOf(project, media);
   const [was, text] = [all[i], cutShort(says, LONGEST_CAPTION)];
@@ -154,7 +160,7 @@ export function joinCaption(project: Project, { media, i }: Which): Project {
   if (!before || !was) return project;
   const says = [before.says, was.says].filter(Boolean).join(' ');
   if (says.length > LONGEST_CAPTION) return project;
-  return putCaptions(project, media, all.toSpliced(i - 1, 2, { says, from: before.from, to: was.to }));
+  return putCaptions(project, media, all.toSpliced(i - 1, 2, { ...before, says, to: was.to }));
 }
 
 /** A frame of the video in a file: which, and where it begins and ends there. */
