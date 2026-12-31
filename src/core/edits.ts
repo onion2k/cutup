@@ -6,7 +6,8 @@
  * Items keep to the rule of `fits`. Where two of a layer overlap one becomes the other, so moving one a little over its
  * neighbour's edge is how a transition is made, and moving it far over puts it between.
  */
-import { startOf } from './cards';
+import { comes, comingAfter, USUAL_COMING } from './appearing';
+import { startOf, unpictured, type Title } from './cards';
 import { fadesWithin } from './fades';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
@@ -29,6 +30,7 @@ import {
   SPEEDS,
   suits,
   USUAL_PLACE,
+  type Appearing,
   type Effect,
   type FrameId,
   type Item,
@@ -102,6 +104,10 @@ function begunLater(item: Item, by: number): Item {
     what: 'speed' in what ? { ...what, from: what.from + by * what.speed } : what,
     ...varied(item, place, go),
   };
+}
+/** What is left of a card so many frames after it had wholly come, so that its words do not come on twice. */
+function wentOn(what: What, by: number): What {
+  return what.kind === 'title' && what.appears ? coming(what, comingAfter(what.appears, by)) : what;
 }
 /** An item that no longer says these things of itself. */
 export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes')[]): Item {
@@ -206,8 +212,7 @@ export function removeMedia(project: Project, id: string): Project {
   const ids = project.layers.flatMap(({ items }) => items.filter(its).map((one) => one.id));
   const without = (item: Item): Item => {
     if (item.what.kind !== 'title' || item.what.picture !== id) return item;
-    const { kind, text, style, words } = item.what;
-    return { ...item, what: { kind, text, style, ...(words ? { words } : {}) } };
+    return { ...item, what: unpictured(item.what) };
   };
   const { pack, ...rest } = remove(project, ids);
   return {
@@ -450,7 +455,8 @@ export function split(project: Project, id: string, at: number): Project {
   if (!Number.isInteger(at) || at <= item.at || at >= endOf(item)) return project;
   const made = project.made + 1;
   const first = pieceOf(item, 0, at - item.at);
-  const second = { ...pieceOf(item, at - item.at, item.lasts), id: `n${made}` };
+  const rest = pieceOf(item, at - item.at, item.lasts);
+  const second = { ...rest, id: `n${made}`, what: wentOn(rest.what, at - item.at - overlapAt(items, i)) };
   const all = [...items.slice(0, i), first, second, ...items.slice(i + 1)];
   if (!fits(all)) return project;
   const next = put({ ...project, made }, { [layer.id]: all });
@@ -560,7 +566,7 @@ export interface TitleChange {
 export function setTitle(project: Project, id: string, changes: TitleChange): Project {
   const found = findItem(project, id);
   if (found?.item.what.kind !== 'title') return project;
-  const { words: before, picture: was, ...what } = found.item.what;
+  const { words: before, picture: was, appears, ...what } = found.item.what;
   const { text = what.text, style = what.style, picture = was } = changes;
   const pictured = project.media.some((one) => one.id === picture && one.kind === 'image');
   if (!isName(style) || (picture && !pictured)) return project;
@@ -571,8 +577,55 @@ export function setTitle(project: Project, id: string, changes: TitleChange): Pr
       ...{ kind: 'title', text: cutShort(text), style },
       ...(Object.keys(words).length ? { words } : {}),
       ...(picture ? { picture } : {}),
+      ...(appears ? { appears } : {}),
     },
   });
+}
+
+/** A title whose words come on so, or are there at once. */
+function coming(title: Title, appears: Appearing | undefined): Title {
+  const next: { -readonly [key in keyof Title]: Title[key] } = { ...title };
+  delete next.appears;
+  return appears ? { ...next, appears } : next;
+}
+/** An item with all of its words there at once. */
+export const atRest = (item: Item): Item =>
+  item.what.kind === 'title' && item.what.appears ? { ...item, what: coming(item.what, undefined) } : item;
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** How the words of a card come on: some of it, or `none` for all of them at once. A way is by the word before anyone says. */
+export function setAppears(project: Project, id: string, changes: Partial<Appearing> | 'none'): Project {
+  const found = findItem(project, id);
+  if (found?.item.what.kind !== 'title') return project;
+  const { item, items, i } = found;
+  const was = item.what as Title;
+  // No more than half of the time that it is there, or a short one would hardly be read.
+  const usual = Math.min(USUAL_COMING.card, Math.floor((item.lasts - overlapAt(items, i)) / 2));
+  const appears = changes === 'none' ? undefined : comes(was.appears, changes, usual);
+  if ((changes !== 'none' && !appears) || alike(appears, was.appears)) return project;
+  return replaced(project, found, { ...item, what: coming(was, appears) });
+}
+/** Has the words of every card come on as those of this one do. */
+export function appearAlike(project: Project, id: string): Project {
+  const what = findItem(project, id)?.item.what;
+  if (what?.kind !== 'title') return project;
+  const its = what.appears && comes(what.appears, {}, what.appears.lasts);
+  let changed = false;
+  const layers = project.layers.map((layer) => ({
+    ...layer,
+    items: layer.items.map((item) => {
+      if (item.what.kind !== 'title' || item.id === id || alike(item.what.appears, its)) return item;
+      changed = true;
+      return { ...item, what: coming(item.what, its) };
+    }),
+  }));
+  return changed ? { ...project, layers } : project;
+}
+/** How the words of all captions come on, as `setAppears` has it of a card. */
+export function setCaptionsAppear(project: Project, changes: Partial<Appearing> | 'none'): Project {
+  const { appears: was, ...rest } = project;
+  const appears = changes === 'none' ? undefined : comes(was, changes, USUAL_COMING.caption);
+  if ((changes !== 'none' && !appears) || alike(appears, was)) return project;
+  return appears ? { ...rest, appears } : rest;
 }
 
 export interface PackChange {
