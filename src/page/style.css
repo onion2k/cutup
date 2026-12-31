@@ -114,7 +114,8 @@ button.icon {
   border-color: var(--ink);
   color: var(--on-ink);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   border-style: dashed;
   color: var(--soft);
   cursor: default;
@@ -1105,6 +1106,13 @@ h3 {
   font-size: inherit;
   font-weight: 700;
 }
+.points:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.points p {
+  margin: 0;
+}
 .part {
   display: flex;
   flex-direction: column;
@@ -1324,6 +1332,43 @@ button.head[aria-pressed='true'] {
   bottom: 0;
   width: min(10px, 30%);
   cursor: ew-resize;
+}
+/* The marks lie on the pictures of the item and leave what is above them to drag it by. */
+#timeline .item .marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#timeline .item [data-mark] {
+  position: absolute;
+  bottom: 0;
+  height: 24px;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+#timeline .item [data-mark].above {
+  bottom: var(--join);
+  height: 20px;
+}
+#timeline .item [data-mark]::before {
+  content: '';
+  position: absolute;
+  bottom: 7px;
+  left: var(--at);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  transform: rotate(45deg);
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  box-shadow: 0 0 0 1px var(--ground);
+}
+#timeline .item [data-mark].above::before {
+  bottom: 5px;
+}
+#timeline .item [data-mark].on::before {
+  background: var(--ink);
 }
 #timeline .item [data-edge='start'] {
   left: 0;
@@ -1746,6 +1791,9 @@ button.head[aria-pressed='true'] {
     --head: 72px;
     --lane: 72px;
     --join: 44px;
+  }
+  #timeline .item [data-mark]:not(.above) {
+    height: 44px;
   }
   #scroll {
     max-height: none;

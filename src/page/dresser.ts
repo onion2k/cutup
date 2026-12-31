@@ -2,6 +2,7 @@
 import { findItem, setEffects } from '../core/edits';
 import { offered } from '../core/pack';
 import { type Effect, type Project } from '../core/project';
+import { settingsAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { bearing, itemName } from './choosing';
 import type { Around, Picker } from './picker';
@@ -39,7 +40,12 @@ export function createDresser({ editor, thumbs, previews, frame, plays, say }: A
       // It comes on as it begins to move, for it to be seen what it does.
       const strength = moves && !moves.times ? Math.min(1, moves.part * 1.6) : 1;
       const seconds = STANDS + (moves ? (moves.times + moves.part) * 1.4 : 0);
-      previews.draw({ kind: 'effect', look: { id, settings: its?.settings ?? settingsOf(id) }, strength, seconds });
+      previews.draw({
+        kind: 'effect',
+        look: { id, settings: its ? settingsAt(its.settings, 0) : settingsOf(id) },
+        strength,
+        seconds,
+      });
     },
   });
 

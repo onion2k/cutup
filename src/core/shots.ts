@@ -4,7 +4,7 @@
  * lining all of it up would have it, and doing that once more changes nothing.
  */
 import { startOf, cardsIn, closingAt, CLOSING, isTitleOf } from './cards';
-import { add, addLayer, findItem, fitFor, joinOf, put, STILL, without } from './edits';
+import { add, addLayer, findItem, fitFor, joinOf, lasting, put, STILL, without } from './edits';
 import {
   endOf,
   LONGEST_TRANSITION,
@@ -234,7 +234,7 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
   const hold = (to: number) => {
     const still = done.at(-1);
     if (still?.what.kind !== 'image' || shown !== said || endOf(still) >= to) return;
-    done[done.length - 1] = { ...still, lasts: to - still.at };
+    done[done.length - 1] = lasting(still, to - still.at);
   };
   let k = 0;
   for (const { shot, items } of groups) {

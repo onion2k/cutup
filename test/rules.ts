@@ -6,7 +6,7 @@ import type { Card } from '../src/core/cards';
 import type { Item, Project } from '../src/core/project';
 import { valueAt, type Varying } from '../src/core/varying';
 
-const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1] }; // prettier-ignore
+const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1], setting: [-Number.MAX_VALUE, Number.MAX_VALUE] }; // prettier-ignore
 
 const SIZES = { wide: [1920, 1080], square: [1080, 1080], portrait: [1080, 1350], tall: [1080, 1920] } as const;
 const NAMES = ['paper', 'ink', 'accent', 'second', 'subject'];
@@ -164,7 +164,11 @@ export function broken(project: Project): string[] {
         say(comes ? gone < comes : !gone, `${item.id} comes in by a fade that is over`);
         say(goes ? left < goes : !left, `${item.id} goes by a fade that is over`);
       }
-      for (const { strength } of item.effects) varies(strength, 'strength');
+      for (const { settings, strength } of item.effects) {
+        varies(strength, 'strength');
+        // Whatever a shader has for limits, these are numbers.
+        for (const one of Object.values(settings)) varies(one, 'setting');
+      }
     });
     say(on.every((many) => many <= 2), 'three are there at once'); // prettier-ignore
   }

@@ -16,8 +16,9 @@ const says = (page: Page, nth: number) => page.getByRole('textbox', { name: `Sai
 /** What is in sight, in order, by the names of the files or what kind of card it is. */
 const pictures = async (page: Page) => (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items;
 const line = async (page: Page): Promise<string[]> => {
-  const media = await mediaOf(page);
-  return (await pictures(page)).map(({ what }) => (what.kind === 'title' ? what.style : media.find(({ id }) => id === what.media)!.name)); // prettier-ignore
+  // All of one moment, as a file can come in between two.
+  const { media, layers } = await project(page);
+  return layers.find(({ kind }) => kind === 'picture')!.items.map(({ what }) => (what.kind === 'title' ? what.style : media.find(({ id }) => id === what.media)!.name)); // prettier-ignore
 };
 const frame = (page: Page) => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30));
 const plays = (page: Page) => page.evaluate(() => window.cutup.playing.on);

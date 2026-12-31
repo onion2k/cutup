@@ -5,6 +5,7 @@ import { appearAlike, enoughOf, lengthen, setAppears, setCaptionsAppear, trimEnd
 import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silences';
 import { addSound, punch, setFades, setUnder, soundApart, withMusic, addCards, missing } from '../src/core/tools';
 import type { Item, Project } from '../src/core/project';
+import { longer, MOVING, useMotion } from './moving';
 import { between, oneOf, type Random } from './random';
 import { heardAt, onAt } from './rules';
 
@@ -45,6 +46,7 @@ export const TOOLS = [
   'follow',
   'allSilences',
   'bothCards',
+  ...MOVING,
   'comes',
   'allCome',
   'captionsCome',
@@ -52,6 +54,7 @@ export const TOOLS = [
 ];
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
+  if (random() < 0.5) return useMotion(project, items, random);
   const some = items.filter(() => random() < 0.4);
   const mine = some.length ? some : [oneOf(random, items)];
   const ids = mine.map(({ id }) => id);
@@ -59,7 +62,18 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
-  switch (oneOf(random, [...TOOLS, 'look', 'look', 'comes', 'comes', 'lengthen', 'lengthen', 'apart'])) {
+  switch (
+    oneOf(random, [
+      ...TOOLS.filter((name) => !MOVING.includes(name)),
+      'look',
+      'look',
+      'apart',
+      'comes',
+      'comes',
+      'lengthen',
+      'punch',
+    ])
+  ) {
     case 'moveAll': {
       const far = between(random, -200, 200);
       const next = moveAll(project, ids, far, layer);
@@ -147,9 +161,9 @@ export function useTool(project: Project, items: readonly Item[], random: Random
             ),
         );
         const ends = Math.max(0, ...made.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(-1).map((its) => its.at + its.lasts) : []))); // prettier-ignore
-        for (const { id, what, at, lasts } of other) {
+        for (const { id, what, at } of other) {
           const now = all(next).find((one) => one.id === id)!;
-          if (what.kind !== 'sound' || now.at !== at || !same({ ...now, lasts }, all(made).find((one) => one.id === id))) return `${id} was changed`; // prettier-ignore
+          if (what.kind !== 'sound' || now.at !== at || !same(now, longer(all(made).find((one) => one.id === id)!, now.lasts))) return `${id} was changed`; // prettier-ignore
           if (at + now.lasts > ends) return 'it goes on after the picture';
         }
         return undefined;
@@ -165,7 +179,8 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         const [was, now] = [before, next].map((from) => all(from).find(({ id }) => id === one.id)!) as [Item, Item];
         const enough = enoughOf(before, one.id) ?? 0;
         if (now.lasts < was.lasts || now.lasts > Math.max(was.lasts, enough)) return 'it is not as long as it is to be';
-        return same({ ...self(now), lasts: 0 }, { ...self(was), lasts: 0 }) ? undefined : 'more of it was changed';
+        // What moves all through it goes on to do so.
+        return same(now.what, was.what) && now.at === was.at ? undefined : 'more of it was changed';
       };
       return { name: `lengthen ${one.id}`, next, check };
     }
@@ -226,9 +241,19 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       return { name: `silences ${pair.join()} ${JSON.stringify(spans)}`, next, check };
     }
     default: {
-      const next = lookLike(project, ids, oneOf(random, items));
+      const from = oneOf(random, items);
+      const next = lookLike(project, ids, from);
       const kept = ({ id, at, lasts, what, transition }: Item) => ({ id, at, lasts, what, transition });
-      const check = () => (same(items.map(kept), all(next).map(kept)) ? undefined : 'more than the look was changed');
+      const check = () => {
+        if (!same(items.map(kept), all(next).map(kept))) return 'more than the look was changed';
+        // What goes all through the one goes all through the other, however long that is.
+        const wrong = by(next).find(({ lasts, what, place, opacity, effects }) => {
+          const its = longer(from, lasts);
+          const seen = what.kind !== 'sound' && from.what.kind !== 'sound';
+          return seen && !same([place, opacity, effects], [its.place, its.opacity, its.effects]);
+        });
+        return wrong && `${wrong.id} does not look like ${from.id}`;
+      };
       return { name: `look of ${ids.join()}`, next, check };
     }
   }

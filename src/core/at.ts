@@ -21,7 +21,7 @@ import {
   type What,
 } from './project';
 import { placeIn } from './shapes';
-import { valueAt, type Varying } from './varying';
+import { settingsAt, valueAt, type Varying } from './varying';
 
 /** One item as it is at a frame, with each number that varies as it is then. */
 export interface Shown {
@@ -76,7 +76,11 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project, come
     ...(fit ? { fit } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
-    effects: item.effects.map((effect) => ({ ...effect, strength: now(effect.strength) })),
+    effects: item.effects.map(({ id, settings, strength }) => ({
+      id,
+      settings: settingsAt(settings, into),
+      strength: now(strength),
+    })),
   };
 }
 

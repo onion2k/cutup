@@ -58,7 +58,17 @@ export function numberRow(
     if (range && value !== undefined) range.value = String(value);
   };
   let typing = false;
-  box.addEventListener('keydown', ({ key }) => {
+  box.addEventListener('keydown', (event) => {
+    const { key } = event;
+    const way = key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0;
+    // Where there is nothing yet there is no more or less of it, and the browser begins.
+    if (way && !typing && now !== undefined) {
+      // From what it is and not from what is shown, which is rounded, or a frame more could be no more at all.
+      event.preventDefault();
+      set(Math.max(least, Math.min(most, now + way * step)));
+      settle();
+      return;
+    }
     // By the arrows it is changed at once, and by letters once they are all there.
     if (key !== 'Enter' && key !== 'Tab') typing = !key.startsWith('Arrow');
   });
