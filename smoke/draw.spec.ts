@@ -90,10 +90,15 @@ for (const id of EFFECTS)
       'Grain',
       'Handheld',
       'Hologram',
+      'Kaleidoscope',
+      'Letters',
       'LightLeak',
       'LightRays',
+      'LiquidChrome',
       'LiquidGlass',
+      'NeonEdges',
       'RainOnGlass',
+      'Relief',
       'RibbedGlass',
     ].includes(id);
     expect(apart(all!, later!).mean > 0.5, 'it moves').toBe(moves);
