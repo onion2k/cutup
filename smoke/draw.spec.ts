@@ -83,7 +83,19 @@ for (const id of EFFECTS)
     expect(apart(plain!, all!).mean).toBeGreaterThan(1);
     expect(apart(plain!, half!).mean).toBeLessThan(apart(plain!, all!).mean);
     expect(apart(all!, again!).most).toBe(0);
-    const moves = ['Bend', 'Glitch', 'Grain', 'Handheld', 'LightLeak'].includes(id);
+    const moves = [
+      'Bend',
+      'Foil',
+      'Glitch',
+      'Grain',
+      'Handheld',
+      'Hologram',
+      'LightLeak',
+      'LightRays',
+      'LiquidGlass',
+      'RainOnGlass',
+      'RibbedGlass',
+    ].includes(id);
     expect(apart(all!, later!).mean > 0.5, 'it moves').toBe(moves);
 
     // Wherever it is laid, the right way up and as large as it was.
