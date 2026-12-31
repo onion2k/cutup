@@ -4,6 +4,7 @@ guardrails
 .agents/skills
 .claude/skills
 plans
+test/journals
 test/shapes
 dist
 test-results

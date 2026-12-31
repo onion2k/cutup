@@ -5,6 +5,7 @@
  */
 import type { Project } from '../core/project';
 import { addressed, addressOf } from './address';
+import type { Journal } from './journal';
 import { createKeeping, type Keeping } from './keeping';
 import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
@@ -263,7 +264,32 @@ export function createProjects({
     const { used, left } = store ? await store.room() : { used: 0, left: 0 };
     room.textContent = store ? `They stay in this browser, on this device, and take ${sizeOf(used)}. There is room for ${sizeOf(left)} more.` : 'This browser keeps nothing for this page.'; // prettier-ignore
   };
+  /** The projects, or the journal of those that were posted, which is fetched once it is wanted. */
+  const view = (which: 'projects' | 'journal') => {
+    const is = which === 'journal';
+    [find('all-projects').hidden, find('journal').hidden] = [is, !is];
+    find('to-projects').setAttribute('aria-pressed', String(!is));
+    find('to-journal').setAttribute('aria-pressed', String(is));
+    find('kept-title').textContent = is ? 'Journal' : 'Projects';
+    said.textContent = '';
+    if (!is) return;
+    journal ??= import('./journal').then(({ createJournal }) =>
+      createJournal(find('journal'), {
+        ...{ download, say: (words) => (said.textContent = words) },
+        suggested: () => (blank() ? '' : keeping.title),
+      }),
+    );
+    journal
+      .then((its) => its.show())
+      .catch((error: unknown) => {
+        console.warn(error);
+        journal = undefined;
+        said.textContent = 'The journal could not be opened. Reload the page to try again.';
+      });
+  };
+  let journal: Promise<Journal> | undefined;
   const open = async (words = '') => {
+    view('projects');
     said.textContent = words;
     warned = false;
     await keeping.flush();
@@ -343,6 +369,8 @@ export function createProjects({
     if (!isComposing && (key === 'Enter' || key === 'Escape')) called.blur();
   });
   find('projects').addEventListener('click', () => void open());
+  find('to-projects').addEventListener('click', () => view('projects'));
+  find('to-journal').addEventListener('click', () => view('journal'));
   find('kept-close').addEventListener('click', () => dialog.close());
   find('new').addEventListener('click', () => {
     if (blank()) dialog.close();
