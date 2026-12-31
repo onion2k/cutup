@@ -1,12 +1,12 @@
 # Captions from speech with no script
 
-State: building, part 3, 2 of 3.
+State: landed on main at 5298762, 2026-12-31.
 
 Agreed 2026-12-31. Facts hold on `7722637`. What is said in the clips is written down as captions, on the device, where nobody wrote a script.
 
 - [x] **1. What hears words.** whisper.cpp 1.9.6 as WebAssembly in one thread, with OpenAI's Whisper base.en. _Check: words and times of real speech, and nothing out of noise._
 - [x] **2. Words made captions,** in `core/fromspeech.ts`, and a button in the captions' panel with how far it is and a way to stop. _Check: times worked out by hand, the fuzzer, and a real clip by the real button._
-- [ ] **3. The full check, and main.**
+- [x] **3. The full check, and main.**
 
 ## Why this one
 
