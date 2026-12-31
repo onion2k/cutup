@@ -49,7 +49,10 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
     if (!empty) return;
     const step = nextStep(now);
     const many = (now.script ?? []).length;
-    if (shown === (shown = `${step.id} ${many}`)) return;
+    // A look is offered for as long as there is none, and never in the way of the first step.
+    const plain = !now.pack?.from;
+    const look = plain ? [button(NAMES.pack, () => does.step('pack'))] : [];
+    if (shown === (shown = `${step.id} ${many} ${plain}`)) return;
     const strong = (one: HTMLButtonElement) => {
       one.classList.add('strong');
       return one;
@@ -57,12 +60,12 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
     if (step.id === 'script') {
       title.textContent = 'Make a video';
       about.textContent = 'Write what you want to say and film it shot by shot, or begin with clips you have.';
-      choices.replaceChildren(strong(button('Write a script', () => does.step('script'))), button('Add clips', () => does.step('clips'))); // prettier-ignore
+      choices.replaceChildren(strong(button('Write a script', () => does.step('script'))), button('Add clips', () => does.step('clips')), ...look); // prettier-ignore
       more.textContent = 'You can also drop files anywhere on this page. They stay on your device.';
     } else {
       title.textContent = 'Now add your clips';
       about.textContent = `Choose them all at once. They go on your ${many === 1 ? 'shot' : `${many} shots`} in the order of their names, with a title before them and credits after.`; // prettier-ignore
-      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Read it from a teleprompter', does.prompter)); // prettier-ignore
+      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
       more.textContent = 'Not filmed yet? The teleprompter shows your words in large type while you film.';
     }
   };

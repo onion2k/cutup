@@ -103,3 +103,10 @@ phonon-tts 0.10.2, which runs it, under the MIT License or the Apache License 2.
 What phonon-tts is made from is under the MIT, Apache 2.0, Unicode v3 and zlib licences, which are in phonon-tts.txt beside this file.
 
 They are made voices. None is to be used to pass for a real person, or to mislead whoever listens about who is speaking.
+
+The fonts of the looks that come with Cutup are under the Apache License 2.0, as they came but with the letters of western Europe alone:
+
+Ultra and Syncopate, copyright 2010 Brian J. Bonislawsky, Astigmatic
+Roboto Condensed, copyright 2011 Google Inc.
+Roboto Mono, copyright 2015 The Roboto Mono Project Authors: https://github.com/googlefonts/robotomono
+Roboto Slab, copyright 2018 The Roboto Slab Project Authors: https://github.com/googlefonts/robotoslab

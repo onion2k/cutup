@@ -1100,6 +1100,28 @@ dialog .top {
   gap: 4px;
 }
 
+/* The looks that come with it, each as its title card. */
+#looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+#looks button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  height: auto;
+  padding: 6px;
+  text-align: left;
+  white-space: normal;
+}
+#looks canvas {
+  width: 100%;
+  margin-bottom: 4px;
+  border-radius: 3px;
+}
+
 /* The journal: what is due, what was posted, and a page to each video. */
 #journal,
 #journal .video,

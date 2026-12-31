@@ -13,8 +13,9 @@ import { layOut } from '../src/core/lines';
 import { SHAPES } from '../src/core/look';
 import type { Colour, Packed } from '../src/core/pack';
 import * as packing from '../src/core/packing';
-import { newProject } from '../src/core/project';
+import { newProject, USUAL_TRANSITION } from '../src/core/project';
 import { readPack, writePack } from '../src/core/reading';
+import { LOOKS } from '../src/looks/looks';
 import { between, oneOf, randomFrom, type Random } from './random';
 import { broken, brokenLook, frozen } from './rules';
 
@@ -49,7 +50,7 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
       ['dropPart', (card) => packing.dropPart(card, part)],
       ['addPart', (card) => packing.addPart(card, of)?.card ?? card],
       ['ground', (card) => ({ ...card, ground: oneOf(random, INKS) })],
-      ['restyle', (card) => packing.restyle(card, part, of === 'marks' ? { colour: oneOf(random, INKS), edge: random() < 0.5 ? undefined : oneOf(random, INKS) } : oneOf(random, [{ most: between(random, 0, 500) }, { least: between(random, 0, 500) }, { says: words }, { block: undefined }, { font: 'label' }, { name: 'topic' }, { name: packing.newWords(card) }]))], // prettier-ignore
+      ['restyle', (card) => packing.restyle(card, part, of === 'marks' ? { colour: oneOf(random, INKS), edge: random() < 0.5 ? undefined : oneOf(random, INKS) } : oneOf(random, [{ most: between(random, 0, 500) }, { least: between(random, 0, 500) }, { says: words }, { block: undefined }, { font: 'label' }, { across: 'right' }, { across: 'centre' }, { middle: true }, { middle: undefined }, { name: 'topic' }, { name: packing.newWords(card) }]))], // prettier-ignore
     ];
     const [name, way] = oneOf(random, ways);
     return [name, packing.setCard(pack, id, way)];
@@ -124,7 +125,9 @@ it(`goes on being a pack through ${STEPS} changes at random, from seeds ${first}
   const made = new Map<string, number>();
   for (let seed = first; seed <= last; seed++) {
     const random = randomFrom(seed);
-    const start = frozen(packing.newPack('mine', 'Mine'));
+    // One in four begins as a look that comes with Cutup, with what is known here in place of what that offers.
+    const look = seed % 4 ? undefined : LOOKS[(seed / 4) % LOOKS.length]!.pack;
+    const start = frozen(look ? { ...look, transitions: [USUAL_TRANSITION], effects: [] } : packing.newPack('mine', 'Mine')); // prettier-ignore
     let history = historyOf(start);
     const names: string[] = [];
     for (let step = 0; step < STEPS; step++) {

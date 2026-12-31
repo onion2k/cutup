@@ -12,11 +12,14 @@ import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS } from '../draw/transitions';
+import { fontFile } from '../looks/fonts';
+import { LOOKS, type Ready } from '../looks/looks';
 import type { Across } from './across';
 import { layerFor } from './bin';
 import { readPackFile, writePackFile } from './bundle';
 import type { Editor } from './editor';
 import type { Keeping } from './keeping';
+import type { Looks } from './looks';
 import type { PackMaker } from './packmaker';
 import { fileNameOf, NotABundle, typeOf, type KeptFile } from './kept';
 import { button, group } from './rows';
@@ -41,6 +44,8 @@ export interface Packs {
   take(id: string): Promise<string | undefined>;
   /** All that are kept, with where the files of each are. */
   every(): readonly { readonly pack: Packed; readonly files: Readonly<Record<string, KeptFile>> }[];
+  /** The looks that come with Cutup and were never put on, which `use` knows by their ids too. */
+  looks(): readonly Packed[];
   /** Whether a file of the project is among the clips on show here, and so need not be listed twice. */
   lists(media: string): boolean;
   /** Whether one is being made that is not kept yet, or is being put on many videos. */
@@ -204,6 +209,34 @@ export function createPacks({
     said.textContent = `${pack.from.name} has the words, colours and fonts of this project now.`;
   };
 
+  /** A look that comes with Cutup, as one of the packs. It is kept once it is first put on, and from then on is as any other. */
+  const heldOf = async ({ pack }: Ready): Promise<Held> => {
+    const had = all.get(pack.from.id);
+    if (had) return had;
+    const fonts = await Promise.all(pack.media.map(async ({ id, name }) => [id, await fontFile(name)] as const));
+    return keep(pack, new Map(fonts));
+  };
+  const heldBy = async (id: string): Promise<Held | undefined> => {
+    const look = LOOKS.find(({ pack }) => pack.from.id === id);
+    return look ? heldOf(look) : all.get(id);
+  };
+  /** They are drawn only once the window is open. */
+  let looks: Looks | undefined;
+  let looking: Promise<Looks> | undefined;
+  const showLooks = async () => {
+    looks = await (looking ??= import('./looks').then(({ createLooks }) =>
+      createLooks(find('looks'), LOOKS, {
+        packOf: ({ pack }) => all.get(pack.from.id)?.pack ?? pack,
+        fileOf: async (pack, id) => {
+          const held = all.get(pack.from.id);
+          return held ? file(held, id) : fontFile(pack.media.find((one) => one.id === id)!.name);
+        },
+        use: (look) => void does('Opening…', async () => use(await heldOf(look))),
+      }),
+    ));
+    looks.show(editor.project.pack?.from?.id);
+  };
+
   /** The page to make one on is fetched only now. */
   let maker: PackMaker | undefined;
   let making: Promise<PackMaker> | undefined;
@@ -272,7 +305,7 @@ export function createPacks({
       on
         ? press('Take off', `Take off ${from.name}`, () => {
             editor.edit(takeOff);
-            list.replaceChildren(...[...all.values()].map(row));
+            show();
           })
         : press('Use', `Use ${from.name}`, () => void does('Opening…', () => use(held))),
       ...(on ? [press('Keep these words in it', `Keep the words, colours and fonts of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
@@ -334,7 +367,10 @@ export function createPacks({
     const name = pack?.from?.name || 'A pack';
     worn.textContent = !pack?.from ? 'No pack, so all there is is on show.' : held ? `${name} is on. Only what is in it is on show.` : `${name} is on, but is not kept in this browser, so its clips are not here.`; // prettier-ignore
     update.hidden = !held || held.pack.from.made <= pack!.from!.made;
-    if (dialog.open) list.replaceChildren(...[...all.values()].map(row));
+    if (dialog.open) {
+      list.replaceChildren(...[...all.values()].map(row));
+      looks?.show(pack?.from?.id);
+    }
     if (held === shown) return;
     shown = held;
     void showClips(held);
@@ -390,14 +426,20 @@ export function createPacks({
       said.textContent = '';
       dialog.showModal();
       show();
+      showLooks().catch((error: unknown) => {
+        // It may only be out of reach for now.
+        looking = undefined;
+        console.warn(error);
+      });
     },
     bring,
     async worn(project, id) {
       const held = all.get(id);
       return held && wear(project, held.pack, (await reach(held, neededBy(held.pack))).ids);
     },
+    looks: () => LOOKS.flatMap(({ pack }) => (all.has(pack.from.id) ? [] : [pack])),
     async use(id, every = false) {
-      const held = all.get(id);
+      const held = await heldBy(id);
       if (!held) return 'It is not kept here.';
       if (!every) return use(held);
       const name = held.pack.from.name || 'The pack';

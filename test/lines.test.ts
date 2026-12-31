@@ -5,6 +5,7 @@ import { clearOf } from '../src/core/clear';
 import { layOut } from '../src/core/lines';
 import { USUAL_PACK } from '../src/core/pack';
 import { FRAMES, LONGEST_TEXT, type FrameId } from '../src/core/project';
+import { LOOKS } from '../src/looks/looks';
 
 const wide = (text: string) => [...text].reduce((sum, one) => sum + (one === 'W' ? 1 : 0.5), 0);
 const room = { width: 200, height: 120, most: 40, least: 20, leading: 1 };
@@ -48,7 +49,10 @@ describe('words in a box', () => {
 /** The worst that can be typed, and what ought to be ordinary. */
 const TEXTS = ['Why we stopped', 'W'.repeat(LONGEST_TEXT), 'word '.repeat(100), 'x\n'.repeat(LONGEST_TEXT / 2)];
 const shapes = Object.keys(FRAMES) as FrameId[];
-const cards: [string, Card][] = Object.entries(CARDS);
+const cards: [string, Card][] = [
+  ...Object.entries(CARDS),
+  ...LOOKS.flatMap(({ pack }) => Object.entries(pack.cards!).flatMap(([style, { look }]): [string, Card][] => (look ? [[`${style} of ${pack.from.name}`, look]] : []))), // prettier-ignore
+];
 
 describe.each(cards)('a card of the kind %s', (style, card) => {
   it.each(shapes)('has all its words in its boxes, in the frame and clear of phones, %s', (shape) => {

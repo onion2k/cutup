@@ -4,7 +4,7 @@
  * asks has made ready, as they are to be known elsewhere before a project has them.
  */
 import { MOST_MEDIA, type Media, type Project } from './project';
-import { hadFrom, mapped, nextId, packOf, type Pack, type Packed, type Ready } from './pack';
+import { hadFrom, isReady, mapped, nextId, packOf, type Pack, type Packed, type Ready } from './pack';
 
 /** The files of a pack that its cards are made of, which a project is to have from the first. */
 export const neededBy = ({ fonts, cards = {} }: Pack): readonly string[] => [
@@ -45,7 +45,7 @@ export function wear(project: Project, packed: Packed, ready: Ready): Project {
     ...look,
     fonts: mapped(fonts, (id) => its(id)),
     // What was typed in the project and the pack says nothing of is still typed.
-    always: { ...(again || !project.pack?.from ? project.pack?.always : {}), ...always },
+    always: { ...(again || !project.pack?.from || isReady(project.pack.from) ? project.pack?.always : {}), ...always },
     from: { ...from, files },
     ...(cards ? { cards: mapped(cards, ({ picture, ...rest }) => {
       const here = picture === undefined ? undefined : its(picture);
