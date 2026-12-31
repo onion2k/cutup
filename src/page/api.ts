@@ -1,6 +1,7 @@
 /** `window.cutup`: how the tests work the app, and how anyone can look into it. */
 import type { Project } from '../core/project';
 import { readProject } from '../core/reading';
+import type { Assistant } from './assistant';
 import type { Editor } from './editor';
 import type { Keeping } from './keeping';
 import type { Playing } from './playing';
@@ -24,6 +25,8 @@ export interface Api {
   readonly saver: Saver;
   readonly shaping: Shaping;
   readonly keeping: Keeping;
+  /** The tools an assistant works the page by, fetched as they are first asked for. */
+  assistant(): Promise<Assistant>;
 }
 declare global {
   interface Window {
@@ -32,7 +35,7 @@ declare global {
 }
 
 export function giveApi(
-  rest: Pick<Api, 'open' | 'project' | 'playing' | 'stage' | 'editor' | 'saver' | 'shaping' | 'keeping'>,
+  rest: Pick<Api, 'open' | 'project' | 'playing' | 'stage' | 'editor' | 'saver' | 'shaping' | 'keeping' | 'assistant'>,
   use: (project: Project) => Promise<void>,
 ): void {
   window.cutup = {

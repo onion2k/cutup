@@ -20,6 +20,8 @@ import { addSound, withMusic, addCards, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
+import type { Assistant } from './assistant';
+import type { Heard } from './writing';
 import { idsOf } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
@@ -75,6 +77,7 @@ const say = (words: string) => {
 
 /** Once it is known what there is to keep it in. Until then nobody can do anything. */
 let keeping: Keeping | undefined;
+let assistant: Promise<Assistant> | undefined;
 let projects: Projects | undefined;
 const files = new Map<string, File>();
 const fileOf = (media: string) => files.get(media);
@@ -335,6 +338,24 @@ function early(panel: string): (here: boolean) => void {
   };
 }
 
+/** How what is said in a file is come by. */
+const heard: Heard = {
+  speech: (media, from, to) => sound.speech(media, from, to),
+  loud(media) {
+    const its = editor.project.media.find(({ id }) => id === media);
+    return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';
+  },
+};
+/** Files that come by another way than being dropped, each lot after the last, with all of a lot as one step back. */
+async function takeFiles(all: readonly File[], after?: (project: Project, media: Media) => Project | undefined) {
+  const first = !lengthOf(editor.project);
+  const work = opening.then(() => open(all, after));
+  opening = work.catch(() => undefined);
+  const done = await work;
+  if (first && lengthOf(editor.project)) timeline.fit();
+  return done;
+}
+
 /** The script too, once its panel is opened. */
 let scripting: Scripting | undefined;
 let written: Promise<void> | undefined;
@@ -348,14 +369,7 @@ function withScript(): void {
       scripting = createScripting(editor, say, {
         go,
         quiet: () => void playing.pause(),
-        async take(all, after) {
-          const first = !lengthOf(editor.project);
-          const work = opening.then(() => open(all, after));
-          opening = work.catch(() => undefined);
-          const ids = await work;
-          if (first) timeline.fit();
-          return ids;
-        },
+        take: takeFiles,
       });
       scripting.show();
       done(true);
@@ -380,11 +394,7 @@ function withCaptions(): void {
     .then(({ createCaptioning }) => {
       captioning = createCaptioning(editor, {
         ...{ frame, go, say, watch, small: (name) => small.includes(name) },
-        speech: (media, from, to) => sound.speech(media, from, to),
-        loud(media) {
-          const its = editor.project.media.find(({ id }) => id === media);
-          return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';
-        },
+        ...heard,
       });
       captioning.show();
       done(true);
@@ -749,6 +759,19 @@ async function start(): Promise<void> {
       saver,
       shaping,
       keeping,
+      assistant: () =>
+        (assistant ??= import('./assistant')
+          .then(({ createAssistant }) =>
+            createAssistant({
+              ...{ editor, fileOf, heard, saver, take: takeFiles, packs: withPacks, library: withLibrary },
+              projects: projects!,
+              keeping: keeping!,
+            }),
+          )
+          .catch((error: unknown) => {
+            assistant = undefined;
+            throw error;
+          })),
     },
     use,
   );

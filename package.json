@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "serve": "vite build --logLevel warn && vite preview --port 5270 --strictPort",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

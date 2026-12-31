@@ -9,15 +9,14 @@ import type { Captioned, Which } from '../core/captions';
 import { followBy, followOf, FOLLOWS, NONE, setFollows, settledFrom, type FollowId } from '../core/following';
 import { begun, filesToHear } from '../core/fromscript';
 import { setCaptionsAppear } from '../core/edits';
-import { filesThatSpeak, stretchesOf, written } from '../core/fromspeech';
-import { LONGEST_CAPTION, PARTS, RATE, type Project } from '../core/project';
+import { LONGEST_CAPTION, type Project } from '../core/project';
 import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { fold } from './folds';
-import { createHearing } from './hearing';
 import { button, group, ownUndo, selectRow, write } from './rows';
 import { clock, spoken } from './scale';
 import { timesOf, toTime } from './timing';
+import { createWriting, type Heard } from './writing';
 
 /** How long nothing is typed before what comes next is another step back, in milliseconds. */
 const REST = 1000;
@@ -55,13 +54,9 @@ export function createCaptioning(
     say: (words: string) => void;
     /** Whether the words of what is drawn by this name are smaller than they are meant to be read at. */
     small: (name: string) => boolean;
-    /** How loud a file is at each of its frames, nothing while that is being found out, or `none` where it never will be. */
-    loud: (media: string) => ArrayLike<number> | 'none' | undefined;
-    /** What is said between two times in a file, in seconds, as whatever hears words wants it. */
-    speech: (media: string, from: number, to: number) => Promise<Float32Array<ArrayBuffer>>;
     /** Plays from one frame up to another. */
     watch: (from: number, to: number) => void;
-  },
+  } & Heard,
 ): Captioning {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [panel, list, about, said] = [find('captions-panel'), find('captions'), find('captions-about'), find('captions-said')]; // prettier-ignore
@@ -221,51 +216,8 @@ export function createCaptioning(
   begins.addEventListener('click', () => void begin());
 
   // Writing down what is said. It takes a while, and all else can be done meanwhile.
-  const hearing = createHearing();
+  const writing = createWriting(editor, { loud, speech }, settle);
   let calls: AbortController | undefined;
-  /** Those that can be listened to, as a file can be missing. */
-  const speaking = (project: Project) => filesThatSpeak(project).filter((media) => loud(media) !== 'none');
-  /** Waits until it is known how loud these are, by which they are cut where nobody speaks, or until it has been long enough. */
-  const known = async (files: readonly string[], signal: AbortSignal) => {
-    const until = performance.now() + PATIENCE;
-    while (!signal.aborted && performance.now() < until && files.some((media) => loud(media) === undefined))
-      await new Promise((resolve) => setTimeout(resolve, 100));
-  };
-  const writeDown = async (signal: AbortSignal): Promise<string> => {
-    const files = speaking(editor.project);
-    said.textContent = 'Listening for where you speak…';
-    await known(files, signal);
-    const stretches = stretchesOf(editor.project, loudness).filter(({ media }) => files.includes(media));
-    let doing = '';
-    const words = await hearing.hear(
-      stretches.map(
-        ({ media, from, to }) =>
-          () =>
-            speech(media, from / PARTS / RATE, to / PARTS / RATE),
-      ),
-      signal,
-      (what, part) => {
-        if (signal.aborted) return;
-        bar.value = part;
-        // Said once, and not at each step of it, to whoever hears it read out.
-        if (what !== doing) said.textContent = what === 'fetching' ? 'Getting ready to listen. It takes longer the first time…' : 'Writing down what is said. You can go on with something else…'; // prettier-ignore
-        doing = what;
-      },
-    );
-    if (!words) return 'It was stopped, and nothing was changed.';
-    const heard = stretches.map((stretch, i) => ({ stretch, words: words[i]! }));
-    const times = await timesOf(editor.project);
-    settle();
-    // What came is laid on the project as it is by now.
-    const done = editor.edit((from) => written(times(from), heard, loudness));
-    show();
-    if (done)
-      return `${many()}, written down from what is said. Names and rare words may be wrong, so read them through.`;
-    if (!words.some(({ length }) => length)) return 'No words were heard. It knows English alone, spoken clearly.';
-    return core.captionsIn(editor.project).length
-      ? 'They say what is said already.'
-      : 'There are more words than there is room for captions.';
-  };
   const stopped = () => {
     calls = undefined;
     bar.hidden = true;
@@ -276,12 +228,18 @@ export function createCaptioning(
     if (calls) return calls.abort();
     const mine = (calls = new AbortController());
     [bar.hidden, bar.value, hears.textContent] = [false, 0, 'Stop listening'];
-    writeDown(mine.signal)
+    writing
+      .write(
+        mine.signal,
+        (words) => (said.textContent = words),
+        (part) => (bar.value = part),
+      ) // prettier-ignore
       .catch((error: unknown) => {
         console.warn(error);
         return `${error instanceof Error ? error.message : 'It went wrong.'} Nothing was changed. Press the button to try again.`;
       })
       .then((words) => {
+        show();
         said.textContent = words;
         // Whoever went on with something else is told where they are.
         if (!panel.checkVisibility()) say(words);
@@ -380,7 +338,7 @@ export function createCaptioning(
       begins.disabled = !filesToHear(project).length;
       begins.textContent = all.length ? 'Begin again from the script' : 'Begin from the script';
       clears.hidden = !all.length;
-      hears.disabled = !calls && !speaking(project).length;
+      hears.disabled = !calls && !writing.speaking(project).length;
       if (!calls) hears.textContent = all.length ? 'Write down again what is said' : 'Write down what is said';
     }
     const tight = all.flatMap(({ media, i }, k) => (small(`caption ${media} ${i}`) ? [k + 1] : []));

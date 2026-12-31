@@ -1,7 +1,8 @@
 /** The Save button, what it asks before it begins, and the line that says how far it is and can call it off. */
 import { setFrame } from '../core/edits';
 import { lengthOf, type FrameId, type Project } from '../core/project';
-import { checksOf } from '../core/checks';
+import { checksOf, type Check } from '../core/checks';
+import { checksDrawn } from './checking';
 import { button, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
@@ -14,6 +15,10 @@ export interface Saver {
   readonly on: boolean;
   /** What the last one was drawn on. */
   readonly stage: Stage | undefined;
+  /** How far it is, or what came of the last. */
+  readonly words: string;
+  /** Saves it as it is now in these shapes, as the button does, for whoever asked nobody anything. */
+  begin(frames: readonly FrameId[]): void;
 }
 /** Where each shape is at home, for whoever does not know it by its numbers. */
 const FOR: Readonly<Record<FrameId, string>> = {
@@ -76,7 +81,7 @@ export function createSaver({
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
   /** Saves it as it is now, in one shape after another. Those that are made stay, whatever comes of the rest. */
-  const begin = async (frames: readonly FrameId[], from: HTMLElement) => {
+  const begin = async (frames: readonly FrameId[], from: HTMLElement, takes = true) => {
     if (going) return;
     const mine = (going = new AbortController());
     forget();
@@ -98,7 +103,7 @@ export function createSaver({
     show();
     line.hidden = false;
     // The button that was pressed can no longer be.
-    cancel.focus();
+    if (takes) cancel.focus();
     say(`Saving the ${many ? 'videos' : 'video'}. You can go on with it meanwhile.`);
     let wrong = '';
     try {
@@ -125,7 +130,7 @@ export function createSaver({
     show();
     say(words.textContent);
     // The one that was pressed is out of sight.
-    if (line.hidden) from.focus();
+    if (line.hidden && takes) from.focus();
   };
 
   cancel.addEventListener('click', () => {
@@ -154,17 +159,25 @@ export function createSaver({
     wanted = new Set([project().frame, ...last]);
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
-    const found = checksOf(project());
+    const its = project();
+    const line = ({ words, at, script: there }: Check) => {
+      const line = document.createElement('p');
+      line.textContent = words;
+      if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
+      if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
+      return line;
+    };
+    const found = checksOf(its);
     checks.hidden = !found.length;
-    checks.replaceChildren(
-      ...found.map(({ words, at, script: there }) => {
-        const line = document.createElement('p');
-        line.textContent = words;
-        if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
-        if (there) line.append(' ', button('Go to the script', () => { dialog.close(); script(); })); // prettier-ignore
-        return line;
-      }),
-    );
+    checks.replaceChildren(...found.map(line));
+    // What takes drawing comes after, as nobody is to wait for it to save.
+    const off = new AbortController();
+    dialog.addEventListener('close', () => off.abort(), { once: true });
+    checksDrawn(its, fileOf, off.signal).then((more) => {
+      if (!more.length || !dialog.open || project() !== its) return;
+      checks.append(...more.map(line));
+      checks.hidden = false;
+    }, console.warn); // prettier-ignore
     dialog.showModal();
     all.focus();
   });
@@ -184,5 +197,9 @@ export function createSaver({
     get stage() {
       return stage;
     },
+    get words() {
+      return line.hidden ? '' : words.textContent;
+    },
+    begin: (frames) => void begin(frames, save, false),
   };
 }

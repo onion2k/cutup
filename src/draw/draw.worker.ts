@@ -58,7 +58,7 @@ async function handle(message: ToDraw): Promise<void> {
       await cards.take(message);
       return;
     case 'draw': {
-      const { id, size, frame, seen, films, soon, given, gone, read, keep, shape, pack } = message;
+      const { id, size, frame, seen, films, soon, given, gone, read, keep, shape, pack, ground } = message;
       const start = performance.now();
       const left = reels.keep(new Set([...films, ...soon].map(({ key }) => key)));
       // Frames for a file wait for the encoder instead, which takes no more than a few at once.
@@ -87,7 +87,7 @@ async function handle(message: ToDraw): Promise<void> {
         return;
       }
       is.resize(size);
-      is.draw(passesFor(seen, is.sizes, frame), frame);
+      is.draw(passesFor(seen, is.sizes, frame), frame, ground);
       const pixels = read ? is.read() : undefined;
       const kept = keep && !failed.length && !canvas!.getContext('webgl2')!.isContextLost();
       if (kept) await film!.add(canvas!);

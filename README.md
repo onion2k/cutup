@@ -13,5 +13,6 @@ and is saved as an MP4, or as one for each of four shapes, which are seen side b
 Clips dropped on their shots line up in its order, between a title card and credits. A new project begins with the pack and the shape of the last. What is said becomes captions, by the script or written down from what is heard, on your device and in English, and they are put right by typing and stay on their words however a clip is cut. They can go by the voice, a word coming or marked as it is said.
 Clips that are used again are kept in a library, and searched there together with those of all packs.
 What was posted is written down in a journal, with its views, reactions and comments a week later, and copied to a file.
+An assistant such as Claude Code can do all of this for you while you watch, as `assistants/README.md` says.
 Projects are kept in the browser by themselves, each listed with its picture and its pack and with an address of its own, and go out and in as one file. To run it: `npm install`, then
 `npm run dev`. `plans/mvp.md` says what comes next, and `AGENTS.md` how it is changed.

@@ -48,8 +48,8 @@ export interface Stage {
   play(seconds: number): void;
   /** What is on the canvas, from the next time it is drawn. */
   pixels(): Promise<Size & { readonly data: Uint8ClampedArray; readonly frame: number }>;
-  /** Shows just this, whatever the project is, and gives what was drawn. For the tests. */
-  see(seen: readonly Seen[]): Promise<Size & { readonly data: Uint8ClampedArray }>;
+  /** Shows just this, whatever the project is, and gives what was drawn. */
+  see(seen: readonly Seen[], ground?: 'white'): Promise<Size & { readonly data: Uint8ClampedArray }>;
   /**
    * Makes a video of the whole project, each frame in its turn and as large as the frame is, with the sound that `sound`
    * comes to. `done` is told how many frames there are so far.
@@ -256,6 +256,7 @@ export function createStage(
     soon: readonly Shown[],
     given: Given[],
     how: 'show' | 'read' | 'keep' = 'show',
+    ground?: 'white',
   ) => {
     drawing = true;
     const start = performance.now();
@@ -274,6 +275,7 @@ export function createStage(
       gone: gone.splice(0),
       read: how === 'read',
       keep: how === 'keep',
+      ...(ground ? { ground } : {}),
     } as const;
     const answer = await ask(message, given.map(({ picture }) => picture)); // prettier-ignore
     drawing = false;
@@ -304,7 +306,7 @@ export function createStage(
     return work;
   };
   /** Shows exactly this, once all that is in it has come to its place. */
-  const showNow = async (seen: readonly Seen[], soon: readonly Shown[], how?: 'read' | 'keep') => {
+  const showNow = async (seen: readonly Seen[], soon: readonly Shown[], how?: 'read' | 'keep', ground?: 'white') => {
     lately = undefined;
     const shown = shownIn(seen);
     tidy([...shown, ...soon]);
@@ -325,7 +327,7 @@ export function createStage(
       if (wanted) wait(wanted);
     }
     scale = 1;
-    return draw(seen, soon, taken(shown, true), how);
+    return draw(seen, soon, taken(shown, true), how, ground);
   };
 
   // Held still, one after another. Of those that wait only the newest is shown, and all who asked are told of that.
@@ -454,10 +456,10 @@ export function createStage(
       const answer = await show(project ? seenAt(project, last) : [], project ? soonFrom(last) : [], 'read');
       return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray(), frame: last };
     },
-    async see(seen) {
+    async see(seen, ground) {
       playing = false;
       await ready(seen.flatMap((one) => ('one' in one ? [] : one.transition)), shownIn(seen).flatMap(({ effects }) => effects)); // prettier-ignore
-      const answer = await show(seen, [], 'read');
+      const answer = await show(seen, [], 'read', ground);
       return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray() };
     },
     async film(sound, done) {

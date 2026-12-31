@@ -198,7 +198,8 @@ header {
   padding: var(--gap) 12px;
   border-bottom: 1px solid var(--rule);
 }
-#saving {
+#saving,
+#assistant {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -209,6 +210,30 @@ header {
 #saving progress {
   flex: 1 1 120px;
   accent-color: var(--ink);
+}
+/* What an assistant did last, in one line, and under the page all that it did. */
+#assistant p {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#assistant-more {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--rule);
+}
+#assistant-more ol {
+  max-width: 100%;
+  margin: 0;
+  padding-left: 32px;
+  overflow-wrap: anywhere;
+}
+#assistant-more canvas {
+  max-width: 100%;
 }
 #doing {
   font-variant-numeric: tabular-nums;
