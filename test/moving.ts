@@ -250,7 +250,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
         if (kind === 'own') {
           if (steady) return differs(next, all, {}, i);
           const end = valueAt(before.strength, pointsOf(before.strength).at(-1)?.at === lasts ? lasts : lasts - 1); // prettier-ignore
-          return close(strong(lasts - 1), end) ? undefined : 'it does not get to its end';
+          return lasts < 2 || close(strong(lasts - 1), end) ? undefined : 'it does not get to its end';
         }
         for (const [key, one] of Object.entries(after.settings))
           if (one !== valueAt(before.settings[key]!, into)) return `${key} is not as it was at the line`;

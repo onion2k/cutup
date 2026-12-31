@@ -86,6 +86,7 @@ select,
 textarea,
 input[type='text'],
 input[type='number'],
+input[type='datetime-local'],
 input[type='color'] {
   display: inline-flex;
   align-items: center;
@@ -946,6 +947,93 @@ dialog .top {
 .listed label {
   display: grid;
   gap: 4px;
+}
+
+/* The journal: what is due, what was posted, and a page to each video. */
+#journal,
+#journal .video,
+#journal .copied,
+#journal section {
+  display: grid;
+  gap: 12px;
+}
+#journal h3 a,
+#journal .due a {
+  color: inherit;
+}
+#journal .due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  background: var(--field);
+}
+#journal .due > div {
+  flex: 1 0 100%;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+#journal label:not(.button),
+#journal .field {
+  display: grid;
+  gap: 4px;
+}
+#journal .choices > input {
+  width: 140px;
+}
+#journal .soft:empty {
+  display: none;
+}
+#journal .count {
+  flex: 0 1 96px;
+}
+#journal .count input {
+  width: 100%;
+}
+#journal input[aria-invalid] {
+  outline: 2px solid var(--ink);
+}
+#journal .counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+@media (max-width: 899px) {
+  #journal .count {
+    flex: 1 1 72px;
+    max-width: 120px;
+  }
+}
+#journal .counts legend {
+  width: 100%;
+}
+#journal section {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+#journal input[type='datetime-local'] {
+  justify-self: start;
+  max-width: 100%;
+}
+#journal .listed .name {
+  justify-self: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#journal .post {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* A project has its picture beside all that is said of it. */

@@ -3,11 +3,15 @@
  * in two and Backspace at its start joins it to the last. They are timed by the line in the timeline, so that whoever does it
  * goes by what they hear. All of this is fetched once its panel is opened.
  */
+import { comingOf } from '../core/appearing';
 import * as core from '../core/captions';
 import type { Captioned, Which } from '../core/captions';
 import { begun, filesToHear } from '../core/fromscript';
+import { setCaptionsAppear } from '../core/edits';
 import { LONGEST_CAPTION, type Project } from '../core/project';
+import { comingRows } from './coming';
 import type { Editor } from './editor';
+import { fold } from './folds';
 import { button, group, ownUndo, write } from './rows';
 import { clock, spoken } from './scale';
 
@@ -37,6 +41,7 @@ export function createCaptioning(
     say,
     small,
     loud,
+    watch,
   }: {
     frame: () => number;
     go: (frame: number) => void;
@@ -45,6 +50,8 @@ export function createCaptioning(
     small: (name: string) => boolean;
     /** How loud a file is at each of its frames, nothing while that is being found out, or `none` where it never will be. */
     loud: (media: string) => ArrayLike<number> | 'none' | undefined;
+    /** Plays from one frame up to another. */
+    watch: (from: number, to: number) => void;
   },
 ): Captioning {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,7 +127,7 @@ export function createCaptioning(
     const [element, box] = [document.createElement('li'), document.createElement('textarea')];
     const goes = button('', () => {
       choose(k);
-      go(all[k]!.at);
+      go(seenFrom(all[k]!));
     });
     [box.maxLength, box.rows] = [LONGEST_CAPTION, 1];
     box.setAttribute('aria-label', `Caption ${k + 1}`);
@@ -201,6 +208,27 @@ export function createCaptioning(
   });
   ownUndo(panel, editor);
 
+  /** The first frame at which all of its words are in their place. */
+  const seenFrom = ({ at, ends }: Captioned) => at + comingOf(editor.project.appears, ends - at);
+  // How all of them come in, folded away until somebody wants it.
+  const [comes, refresh] = [fold('Text animation', 'coming'), [] as ((project: Project) => void)[]];
+  comingRows({
+    now: ({ appears }) => appears,
+    settle: () => editor.settle(),
+    row({ element, show }, value) {
+      comes.append(element);
+      refresh.push((project) => show(value(project)));
+    },
+    set(changes, doing) {
+      const done = editor.edit((from) => setCaptionsAppear(from, changes), doing ? { doing: `captions ${doing}` } : {});
+      show();
+      // The one that is in sight, or the next, or else the first.
+      const one = all.find(({ ends }) => ends > frame()) ?? all[0];
+      if (done && !doing && changes !== 'none' && one) watch(one.at, one.ends);
+    },
+  });
+  list.after(comes);
+
   const show = () => {
     if (waits) begin();
     if (!panel.checkVisibility()) return;
@@ -223,6 +251,8 @@ export function createCaptioning(
       if (on >= all.length) choose(-1);
       // Whoever was typing in one that is gone goes on in the last there is.
       if (had >= all.length && all.length) goTo(all.length - 1);
+      comes.hidden = !all.length;
+      for (const one of refresh) one(project);
       begins.disabled = !filesToHear(project).length;
       begins.textContent = all.length ? 'Begin again from the script' : 'Begin from the script';
       clears.hidden = !all.length;

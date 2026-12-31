@@ -1,0 +1,5 @@
+{"cutup":"journal","version":1,"videos":[
+{"id":"a1","changed":1798662000000,"name":"Stop opening with your logo","topic":"Opinion","note":"Two people asked about the font.\nOne wrote later.","posts":[{"id":"b1","changed":1798662000001,"place":"linkedin","link":"https://www.linkedin.com/feed/update/urn:li:activity:7543951510732812345/","at":1796716800000,"looks":[{"id":"c1","changed":1797321600000,"at":1797321600000,"views":4900,"reactions":142,"comments":63},{"id":"c2","changed":1797400000000,"gone":true}]},{"id":"b2","changed":1798662000002,"place":"youtube","link":"","at":1796803200000,"looks":[{"id":"c3","changed":1797408000000,"at":1797408000000,"views":0}]}]},
+{"id":"a2","changed":1798662000003,"gone":true},
+{"id":"a3","changed":1798662000004,"name":"Files, named","topic":"","note":"","posts":[]}
+]}

@@ -60,12 +60,14 @@ for (const id of TRANSITIONS)
     expect(apart(with_!, start!).most).toBeLessThanOrEqual(1);
     if (id === 'Fade') expect(apart(with_!, half!).most).toBeLessThanOrEqual(1);
     // It darkens nothing where it is clear.
-    if (!['FilmBurn', 'LightWipe', 'FadeColor'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
+    if (!['FilmBurn', 'LightWipe', 'FadeColor', 'ColourPanels', 'Cards'].includes(id)) expect(colourAt(half!, 0.02, 0.97)).toEqual(colourAt(from!, 0.02, 0.97)); // prettier-ignore
   });
 
+/** What is fine enough for there to be something to sharpen. */
+const STRIPES = svg(Array.from({ length: 40 }, (_, i) => `<rect x="${i * 8}" width="4" height="180" fill="#777"/><rect x="${i * 8 + 4}" width="4" height="180" fill="#999"/>`).join('')); // prettier-ignore
 for (const id of EFFECTS)
   test(`${id} comes on from nothing without a jump, and is the same each time and at any size`, async ({ page }) => {
-    const [leaves, bricks] = (await open(page, LEAVES, BRICKS)) as [string, string];
+    const [leaves, bricks] = (await open(page, id === 'Sharpen' ? STRIPES : LEAVES, BRICKS)) as [string, string];
     const on = (strength: number, more: Partial<Shown> = {}, media = leaves, settings = {}) => [
       { layer: 'a', one: shown('n1', image(media), { clock: 0.5, effects: [{ id, settings, strength }], ...more }) },
     ];
@@ -81,7 +83,7 @@ for (const id of EFFECTS)
     expect(apart(plain!, all!).mean).toBeGreaterThan(1);
     expect(apart(plain!, half!).mean).toBeLessThan(apart(plain!, all!).mean);
     expect(apart(all!, again!).most).toBe(0);
-    const moves = ['Bend', 'Glitch', 'Grain'].includes(id);
+    const moves = ['Bend', 'Glitch', 'Grain', 'Handheld', 'LightLeak'].includes(id);
     expect(apart(all!, later!).mean > 0.5, 'it moves').toBe(moves);
 
     // Wherever it is laid, the right way up and as large as it was.
@@ -127,12 +129,53 @@ for (const id of EFFECTS)
         [on(leaves, 0.002)],
         [behind, on(dot)],
       );
-      // White behind it does not show, not even along its edges.
-      expect(apart(alone!, over!).most, `over white at ${value}`).toBeLessThanOrEqual(2);
+      // White behind it does not show, not even along its edges, but for those that are there to cut some of it away.
+      if (!['Corners', 'GreenScreen'].includes(id)) expect(apart(alone!, over!).most, `over white at ${value}`).toBeLessThanOrEqual(2); // prettier-ignore
       expect(apart(plain!, little!).mean, `a little at ${value}`).toBeLessThan(1);
       expect(colourAt(clear!, 0.02, 0.97), `clear at ${value}`).toEqual([255, 255, 255]);
     }
   });
+
+test('a face goes in a circle, a green screen goes, and what is hidden or shown is the part that was said', async ({
+  page,
+}) => {
+  const [white, busy, screen] = (await open(
+    page,
+    svg('<rect width="320" height="180" fill="#fff"/>'),
+    STRIPES,
+    svg('<rect width="320" height="180" fill="#1a9a3c"/><rect width="320" height="60" fill="#0f6a28"/><rect x="120" y="50" width="80" height="80" fill="#c98f70"/><rect x="220" y="50" width="60" height="80" fill="#888"/>'),
+  )) as [string, string, string]; // prettier-ignore
+  const on = (media: string, id: string, settings: Record<string, number>) => [
+    { layer: 'a', one: shown('n1', image(media), { effects: [{ id, settings, strength: 1 }] }) },
+  ];
+  const [circle, keyed, plain, hidden, lit] = await see(
+    page,
+    on(white, 'Corners', { square: 1, rounding: 1, center_x: 1, line: 0.05, color_g: 0, color_b: 0 }),
+    on(screen, 'GreenScreen', { spill: 0 }),
+    [{ layer: 'a', one: shown('n1', image(busy)) }],
+    on(busy, 'Pixelate', { spot_x: 0.75, spot_y: 0.75, width: 0.5, height: 0.5, size: 0.2 }),
+    on(white, 'Highlight', { spot_x: 0.25, spot_y: 0.75, width: 0.3, height: 0.3, dark: 1 }),
+  );
+  const [black, full, red] = [[0, 0, 0], [255, 255, 255], [255, 0, 0]]; // prettier-ignore
+  // A circle as high as the frame, all the way to the right, with a red line round it and nothing beyond.
+  const middle = 1 - 9 / 32;
+  expect([[middle, 0.5], [middle, 0.03], [0.98, 0.5], [0.98, 0.05], [0.3, 0.5]].map(([x, y]) => colourAt(circle!, x!, y!))).toEqual([full, red, red, black, black]); // prettier-ignore
+  // The screen goes in the light and in the shade, and skin and grey stay as they were.
+  expect([[0.1, 0.9], [0.1, 0.1], [0.5, 0.5], [0.8, 0.5]].map(([x, y]) => colourAt(keyed!, x!, y!))).toEqual([black, black, [201, 143, 112], [136, 136, 136]]); // prettier-ignore
+  // Up is up: only the top right is in blocks, where no stripe is left.
+  const spread = (seen: typeof plain & object, x0: number, y: number) => {
+    const all = Array.from({ length: 60 }, (_, i) => colourAt(seen, x0 + i / 400, y)[0]!);
+    return Math.max(...all) - Math.min(...all);
+  };
+  expect(spread(plain!, 0.7, 0.25)).toBeGreaterThan(25);
+  expect(spread(hidden!, 0.7, 0.25)).toBeLessThan(6);
+  for (const [x, y] of [
+    [0.1, 0.25],
+    [0.7, 0.75],
+  ] as const)
+    expect(spread(hidden!, x, y)).toBe(spread(plain!, x, y));
+  expect([[0.25, 0.25], [0.25, 0.75], [0.75, 0.25]].map(([x, y]) => colourAt(lit!, x!, y!))).toEqual([full, black, black]); // prettier-ignore
+});
 
 test('a blur spreads as far down as across, and as far at any size', async ({ page }) => {
   const [dot] = (await open(page, svg('<rect width="320" height="180"/><circle cx="160" cy="90" r="10" fill="#fff"/>'))) as [string]; // prettier-ignore

@@ -2,7 +2,8 @@
  * What there is to see at a frame of the video, and what there is to hear in all of it. The preview, the file and the
  * tests all go by these two, so that they cannot differ.
  */
-import { captionAt } from './captions';
+import { arrivingAt, comingOf, type Arriving } from './appearing';
+import { spokenAt } from './captions';
 import { captionCard } from './cards';
 import { fadeAt } from './fades';
 import {
@@ -33,6 +34,8 @@ export interface Shown {
   readonly place: { readonly [key in keyof Place]: number };
   readonly fit?: 'fill';
   readonly opacity: number;
+  /** Of a card whose words are still on their way. */
+  readonly arriving?: Arriving;
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
 /** What one layer shows: an item, or one that is becoming another. */
@@ -57,11 +60,13 @@ function secondsInto(what: What, into: number, media: readonly Media[]): number 
   return Math.min(its, what.from + (into + 0.5) * what.speed) / (RATE * PARTS) + OVER;
 }
 
-function shown(item: Item, frame: number, { media, frame: shape }: Project): Shown {
+/** `comes` is for how many frames it becomes what is seen, before which its words are not to be missed. */
+function shown(item: Item, frame: number, { media, frame: shape }: Project, comes: number): Shown {
   const into = frame - item.at;
   const now = (varying: Varying) => valueAt(varying, into);
   const { place, fit } = placeIn(item, shape);
   const { x, y, size, turn } = place;
+  const arriving = item.what.kind === 'title' ? arrivingAt(item.what.appears, into - comes) : undefined;
   return {
     item: item.id,
     what: item.what,
@@ -70,6 +75,7 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project): Sho
     place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
     ...(fit ? { fit } : {}),
     opacity: now(item.opacity),
+    ...(arriving ? { arriving } : {}),
     effects: item.effects.map(({ id, settings, strength }) => ({
       id,
       settings: settingsAt(settings, into),
@@ -80,13 +86,24 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project): Sho
 
 /** The caption of what is said at a frame, as a card, where there is one. */
 export function captionShown(project: Project, frame: number): Shown | undefined {
-  const caption = captionAt(project, frame);
-  if (!caption) return undefined;
+  const spoken = spokenAt(project, frame);
+  if (!spoken) return undefined;
+  const { caption, into, lasts } = spoken;
+  const arriving = arrivingAt(project.appears, into, comingOf(project.appears, lasts));
   // By a name of its own, so that the next can be drawn before it is seen.
   const item = `caption ${caption.media} ${caption.i}`;
   const what = captionCard(caption.says, project.pack);
   const place = USUAL_PLACE as Shown['place'];
-  return { item, what, seconds: 0, clock: frame / RATE, place, opacity: 1, effects: [] };
+  return {
+    item,
+    what,
+    seconds: 0,
+    clock: frame / RATE,
+    place,
+    opacity: 1,
+    ...(arriving ? { arriving } : {}),
+    effects: [],
+  };
 }
 /** All there is to see at a frame, from the back to the front: what the layers have, and over it the caption. */
 export function seenAt(project: Project, frame: number): Seen[] {
@@ -100,10 +117,14 @@ export function layersAt(project: Project, frame: number): Seen[] {
     const i = items.findIndex((item) => item.at <= frame && frame < endOf(item));
     const [one, next] = [items[i], items[i + 1]];
     if (!one) return [];
-    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project) }];
-    const progress = (frame - next.at + 1) / (overlapAt(items, i + 1) + 1);
+    const comes = overlapAt(items, i);
+    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project, comes) }];
+    const over = overlapAt(items, i + 1);
+    const progress = (frame - next.at + 1) / (over + 1);
     const { transition } = next;
-    return [{ layer, from: shown(one, frame, project), to: shown(next, frame, project), transition, progress }];
+    return [
+      { layer, from: shown(one, frame, project, comes), to: shown(next, frame, project, over), transition, progress },
+    ];
   });
 }
 

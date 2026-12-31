@@ -110,7 +110,7 @@ test('an effect comes on by one press, and its settings go from point to point',
   await go(page, 30);
   await plain('My own points').click();
   await go(page, 90);
-  const slider = part.getByRole('spinbutton').nth(1);
+  const slider = part.getByRole('spinbutton').last();
   const was = Number(await slider.inputValue());
   await slider.focus();
   await page.keyboard.press('ArrowUp');

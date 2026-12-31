@@ -246,7 +246,7 @@ function edit(project: Project, random: Random): Done {
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
-  if (project.script && random() < 0.06) return shoot(project, random);
+  if (project.script && random() < 0.08) return shoot(project, random);
   const items = all(project);
   const item = items.length ? oneOf(random, items) : undefined;
   const layer = project.layers.length ? oneOf(random, project.layers) : undefined;
@@ -344,8 +344,10 @@ function edit(project: Project, random: Random): Done {
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
           // How long a picture or a card has been there begins again, and that alone.
-          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
+          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"appears":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
           if (plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`;
+          const words = (one: Project) => seenAt(one, frame).flatMap((seen) => ('one' in seen ? [seen.one] : [seen.from, seen.to])).map(({ arriving }) => arriving ?? 0); // prettier-ignore
+          if (!same(words(project), words(next))) return `its words come otherwise at ${frame}`;
         }
         return undefined;
       },
@@ -511,7 +513,11 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
         // It is known by a picture just where there is one to be had, and that is as it is in the video.
         const face = faceOf(next);
         if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.length)) fail('it has a picture of nothing, or none'); // prettier-ignore
-        if (face && !same(layersAt(face.project, face.frame), layersAt(next, face.frame))) fail('its picture is not of the video'); // prettier-ignore
+        const still = {
+          ...next,
+          layers: next.layers.map((layer) => ({ ...layer, items: layer.items.map(edits.atRest) })),
+        };
+        if (face && !same(layersAt(face.project, face.frame), layersAt(still, face.frame))) fail('its picture is not of the video'); // prettier-ignore
         const text = writeProject(next);
         const read = readProject(JSON.parse(text));
         if (!('project' in read) || read.problems.length || !isDeepStrictEqual(read.project, next)) fail('it is not read as it was written'); // prettier-ignore
