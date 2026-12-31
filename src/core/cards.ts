@@ -117,6 +117,12 @@ export function cardOf({ style }: Pick<Title, 'style'>, pack: Pack | undefined):
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]!.look : undefined;
   return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title);
 }
+/** A title without the picture on it. */
+export function unpictured(title: Title): Title {
+  const next: { -readonly [key in keyof Title]: Title[key] } = { ...title };
+  delete next.picture;
+  return next;
+}
 /** What a card is to say as it is put in, and with which picture. */
 export const startOf = (style: string, pack: Pack | undefined): Pick<CardStart, 'text' | 'picture'> => {
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]! : undefined;

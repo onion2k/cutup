@@ -3,6 +3,7 @@
  * version of this. What cannot be made sense of is left out and named, and the rest still opens. Nothing is taken over
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
+import { BYS, COMING, comes } from './appearing';
 import { limited } from './edits';
 import { fading } from './fades';
 import { lookFrom } from './look';
@@ -41,6 +42,7 @@ import {
   USUAL_PLACE,
   USUAL_TRANSITION,
   VERSION,
+  type Appearing,
   type Caption,
   type Effect,
   type FrameId,
@@ -100,8 +102,17 @@ function effectOf(value: unknown): Effect | undefined {
   return look && strength !== undefined ? { ...look, strength } : undefined;
 }
 
+/** How words come on, or nothing where it cannot be told, when they are there at once. */
+function appearsOf(value: unknown): { readonly appears?: Appearing } {
+  const { id, by, lasts, gone } = loose(value) ?? {};
+  const [name, its] = [nameOf(id), BYS.find((one) => one === by)];
+  if (!name || !its || !wholeIn(lasts, COMING.least, COMING.most)) return {};
+  const appears = comes(undefined, { id: name, by: its, lasts }, lasts)!;
+  return { appears: { ...appears, ...(wholeIn(gone, 1, lasts - 1) ? { gone } : {}) } };
+}
+
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
-  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture } = loose(value) ?? {};
+  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture, appears } = loose(value) ?? {};
   if (kind === 'title') {
     if (typeof text !== 'string') return undefined;
     const said = wordsFrom(loose(words) ?? {});
@@ -110,6 +121,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
       ...{ kind, text: cutShort(text), style: nameOf(style) ?? 'plain' },
       ...(Object.keys(said).length ? { words: said } : {}),
       ...(its ? { picture: its.id } : {}),
+      ...appearsOf(appears),
     };
   }
   const its = media.find((one) => one.id === id);
@@ -303,6 +315,7 @@ export function readProject(value: unknown): Read {
     ...({ version: VERSION, frame: frame ?? 'wide', made, media, layers } as const),
     ...(pack ? { pack } : {}),
     ...(script.length ? { script } : {}),
+    ...appearsOf(given.appears),
   };
   return { project, problems };
 }

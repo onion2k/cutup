@@ -13,6 +13,7 @@ import {
   type Media,
   type Project,
 } from '../core/project';
+import { comingOf, wayOf } from '../core/appearing';
 import { captionsIn } from '../core/captions';
 import { film, nextToFilm } from '../core/shots';
 import { addSound, withMusic, addCards, missing } from '../core/tools';
@@ -101,6 +102,24 @@ const playPause = () => {
     playing.play();
   }
 };
+/** Up to where it plays by itself, to show how something comes on, and is then held. */
+let until = Infinity;
+const watch = (from: number, to: number) => {
+  void playing.pause().then(async () => {
+    await playing.go(from);
+    until = to;
+    library?.quiet();
+    playing.play();
+  });
+};
+/** The first frame at which the words of a card are in their place, or the last it has. */
+const cardFrom = (id: string) => {
+  const { item, items, i } = findItem(editor.project, id)!;
+  const from = item.at + overlapAt(items, i);
+  const { what } = item;
+  const its = what.kind === 'title' ? what.appears : undefined;
+  return { from, whole: Math.min(from + (its && wayOf(its.id) ? its.lasts - (its.gone ?? 0) : 0), endOf(item) - 1) };
+};
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
 const framesOf = (media: string) =>
@@ -116,15 +135,16 @@ const timeline = createTimeline({
     // What is changed of it is to be seen as it is changed, and not something else.
     const found = findItem(editor.project, id);
     if (!found || plays()) return;
-    const { item, layer, i } = found;
-    const from = item.at + overlapAt(layer.items, i);
-    if (layer.kind === 'picture' && (frame() < item.at || frame() >= endOf(item))) go(Math.min(from, endOf(item) - 1));
+    const { item, layer } = found;
+    const { from, whole } = cardFrom(id);
+    // Not at a card whose words are not there yet either.
+    if (layer.kind === 'picture' && (frame() < (whole > from ? whole : item.at) || frame() >= endOf(item))) go(whole);
   },
   caption(which) {
     tabs.go('captions');
     void captioned?.then(() => captioning?.choose(which));
     const one = captionsIn(editor.project).find(({ media, i }) => media === which.media && i === which.i);
-    if (one) go(one.at);
+    if (one) go(one.at + comingOf(editor.project.appears, one.ends - one.at));
   },
   ...{ editor, frame, go, playPause, say, thumbs },
   loud(media) {
@@ -189,7 +209,16 @@ const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
   small: (id) => small.includes(id),
   ...{ clipboard, tools, hushing, shaping, guiding },
-  more: { pictures: () => packs?.pictures() ?? [], take: async (id) => packs?.take(id) },
+  more: {
+    pictures: () => packs?.pictures() ?? [],
+    take: async (id) => packs?.take(id),
+    say,
+    watch(id) {
+      const { from, whole } = cardFrom(id);
+      // A little more, for it to be seen at rest.
+      watch(from, Math.min(whole + RATE / 2, lengthOf(editor.project) - 1));
+    },
+  },
 });
 const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
@@ -330,7 +359,7 @@ function withCaptions(): void {
   captioned = import('./captioning')
     .then(({ createCaptioning }) => {
       captioning = createCaptioning(editor, {
-        ...{ frame, go, say, small: (name) => small.includes(name) },
+        ...{ frame, go, say, watch, small: (name) => small.includes(name) },
         loud(media) {
           const its = editor.project.media.find(({ id }) => id === media);
           return its?.heard && files.has(media) ? sound.allLoud(media, framesOf(media)) : 'none';
@@ -405,6 +434,12 @@ function changed(): void {
 }
 /** Told with each frame as it plays, so it does no more than it has to. */
 function moved(): void {
+  if (!playing.on) until = Infinity;
+  else if (frame() >= until) {
+    until = Infinity;
+    void playing.pause();
+    return;
+  }
   const length = lengthOf(editor.project);
   const words = playing.on ? 'Pause' : 'Play';
   if (play.title !== words) {

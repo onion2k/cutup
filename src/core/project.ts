@@ -104,7 +104,20 @@ export type What =
       /** What else it says, by name, and a picture on it, where there are any. */
       readonly words?: Readonly<Record<string, string>>;
       readonly picture?: string;
+      /** How its words come on, where they are not there at once. */
+      readonly appears?: Appearing;
     };
+
+/** How words come on. `appearing.ts` has which ways there are, and one that is not known is as none. */
+export interface Appearing {
+  readonly id: string;
+  readonly by: By;
+  /** How long it is from the first of them to the last being at rest, in frames. */
+  readonly lasts: number;
+  /** How much of that was over before the item begins, where it was cut in the middle of it. */
+  readonly gone?: number;
+}
+export type By = 'letter' | 'word' | 'all';
 
 /** A shader and what is chosen for it. Which there are is not known here, and one that is not is said by who draws. */
 export interface Look {
@@ -187,6 +200,8 @@ export interface Project {
   readonly pack?: Pack;
   /** What is to be said and seen, in order, where any of it was written. */
   readonly script?: readonly Shot[];
+  /** How the words of its captions come on, where they are not there at once. */
+  readonly appears?: Appearing;
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

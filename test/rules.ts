@@ -74,6 +74,16 @@ export function broken(project: Project): string[] {
     const all = Object.values(words);
     say(all.length <= 20 && all.every(({ length }) => length > 0 && length <= 500), `${of} says too much, or nothing`);
   };
+  const appears = project.layers.flatMap(({ items }) => items.map(({ what }) => (what.kind === 'title' ? what.appears : undefined))); // prettier-ignore
+  for (const one of [...appears, project.appears]) {
+    if (!one) continue;
+    say(Number.isInteger(one.lasts) && one.lasts >= 3 && one.lasts <= 150, 'words take longer to come than they can, or no time'); // prettier-ignore
+    say(
+      ['letter', 'word', 'all'].includes(one.by) && !(one.id === 'type' && one.by === 'all'),
+      'words come by nothing',
+    );
+    say(one.gone === undefined || (one.gone > 0 && one.gone < one.lasts), 'words go on coming that were all there');
+  }
   if (project.pack) {
     const { colours, fonts, always } = project.pack;
     say(Object.values(colours).length === 5 && Object.values(colours).every((one) => /^#[0-9a-f]{6}$/.test(one)), 'a colour is none'); // prettier-ignore
