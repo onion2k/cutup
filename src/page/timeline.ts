@@ -57,7 +57,7 @@ const CREEP = 14;
 const APART = 64;
 /** How wide what a mark is pressed by is, for a mouse and where fingers are. The style has how high. */
 const AIM = { mouse: 20, finger: 44 } as const;
-const icon = '<svg aria-hidden="true"><path d="M3 5v10l7-5zM17 5v10l-7-5z" /></svg>';
+const icon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5v10l7-5zM17 5v10l-7-5z" /></svg>';
 
 export function createTimeline(around: Around): Timeline {
   const { editor, say } = around;
