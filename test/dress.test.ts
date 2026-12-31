@@ -57,6 +57,10 @@ describe('a pack that is put on', () => {
     expect(worn.layers).toBe(project.layers);
     expect(broken(worn)).toEqual([]);
     expect(wear(worn, PACK, {})).toBe(worn);
+    // Also once it was kept and read again, which has its keys in another order.
+    const again = readProject(JSON.parse(writeProject(worn)));
+    if (!('project' in again)) throw new Error('It is not read.');
+    expect(wear(again.project, PACK, {})).toBe(again.project);
   });
 
   it('is what cards begin with, and how one shot becomes the next', () => {

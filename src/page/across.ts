@@ -14,7 +14,7 @@ import { filesOf, wornBy, type Before, type Kept, type KeptFile, type Listed } f
 import { button, group } from './rows';
 import { lasting } from './scale';
 import type { Store } from './store';
-import { wearing } from './wearing';
+import { faceOf, wearing } from './wearing';
 
 export interface Across {
   /** Opens it for this pack, whose files are where it says. */
@@ -169,20 +169,13 @@ export function createAcross({
     back.textContent = done.length === 1 ? 'Put it back' : 'Put them all back';
   };
 
-  const rowOf = ({ id, title, picture }: Listed): Row => {
-    const [element, face, label, box, name, words, worn] = ['li', 'span', 'label', 'input', 'span', 'p', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLLabelElement, HTMLInputElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
-    [face.className, name.className, worn.className] = ['face', 'name', 'worn'];
+  const rowOf = (one: Listed): Row => {
+    const { id, title } = one;
+    const [element, label, box, name, words, worn] = ['li', 'label', 'input', 'span', 'p', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLLabelElement, HTMLInputElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
+    [name.className, worn.className] = ['name', 'worn'];
     [box.type, name.textContent, words.id] = ['checkbox', title, `across-${id}`];
     box.setAttribute('aria-describedby', words.id);
     label.append(box, name);
-    if (picture)
-      void store.file(picture, 'picture').then((file) => {
-        if (!file) return;
-        const image = new Image();
-        image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
-        [image.alt, image.src] = ['', URL.createObjectURL(file)];
-        face.append(image);
-      });
     const undo = button('Put back', () => void putBack([row]));
     undo.setAttribute('aria-label', `Put back ${title}`);
     undo.title = 'As it was before the pack that it has on';
@@ -208,7 +201,7 @@ export function createAcross({
       row.wanted = box.checked;
       count();
     });
-    element.append(face, label, words, worn, buttons);
+    element.append(faceOf(store, one), label, words, worn, buttons);
     return row;
   };
 

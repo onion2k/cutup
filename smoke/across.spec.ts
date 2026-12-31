@@ -5,7 +5,7 @@ import type { Packed } from '../src/core/pack';
 import type { Media } from '../src/core/project';
 import { writePackFile } from '../src/page/bundle';
 import type { Kept } from '../src/page/kept';
-import { BRICKS, expect, LEAVES, project, test } from './app';
+import { BRICKS, expect, LEAVES, project, talk, test } from './app';
 
 const file = (id: string, kind: Media['kind'], name: string): Media => ({ id, kind, name, lasts: 0, width: 160, height: 96, heard: false }); // prettier-ignore
 const FILES: Record<string, Blob> = {
@@ -100,7 +100,7 @@ const spread = async (page: Page, name = 'Field guide') => {
     await page.getByRole('tab', { name: 'Files' }).click();
     await page.getByRole('button', { name: 'Packs' }).click();
   }
-  await page.getByRole('button', { name: `Use ${name} on many videos` }).click();
+  await page.getByRole('button', { name: `Put ${name} on many videos` }).click();
   await expect(page.getByRole('dialog', { name: `${name} on many videos` })).toBeVisible();
   await expect(rows(page)).not.toHaveCount(0);
 };
@@ -373,7 +373,7 @@ test('all of it is done by the keyboard, pressed twice or not, and has a name fo
   await make(page, 'One', 'Two');
   await bring(page);
   await page.getByRole('button', { name: 'Packs' }).click();
-  const opens = page.getByRole('button', { name: 'Use Field guide on many videos' });
+  const opens = page.getByRole('button', { name: 'Put Field guide on many videos' });
   await opens.focus();
   await page.keyboard.press('Enter');
   await expect(rows(page)).toHaveCount(2);
@@ -470,3 +470,52 @@ for (const [width, height, scheme] of [
     await page.locator('#all-packs').scrollIntoViewIfNeeded();
     await shot('packs');
   });
+
+test('its transitions and cuts are said beforehand and are what is done, with the music ending as the picture does', async ({
+  page,
+}) => {
+  /** Two pictures that fade into each other over a second, and ten seconds of music, which is cut off with them. */
+  const fill = async (name: string) => {
+    await add(page, picture('bricks.svg', BRICKS), picture('leaves.svg', LEAVES), talk('#'.repeat(100)));
+    await expect(page.locator('#bin li')).toHaveCount(3);
+    await expect(page.locator('#time')).toContainText('of 0:07.00');
+    await page.getByLabel('Name of the project').fill(name);
+    await flush(page);
+  };
+  await fill('One');
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'New project' }).click()]);
+  await ready(page);
+  await fill('Two');
+  const before = await kept(page);
+  const spans = ({ project }: Pick<Kept, 'project'>) => project.layers.flatMap(({ items }) => items.map(({ at, lasts }) => `${at}-${at + lasts}`)); // prettier-ignore
+  expect(spans(before.One!).sort()).toEqual(['0-120', '0-210', '90-210']);
+  const written = await writePackFile({ ...PACK, transitions: [{ id: 'WhipPan', settings: { blur: 0.3 } }], joins: { shots: 6 } }, (id) => FILES[id]); // prettier-ignore
+  await add(page, { name: 'a.cutuppack', mimeType: '', buffer: Buffer.from(await written.arrayBuffer()) });
+  await expect(page.locator('#worn')).toHaveText(/^Field guide is on/);
+
+  await spread(page);
+  // The one that is open has the pack on, as any video has, but its cuts are still its own.
+  await expect(row(page, 'Two')).toContainText('Has it already. 1 transition and 1 cut change, 0.8 s longer.');
+  await expect(row(page, 'One')).toContainText('Gets this pack. 1 transition and 1 cut change, 0.8 s longer.');
+  const joins = dialog(page).getByRole('checkbox', { name: 'Cuts and transitions too' });
+  await joins.uncheck();
+  await expect(row(page, 'One').locator('p')).toHaveText('Gets this pack.');
+  await expect(row(page, 'Two').locator('p')).toHaveText('Open now. Has it as it is.');
+  await expect(box(page, 'Two')).toBeDisabled();
+  await joins.check();
+  await press(page, 'Choose all');
+  await press(page, 'Put it on 2 videos');
+  await expect(said(page)).toHaveText('Field guide is on 2 videos.');
+  for (const name of ['One', 'Two']) await expect(row(page, name)).toContainText('Done. Has it as it is.');
+  const now = await kept(page);
+  for (const name of ['One', 'Two']) {
+    expect(spans(now[name]!).sort(), name).toEqual(['0-120', '0-234', '114-234']);
+    const looks = now[name]!.project.layers.flatMap(({ items }) => items.flatMap(({ transition }) => transition ?? []));
+    expect(looks).toEqual([{ id: 'WhipPan', settings: { blur: 0.3 } }]);
+  }
+  await press(page, 'Put them all back');
+  await expect(said(page)).toHaveText('2 videos are as they were before.');
+  expect(spans((await kept(page)).One!)).toEqual(spans(before.One!));
+  expect(spans({ project: await project(page) })).toEqual(spans(before.Two!));
+});

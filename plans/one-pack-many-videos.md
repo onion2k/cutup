@@ -1,6 +1,6 @@
 # Cutup: one pack on a whole set of videos
 
-State: building, part 1 of 5.
+State: building, part 5 of 5.
 
 Asked for 2026-12-31, as the second half of part 17 of `social-videos.md`. Facts hold on `7722637`. The choices in it were made by whoever built it, and are for the owner to judge.
 
@@ -24,7 +24,7 @@ A pack is made, or changed, and all the videos that are to look alike have it on
 
 - **`Pack.joins`:** `{ shots?, cards? }`, in frames, 0 to `LONGEST_TRANSITION`. Persisted, with nothing said as its default. `setJoins` in `packing.ts`, two rows beside the transitions in `packmaker.ts`, and a line in `brief.ts`.
 - **`alike.ts` (new, core):** `alike(project, packed, ready, { joins })` is `wear`, and then the transitions and their lengths on the pictures. It says what it changed, so that what is shown beforehand is the very sum that is done.
-- **`jointFor` in `shots.ts`** has how long one may take to become the next, for the lining up and for this alike.
+- **`jointFor` and `roomFor` in `shots.ts`** have how long one may take to become the next, for the lining up and for this alike.
 - **`Kept.before`:** the project as it was before a pack was put on it from the list, with where its files are, those that went among them. It goes with the first change that is made to the project itself. `keysOf` counts its files.
 - **`across.ts` (new, page, fetched when wanted):** the window. It writes to the store for those that are not open, each held as a tab holds one, and goes through the `edit` of the editor for the one that is.
 
@@ -34,8 +34,8 @@ _Edge cases:_ no videos, or only the one that is open; one with nothing in it; o
 
 ## Parts, in order
 
-- [ ] **1. What a pack says of it.** _Check: `test/packing.test.ts`, `test/packfuzz.test.ts`, and a pack of each shape there was in `test/packs/`._
-- [ ] **2. The sum.** _Check: `test/alike.test.ts`, by frames worked out by hand, and the fuzzer._
-- [ ] **3. The way back.** _Check: `test/kept.test.ts`, and that no file goes that it names._
-- [ ] **4. The window.** _Check: `smoke/across.spec.ts`, by mouse and by keyboard, at 1280, 375 and 320 wide._
-- [ ] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+- [x] **1. What a pack says of it.** _Check: `test/packing.test.ts`, `test/packfuzz.test.ts`, and a pack of each shape there was in `test/packs/`._
+- [x] **2. The sum.** _Check: `test/alike.test.ts`, by frames worked out by hand, and the fuzzer._
+- [x] **3. The way back.** _Check: `test/kept.test.ts`, and that no file goes that it names._
+- [x] **4. The window.** _Check: `smoke/across.spec.ts`, by mouse and by keyboard, at 1280, 375 and 320 wide._
+- [x] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._

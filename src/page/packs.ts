@@ -257,7 +257,7 @@ export function createPacks({
       return made;
     };
     const onMany = (among: Store) => {
-      const made = press('Use on many videos', `Use ${from.name} on many videos`, () => void does('Opening…', () => spread(held, among))); // prettier-ignore
+      const made = press('Put on many videos', `Put ${from.name} on many videos`, () => void does('Opening…', () => spread(held, among))); // prettier-ignore
       made.dataset.across = from.id;
       made.setAttribute('aria-haspopup', 'dialog');
       return made;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { alike } from '../src/core/alike';
 import { wear } from '../src/core/dress';
-import { add, addCard, addLayer, addMedia, change, findItem, idOf, setJoin, setLength, setTransition, split } from '../src/core/edits'; // prettier-ignore
+import { add, addCard, addLayer, addMedia, change, findItem, idOf, setJoin, setLength, setTransition, split, trimStart } from '../src/core/edits'; // prettier-ignore
 import { USUAL_PACK, type Joins, type Packed } from '../src/core/pack';
 import { LONGEST, type Item, type Project } from '../src/core/project';
 import { addShot } from '../src/core/script';
@@ -119,6 +119,30 @@ describe('what goes along', () => {
     const got = put(apart, pack({ shots: 0 }));
     expect(line(got.project)).toBe('0-120 120-420');
     expect(line(got.project, SOUNDS)).toBe('120-420');
+  });
+  it('is a sound that begins once the next picture has, but is of the one before', () => {
+    const { project: from, long, image } = files();
+    const one = add(from, PICTURES, { media: long });
+    const both = add(one, PICTURES, { media: image });
+    expect(line(both)).toBe('0-300 270-390');
+    const apart = trimStart(
+      soundApart(both, idOf(one)),
+      idOf(both).replace(/\d+/, (n) => `${Number(n) + 1}`),
+      280,
+    );
+    expect(line(apart, SOUNDS)).toBe('280-300');
+    const got = put(apart, pack({ shots: 0 }));
+    expect(line(got.project)).toBe('0-300 300-420');
+    expect(line(got.project, SOUNDS)).toBe('280-300');
+  });
+  it('is not music that begins later on, which nobody laid by a picture', () => {
+    const { project: from } = laid([0, 100], [70, 200]);
+    const music = addSound(from, from.media.find(({ kind }) => kind === 'sound')!.id);
+    const its = music.layers.find(({ under }) => under !== undefined)!;
+    const late = trimStart(music, its.items[0]!.id, 150);
+    const got = put(late, pack({ shots: 0 })).project;
+    expect(line(got)).toBe('0-100 100-230');
+    expect(line(got, its.id)).toBe('150-230');
   });
   it('is the script, which it is still lined up by', () => {
     const { project: from, long, short, image } = files();

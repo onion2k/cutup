@@ -11,7 +11,7 @@ import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, t
 import { button, group } from './rows';
 import { clock } from './scale';
 import type { Store } from './store';
-import { wearing } from './wearing';
+import { faceOf, wearing } from './wearing';
 
 /** What the tab remembers: the project it has open, and what is to be said once that is. */
 const [OPEN, NOTE] = ['cutup', 'cutup note'] as const;
@@ -158,20 +158,6 @@ export function createProjects({
     return !free;
   };
 
-  /** The picture of one, or its place where there is none. */
-  const faceOf = ({ picture }: Listed): HTMLElement => {
-    const box = document.createElement('span');
-    box.className = 'face';
-    if (picture)
-      void store?.file(picture, 'picture').then((file) => {
-        if (!file) return;
-        const image = new Image();
-        image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
-        [image.alt, image.src] = ['', URL.createObjectURL(file)];
-        box.append(image);
-      });
-    return box;
-  };
   const row = (one: Listed): HTMLElement => {
     const { id, title, changed, lasts, refused } = one;
     const [held, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -239,7 +225,7 @@ export function createProjects({
     const pack = document.createElement('span');
     pack.className = 'worn';
     pack.append(...wearing(one.pack));
-    held.prepend(faceOf(one));
+    held.prepend(faceOf(store, one));
     held.append(about, ...(refused ? [] : [pack]), buttons);
     return held;
   };
@@ -300,7 +286,7 @@ export function createProjects({
     void pictured().then(async () => {
       if (!store || keeping.pictured === had || !(await keeping.flush())) return;
       const mine = (await store.list()).find(({ id }) => id === keeping.id);
-      if (mine) list.querySelector('.own .face')?.replaceWith(faceOf(mine));
+      if (mine) list.querySelector('.own .face')?.replaceWith(faceOf(store, mine));
     });
   };
   /** Goes to what the address asks for, as it was typed there or gone back to. Where that cannot be, it is what is open. */
