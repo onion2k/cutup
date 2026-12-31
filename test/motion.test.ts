@@ -593,7 +593,7 @@ describe('an item that gets another length', () => {
     const now = its(said, item.id);
     expect(now.lasts).toBeGreaterThan(item.lasts + 60);
     expect(movementOf(now, 'wide')).toEqual({ kind: 'in', by: 0.2 });
-    expect(now.place.size).toEqual([p(0, 1), p(now.lasts, 1.2)]);
+    expect(now.place.size).toEqual([p(0, 1), { ...p(now.lasts, 1.2), ends: true }]);
   });
 });
 
@@ -607,4 +607,26 @@ it('is as it was where nothing moves', () => {
     expect([now.place, now.opacity, now.effects]).toEqual([item.place, item.opacity, item.effects]);
     expect(Object.values(now.place).every(numbers)).toBe(true);
   }
+});
+
+it("leaves somebody's own points where they are, also where a cut has the last of them at the very end", () => {
+  const { project, id } = still();
+  const own = { x: [p(0, 0.3), p(50, 0.7)] };
+  const cut = trimEnd(change(project, id, own), id, 100);
+  const its = findItem(cut, id)!.item;
+  expect(its.lasts).toBe(50);
+  expect(movementOf(its, 'wide').kind).toBe('own');
+  expect(findItem(trimEnd(cut, id, 150), id)!.item.place.x).toEqual(own.x);
+});
+it('goes on from what is ready-made with a point more, all of them in sight', () => {
+  const { project, id } = still();
+  const next = addPoint(setMovement(project, id, 'in', 50, 0.2), id, 'place', 80);
+  expect(marksOf(findItem(next, id)!.item, 'place', 'wide').map(({ at }) => at)).toEqual([0, 30, 99]);
+});
+it('has a switch be so at all of the points', () => {
+  const { project, id } = still();
+  const strength = [p(0, 0), p(40, 1)];
+  const worn = setEffects(project, id, [{ id: 'Grain', settings: { soft: 1 }, strength }]);
+  const next = effectAt(worn, id, 0, { settings: { soft: 0 } }, { soft: 1 }, 70, true);
+  expect(findItem(next, id)!.item.effects[0]).toEqual({ id: 'Grain', settings: { soft: 0 }, strength });
 });

@@ -1,6 +1,6 @@
 # Cutup: movement and effects that change over time
 
-State: building, part 1 of 4.
+State: building, part 4 of 4.
 
 Agreed 2026-12-31, as the third of what `mvp.md` left for later. Facts hold on `7722637`. The core could have a number go from point to point since the first version, and nothing on the page made a point, or kept one: whatever was set of such an item took all of them away.
 
@@ -21,7 +21,7 @@ A still picture moves a little, a shot closes in, an effect comes on, each by on
 ## Design
 
 - `Effect` has settings that are each a number or points, as its strength is. Those of a transition and of a pack stay numbers. No new version: an array where a number was is left out by an older Cutup.
-- A ready-made movement is nothing but points, from frame 0 to the one after the last. **That it ends there is what says that it goes all through,** by `through` in `varying.ts`, and a change of length stretches it. The points somebody puts are on frames that are there, so they never do both.
+- A ready-made movement is nothing but points, from frame 0 to the one after the last. **That it ends there is what says that it goes all through,** by `through` in `varying.ts`, and a change of length stretches it. Its last point says so too, by `ends`, as a cut can leave a point that somebody put at the very end.
 - `motion.ts` (new, core): what a movement or an effect does, read off its points; ready-made ones put on; points added, moved, taken out; and `placedAt` and `effectAt`, by which the page sets everything.
 - The points of one item are of its place with how solid it is, or of one effect. All that varies in one of these has its points at the same moments. A number in it that never changed stays one until it is set at some point.
 - **Out of scope:** points of volume, which has fades and the dip under speech; curves drawn by hand; movement along a path; settings of a transition that vary; an effect with a direction or a switch that varies.
@@ -30,7 +30,7 @@ _Edge cases:_ one frame; a movement on an item that is placed by itself in one s
 
 ## Parts, in order
 
-- [ ] **1. The core.** _Check: `test/motion.test.ts`, by frames worked out by hand, and the fuzzer doing all of it._
-- [ ] **2. The details, and the box on the picture.** _Check: criteria 1, 2 and 4, in `smoke/motion.spec.ts`._
-- [ ] **3. The timeline.** _Check: criterion 6, in the same._
+- [x] **1. The core.** _Check: `test/motion.test.ts`, by frames worked out by hand, and the fuzzer doing all of it._
+- [x] **2. The details, and the box on the picture.** _Check: criteria 1, 2 and 4, in `smoke/motion.spec.ts`._
+- [x] **3. The timeline.** _Check: criterion 6, in `smoke/marks.spec.ts`._
 - [ ] **4. The pass.** _Check: the full check, but for the speed, which wants a graphics card._

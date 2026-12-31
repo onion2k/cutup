@@ -47,7 +47,7 @@ function at(one: readonly Point[], to: (at: number) => number): Varying {
 /** What has points from the first frame to the one after the last goes all through, and any other by `rest`. */
 const over = (was: number, is: number, rest: (one: readonly Point[]) => Varying) => (one: Varying) => {
   if (typeof one === 'number') return one;
-  const all = one.length > 1 && one[0]!.at === 0 && one[one.length - 1]!.at === was;
+  const all = one.length > 1 && one[0]!.at === 0 && one[one.length - 1]!.at === was && !!one[one.length - 1]!.ends;
   return all ? at(one, (frame) => Math.round(frame * (is / was))) : rest(one);
 };
 /** An item as it ought to be with its end somewhere else. */
@@ -146,7 +146,14 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
     return undefined;
   };
   /** The first of these frames at which a track is not worth what it was. */
-  const differs = (next: Project, frames: readonly number[], usual: Record<string, number> = {}, track_ = track) => {
+  const differs = (
+    next: Project,
+    frames: readonly number[],
+    usual: Record<string, number> = {},
+    track_ = track,
+    made = false,
+  ) => {
+    if (made) return undefined;
     const [a, b] = [numbersOf(item, track_, frame), numbersOf(now(next), track_, frame)];
     for (const key of Object.keys(b))
       for (const at of [...frames, ...pointsBy(a[key], a)])
@@ -241,12 +248,14 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
       return { name: `coming of ${id} ${i} ${kind} at ${line}`, next, check };
     }
     case 'addPoint': {
+      // What is ready-made comes to its end a frame sooner, as the points of somebody.
+      const made = Object.values(was).some((one) => pointsOf(one).at(-1)?.at === lasts && pointsOf(one).at(-1)?.ends);
       const next = motion.addPoint(project, id, track, line);
       const check = () => {
         const soft = Object.values(was).some((one) => pointsOf(one).some(({ ease }) => ease === 'soft'));
         const there = motion.marksOf(now(next), track, frame).some(({ at }) => at === into);
         if (!there) return `there is no point at ${into} of it`;
-        return only(next, track) ?? differs(next, [into, ...(soft ? [] : all)]);
+        return only(next, track) ?? differs(next, made ? [] : [into, ...(soft ? [] : all)], {}, track, made);
       };
       return { name: `addPoint to ${id} ${track} at ${line}`, next, check };
     }
@@ -300,7 +309,10 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
         for (const key of [...PLACED, 'opacity'] as const) {
           const [one, its, asked] = [before[key]!, after[key]!, changes[key]];
           if (asked === undefined) {
-            if (!same(one, its)) return `${key} was changed, which nobody asked for`;
+            // By points of its own, there is one of all that varies where one of anything is put.
+            const put = ready.kind === 'own' && typeof one !== 'number' && close(valueAt(one, into), valueAt(its, into)) && !one.some(({ at }) => at === into); // prettier-ignore
+            const left = put ? pointsOf(its).filter(({ at }) => at !== into) : its;
+            if (!same(one, left)) return `${key} was changed, which nobody asked for`;
             continue;
           }
           const to = within(asked, LIMITS[key]);
@@ -359,7 +371,9 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
           const [its, one] = [after[key]!, before[key]];
           const to = strong ? changes.strength : settings[key];
           if (to === undefined) {
-            if (!same(its, one)) return `${key} was changed, which nobody asked for`;
+            const put = kind === 'own' && one !== undefined && typeof one !== 'number' && close(valueAt(one, into), valueAt(its, into)) && !one.some(({ at }) => at === into); // prettier-ignore
+            const left = put ? pointsOf(its).filter(({ at }) => at !== into) : its;
+            if (!same(left, one)) return `${key} was changed, which nobody asked for`;
           } else if (kind === 'own') {
             if (!close(valueAt(its, into), strong ? within(to, [0, 1]) : to))
               return `${key} is not ${to} at ${into} of it`;

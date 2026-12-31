@@ -985,6 +985,13 @@ h3 {
   font-size: inherit;
   font-weight: 700;
 }
+.points:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.points p {
+  margin: 0;
+}
 .part {
   display: flex;
   flex-direction: column;

@@ -74,8 +74,13 @@ function pointsOf(value: unknown): Varying | undefined {
   if (typeof value === 'number') return value;
   if (!Array.isArray(value)) return undefined;
   return value.map((one): Point => {
-    const { at, value, ease } = loose(one) ?? {};
-    return { at: at as number, value: value as number, ease: EASES.find((known) => known === ease) ?? 'straight' };
+    const { at, value, ease, ends } = loose(one) ?? {};
+    return {
+      at: at as number,
+      value: value as number,
+      ease: EASES.find((known) => known === ease) ?? 'straight',
+      ...(ends === true ? { ends } : {}),
+    };
   });
 }
 function varyingOf(value: unknown, of: Limited, usual: number): Varying | undefined {

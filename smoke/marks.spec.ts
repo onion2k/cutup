@@ -178,7 +178,7 @@ test('those that a transition lies over are above it, and are pressed there', as
 test('two that crowd at the start are told apart from near by', async ({ page }) => {
   await begin(page, goes([0, 0.4], [1, 0.5], [60, 0.6]));
   await choose(page);
-  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  for (let i = 0; i < 6; i++) await page.locator('#in').click();
   await go(page, 0);
   for (const at of [1, 0]) {
     await page.locator(`[data-mark="${at}"]`).click();
@@ -189,7 +189,7 @@ test('two that crowd at the start are told apart from near by', async ({ page })
 test('one that is dragged past what is in sight has the timeline go on', async ({ page }) => {
   await begin(page, goes([0, 0.4], [20, 0.5]));
   await choose(page);
-  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  for (let i = 0; i < 6; i++) await page.locator('#in').click();
   await go(page, 0);
   const { x, y } = (await page.locator('[data-mark="20"]').boundingBox())!;
   const { x: left, width } = (await page.locator('#scroll').boundingBox())!;
@@ -238,7 +238,7 @@ test('K puts a point at the line and takes it out, and says why where it cannot'
 });
 
 test('K has a movement that is ready-made become points, and keeps the one at the line', async ({ page }) => {
-  const size = [{ at: 0, value: 1, ease: 'straight' }, { at: 120, value: 1.5, ease: 'straight' }] as const; // prettier-ignore
+  const size = [{ at: 0, value: 1, ease: 'straight' }, { at: 120, value: 1.5, ease: 'straight', ends: true }] as const; // prettier-ignore
   await begin(page, { place: { ...PLACE, size } });
   await choose(page);
   expect(await frames(page)).toEqual([]);

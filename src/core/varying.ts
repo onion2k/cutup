@@ -10,6 +10,11 @@ export interface Point {
   readonly value: number;
   /** How it goes from here to the next: evenly, gently at both ends, or all at once when that comes. */
   readonly ease: (typeof EASES)[number];
+  /**
+   * Said of the last point of what is to go all through its item, whatever that comes to last. A point somebody put can come
+   * to lie at the very end too, by a cut, and is not to be moved by the next trim.
+   */
+  readonly ends?: true;
 }
 /** Points are in order, no two at one frame, and there is at least one. */
 export type Varying = number | readonly Point[];
@@ -41,7 +46,11 @@ export const shifted = (varying: Varying, later: number): Varying =>
 
 /** Whether it goes from the first frame of an item to its very end, which is after the last frame that there is to put a point at. */
 export const through = (varying: Varying, lasts: number): boolean =>
-  typeof varying !== 'number' && varying.length > 1 && varying[0]!.at === 0 && varying.at(-1)!.at === lasts;
+  typeof varying !== 'number' &&
+  varying.length > 1 &&
+  varying[0]!.at === 0 &&
+  varying.at(-1)!.at === lasts &&
+  !!varying.at(-1)!.ends;
 /** The same, for an item that lasts longer or less: what went all through it goes on doing so, and all else stays where it is. */
 export const fitted = (varying: Varying, was: number, is: number): Varying =>
   was !== is && through(varying, was) ? stretched(varying, is / was) : varying;
