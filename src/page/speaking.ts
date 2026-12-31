@@ -2,7 +2,6 @@
 import { writeWav } from '../clipkit/wav';
 import { aloudOf } from '../core/aloud';
 import { LONGEST, RATE, type Media, type Project, type Shot } from '../core/project';
-import { putWords } from '../core/following';
 import { voicedInLine } from '../core/shots';
 import { sentencesOf } from '../core/voice';
 import type { Editor } from './editor';
@@ -42,8 +41,8 @@ export async function keepVoices(editor: Editor, take: TakeFiles, all: readonly 
     // The file can be told to be a little shorter than it was made.
     const parts = reading.voice.parts.map((one) => ({ ...one, ends: Math.min(one.ends, media.lasts) }));
     parts.push({ ...parts.pop()!, ends: media.lasts });
-    const next = voicedInLine(project, id, media.id, { ...reading.voice, parts });
-    return next === project ? undefined : putWords(next, media.id, reading.words ?? []);
+    const next = voicedInLine(project, id, media.id, { ...reading.voice, parts }, reading.words);
+    return next === project ? undefined : next;
   });
   if (wrong) throw new Unheard(`${wrong} A voice needs a sound layer with nothing else on it, and the video can be ${LONGEST / RATE / 60} minutes at most.`); // prettier-ignore
 }

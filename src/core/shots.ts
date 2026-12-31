@@ -10,6 +10,7 @@ import {
   LONGEST_TRANSITION,
   overlapAt,
   RATE,
+  type Caption,
   type Item,
   type Layer,
   type Media,
@@ -17,6 +18,8 @@ import {
   type Shot,
   type Voice as Said,
 } from './project';
+import { putWords } from './following';
+import { readAgain } from './rereading';
 import { beginning, runs } from './script';
 import { canBeHeard } from './tools';
 import { ME, QUIET, speaksItself, voiced } from './voice';
@@ -317,10 +320,19 @@ export function lineUp(project: Project, { cards = true } = {}): Project {
 
 /**
  * Has a file be what is heard for a shot, as `voiced` does. A video that was lined up is so after it too, and what comes
- * later waits until all is said. One that somebody has laid out otherwise is not moved about.
+ * later waits until all is said. One that somebody has laid out otherwise is not moved about, but where a voice says again what
+ * one said before: then all goes along with the words, by `readAgain`. `words` is when each of them is said.
  */
-export function voicedInLine(project: Project, shot: string, media: string, voice: Said): Project {
-  const next = voiced(project, shot, media, voice);
+export function voicedInLine(
+  project: Project,
+  shot: string,
+  media: string,
+  voice: Said,
+  words: readonly Caption[] = [],
+): Project {
+  const again = readAgain(project, shot, media, voice, words);
+  const by = again ?? voiced(project, shot, media, voice);
+  const next = again || by === project ? by : putWords(by, media, words);
   if (next === project || lineUp(project, { cards: false }) !== project) return next;
   return lineUp(next, { cards: false });
 }

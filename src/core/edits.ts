@@ -111,6 +111,14 @@ export const lasting = (item: Item, lasts: number): Item =>
   lasts === item.lasts
     ? item
     : { ...item, lasts, ...varied(item, item.place, (varying) => fitted(varying, item.lasts, lasts)) };
+/** An item gone through in `by` of the time, which comes to so many frames. What goes all through it goes on doing so. */
+export const paced = (item: Item, by: number, lasts: number): Item => ({
+  ...item,
+  lasts,
+  ...varied(item, item.place, (one) =>
+    through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by, item.lasts, lasts),
+  ),
+});
 /** What a card says in each of two that it is cut into, so that its words go on in the second and do not come twice. */
 function wentOn(what: What, by: number, over: number, lasts: number): readonly [What, What] {
   if (what.kind !== 'title' || !what.appears) return [what, what];
@@ -475,15 +483,8 @@ export function setSpeed(project: Project, id: string, speed: number): Project {
   const what = { ...found.item.what, speed: to };
   const lasts = Math.min(Math.max(1, Math.round(item.lasts * by)), footageOf(what, project.media));
   if (lasts < leastOf(found)) return project;
-  return resized(project, found, {
-    ...item,
-    what,
-    lasts,
-    // By how long it came to be, which can be a frame less, or it would end a frame too late.
-    ...varied(item, item.place, (one) =>
-      through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by, item.lasts, lasts),
-    ),
-  });
+  // By how long it came to be, which can be a frame less, or it would end a frame too late.
+  return resized(project, found, { ...paced(item, by, lasts), what });
 }
 
 /** Cuts an item in two at a frame, which nothing that is seen or heard tells of. Where one becomes another it cannot be. */

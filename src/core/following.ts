@@ -82,7 +82,7 @@ export const writtenIn = (text: string): readonly string[] => text.match(/\S+/g)
 export const plainWord = (word: string): string => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Which of some words are which of others, in order, for as many as there can be. */
-function matched(a: readonly string[], b: readonly string[]): ReadonlyMap<number, number> {
+export function matched(a: readonly string[], b: readonly string[]): ReadonlyMap<number, number> {
   const most = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--)
     for (let j = b.length - 1; j >= 0; j--)

@@ -139,7 +139,7 @@ export function punch(project: Project, id: string, at: number, by = CLOSER): Pr
 }
 
 /** When the last picture is gone. */
-const picturesEnd = ({ layers }: Project): number =>
+export const picturesEnd = ({ layers }: Project): number =>
   Math.max(0, ...layers.flatMap(({ kind, items }) => (kind === 'picture' ? items.slice(-1).map(endOf) : [])));
 /**
  * Has music that ended with the picture before a change do so after it, or go on for as long as its file does. That which

@@ -181,10 +181,13 @@ function write(project: Project, random: Random): Done {
   return { name: `removeShot ${id}`, next, check: () => next.script?.some((one) => one.id === id) ? 'it is there still' : undefined }; // prettier-ignore
 }
 
+const soundOf = (project: Project, id: string) => edits.findItem(project, id)?.layer.kind === 'sound';
 /** Has a shot be heard, which nothing else that is heard may be over, and all the rest be as it was but later. */
 function speak(project: Project, random: Random): Done {
   const { id } = oneOf(random, project.script!);
-  const lasts = between(random, 100, random() < 0.1 ? 900_000 : 30_000);
+  // Another voice, or another speed, is some two times as fast at most, or as slow.
+  const was = voiceOf(project, id)?.media.lasts;
+  const lasts = was && random() < 0.6 ? between(random, Math.ceil(was / 2) + 99, was * 2 + 100) : between(random, 100, random() < 0.1 ? 900_000 : 30_000); // prettier-ignore
   const file = edits.addMedia(project, { kind: 'sound', name: 'voice', lasts, width: 0, height: 0, heard: true });
   if (file === project) return { name: `voice of ${id}`, next: project };
   const by = oneOf(random, ['me', 'heart']);
@@ -192,6 +195,33 @@ function speak(project: Project, random: Random): Done {
   const lined = lineUp(file, { cards: false }) === file;
   const next = (inLine ? voicedInLine : voiced)(file, id, edits.idOf(file), { by, parts: [{ says: 'x', ends: lasts }] }); // prettier-ignore
   if (next === file) return { name: `voice of ${id}`, next: project };
+  const old = voiceOf(file, id);
+  if (inLine && by !== 'me' && old && old.media.voice!.by !== 'me') {
+    // One that is far longer, or shorter, is no other reading of it, and pieces of two voices are not one that is read again.
+    const alike = old.items.every(({ what }) => 'media' in what && what.media === old.media.id && 'speed' in what && lasts >= what.speed); // prettier-ignore
+    const near = lasts * 3 >= old.media.lasts && lasts <= 3 * old.media.lasts;
+    if (!alike || !near) return { name: `voice of ${id} otherwise for ${lasts}`, next };
+    /** What is on each layer, and which of it are beside each other. */
+    const kept = (from: Project) => from.layers.map(({ items }) => items.map((one, i) => [one.id, !!items[i - 1] && endOf(items[i - 1]!) >= one.at])); // prettier-ignore
+    const check = () => {
+      const there = voiceOf(next, id);
+      if (there?.media.id !== edits.idOf(file)) return 'it is not what is heard';
+      if (there.items.length !== old.items.length) return 'it is not in as many pieces';
+      if (there.items[0]!.at !== old.items[0]!.at && !lined) return 'it begins at another time';
+      if ((there.media.captions?.length ?? 0) !== (old.media.captions?.length ?? 0)) return 'captions are gone';
+      if (!same(all(next).map(({ id }) => id).sort(), all(file).map(({ id }) => id).sort())) return 'something is gone, or new'; // prettier-ignore
+      const [before, after] = [kept(file), kept(next)].map((one) => new Map(one.flat() as [string, boolean][]));
+      /** Whether the one before it goes as slowly as anything can, and is over all the same. */
+      const spent = (one: string) => {
+        const { items, i } = edits.findItem(next, one)!;
+        const { what } = items[i - 1]!;
+        return 'speed' in what && what.speed === 25;
+      };
+      if ([...before!].some(([one, beside]) => beside && !after!.get(one) && !soundOf(next, one) && !spent(one))) return 'there is a gap that was not there'; // prettier-ignore
+      return undefined;
+    };
+    return { name: `voice of ${id} again for ${lasts}`, next, check };
+  }
   const check = () => {
     const there = voiceOf(next, id);
     if (there?.items.length !== 1 || there.media.id !== edits.idOf(file)) return 'it is not what is heard';
