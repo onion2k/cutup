@@ -443,7 +443,7 @@ export function setSpeed(project: Project, id: string, speed: number): Project {
     lasts,
     // By how long it came to be, which can be a frame less, or it would end a frame too late.
     ...varied(item, item.place, (one) =>
-      through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by),
+      through(one, item.lasts) ? fitted(one, item.lasts, lasts) : stretched(one, by, item.lasts, lasts),
     ),
   });
 }
@@ -543,9 +543,10 @@ export function change(project: Project, id: string, changes: Change): Project {
     else if (key === 'volume') volume = to;
     else place = { ...place, [key]: to };
   }
-  const { fit: was, ...item } = found.item;
-  const fit = (changes.fit ?? was) === 'fill' ? ({ fit: 'fill' } as const) : {};
-  return replaced(project, found, { ...item, place, opacity, volume, ...fit });
+  // What it says stays in the order it was in, or one with nothing changed would be told from what it was.
+  const next = { ...found.item, place, opacity, volume };
+  const fills = (changes.fit ?? next.fit) === 'fill';
+  return replaced(project, found, fills ? { ...next, fit: 'fill' } : without(next, 'fit'));
 }
 
 /** All its effects, from the first that is put on it to the last. */

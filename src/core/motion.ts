@@ -159,8 +159,10 @@ export function comingOf(
   const ends = endsOf(strength, lasts);
   if (ends?.[0] === 0) return { kind: 'on', most };
   if (ends?.[1] === 0) return { kind: 'off', most };
-  const [first, up, down, last] = all;
-  const both = all.length === 4 && through(strength, lasts) && !first && !last && up === down;
+  // In a few frames the two in the middle come to one.
+  const [first, last, middle] = [all[0], all.at(-1), all.slice(1, -1)];
+  const flat = (middle.length === 1 || middle.length === 2) && middle.every((value) => value === most);
+  const both = flat && through(strength, lasts) && !first && !last;
   return { kind: both ? 'both' : 'own', most };
 }
 function coming(kind: Coming, most: number, lasts: number): Varying {

@@ -46,10 +46,14 @@ export const through = (varying: Varying, lasts: number): boolean =>
 export const fitted = (varying: Varying, was: number, is: number): Varying =>
   was !== is && through(varying, was) ? stretched(varying, is / was) : varying;
 
-/** The same, for an item gone through in `by` of the time. Where two points come to one frame, the later stays. */
-export function stretched(varying: Varying, by: number): Varying {
+/**
+ * The same, for an item gone through in `by` of the time. Where two points come to one frame, the later stays. One that is
+ * within the first `was` frames stays within the first `is`, or that at the last of them would come to be after it.
+ */
+export function stretched(varying: Varying, by: number, was = -Infinity, is = Infinity): Varying {
   if (typeof varying === 'number') return varying;
+  const to = (at: number) => (at < was ? Math.min(Math.round(at * by), is - 1) : Math.round(at * by));
   // With 0 added there is no nought below nought, which is not kept as one when it is saved.
-  const all = varying.map((point) => ({ ...point, at: Math.round(point.at * by) + 0 }));
+  const all = varying.map((point) => ({ ...point, at: to(point.at) + 0 }));
   return all.filter((point, i) => point.at !== all[i + 1]?.at);
 }
