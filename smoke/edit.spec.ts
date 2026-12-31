@@ -274,6 +274,7 @@ test('dragging a slider is one step back, and shows as it goes', async ({ page }
   await go(page, 30);
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
   const slider = details(page).getByRole('slider', { name: 'Opacity' });
+  await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
   await page.mouse.down();

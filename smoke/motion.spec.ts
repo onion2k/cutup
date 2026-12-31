@@ -30,8 +30,8 @@ test('a picture moves by one press, as far as is said, and shows nothing beside 
   await put(page, RED);
   await expect(details(page).getByLabel('How far').first()).toBeHidden();
   await expect(details(page).getByRole('group', { name: 'Points of movement' })).toHaveCount(0);
-  await press(page, 'Zoom in').click();
-  await expect(press(page, 'Zoom in')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Slow zoom in').click();
+  await expect(press(page, 'Slow zoom in')).toHaveAttribute('aria-pressed', 'true');
   await go(page, 30);
   await expect(box(page, 'Size')).toHaveValue('100');
   await go(page, 75);

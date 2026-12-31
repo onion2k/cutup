@@ -12,7 +12,7 @@ import type { Editor } from './editor';
 import { button, choiceRow, group, numberRow, type Row } from './rows';
 import { spoken } from './scale';
 
-const MOVEMENTS: readonly (readonly [Movement, string])[] = [['still', 'None'], ['in', 'Zoom in'], ['out', 'Zoom out'], ['left', 'Left'], ['right', 'Right'], ['up', 'Up'], ['down', 'Down'], ['own', 'My own points']]; // prettier-ignore
+const MOVEMENTS: readonly (readonly [Movement, string])[] = [['still', 'None'], ['in', 'Slow zoom in'], ['out', 'Slow zoom out'], ['left', 'Left'], ['right', 'Right'], ['up', 'Up'], ['down', 'Down'], ['own', 'My own points']]; // prettier-ignore
 const COMINGS: readonly (readonly [Coming, string])[] = [['steady', 'Stays the same'], ['on', 'Comes on'], ['off', 'Goes off'], ['both', 'Comes and goes'], ['own', 'My own points']]; // prettier-ignore
 const EASES: readonly (readonly [Point['ease'], string])[] = [['soft', 'Gently'], ['straight', 'Evenly'], ['hold', 'All at once']]; // prettier-ignore
 
