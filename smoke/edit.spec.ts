@@ -535,7 +535,8 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
 
   await kinds.getByRole('button', { name: 'Sound' }).focus();
   await press(page, 'Enter');
-  expect(await names()).toEqual(['Song.wav', 'Hum.wav']);
+  // One of a lot may be read after the others.
+  await expect.poll(names).toEqual(['Song.wav', 'Hum.wav']);
   await expect(kinds.getByRole('button', { name: 'Sound' })).toBeFocused();
   await add.setInputFiles([picture('Reeds.svg', LEAVES), { ...talk('88'), name: 'Bell.wav' }]);
   await expect.poll(names).toEqual(['Song.wav', 'Hum.wav', 'Bell.wav']);
