@@ -91,6 +91,14 @@ describe('a card that moves throughout', () => {
     expect(movingAt({ id: 'roll', by: 'word', lasts: 30 }, 5, 30, 120)?.into).toBe(5);
     expect(movingAt({ id: 'fade', by: 'word', lasts: 30 }, 35, 30, 120)?.into).toBe(5);
   });
+  it('that goes round and round is the same past the end of what it was, cut there again or not', () => {
+    const plain = card();
+    // Cut at 50, and the rest of it made longer than all of it was, and cut once more there.
+    const once = split(setAppears(plain, idOf(plain), { id: 'wave' }), idOf(plain), 50);
+    const long = setLength(once, idOf(once), 200);
+    const twice = split(long, idOf(long), 190);
+    for (let frame = 0; frame < 250; frame++) expect(arriving(twice, frame)).toEqual(arriving(long, frame));
+  });
   it('goes on through any cut as if there were none, until it is told anew', () => {
     for (const id of Object.keys(WAYS).filter(isThroughout)) {
       // Only what is drawn from its text builds up.
@@ -109,7 +117,9 @@ describe('a card that moves throughout', () => {
       expect(readProject(JSON.parse(writeProject(twice)))).toEqual({ project: twice, problems: [] });
       // One that was made longer since is past its end, where it stays.
       const longer = setLength(twice, idOf(twice), 90);
-      expect(arriving(longer, 160)).toMatchObject({ into: wayOf(id)!.keeps ? 160 : 119, lasts: 120 });
+      expect(arriving(longer, 160)).toMatchObject(
+        wayOf(id)!.keeps ? { into: 160, lasts: 161 } : { into: 119, lasts: 120 },
+      );
       expect(cutIn(appears(twice, 2)!, 85, 0, 90)[1]).toMatchObject({ gone: wayOf(id)!.keeps ? 165 : 119 });
     }
   });

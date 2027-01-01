@@ -476,9 +476,9 @@ function cued(project: Project, random: Random): Done {
 /** The beats of music and where it changes, found, counted otherwise and marked more or less, by which no item is changed and each that is heard is in its item. */
 function beaten(project: Project, random: Random): Done {
   const { media } = project;
-  const kind = oneOf(random, ['found', 'twice', 'twice', 'half', 'later', 'more', 'fewer'] as const);
   // Of one that has some, where there is any, as there is nothing to count otherwise in the rest.
   const some = media.filter(({ beats }) => beats?.at.length);
+  const kind = some.length ? oneOf(random, ['found', 'twice', 'half', 'later', 'more', 'fewer'] as const) : 'found';
   const file = some.length ? oneOf(random, some).id : media.length ? oneOf(random, media).id : 'n9999';
   const step = 0.2 + random();
   const its = (lasts: number) => beats.beatsFrom(random() < 0.1 ? undefined : { at: Array.from({ length: between(random, 1, 60) }, (_, i) => i * step), bar: between(random, 0, 3) }, lasts); // prettier-ignore
@@ -499,7 +499,7 @@ function beaten(project: Project, random: Random): Done {
 }
 
 function edit(project: Project, random: Random): Done {
-  if (random() < 0.04) return beaten(project, random);
+  if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);

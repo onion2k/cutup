@@ -114,7 +114,7 @@ function sightsIn(project: Project): readonly { readonly sight: Sight; readonly 
   const inShot = (shot: string | undefined) => (shot === undefined ? {} : { shot });
   // One background can go on behind several shots, and is said for each, but not for the moment before the first.
   const behind = backdropsIn(project).flatMap(({ from, to }) => {
-    const cuts = [from, ...shots.map((one) => one.at).filter((one) => one - from >= RATE / 2 && one < to).sort((a, b) => a - b)];
+    const cuts = [from, ...new Set(shots.map((one) => one.at).filter((one) => one - from >= RATE / 2 && one < to).sort((a, b) => a - b))];
     return cuts.map((one, i) => {
       const ends = cuts[i + 1] ?? to;
       const its = at(one) ?? shots.find((shot) => shot.at > one && shot.at < ends)?.id;

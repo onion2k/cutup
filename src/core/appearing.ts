@@ -269,7 +269,9 @@ export function movingAt(
   if (!appears || !isThroughout(appears.id)) return arrivingAt(appears, into - over);
   const { id, by, gone = 0, whole = lasts } = appears;
   // What goes round and round has no end to stay at.
-  return { id, by, lasts: whole, into: wayOf(appears.id)?.keeps ? into + gone : Math.min(into + gone, whole - 1) };
+  // One that goes on and on is never over, and says the same of itself whether it was cut since or not.
+  if (wayOf(appears.id)?.keeps) return { id, by, lasts: Math.max(whole, into + gone + 1), into: into + gone };
+  return { id, by, lasts: whole, into: Math.min(into + gone, whole - 1) };
 }
 /** The same of words that leave, `left` frames before the card is no more by itself. After that nothing is seen of them. */
 export function leavingAt(leaves: Appearing | undefined, left: number): Arriving | undefined {
