@@ -12,6 +12,7 @@ import { gradingOf } from './grading';
 import { fadeAt } from './fades';
 import {
   endOf,
+  FRAMES,
   overlapAt,
   PARTS,
   RATE,
@@ -28,6 +29,7 @@ import {
 import { placeIn } from './shapes';
 import { sitsOf, type Sitting } from './sitting';
 import { settingsAt, valueAt, type Varying } from './varying';
+import { zoomedAt } from './zoom';
 
 /** One item as it is at a frame, with each number that varies as it is then. */
 export interface Shown {
@@ -38,6 +40,8 @@ export interface Shown {
   /** How far into the video it is, in seconds, by which an effect moves. It goes on through a cut. */
   readonly clock: number;
   readonly place: { readonly [key in keyof Place]: number };
+  /** How many times as large that is as it would be, where a part of it is gone in to. */
+  readonly larger?: number;
   readonly fit?: Fit;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
@@ -82,12 +86,16 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
       ? (movingAt(item.what.appears, into, comes, item.lasts) ??
         leavingAt(item.what.leaves, item.lasts - goes - 1 - into))
       : undefined;
+  const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
+  const { what, zooms } = item;
+  const file = zooms && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
   return {
     item: item.id,
     what: item.what,
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
-    place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
+    place: stands.place,
+    ...zoomedAt(zooms, stands, file, FRAMES[shape], into),
     ...(fit ? { fit } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
