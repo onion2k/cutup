@@ -3,7 +3,7 @@
  * dragged by a pointer and worked by the keyboard, and all that comes of either goes through the editor.
  */
 import { backdropsIn } from '../core/backdrop';
-import { mainOf } from '../core/shots';
+import { mainOf, stretches, type Stretch } from '../core/shots';
 import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
@@ -24,9 +24,12 @@ import {
   type Chosen,
 } from './choosing';
 import type { Drag, Editor } from './editor';
-import { CATCHES, caught, clock, edgesIn, fitting, lasting, marksAlong, NEAREST, spoken, stepFor } from './scale';
+import { isOpen, setOpen } from './folds';
+import { canFold, createFront, type Front } from './fronts';
+import { CATCHES, caught, edgesIn, fitting, lasting, marksAlong, NEAREST, spoken, stepFor, whole } from './scale';
 import { createPlanRow } from './planrow';
 import { drawStrip, type Drawn } from './strip';
+import { timeOf } from './times';
 
 export interface Timeline {
   /** Shows the project as it now is. */
@@ -74,6 +77,10 @@ const CREEP = 14;
 const APART = 64;
 /** How wide what a mark is pressed by is, for a mouse and where fingers are. The style has how high. */
 const AIM = { mouse: 20, finger: 44 } as const;
+/** Narrower than this a caption shows none of its words, as the first letters of one say nothing. */
+const READ = 44;
+/** Whether somebody has the captions folded to a strip. */
+const SHUT = 'shut captions';
 const icon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5v10l7-5zM17 5v10l-7-5z" /></svg>';
 
 export function createTimeline(around: Around): Timeline {
@@ -96,6 +103,17 @@ export function createTimeline(around: Around): Timeline {
 
   /** How much of the video, in pixels, is out of sight to the left. */
   const gone = () => scroll.scrollLeft;
+  /** The layers that are folded to a strip, for as long as this project is open. */
+  const shut = new Set<string>();
+  const isShut = (id: string) => shut.has(id) && canFold();
+  const fronts = new Map<string, Front>();
+  /** What stands before a row, which is folded and unfolded by what is there. */
+  const frontOf = (key: string, head: () => HTMLElement, press: () => void): Front => {
+    let front = fronts.get(key);
+    if (!front) fronts.set(key, (front = createFront(head(), press)));
+    shown.set(key, front.element);
+    return front;
+  };
   const headWide = () => rows.querySelector<HTMLElement>('.corner')!.offsetWidth;
   const wide = () => Math.max(1, scroll.clientWidth - headWide());
   const frameAt = (x: number) => (x - ruler.getBoundingClientRect().left) / scale;
@@ -115,8 +133,10 @@ export function createTimeline(around: Around): Timeline {
   };
   const makeItem = () => {
     const made = button('item');
-    made.append(document.createElement('canvas'), document.createElement('span'));
-    made.querySelector('span')!.className = 'name';
+    const nth = document.createElement('span');
+    nth.className = 'nth';
+    made.append(document.createElement('canvas'), nth, document.createElement('span'));
+    nth.nextElementSibling!.className = 'name';
     // Under the ends, by which it is trimmed wherever its marks are. The details have them for the keyboard.
     const its = document.createElement('span');
     its.className = 'marks';
@@ -156,7 +176,7 @@ export function createTimeline(around: Around): Timeline {
     if (words?.of !== project) words = { of: project, all: captionsIn(project) };
     const { all } = words;
     if (!all.length) return [];
-    const head = element('head captions', () => {
+    const front = frontOf('head captions', () => {
       const made = button('head');
       made.textContent = 'Captions';
       made.addEventListener('click', (event) => {
@@ -164,7 +184,12 @@ export function createTimeline(around: Around): Timeline {
         around.caption(words!.all[0]!);
       });
       return made;
-    });
+    }, () => {
+      setOpen(SHUT, !isOpen(SHUT));
+      show();
+    }); // prettier-ignore
+    const isShut = isOpen(SHUT) && canFold();
+    front.show('the captions', isShut);
     const lane = element('lane captions', () => {
       const made = document.createElement('div');
       made.className = 'lane captions';
@@ -172,6 +197,7 @@ export function createTimeline(around: Around): Timeline {
       made.setAttribute('aria-label', 'Captions');
       return made;
     });
+    lane.classList.toggle('shut', isShut);
     fill(lane, all.map((caption, k) => {
       const one = element(`caption ${k}`, () => {
         const made = button('caption');
@@ -197,9 +223,10 @@ export function createTimeline(around: Around): Timeline {
       one.setAttribute('aria-label', `Caption ${k + 1}, ${says}, from ${spoken(at)}, lasts ${lasting(ends - at)}`);
       one.style.left = `${at * scale}px`;
       one.style.width = `${(ends - at) * scale}px`;
+      one.classList.toggle('slight', (ends - at) * scale < READ);
       return one;
     })); // prettier-ignore
-    return [head, lane];
+    return [front.element, lane];
   };
   /** Has a caption begin or end somewhere else, or all of it be there sooner or later, as it is dragged. */
   const holdCaption = (event: PointerEvent, k: number) => {
@@ -237,7 +264,7 @@ export function createTimeline(around: Around): Timeline {
     window.addEventListener('pointercancel', () => finish('cancel'), { signal });
   };
 
-  const plan = createPlanRow(rows);
+  const plan = createPlanRow(rows, () => show());
   const narrow = () => matchMedia('(max-width: 899px)').matches;
   /** Where a join lies along its layer, wide enough to be pressed, however short it is. */
   const joinAt = (items: readonly Item[], i: number) => {
@@ -263,12 +290,22 @@ export function createTimeline(around: Around): Timeline {
     }); // prettier-ignore
     fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, all);
   };
-  const showItem = (project: Project, item: Item) => {
+  /** The number in the script of the shot it is of, or -1. */
+  const numberOf = (project: Project, items: readonly Item[], i: number) => {
+    const { shot } = items[i]!;
+    return shot === undefined ? -1 : (project.script ?? []).findIndex(({ id }) => id === shot);
+  };
+  const showItem = (project: Project, items: readonly Item[], i: number) => {
+    const item = items[i]!;
     const key = `item ${item.id}`;
     const one = element(key, makeItem);
     const words = itemName(project, item);
-    name(one, { kind: 'item', id: item.id }, `${words}, ${item.what.kind}, from ${spoken(item.at)}, lasts ${lasting(item.lasts)}`); // prettier-ignore
+    const nth = numberOf(project, items, i);
+    name(one, { kind: 'item', id: item.id }, `${words}, ${item.what.kind}, from ${spoken(item.at)}, lasts ${lasting(item.lasts)}${nth < 0 ? '' : `, shot ${nth + 1}`}`); // prettier-ignore
     one.querySelector('.name')!.textContent = words;
+    const goesOn = nth >= 0 && items[i - 1]?.shot === item.shot;
+    one.querySelector('.nth')!.textContent = nth < 0 || goesOn ? '' : String(nth + 1);
+    one.title = nth < 0 ? words : `Shot ${nth + 1}: ${words}`;
     one.style.left = `${item.at * scale}px`;
     one.style.width = `${item.lasts * scale}px`;
     return one;
@@ -291,13 +328,15 @@ export function createTimeline(around: Around): Timeline {
     asked ||= requestAnimationFrame(() => {
       asked = 0;
       const [left, right] = [gone(), gone() + wide()];
-      for (const { items } of editor.project.layers)
+      for (const { id, items } of editor.project.layers) {
+        if (isShut(id)) continue;
         for (const item of items) {
           const canvas = shown.get(`item ${item.id}`)?.querySelector('canvas');
           if (!canvas) continue;
           const [at, lasts] = [item.at * scale, item.lasts * scale];
           drawStrip(canvas, item, scale, Math.max(0, left - at), Math.min(lasts, right - at), around);
         }
+      }
     });
   };
 
@@ -308,7 +347,7 @@ export function createTimeline(around: Around): Timeline {
     for (let at = from; at * scale < gone() + wide() && at <= LONGEST; at += step) {
       const one = element(`time ${times.length}`, () => document.createElement('span'));
       // Whole seconds need no frames said with them.
-      one.textContent = step % RATE ? clock(at) : clock(at).slice(0, -3);
+      one.textContent = step % RATE ? timeOf(at) : whole(at);
       one.style.left = `${at * scale}px`;
       times.push(one);
     }
@@ -345,6 +384,12 @@ export function createTimeline(around: Around): Timeline {
       return one;
     });
 
+  /** Every other shot lies on another ground, on all layers, so that what belongs together is seen to. */
+  const showBands = (all: readonly Stretch[]) => {
+    const stops = all.flatMap(({ from, to }, i) => i % 2 ? [`transparent ${from * scale}px`, `var(--band) ${from * scale}px ${to * scale}px`, `transparent ${to * scale}px`] : []); // prettier-ignore
+    rows.style.setProperty('--bands', stops.length ? `linear-gradient(to right, ${stops.join(', ')})` : 'none');
+  };
+
   const show = () => {
     const { project, chosen } = editor;
     const length = lengthOf(project);
@@ -360,6 +405,7 @@ export function createTimeline(around: Around): Timeline {
     const held = document.activeElement;
     marks.clear();
     const main = mainOf(project)?.id;
+    showBands(stretches(project));
     const planned = plan.show(project, editor.chosen, scale);
     const all: HTMLElement[] = [
       rows.querySelector<HTMLElement>('.corner')!,
@@ -369,8 +415,13 @@ export function createTimeline(around: Around): Timeline {
     ];
     for (const { id, items } of listed(project)) {
       const words = layerName(project, id);
-      const head = element(`head ${id}`, () => button('head'));
-      head.textContent = words;
+      const front = frontOf(`head ${id}`, () => button('head'), () => {
+        if (!shut.delete(id)) shut.add(id);
+        show();
+      }); // prettier-ignore
+      front.show(words, isShut(id));
+      const head = front.element.firstElementChild as HTMLElement;
+      head.textContent = head.title = words;
       name(head, { kind: 'layer', id }, `${words}, layer`);
       const lane = element(`lane ${id}`, () => {
         const made = document.createElement('div');
@@ -380,11 +431,12 @@ export function createTimeline(around: Around): Timeline {
       });
       lane.dataset.layer = id;
       lane.setAttribute('aria-label', words);
+      lane.classList.toggle('shut', isShut(id));
       const its = along({ id, items, kind: 'picture' });
       const behind = id === main ? showBackdrops(project) : [];
       fill(lane, [...behind, ...its.map((one) => {
         const i = items.findIndex((item) => item.id === one.id);
-        return one.kind === 'join' ? showJoin(project, items, i) : showItem(project, items[i]!);
+        return one.kind === 'join' ? showJoin(project, items, i) : showItem(project, items, i);
       })]); // prettier-ignore
       // One that is chosen alone has its marks, and no other.
       const alone = chosen?.kind === 'item' && !chosen.also?.length ? chosen.id : undefined;
@@ -392,11 +444,15 @@ export function createTimeline(around: Around): Timeline {
         if (item.id === alone) showMarks(project, items, item);
         else shown.get(`item ${item.id}`)!.querySelector('.marks')!.replaceChildren();
       }
-      all.push(head, lane);
+      all.push(front.element, lane);
     }
     fill(rows, [...all, ...planned.over, line, ...(box ? [box] : [])]);
     plan.lie();
-    for (const [key, one] of shown) if (!one.isConnected && !key.startsWith('time')) shown.delete(key);
+    for (const [key, one] of shown)
+      if (!one.isConnected && !key.startsWith('time')) {
+        shown.delete(key);
+        fronts.delete(key);
+      }
     // The keyboard comes to one of them, and goes on from there by the arrows.
     const every = [...rows.querySelectorAll<HTMLElement>('.item, .join')];
     const stop = every.find((one) => one.dataset.kind === chosen?.kind && one.dataset.id === chosen?.id) ?? every[0];
@@ -417,6 +473,25 @@ export function createTimeline(around: Around): Timeline {
     // What it goes closer to stays where it was, or comes to the middle if it was out of sight.
     scroll.scrollLeft = at * scale - (middle >= 0 && middle <= wide() ? middle : wide() / 2);
     draw();
+  };
+
+  /** Goes as near to a shot as has all of it in sight, or to an item that is of none. From there it goes back to all of the video. */
+  const zoomOn = (id: string) => {
+    const { item } = findItem(editor.project, id)!;
+    const its = stretches(editor.project).find(
+      ({ shot, from, to }) => shot === item.shot && from < endOf(item) && item.at < to,
+    );
+    const { from, to } = its ?? { from: item.at, to: endOf(item) };
+    const next = Math.min(NEAREST, (wide() * 0.9) / (to - from));
+    if (!fits && Math.abs(next / scale - 1) < 0.01) return fit();
+    zoomTo(next, from);
+    scroll.scrollLeft = ((from + to) * scale - wide()) / 2;
+    draw();
+  };
+  const fit = () => {
+    fits = true;
+    show();
+    scroll.scrollLeft = 0;
   };
 
   const near = (at: number, lasts: number, but?: readonly string[]) =>
@@ -553,6 +628,10 @@ export function createTimeline(around: Around): Timeline {
       editor.choose(chosen);
       if (chosen?.kind === 'item') around.see(chosen.id);
     } else if (chosen?.kind === 'item') choose(toggled(editor.chosen, chosen.id));
+  });
+  rows.addEventListener('dblclick', (event) => {
+    const chosen = chosenOf(event.target);
+    if (chosen?.kind === 'item' && markOf(event.target) === undefined && !adds(event)) zoomOn(chosen.id);
   });
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !over) return;
@@ -801,11 +880,7 @@ export function createTimeline(around: Around): Timeline {
     under,
     near,
     zoom: (by) => zoomTo(scale * by),
-    fit() {
-      fits = true;
-      show();
-      scroll.scrollLeft = 0;
-    },
+    fit,
     focus,
     split: splitNow,
     remove: removeNow,

@@ -49,6 +49,17 @@ it('says of an item whether it fills the frame, and only where it does', () => {
   expect(writeProject(project).match(/"fit"/g)).toHaveLength(2);
 });
 
+it('has the names that layers were given, and none that is no name', () => {
+  const given = loose(full());
+  const named = (name: unknown) => {
+    Object.assign(given.layers[0]!, { name });
+    const { project, problems } = read(given);
+    expect([problems, broken(project)]).toEqual([[], []]);
+    return project.layers[0]!.name;
+  };
+  expect(['Theme', ' a  b ', 'x'.repeat(99), ' ', 7, undefined].map(named)).toEqual(['Theme', 'a b', 'x'.repeat(30), undefined, undefined, undefined]); // prettier-ignore
+});
+
 it('says where an item lies in a shape by itself, for the shapes there are and what can be read of them', () => {
   const given = loose(full());
   const items = given.layers[1]!.items;

@@ -8,7 +8,8 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const file = (name: string, called = name) => ({ name: called, mimeType: name.endsWith('.mp4') ? 'video/mp4' : 'image/svg+xml', buffer: readFileSync(`smoke/clips/${name}`) }); // prettier-ignore
 const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
-const undo = (page: Page) => press(page, 'Undo');
+/** The one at the top: what was done to many things at once has another beside the words that say so. */
+const undo = (page: Page) => page.locator('#undo');
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
 const step = (page: Page, name: string) => details(page).locator('ol').getByRole('listitem').filter({ hasText: name });
 const start = (page: Page) => page.getByRole('group', { name: /Make a video|Now add your clips/ });
@@ -44,7 +45,7 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   // Ten comes after two, as a camera counts.
   await (await chooser).setFiles([file('thirty.mp4', 'take 10.mp4'), file('heard.mp4', 'take 2.mp4')]);
   await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'credits']);
-  await expect(page.locator('#status')).toHaveText('take 2.mp4 is shot 1, take 10.mp4 is shot 2. Undo takes them out again.'); // prettier-ignore
+  await expect(page.locator('#status')).toHaveText('take 2.mp4 is shot 1, take 10.mp4 is shot 2.'); // prettier-ignore
   const { script } = await project(page);
   expect((await pictures(page)).map(({ shot }) => shot)).toEqual([
     undefined,

@@ -102,13 +102,25 @@ test('shots put in another order are lined up by the button, once and in one ste
   await press(page, 'Move shot 1').press('ArrowDown');
   await expect(note).toBeVisible();
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
+  // It says what it will do, and does nothing before it is told to.
   await lines.press('Enter');
+  const asks = page.getByRole('dialog', { name: 'Arrange from script' });
+  await expect(asks.getByRole('listitem')).toHaveText(['2 clips move.', /^The video/]);
+  await expect(asks.getByRole('checkbox')).toHaveCount(0);
+  await press(page, 'Close').click();
+  await expect(note).toBeVisible();
+  await lines.press('Enter');
+  await press(page, 'Arrange').click();
+  await expect(page.locator('#status')).toHaveText(/^The video is in the order of the script\./);
   expect(await line(page)).toEqual(['title', 'larger.mp4', 'thirty.mp4', 'credits']);
   await expect(note).toBeHidden();
   await expect(lines).toBeDisabled();
-  await press(page, 'Undo').click();
+  // The way back is beside the words that say it was done, and goes with them.
+  await page.locator('#take-back').click();
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
   await expect(note).toBeVisible();
+  await expect(page.locator('#take-back')).toBeHidden();
+  await expect(page.locator('#status')).toBeEmpty();
 });
 
 test('what is on the timeline already is said to be of a shot in its details', async ({ page }) => {
@@ -128,7 +140,11 @@ test('what is on the timeline already is said to be of a shot in its details', a
   await press(page, 'Back to editing').click();
   await script(page);
   await press(page, 'Arrange from script').click();
-  expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
+  // Without the title it is asked not to bring.
+  await page.getByRole('checkbox', { name: 'Add a title' }).uncheck();
+  await expect(page.locator('#lining-comes')).toContainText('Added: credits.');
+  await press(page, 'Arrange').click();
+  expect(await line(page)).toEqual(['thirty.mp4', 'larger.mp4', 'credits']);
   expect((await project(page)).media.map(({ id }) => id)).toEqual([a, b]);
 });
 
@@ -165,6 +181,7 @@ for (const width of [1280, 375, 320])
     expect(await line(page)).toEqual(['title', 'thirty.mp4', 'twenty-four.mp4', 'thirty.mp4', 'credits']);
     await press(page, 'Move shot 2').press('ArrowUp');
     await press(page, 'Arrange from script').tap();
+    await press(page, 'Arrange').tap();
     expect(await line(page)).toEqual(['title', 'thirty.mp4', 'thirty.mp4', 'twenty-four.mp4', 'credits']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const small = await page.locator('#shots .film').evaluateAll((all) => all.flatMap((one) => [...one.querySelectorAll('button, .button')].filter((its) => its.checkVisibility() && its.getBoundingClientRect().height < 44).length)); // prettier-ignore

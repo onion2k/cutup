@@ -3,7 +3,7 @@
  * from the device, or picked from those of the project. Under the script is what puts the whole video in its order.
  */
 import { findItem } from '../core/edits';
-import { LONGEST, overlapAt, RATE, type Item, type Project, type Shot } from '../core/project';
+import { overlapAt, type Item, type Project, type Shot } from '../core/project';
 import { film, inOrder, itemsOf, lineUp } from '../core/shots';
 import { itemName } from './choosing';
 import type { Editor } from './editor';
@@ -71,9 +71,8 @@ export function createFilming(
   };
 
   lines.addEventListener('click', () => {
-    const moved = editor.edit((from) => lineUp(from));
-    tell(moved ? '' : `There is no room for all of it. A video can be ${LONGEST / RATE / 60} minutes at most.`);
-    if (moved) say('The video is in the order of the script');
+    tell('');
+    around.lineUp();
   });
 
   let shown: Project | undefined;

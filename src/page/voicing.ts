@@ -11,7 +11,7 @@ import { record, Unheard, type Take } from './recording';
 import { createReads } from './reading';
 import { button } from './rows';
 import { createSpeaker } from './aloud';
-import { clock, lasting } from './scale';
+import { lasting, whole } from './scale';
 import { voiceBy } from './voices';
 import { keepVoices, readShots, SILENT, type Spoken, type TakeFiles } from './speaking';
 
@@ -22,6 +22,8 @@ export interface Around {
   go(frame: number): void;
   /** Stops what is playing, or it would be recorded too. */
   quiet(): void;
+  /** Asks how the video is to be lined up, and does it. */
+  lineUp(): void;
 }
 export interface VoiceRow {
   readonly element: HTMLElement;
@@ -203,7 +205,7 @@ export function createVoicing(
         off.setAttribute('aria-label', `Call off recording shot ${i + 1}`);
         if (mine?.reads) write(state, `${mine.reads}…`);
         else if (mine)
-          write(state, mine.began === undefined ? 'One moment…' : clock(((performance.now() - mine.began) / 1000) * RATE).slice(0, -3)); // prettier-ignore
+          write(state, mine.began === undefined ? 'One moment…' : whole(((performance.now() - mine.began) / 1000) * RATE)); // prettier-ignore
         else if (there)
           write(state, `${lasting(there.media.lasts / PARTS)}${otherwise(shot, there.media.voice!)}`); // prettier-ignore
         else write(state, '');

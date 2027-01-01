@@ -7,7 +7,7 @@ import { cardOf } from '../core/cards';
 import { CUE_IDS, CUES, isCue, NO_CUE, setCue, usualCue } from '../core/cues';
 import { setUngraded, takesGrade } from '../core/grading';
 import { usualIn } from '../core/pack';
-import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
+import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLayerName, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import { inOrder, setShot } from '../core/shots';
 import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
@@ -15,6 +15,7 @@ import {
   LIMITS,
   LONGEST,
   LONGEST_FADE,
+  LONGEST_LAYER_NAME,
   LONGEST_TRANSITION,
   overlapAt,
   RATE,
@@ -45,7 +46,7 @@ import type { Drag, Editor } from './editor';
 import { fold } from './folds';
 import type { Guiding } from './guiding';
 import { withSetting } from './picker';
-import { button, choiceRow, group, heading, numberRow, selectRow, switchRow, type Row } from './rows';
+import { button, choiceRow, group, heading, numberRow, selectRow, switchRow, textRow, type Row } from './rows';
 import { settingRows } from './settings';
 
 export interface Inspector {
@@ -435,7 +436,16 @@ export function createInspector(
   const showLayer = (project: Project, id: string) => {
     const layer = project.layers.find((one) => one.id === id)!;
     const count = layer.items.length;
-    add(heading(layerName(project, id), count === 1 ? '1 item' : `${count} items`));
+    const element = heading(layerName(project, id), count === 1 ? '1 item' : `${count} items`);
+    add(element);
+    const called = textRow('Name', { settle, set: (name) => editor.edit((from) => setLayerName(from, id, name), { doing: `${id} name` }) }); // prettier-ignore
+    const box = called.element.querySelector('input')!;
+    box.maxLength = LONGEST_LAYER_NAME;
+    row(called, (from) => (document.activeElement === box ? box.value : (from.layers.find((one) => one.id === id)?.name ?? ''))); // prettier-ignore
+    refresh.push((from) => {
+      box.placeholder = layerName(setLayerName(from, id, ''), id);
+      element.querySelector('h2')!.textContent = layerName(from, id);
+    });
     const go = (words: string, by: -1 | 1) => {
       const one = button(words, () => editor.edit((from) => {
         const to = layerBeside(from, id, by);
@@ -472,7 +482,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen && layerName(project, chosen.id), chosen?.kind === 'part' && planning.key(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, layerName(project, found.layer.id), beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen?.kind === 'part' && planning.key(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];

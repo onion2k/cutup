@@ -485,7 +485,7 @@ test('its transitions and cuts are said beforehand and are what is done, with th
   const fill = async (name: string) => {
     await add(page, picture('bricks.svg', BRICKS), picture('leaves.svg', LEAVES), talk('#'.repeat(100)));
     await expect(page.locator('#bin li')).toHaveCount(3);
-    await expect(page.locator('#time')).toContainText('of 0:07.00');
+    await expect(page.locator('#time')).toContainText('of 0:07.0');
     await page.getByLabel('Name of the project').fill(name);
     await flush(page);
   };
