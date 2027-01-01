@@ -342,6 +342,30 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   expect(await page.evaluate(() => window.cutup.project().aloud)).toEqual({ by: 'miles', speed: 80, pause: 130 });
 });
 
+test('a British voice fetches what Britons say, and what works out a word only once there is one', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const many = (name: string) => asked.filter((one) => one.includes(`/${name}-`)).length;
+  await write(page, 'Dance after the bath.');
+  await press(page, 'Voice: Heart').click();
+  await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Maeve, bright' });
+  await press(page, 'Back to editing').click();
+  await press(page, 'Read aloud what is left').click();
+  await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 60_000 });
+  expect([many('british'), many('guess')]).toEqual([1, 0]);
+  const before = (await heard(page))[0]![0]!.file!;
+  expect(before.name).toBe('Shot 1, Maeve.wav');
+  expect(before.words!.map(({ says }) => says)).toEqual(['Dance', 'after', 'the', 'bath.']);
+
+  await page
+    .getByRole('textbox', { name: /shot 1/i })
+    .first()
+    .fill('A Zorblax bath.');
+  await press(page, 'Read shot 1 aloud').click();
+  await expect.poll(async () => (await heard(page))[0]![0]!.file!.words!.map(({ says }) => says), { timeout: 60_000 }).toEqual(['A', 'Zorblax', 'bath.']); // prettier-ignore
+  expect([many('british'), many('guess')]).toEqual([1, 1]);
+});
+
 test('a full voice is fetched, is called off, reads, and says when each word is said', async ({ page }) => {
   test.setTimeout(240_000);
   const asked: string[] = [];

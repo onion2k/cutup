@@ -11,4 +11,5 @@ test-results
 src/draw/transitions
 src/voices/mesm
 src/ears/whisper
+src/voices/espeak
 models

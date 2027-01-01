@@ -22,14 +22,14 @@ declare module '*/engine/pdn_v5.mjs' {
   };
 }
 declare module '*/frontend/plx3.mjs' {
-  export function parsePlx3(bytes: Uint8Array, more: { readonly wasmBytes: WebAssembly.Module }): object;
+  export function parsePlx3(bytes: Uint8Array, more: { readonly wasmBytes: WebAssembly.Module }): { get(word: string): unknown; raw(word: string): unknown; has(word: string): boolean }; // prettier-ignore
 }
 declare module '*/frontend/misaki_lite.mjs' {
   export function useFullLexicon(gold: object, silver: object): void;
   export function g2p(text: string): Promise<string>;
 }
 declare module '*/frontend/espeak_chain.mjs' {
-  export function setEspeak(load: () => Promise<{ phonemize(text: string): Promise<string> }>): void;
+  export function setEspeak(load: () => Promise<{ phonemize(text: string, as?: string): Promise<string> }>): void;
 }
 declare module '*/frontend/tokenizer.mjs' {
   export function loadTokenizer(from: object): Promise<void>;

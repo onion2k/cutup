@@ -8,6 +8,8 @@ import type { Reader } from '../src/voices/openers';
 let heart: Reader;
 beforeAll(async () => {
   heart = await open();
+  // The list is put there as the first thing is asked for.
+  await heart.read('So.');
 });
 const sounds = (text: string) => lettered(text, g2p);
 const AI = 'ˌAˈI';

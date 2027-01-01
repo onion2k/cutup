@@ -4,7 +4,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'plans', 'src/voices/mesm', 'src/ears/whisper', 'models'] },
+  { ignores: ['dist', 'node_modules', 'plans', 'src/voices/mesm', 'src/ears/whisper', 'src/voices/espeak', 'models'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
