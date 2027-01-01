@@ -113,7 +113,7 @@ changes nothing of it but leaves out what makes sound, is at https://github.com/
 The full voices are said by Phonon itself, by Gradium, and are under the Apache License 2.0 too:
 
 Phonon-31m-en, its model, at its commit a924866: https://huggingface.co/gradium/phonon-31m-en
-phonon-voices, for Hadley, Harper, Easton, Miles and Tilly, at its commit 48cc4f3: https://huggingface.co/gradium/phonon-voices
+phonon-voices, for Hadley, Harper, Easton, Miles, Maeve, Bryony, Tilly, Freya, Imogen, Elodie-Rose, Lottie, Spencer, Toby, Alfie, Hugh, Edwin and Teddy, at its commit 48cc4f3: https://huggingface.co/gradium/phonon-voices
 phonon-tts 0.10.2, which runs it, under the MIT License or the Apache License 2.0: https://github.com/gradium-ai/xn-ptts
 
 What phonon-tts is made from is under the MIT, Apache 2.0, Unicode v3 and zlib licences, which are in phonon-tts.txt beside this file.

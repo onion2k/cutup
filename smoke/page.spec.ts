@@ -90,7 +90,7 @@ test('all there is to download is small, but for a voice and what hears words, w
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
   expect(
     size(
-      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|british|guess|ears)-)/,
+      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|british|guess|ears)-)/,
     ).reduce((sum, one) => sum + one, 0),
   ).toBeLessThan(750);
   // There is one of it, and not another for the page.
@@ -111,8 +111,10 @@ test('all there is to download is small, but for a voice and what hears words, w
   // is there that is never asked for, such as Phonon's own engine.
   const full = readdirSync('dist/assets').filter((name) => name.startsWith('full-'));
   expect(full).toHaveLength(18);
-  const each = size(/^(hadley|harper|easton|miles|tilly)-full-/);
-  expect(each).toHaveLength(5);
+  const each = size(
+    /^(hadley|harper|easton|miles|maeve|bryony|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|hugh|edwin|teddy)-full-/,
+  );
+  expect(each).toHaveLength(17);
   expect(Math.max(...each)).toBeLessThan(300);
   expect(readdirSync('dist/assets').filter((name) => /wasm|phonon_tts/.test(name))).toEqual([]);
   // What hears words is a script of code and 15 of its model, and there is one of each.
