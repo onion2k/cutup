@@ -166,7 +166,7 @@ test('one that has changed changes nothing until Update is pressed, which is one
   await page.getByLabel('Your name').blur();
   await page.locator('#wearing').click();
   await page.getByRole('button', { name: /^Keep the words/ }).click();
-  await expect(page.locator('#packs-said')).toHaveText(/has the words, colours and fonts of this project now/);
+  await expect(page.locator('#packs-said')).toHaveText(/has the words, colours, fonts and plan of this project now/);
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   const update = page.getByRole('button', { name: 'Update to what the pack is now' });
   await expect(update).toBeHidden();

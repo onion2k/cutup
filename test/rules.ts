@@ -146,6 +146,14 @@ export function broken(project: Project): string[] {
     say(Number.isInteger(lasts) && lasts >= 3 && lasts <= 150 && whole === undefined && (gone === undefined || (gone > 0 && gone < lasts)), 'words leave for no time that they can'); // prettier-ignore
     say(['letter', 'word', 'all'].includes(by) && !['across', 'ticker', 'roll', 'turns', 'drift', 'grow', 'wave', 'pulse', 'sway', 'drawn', 'bounce', 'count'].includes(id), 'words leave as they cannot'); // prettier-ignore
   } // prettier-ignore
+  if (project.pack?.plan) {
+    const { plan } = project.pack;
+    const order = plan.map(({ kind }) => ['hook', 'title', 'chapter', 'close', 'credits'].indexOf(kind));
+    say(order.every((one, i) => one >= (order[i - 1] ?? 0) && (one !== order[i - 1] || one === 2)), 'the plan is out of order'); // prettier-ignore
+    say(order.filter((one) => one === 2).length <= 12, 'the plan has too many chapters');
+    for (const { name = '', says = '', seconds } of plan)
+      say(name.length <= 60 && says.length <= 200 && Number.isInteger(seconds) && seconds >= 1 && seconds <= 120, 'a part of the plan is past its limits'); // prettier-ignore
+  }
   if (project.pack) {
     const { colours, fonts, always } = project.pack;
     say(Object.values(colours).length === 5 && Object.values(colours).every((one) => /^#[0-9a-f]{6}$/.test(one)), 'a colour is none'); // prettier-ignore

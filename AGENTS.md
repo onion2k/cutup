@@ -61,7 +61,8 @@ pinned to a version whose browser is on this machine.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
     Its `part` is what it is for, the hook or the close, and in the chapters it has none. **The hook is always first and the close last,** which `placedIn` and `lifted` see to for whatever puts
     a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
-  - `plan.ts`: the plan of a video, a hook, the title, chapters, a close and the credits, by `planOf`: where each is, how long, and which are still to come. `without` of a project has those it is to do without.
+  - `outline.ts`: what the videos of a series are made of, `plan` of a pack, or `STANDARD`: its parts, what goes in each and how long it is. **Nothing done to a video changes it.** It is set in Settings and put in the pack by `keepPlan` in `packs.ts`.
+  - `plan.ts`: how a video stands to that, by `planOf`: for each part where it is to be, by `due`, what there is of it, and after its chapters those the video has more, with no `due`. `without` of a project has the parts it is to do without.
   - `hooks.ts`: ready-made ways to begin, each with blanks, which `planning.ts` in `src/page/` offers where a hook is missing. Only the words that come of one are kept.
   - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
@@ -169,8 +170,8 @@ pinned to a version whose browser is on this machine.
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
     The points of what is chosen are marks on it, by `allMarks`, which a press goes to and the mouse drags.
   - `pointing.ts`: the rows for how something moves, and for how an effect comes and goes, with the way from point to point.
-  - `planrow.ts`: the plan in the timeline: its row of names, the line down all layers where each part begins, and the empty places. Those take no time, and what is to come before the video is left of 0:00, by
-    `lead` in `timeline.ts`. `planning.ts`: what the details have for a part of it.
+  - `planrow.ts`: the plan in the timeline, by its own times and not by what lies under it: its row of names, the line down all layers where each part begins, and the empty places past the end of the video.
+    `outlining.ts`: its rows in Settings. `scripting.ts` has the parts with no shot among the shots, so **a shot's row is found by `.shot`** and not by its place in the list. `planning.ts`: what the details have for a part of it.
   - `colouring.ts`: the rows for the colours of the whole video, on the page of settings. `wheels.ts`: a wheel of colours and a curve, as rows. `tones.ts`: has clips measured from the pictures of `thumbs.ts`
     once they are to be evened out. That goes in by `amend` of the editor, which is no step back, or undoing would only have it measured again.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
@@ -308,6 +309,7 @@ wrote it, and is never written again.
   file or picture taken away; pasted at the line in the middle of an item, or at the end; one of them gone by undoing.
 - **Fades:** longer than the item; cut in two inside one; beside a crossfade that is longer, or shorter; on an item that is trimmed or changed in speed.
 - **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
+- **The plan of a pack:** none said; nothing in it; twelve chapters; no hook; a chapter more in the script than in it, or one written out of turn; changed, and not kept in the pack; made with no pack on, and then one put on with a plan or without; a pack that is not kept here; an older copy of one on.
 - **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
   video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; nothing filmed, and all of it read aloud; a hook whose words the title says; a box drawn from an empty place; a phone, where all of the video stays in sight.
 - **A ready-made hook:** a blank left empty, or that ends in `?` or in dots, or has a `$` in it; one's own words typed first, which come back; the words changed by hand after, when the blanks go.
@@ -469,6 +471,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
+- A part of the plan that is a few seconds long has no room for its name on the timeline, and on a phone is pressed in the script. The pack editor has no plan, and an assistant cannot change one.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - What goes on round a video in a shape unlike its own is as good as its edges are plain: of anything filmed it is a glow. That a tenth of one can be cut off is by the usual margin for words, and a guess. A clip made for tall is small in wide, where only one made for that is large. What it costs on a graphics card has not been measured.

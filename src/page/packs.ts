@@ -6,7 +6,7 @@
 import { alike } from '../core/alike';
 import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
 import { add, idOf } from '../core/edits';
-import { newPack } from '../core/packing';
+import { madeAgain, newPack, setPlan } from '../core/packing';
 import { hadFrom, type Packed } from '../core/pack';
 import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
@@ -89,6 +89,7 @@ export function createPacks({
   const [worn, update, input] = [find('worn'), find<HTMLButtonElement>('update'), find<HTMLInputElement>('pack-file')];
   const all = new Map<string, Held>();
   const mine = (): Held | undefined => all.get(editor.project.pack?.from?.id ?? '');
+  const [planned, keeps] = [find('plan-of'), find<HTMLButtonElement>('keep-plan')];
   let busy = false;
   let urls: string[] = [];
   let shown: Held | undefined;
@@ -208,7 +209,22 @@ export function createPacks({
     const next = await keep(pack, its, held.kept);
     editor.edit((from) => wear(from, next.pack, files));
     show();
-    said.textContent = `${pack.from.name} has the words, colours and fonts of this project now.`;
+    said.textContent = `${pack.from.name} has the words, colours, fonts and plan of this project now.`;
+  };
+
+  /** The plan of the project, for every video with the pack. All else of both stays as it is. */
+  const keepPlan = async (held: Held) => {
+    const pack = madeAgain(setPlan(held.pack, editor.project.pack?.plan));
+    const was = held.pack.from.made;
+    await keep(pack, new Map(held.files), held.kept);
+    // The project has all that is new in it. One on an older copy has more to come, and goes on saying so.
+    editor.amend((from) => {
+      const its = from.pack?.from;
+      if (!from.pack || its?.id !== pack.from.id || its.made !== was) return from;
+      return { ...from, pack: { ...from.pack, from: { ...its, made: pack.from.made } } };
+    });
+    show();
+    find('settings-said').textContent = `${pack.from.name || 'The pack'} has this plan now, for every new video with it. Those you have get it by Update.`; // prettier-ignore
   };
 
   /** A look that comes with Cutup, as one of the packs. It is kept once it is first put on, and from then on is as any other. */
@@ -263,7 +279,9 @@ export function createPacks({
       if (its) files.set(id, its);
     }
     dialog.close();
-    maker.open(held?.pack ?? newPack(crypto.randomUUID(), 'My pack'), files, !held);
+    // A plan that was made with no pack on is what the first one is likely to be wanted for.
+    const { pack: bare } = editor.project;
+    maker.open(held?.pack ?? setPlan(newPack(crypto.randomUUID(), 'My pack'), bare?.from ? undefined : bare?.plan), files, !held); // prettier-ignore
   };
 
   /** And so is the window that has one put on many videos. */
@@ -310,7 +328,7 @@ export function createPacks({
             show();
           })
         : press('Use', `Use ${from.name}`, () => void does('Opening…', () => use(held))),
-      ...(on ? [press('Keep these words in it', `Keep the words, colours and fonts of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
+      ...(on ? [press('Keep these words in it', `Keep the words, colours, fonts and plan of this project in ${from.name}`, () => void does('Keeping…', () => settle(held)))] : []), // prettier-ignore
       ...(store ? [onMany(store)] : []),
       press('Edit', `Edit ${from.name}`, () => void does('Opening…', () => make(held))),
       press('Export', `Export ${from.name}`, () => void does('Making the file…', () => exported(held))),
@@ -369,6 +387,10 @@ export function createPacks({
     const name = pack?.from?.name || 'A pack';
     worn.textContent = !pack?.from ? 'No pack, so all there is is on show.' : held ? `${name} is on. Only what is in it is on show.` : `${name} is on, but is not kept in this browser, so its clips are not here.`; // prettier-ignore
     update.hidden = !held || held.pack.from.made <= pack!.from!.made;
+    const same = !!held && JSON.stringify(held.pack.plan) === JSON.stringify(pack?.plan);
+    planned.textContent = !pack?.from ? 'No pack is on, so this plan is for this video alone.' : !held ? `It came with ${name}, which is not kept in this browser.` : same ? `Every video with ${name} has this plan.` : `Only this video has this plan. ${name} has another.`; // prettier-ignore
+    keeps.hidden = !held || same;
+    keeps.textContent = `Keep this plan in ${name}`;
     if (dialog.open) {
       // Made again for nothing it would take the keyboard from a button, and a question from whoever is about to answer it.
       const now = [held, ...all.values()];
@@ -384,6 +406,14 @@ export function createPacks({
   update.addEventListener('click', () => {
     const held = mine();
     if (held) void does('', () => use(held));
+  });
+  keeps.addEventListener('click', () => {
+    const held = mine();
+    if (!held) return;
+    void does('', () => keepPlan(held)).then(() => {
+      // The button is gone once it is done, and the keyboard is not to be sent back to the top of the page.
+      if (keeps.hidden && !document.querySelector('dialog[open]')) find('settings-plan-title').focus({ preventScroll: true }); // prettier-ignore
+    });
   });
   find('new-pack').addEventListener('click', () => void does('Opening…', () => make(undefined)));
   find('packs-close').addEventListener('click', () => dialog.close());

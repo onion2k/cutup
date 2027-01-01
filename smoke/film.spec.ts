@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const clips = (page: Page, shot: number) => page.getByRole('group', { name: `Clips of shot ${shot}`, exact: true });
-const shot = (page: Page, i: number) => page.locator('#shots li').nth(i - 1);
+const shot = (page: Page, i: number) => page.locator('#shots .shot').nth(i - 1);
 const script = (page: Page) => page.getByRole('tab', { name: 'Script' }).click();
 /** Three shots, typed, whose ids are n3, n4 and n5. */
 async function write(page: Page): Promise<void> {
@@ -18,7 +18,7 @@ async function write(page: Page): Promise<void> {
   await page.keyboard.type('We walked.');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Bye.');
-  await expect(page.locator('#shots li')).toHaveCount(3);
+  await expect(page.locator('#shots .shot')).toHaveCount(3);
 }
 /** What is on the first picture layer, each by its card or by the name of its file. */
 async function line(page: Page): Promise<string[]> {
