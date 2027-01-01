@@ -380,11 +380,18 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
     const all = put(made, { [mine.id]: [item, ...later(items, by)] });
     return all === made ? project : all;
   }
-  if (style === 'credits' && mine) return add(project, mine.id, given);
+  if (style === 'credits' && mine) return add(project, mine.id, given, heardUntil(project, mine));
   if (style === 'list' && mine) return going(add(project, mine.id, given), project);
   const from = layers.length > 1 ? project : addLayer(project, 'picture');
   const next = add(from, from.layers.findLast(({ kind }) => kind === 'picture')!.id, given, at);
   return next === from ? project : going(next, project);
+}
+/** Where credits go that are to come after all that is said, also where there is nothing to see with it, or nowhere in particular. */
+function heardUntil({ layers, media }: Project, { items }: Layer): number | undefined {
+  const voices = new Set(media.flatMap(({ id, voice }) => (voice ? [id] : [])));
+  const ends = layers.flatMap((one) => one.items.flatMap((item) => ('media' in item.what && voices.has(item.what.media) ? [endOf(item)] : []))); // prettier-ignore
+  const last = Math.max(0, ...ends);
+  return last > (items.length ? endOf(items.at(-1)!) : 0) ? last : undefined;
 }
 /** A card that was just put in, moving as one of its kind does from the start, and there for long enough to be read. */
 function going(next: Project, before: Project): Project {

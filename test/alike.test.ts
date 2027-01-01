@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { alike } from '../src/core/alike';
 import { wear } from '../src/core/dress';
-import { add, addCard, addLayer, addMedia, change, findItem, idOf, setJoin, setLength, setTransition, split, trimStart } from '../src/core/edits'; // prettier-ignore
+import { add, addCard, addLayer, remove, addMedia, change, findItem, idOf, setJoin, setLength, setTransition, split, trimStart } from '../src/core/edits'; // prettier-ignore
 import { USUAL_PACK, type Joins, type Packed } from '../src/core/pack';
 import { LONGEST, type Item, type Project } from '../src/core/project';
 import { addShot } from '../src/core/script';
-import { film, lineUp } from '../src/core/shots';
+import { film, lineUp, voicedInLine } from '../src/core/shots';
 import { addSound, soundApart } from '../src/core/tools';
 import { broken } from './rules';
 import { files, laid, line, PICTURES, SOUNDS } from './scene';
@@ -43,6 +43,22 @@ describe('the transitions', () => {
 });
 
 describe('the lengths', () => {
+  it('leave what is heard later where it is, where a voice has all that is seen be where it was', () => {
+    const { project } = files();
+    const clip = addMedia(project, { kind: 'video', name: 'c', lasts: 7200, width: 9, height: 9, heard: false });
+    const shot = addShot({ ...clip, script: [] }, { says: 'Yes.' });
+    const its = idOf(shot);
+    const filmed = film(shot, its, idOf(clip));
+    const [title] = filmed.layers.find(({ id }) => id === PICTURES)!.items;
+    const bare = remove(filmed, [title!.id], true);
+    const file = addMedia(bare, { kind: 'sound', name: 'v', lasts: 3100, width: 0, height: 0, heard: true });
+    const told = voicedInLine(file, its, idOf(file), { by: 'heart', parts: [{ says: 'Yes.', ends: 3100 }] });
+    const noise = addMedia(addLayer(told, 'sound'), { kind: 'sound', name: 'n', lasts: 3000, width: 0, height: 0, heard: true }); // prettier-ignore
+    const heard = add(noise, noise.layers.findLast(({ kind }) => kind === 'sound')!.id, { media: idOf(noise) }, 900);
+    // Shorter than that it goes along, and longer there is nothing to go along with.
+    const later = (cards: number) => put(heard, pack({ cards })).project.layers.at(-1)!.items[0]!.at;
+    expect([0, 12, 45, 90].map(later)).toEqual([929, 917, 900, 900]);
+  });
   it('are those of the pack between shots, a gap staying as long as it is', () => {
     const { project } = laid([0, 100], [80, 200], [200, 300], [340, 400]);
     const cut = put(project, pack({ shots: 0 }));

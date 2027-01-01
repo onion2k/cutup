@@ -166,6 +166,7 @@ export function createVoicing(
         const shot = editor.project.script?.[place(id)];
         if (shot && !busy) void readThem([shot]);
       });
+      aloud.dataset.does = 'read';
       element.append(name, main, off, aloud, state);
       let shown: { readonly shot: Shot; readonly i: number } | undefined;
       const write = (to: HTMLElement, words: string) => {

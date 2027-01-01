@@ -2448,3 +2448,10 @@ button.head[aria-pressed='true'] {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Whoever has no keyboard has no use for its keys. */
+@media (pointer: coarse) and (hover: none) {
+  #settings-keys {
+    display: none;
+  }
+}

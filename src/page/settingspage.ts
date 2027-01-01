@@ -55,7 +55,7 @@ export function createSettings(
   };
   for (const [name, words] of Object.entries(ALWAYS))
     row(textRow(words, { settle, set: (text) => editor.edit((from) => setPack(from, { always: { [name]: text } }), { doing: `always ${name}` }) }), (from) => packOf(from).always[name] ?? ''); // prettier-ignore
-  const files = ({ media }: Project) => [['', 'This device’s own'], ...media.filter(({ kind }) => kind === 'font').map(({ id, name }) => [id, name])] as [string, string][]; // prettier-ignore
+  const files = ({ media }: Project) => [['', 'This device’s own'], ...media.filter(({ kind }) => kind === 'font').map(({ id, name }) => [id, name.replace(/\.(ttf|otf|woff2?)$/i, '')])] as [string, string][]; // prettier-ignore
   for (const font of FONTS)
     row(selectRow(FACES[font], (media) => editor.edit((from) => setPack(from, { fonts: { [font]: media } }))), (from) => ({ now: packOf(from).fonts[font] ?? '', all: files(from) })); // prettier-ignore
   const keys = document.createElement('dl');
