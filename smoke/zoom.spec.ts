@@ -156,6 +156,18 @@ test('one that is there has its box on all of its clip, to be moved, pulled and 
   await expect(layer(page)).toHaveCount(0);
 });
 
+test('a clip with an effect, in a video with a look, has its handles and can be zoomed in on', async ({ page }) => {
+  await begin(page, 'wide', { effects: [{ id: 'Pixelate', settings: {}, strength: 0.1 }] });
+  await page.evaluate(() => window.cutup.load({ ...window.cutup.project(), grade: { look: 'warm', strength: 1 } } as never)); // prettier-ignore
+  await go(page, 90);
+  await choose(page);
+  await expect(page.locator('#handles .box')).toBeVisible();
+  await begins(page).click();
+  await expect(layer(page)).toBeFocused();
+  await drag(page, [X, Y], [X + W, Y + H]);
+  await near(page, [X, Y, W, H]);
+});
+
 test('a box is right on a clip that is turned, smaller and off to a side', async ({ page }) => {
   await begin(page, 'wide', { place: { x: 0.6, y: 0.45, size: 0.7, turn: 90 } });
   await go(page, 90);

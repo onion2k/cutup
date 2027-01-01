@@ -183,12 +183,12 @@ describe('what is kept', () => {
     expect(all).toContain('1.json');
     // The second was the first to have a picture.
     const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
-    // The third has a zoom.
+    // That of zoom has one.
     const [sounds, pictures] = with2.project.layers as [Layer, Layer];
     const [film, ...rest] = pictures.items;
     const zooms = [{ id: 'n9', at: 30, lasts: 90, box: [0.5, 0.25, 0.25, 0.5] }] as const;
     const with3 = { ...with2, project: { ...with2.project, made: 9, layers: [sounds, { ...pictures, items: [{ ...film!, zooms }, ...rest] }] } }; // prettier-ignore
-    const expected: Record<string, object> = { '1.json': kept(), '2.json': with2, '3.json': with3 };
+    const expected: Record<string, object> = { '1.json': kept(), '2.json': with2, 'zoom.json': with3 };
     expect(all).toEqual(Object.keys(expected));
     for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: expected[name], problems: [] }); // prettier-ignore
   });
