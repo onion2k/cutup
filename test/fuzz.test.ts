@@ -567,7 +567,9 @@ function edit(project: Project, random: Random): Done {
   if (random() < 0.015) return cued(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
-  if (random() < (project.script ? 0.045 : 0.01)) return planned(project, random);
+  // More often where a chapter begins somewhere, as few have one and it is to be taken out again too.
+  const chaptered = project.script?.some(({ chapter }) => chapter !== undefined);
+  if (random() < (chaptered ? 0.15 : project.script ? 0.045 : 0.01)) return planned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
   if (project.script && random() < 0.08) return shoot(project, random);
   const items = all(project);
@@ -821,7 +823,7 @@ function shows(project: Project, frame: number): string | undefined {
   const [now, next] = [plain(frame), plain(frame + 1)];
   if (still?.items.some(({ id }) => { const its = now.find((one) => one?.item === id); return !its || 'speed' in its.what || its.arriving || !same(its, next.find((one) => one?.item === id)); })) return `it does not stand still at ${frame}`; // prettier-ignore
   const stands = now.length > 0 && now.every((one) => one && !('speed' in one.what) && !one.effects.length && !one.arriving) && same(now, next); // prettier-ignore
-  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms); }); // prettier-ignore
+  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms ?? its(one!.item).marks); }); // prettier-ignore
   if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
   const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
   const every = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));

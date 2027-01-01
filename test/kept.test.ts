@@ -188,9 +188,13 @@ describe('what is kept', () => {
     const [film, ...rest] = pictures.items;
     const zooms = [{ id: 'n9', at: 30, lasts: 90, box: [0.5, 0.25, 0.25, 0.5] }] as const;
     const with3 = { ...with2, project: { ...with2.project, made: 9, layers: [sounds, { ...pictures, items: [{ ...film!, zooms }, ...rest] }] } }; // prettier-ignore
+    // And what is drawn on a clip.
+    const marks = [{ id: 'n9', at: 30, lasts: 90, kind: 'arrow', from: [0.25, 0.75], to: [0.5, 0.5] }, { id: 'n10', at: 60, lasts: 45, kind: 'box', from: [0.1, 0.2], to: [0.3, 0.4], colour: 'second', wide: 'thick' }] as const; // prettier-ignore
+    const drawn = { ...with2, project: { ...with2.project, made: 10, layers: [sounds, { ...pictures, items: [{ ...film!, marks }, ...rest] }] } }; // prettier-ignore
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,
+      'marks.json': drawn,
       // The first to have words for its post.
       'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
       'zoom.json': with3,

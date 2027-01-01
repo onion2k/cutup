@@ -120,6 +120,13 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
     const { id, at, lasts } = oneOf(random, into);
     return { id, zoom: undefined, at: (at + random() * (lasts - 1)) / 30, left: random(), top: random(), wide: 0.3, high: 0.4 }; // prettier-ignore
   }
+  const drawn = items.flatMap(({ id, marks = [] }) => marks.map((one) => ({ id, mark: one.id })));
+  if (does === 'remove_mark' && drawn.length) return oneOf(random, drawn);
+  if (does === 'mark' && into.length) {
+    if (drawn.length && random() < 0.4) return oneOf(random, drawn);
+    const { id, at, lasts } = oneOf(random, into);
+    return { id, mark: undefined, kind: oneOf(random, ['arrow', 'circle', 'box', 'underline']), at: (at + random() * (lasts - 1)) / 30, from_left: random(), from_top: random(), to_left: random(), to_top: random() }; // prettier-ignore
+  }
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
     const one = oneOf(random, captions);

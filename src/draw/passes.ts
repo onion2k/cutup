@@ -38,6 +38,9 @@ export type Pass =
 export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string | undefined =>
   what.kind === 'image' ? what.media : what.kind === 'sound' ? undefined : item;
 
+/** What the picture of all that is drawn on an item is known by. */
+export const marksOf = (item: string): string => `marks ${item}`;
+
 /** At this size and under, a picture that would have its edges go on round it is one laid over others, and has none. */
 const INSET = 0.8;
 
@@ -52,6 +55,10 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
   const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size / larger - INSET) / (1 - INSET))) : 0;
   // At no strength at all it is not run, and what is left is the picture itself to the last dot.
   const effects = shown.effects.filter(({ strength }) => strength > 0);
+  // A picture as large as the frame, laid right over it, and cut off where what it is on is.
+  const over = frame.width / 2;
+  const marks = marksOf(shown.item);
+  const marked = shown.marks && sizes.has(marks) ? [{ kind: 'place', source: marks, to, middle: [over, frame.height / 2], half: [over, frame.height / 2], turn: 0, opacity } as const] : []; // prettier-ignore
   return [
     ...(effects.length ? [{ kind: 'take', source, width, height } as const] : []),
     ...effects.map(({ strength, ...look }) => ({ kind: 'effect', look, strength, seconds: shown.clock }) as const),
@@ -65,6 +72,7 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
       opacity,
       ...(around ? { around } : {}),
     },
+    ...marked,
   ];
 }
 

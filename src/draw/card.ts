@@ -123,7 +123,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       const text = saidBy(line, title, pack);
       return text ? [{ ...line, text }] : [];
     });
-    if (!card.ground && !said.length) return { small: false, draw: () => undefined };
+    if (!card.ground && !said.length && !first) return { small: false, draw: () => undefined };
     const canvas = new OffscreenCanvas(width, height);
     /** What all is drawn with, which for letters that are blurred together is that of a canvas of their own. */
     let context = canvas.getContext('2d')!;
@@ -339,6 +339,20 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         if ('box' in one) {
           context.roundRect(...one.box, one.round ?? 0);
           context.fill();
+          continue;
+        }
+        if ('strokes' in one) {
+          context.save();
+          context.rect(...one.inside);
+          context.clip();
+          context.beginPath();
+          for (const [first, ...rest] of one.strokes) {
+            context.moveTo(...first!);
+            for (const at of rest) context.lineTo(...at);
+          }
+          [context.lineJoin, context.lineCap, context.lineWidth] = ['round', 'round', one.wide];
+          context.stroke();
+          context.restore();
           continue;
         }
         if ('picture' in one) {

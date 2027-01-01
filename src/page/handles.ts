@@ -4,6 +4,7 @@
  */
 import { layersAt, type Shown } from '../core/at';
 import { FRAMES, type Project } from '../core/project';
+import type { Spot } from '../core/spots';
 import { passesFor, sourceOf, type Pass } from '../draw/passes';
 import { itemName } from './choosing';
 import type { Drag, Editor } from './editor';
@@ -35,7 +36,7 @@ export const picturesIn = (project: Project, frame: number): { readonly shown: S
 
 export function createHandles(
   editor: Editor,
-  { frame, plays, place: placed }: { frame: () => number; plays: () => boolean; place: Shaping['place'] },
+  { frame, plays, place: placed, press }: { frame: () => number; plays: () => boolean; place: Shaping['place']; /** Whether something that is drawn on an item was pressed there. */ press: (item: string, at: Spot) => boolean }, // prettier-ignore
 ): Handles {
   // prettier-ignore
   const over = document.getElementById('handles')!;
@@ -69,6 +70,13 @@ export function createHandles(
     if (event.button || plays()) return;
     const spot = at(event);
     const grip = (event.target as HTMLElement).dataset.grip;
+    if (!grip)
+      // What is drawn on one goes before it, and before all that is behind that. A finger has to have chosen it first.
+      for (const { shown, pass } of inSight().toReversed()) {
+        const isMine = editor.chosen?.kind === 'item' && editor.chosen.id === shown.item;
+        if ((isMine || event.pointerType === 'mouse') && press(shown.item, spot)) return event.preventDefault();
+        if (within(pass, spot)) break;
+      }
     if (!grip && !(mine() && within(mine()!.pass, spot))) {
       const front = inSight().filter(({ pass }) => within(pass, spot)).at(-1); // prettier-ignore
       editor.choose(front && { kind: 'item', id: front.shown.item });

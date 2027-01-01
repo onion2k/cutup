@@ -37,8 +37,8 @@ test('each frame of the file is the one the preview shows', async ({ page }) => 
     page,
     // A cut to another place, another speed, and a video still going through a transition.
     [item('n101', 0, 12, video(thirty, 2000)), item('n102', 12, 14, video(thirty, 4000, 50)), item('n103', 18, 20, { kind: 'image', media: leaves }, ink)], // prettier-ignore
-    // One that goes in to a part of itself meanwhile.
-    [item('n104', 5, 30, { kind: 'image', media: leaves }, { ...corner, zooms: [{ id: 'n60', at: 4, lasts: 22, box: [0.1, 0.1, 0.3, 0.4] }] })], // prettier-ignore
+    // One that goes in to a part of itself meanwhile, where something is drawn on it.
+    [item('n104', 5, 30, { kind: 'image', media: leaves }, { ...corner, zooms: [{ id: 'n60', at: 4, lasts: 22, box: [0.1, 0.1, 0.3, 0.4] }], marks: [{ id: 'n61', at: 6, lasts: 20, kind: 'circle', from: [0.15, 0.15], to: [0.35, 0.45] }] })], // prettier-ignore
   );
   const { layers, media } = await project(page);
   const previewed: Drawn[] = [];

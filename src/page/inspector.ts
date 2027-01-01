@@ -40,6 +40,7 @@ import type { Beating } from './beating';
 import type { Hushing } from './hushing';
 import type { Planning } from './planning';
 import type { Pointing } from './pointing';
+import type { Marking } from './marking';
 import type { Zooming } from './zooming';
 import type { Shaping } from './shaping';
 import type { Tools } from './tools';
@@ -79,6 +80,7 @@ export function createInspector(
     planning,
     pointing,
     zooming,
+    marking,
     muting,
     frame,
   }: {
@@ -99,6 +101,7 @@ export function createInspector(
     planning: Planning;
     pointing: Pointing;
     zooming: Zooming;
+    marking: Marking;
     muting: { has(layer: string): boolean; toggle(layer: string): void };
     frame: () => number;
   },
@@ -223,6 +226,7 @@ export function createInspector(
       add(opens('effects', 'Add an effect'));
     }
     if (!sound && !title) zooming.rows(id, add, (show) => refresh.push(show));
+    if (!sound && !title) marking.rows(id, add, (show) => refresh.push(show));
     if (!sound) {
       const moving = folded('Movement', 'move', () => {
         pointing.rows(id, 'place', add, row, (show) => refresh.push(show));

@@ -2098,7 +2098,7 @@ h3 {
   gap: var(--gap);
 }
 /* With no lines round them they need no room between them. */
-.choices:has(> [aria-pressed]) {
+.choices:not(.points > *):has(> [aria-pressed]) {
   gap: 2px;
 }
 fieldset {
@@ -2734,6 +2734,9 @@ button.head[aria-pressed='true'] {
 }
 #timeline .item .name {
   position: relative;
+  /* Over what is there of its zooms and marks, which are pressed through it. */
+  z-index: 1;
+  pointer-events: none;
   margin: 4px;
   padding: 0 5px;
   max-width: calc(100% - 8px);
@@ -2807,7 +2810,7 @@ button.head[aria-pressed='true'] {
   background: var(--ink);
 }
 /* A zoom is a bar over its marks of movement, with ends of its own. */
-#timeline .item [data-zoom] {
+#timeline .item :is([data-zoom], [data-drawn]) {
   position: absolute;
   bottom: 21px;
   height: 13px;
@@ -2816,6 +2819,12 @@ button.head[aria-pressed='true'] {
   background: color-mix(in srgb, var(--ground) 80%, transparent);
   cursor: grab;
   pointer-events: auto;
+}
+/* What is drawn on it is a thinner one over that, and another above it where two are there at once. */
+#timeline .item [data-drawn] {
+  bottom: calc(34px + 9px * var(--row));
+  height: 8px;
+  border-radius: 4px;
 }
 #timeline .item [data-edge='start'] {
   left: 0;
@@ -3006,6 +3015,16 @@ button.head[aria-pressed='true'] {
   display: grid;
   gap: var(--gap);
 }
+/* A colour of the pack, before its name. */
+.choices .swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  vertical-align: -1px;
+}
 /* A box that is drawn on a clip, over the picture. All that is not in it is darker. */
 #drawing {
   position: absolute;
@@ -3026,10 +3045,20 @@ button.head[aria-pressed='true'] {
 }
 #drawing .box {
   outline: 2px solid #ffffff;
+  box-shadow: 0 0 0 3px #000000;
+  cursor: move;
+}
+#drawing .box.dark {
   box-shadow:
     0 0 0 3px #000000,
     0 0 0 9999px rgb(0 0 0 / 55%);
-  cursor: move;
+}
+/* What goes from one place to another is seen by itself, and has only its ends to be taken hold of. */
+#drawing .box.line {
+  min-width: 1px;
+  min-height: 1px;
+  outline: 0;
+  box-shadow: none;
 }
 #drawing .bar {
   position: absolute;

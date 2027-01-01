@@ -3,7 +3,7 @@
  * shape that is saved, so a key, a kind or an id that has been given out is kept, and what is added has a default in
  * `reading.ts`. Everything in it is counted in whole numbers where it can be, or a cut would drift a little with each edit.
  */
-import type { Pack } from './pack';
+import type { Colour, Pack } from './pack';
 import type { Varying } from './varying';
 
 export const VERSION = 1;
@@ -22,6 +22,7 @@ export const MOST_MEDIA = 200;
 export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
 export const MOST_ZOOMS = 20;
+export const MOST_MARKS = 12;
 export const LONGEST_TEXT = 500;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
@@ -262,6 +263,17 @@ export interface Zoom extends Moment {
   readonly box: Box;
 }
 
+/** Something drawn on a picture to point at something in it. See `marks.ts`. Both its ends are in parts of the picture itself. */
+export interface Mark extends Moment {
+  readonly kind: 'arrow' | 'circle' | 'box' | 'underline';
+  /** An arrow points at where it goes to. Of a circle and a box they are two corners of what it goes round. */
+  readonly from: readonly [across: number, down: number];
+  readonly to: readonly [across: number, down: number];
+  /** One of the pack, where it is not its accent. */
+  readonly colour?: Colour;
+  readonly wide?: 'thin' | 'thick';
+}
+
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
   readonly id: string;
@@ -279,6 +291,8 @@ export interface Item {
   readonly effects: readonly Effect[];
   /** Of a video or an image, in order and none over another, where there are any. */
   readonly zooms?: readonly Zoom[];
+  /** The same of what is drawn on it, by when each comes. Any may be there with any other. */
+  readonly marks?: readonly Mark[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;
   /** Which shot of the script it was filmed for. That can be gone since. */

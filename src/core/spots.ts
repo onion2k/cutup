@@ -75,6 +75,9 @@ export function boxOf([left, top, wide, high]: Box): Box | undefined {
   const box: Box = [x, y, near(within(left + wide) - x), near(within(top + high) - y)];
   return box[2] < LEAST || box[3] < LEAST ? undefined : box;
 }
+/** Two spots, which of a box are corners across from each other. */
+export type Ends = readonly [from: Spot, to: Spot];
+export const endsFrom = ([x, y, wide, high]: Box): Ends => [[x, y], [x + wide, y + high]]; // prettier-ignore
 /** The box between two spots, in whichever order. */
 export const boxFrom = (a: Spot, b: Spot): Box => [
   Math.min(a[0], b[0]),
