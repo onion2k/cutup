@@ -271,7 +271,8 @@ export default defineConfig({
       ...(process.env.SLOW ? [] : ['test/**/*.slow.test.ts']),
     ],
     // Their engines are files that `bytes` makes scripts of, which it does of no package that is left to node.
-    server: { deps: { inline: ['phonon-tts', 'onnxruntime-web'] } },
+    // The one that draws lines as a hand does leaves out the endings of its imports, which node does not take.
+    server: { deps: { inline: ['phonon-tts', 'onnxruntime-web', 'roughjs'] } },
     testTimeout: 60_000,
   },
 });
