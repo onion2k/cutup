@@ -1,6 +1,6 @@
 # Cutup: going on from a sound that was made
 
-State: building, part 4 of 4.
+State: landed on main at 9b6658b, 2027-01-01.
 
 Asked for 2027-01-01, as three things to do with a take on the page that sounds are made on: redo a part of it, make it longer, and make more like it. What each asks, and how far it goes at first, was chosen by whoever built it. Facts hold on `639fb7d`.
 
@@ -28,4 +28,4 @@ Asked for 2027-01-01, as three things to do with a take on the page that sounds 
 - [x] **1. What is asked, and the server.** _Check: `test/takes.test.ts`, `test/maker.test.ts`._
 - [x] **2. The page, looked at.** _Check: `smoke/sounding.spec.ts`._
 - [x] **3. Tried with the model itself.** _Check: by hand, on the owner's Mac._
-- [ ] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
+- [x] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
