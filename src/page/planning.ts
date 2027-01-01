@@ -7,6 +7,7 @@ import { idOf } from '../core/edits';
 import { filled, HOOKS } from '../core/hooks';
 import { lengthOf, LONGEST_NAME, LONGEST_SAID, type Project, type Shot } from '../core/project';
 import { lineUp } from '../core/shots';
+import { speaks } from '../core/voice';
 import type { Editor } from './editor';
 import { button, group, heading, selectRow, textRow, type Row } from './rows';
 
@@ -67,7 +68,7 @@ const paragraph = (words: string) => Object.assign(document.createElement('p'), 
 
 export function createPlanning(
   editor: Editor,
-  does: { readonly say: (words: string) => void; /** Goes to a shot in the script. */ readonly toShot: (id: string) => void; readonly cards: () => void }, // prettier-ignore
+  does: { readonly say: (words: string) => void; /** Goes to a shot in the script. */ readonly toShot: (id: string) => void; /** Has a shot be seen, or be heard. */ readonly make: (id: string, by: 'film' | 'voice') => void; readonly cards: () => void }, // prettier-ignore
 ): Planning {
   const find = (project: Project, id: string) => planOf(project).find((one) => one.id === id);
   const part = (id: string) => ({ kind: 'part', id }) as const;
@@ -141,7 +142,7 @@ export function createPlanning(
 
       if (kind === 'title' || kind === 'credits') {
         if (lengthOf(project)) add(group(button('Add title and credits', does.cards)));
-        else add(paragraph('It comes by itself with your first clip.'));
+        else add(paragraph('It comes by itself with your first clip, or once a voice reads your script.'));
         return;
       }
       if (!shots.length) {
@@ -158,6 +159,19 @@ export function createPlanning(
         name.element.querySelector('input')!.placeholder = section.name;
         row(name, (from) => from.script?.find((one) => one.id === id)?.chapter ?? '');
       }
+      // Whoever fills in the plan goes on from one part to the next. The cards come by themselves.
+      const all = planOf(project);
+      const next = all.slice(all.findIndex((one) => one.id === id) + 1).find((one) => one.kind !== 'title' && one.kind !== 'credits' && !one.shots.length && !one.spans.length); // prettier-ignore
+      const goesOn = () => {
+        if (!next) return;
+        const goes = button(`Next: ${next.name.toLowerCase()}`, () => {
+          editor.choose(part(next.id));
+          document.querySelector<HTMLElement>('#details-panel textarea')?.focus();
+        });
+        // With a video there it is only one of the things that could be done.
+        goes.classList.toggle('strong', !lengthOf(project));
+        add(group(goes));
+      };
       const at = (one: Shot) => project.script!.indexOf(one);
       const list = document.createElement('div');
       list.className = 'its-shots';
@@ -169,8 +183,16 @@ export function createPlanning(
         }),
       );
       if (kind !== 'chapter') add(list);
-      if (!spans.length) add(paragraph('Nothing was filmed for it yet. Clips are added in the script.'));
-      else if (lineUp(project, { cards: false }) !== project)
+      if (!spans.length) {
+        add(
+          paragraph('Nothing of it is in the video yet.'),
+          group(
+            button('Add a clip', () => does.make(shots[0]!.id, 'film')),
+            ...(speaks(shots[0]!) ? [button('Read it aloud', () => does.make(shots[0]!.id, 'voice'))] : []),
+          ),
+        );
+      }
+      if (spans.length && lineUp(project, { cards: false }) !== project)
         add(group(button('Line up the video', () => void editor.edit((from) => lineUp(from, { cards: false })))));
       if (kind !== 'chapter') {
         add(
@@ -182,6 +204,7 @@ export function createPlanning(
             }),
           ),
         );
+        goesOn();
         return;
       }
       if (shots.length > 1) {
@@ -206,6 +229,7 @@ export function createPlanning(
         ),
         list,
       );
+      goesOn();
     },
   };
 }

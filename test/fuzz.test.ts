@@ -247,6 +247,9 @@ function speak(project: Project, random: Random): Done {
     if (!same(rest(project), rest(next))) return 'something else was changed';
     // What waited for the voice before this one waits no longer.
     if (inLine && lined && was.size) return undefined;
+    // Cards with nothing but a script read aloud between them go to where it begins and ends, wherever they were put.
+    const cards = (from: Project) => from.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : [])).every(({ what }) => what.kind === 'title'); // prettier-ignore
+    if (inLine && lined && cards(project)) return undefined;
     return all(project).some(({ id, at }) => (edits.findItem(next, id)?.item.at ?? at) < at) ? 'something came sooner' : undefined; // prettier-ignore
   };
   return { name: `voice of ${id} for ${lasts}`, next, check };

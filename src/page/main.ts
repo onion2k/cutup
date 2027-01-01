@@ -18,9 +18,9 @@ import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { setEvened } from '../core/grading';
 import { captionsIn } from '../core/captions';
 import { CLOSING, isTitleOf } from '../core/cards';
-import { keptInLine, planOf } from '../core/plan';
-import { film, nextToFilm } from '../core/shots';
-import { addSound, withMusic, addCards, missing } from '../core/tools';
+import { planOf } from '../core/plan';
+import { film, nextToFilm, withTitles } from '../core/shots';
+import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
@@ -191,7 +191,7 @@ function addThem(): void {
   const [first] = missing(editor.project);
   const its = (project: Project) =>
     project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title' && what.style === first)?.id;
-  const done = editor.edit((from) => keptInLine(from, addCards(from)), {
+  const done = editor.edit(withTitles, {
     choose: (next) => ({ kind: 'item', id: its(next)! }),
   });
   say(done ? 'Added. What the first of them says is in the details.' : 'There is no room for them.');
@@ -224,6 +224,8 @@ const guiding = createGuiding(() => editor.project, {
       // Where there is nothing yet, whoever comes can type at once.
       void written?.then(() => (editor.project.script?.length ? find('script-panel').querySelector('textarea') : find('add-shot'))?.[editor.project.script?.length ? 'focus' : 'click']()); // prettier-ignore
     } else if (id === 'voice') {
+      // What comes after it is said while nothing is chosen.
+      editor.choose(undefined);
       tabs.go('script');
       void written?.then(() => find('read-all').click());
     } else {
@@ -261,7 +263,15 @@ const toPart = (id: string) => {
   // On a phone the details are under the timeline, and what is still to do is done there.
   if (!spans.length) find('panels').scrollIntoView({ block: 'nearest' });
 };
-const planning = createPlanning(editor, { say, toShot, cards: () => addThem() });
+/** Goes to a shot in the script, and presses what is there for it to be seen or heard. */
+const make = (id: string, by: 'film' | 'voice') => {
+  toShot(id);
+  void written?.then(() => {
+    const row = find('shots').children[(editor.project.script ?? []).findIndex((one) => one.id === id)];
+    row?.querySelector<HTMLElement>(by === 'film' ? '.film input' : '.voice [data-does="read"]')?.click();
+  });
+};
+const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem() });
 const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
