@@ -249,7 +249,9 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
         const most = Math.max(...(typeof before.strength === 'number' ? [before.strength] : before.strength.map(({ value }) => value))) || 1; // prettier-ignore
         if (kind === 'own') {
           if (steady) return differs(next, all, {}, i);
-          const end = valueAt(before.strength, pointsOf(before.strength).at(-1)?.at === lasts ? lasts : lasts - 1); // prettier-ignore
+          // What goes all through it has come there by its last frame. One that was cut has only come as far as it had.
+          const its = pointsOf(before.strength);
+          const end = valueAt(before.strength, its[0]?.at === 0 && its.at(-1)!.at === lasts ? lasts : lasts - 1);
           return lasts < 2 || close(strong(lasts - 1), end) ? undefined : 'it does not get to its end';
         }
         for (const [key, one] of Object.entries(after.settings))
