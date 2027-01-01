@@ -4,8 +4,8 @@
  * server that the page came from, by `build/maker.ts`, as no browser has room for it. Where there is none, this says so. It is
  * fetched only once it is opened.
  */
-import { lengthOf, RATE, type Media, type Project } from '../core/project';
-import { hitOf, IDEAS, LONGEST_WISH, MAKES, MOST_SEED, MOST_TAKES, takeName, type Idea, type Making, type Wish } from '../core/takes'; // prettier-ignore
+import { lengthOf, PARTS, RATE, type Media, type Project } from '../core/project';
+import { baseSaid, hitOf, IDEAS, LONGEST_WISH, MAKES, MOST_SEED, MOST_TAKES, takeName, type Idea, type Making, type Wish } from '../core/takes'; // prettier-ignore
 import { MOMENTS } from '../core/mix';
 import type { Library } from './library';
 import { fileNameOf } from './kept';
@@ -13,6 +13,7 @@ import type { Packs } from './packs';
 import { button, choiceRow, group, heading, numberRow, selectRow, textRow } from './rows';
 import { PACES, type PaceId } from '../core/pace';
 import { createPacing, type Heard, type Pacing } from './pacing';
+import { createRedoing, type Going, type Redoing } from './redoing';
 import { LONGEST_CLIP_WORDS, tidied } from '../core/library';
 
 export interface Sounding {
@@ -22,6 +23,10 @@ export interface Sounding {
 const MAKER = './maker';
 const NOT_HERE =
   'Sounds are made by Stable Audio on this computer, and the Cutup that gave you this page has none. It looks for it in music-models/stable-audio-3 in your home folder as it starts, or wherever CUTUP_SOUNDS says. Start Cutup again once it is there, and reload this page.';
+const DEAF =
+  'To redo a part of a take, make it longer or make more like it, Stable Audio needs a file that is not here: same_l_encoder_f32.npz, in optimized/mlx/models/mlx.';
+/** What a wish is sent as that has a sound after it, as `build/maker.ts` has it. */
+const WITH_SOUND = 'application/x-cutup-sound';
 const GONE = 'Cutup did not answer. Start it again where it runs, and try once more. What is here stays.';
 /** Said by the server for whoever asked, and nothing that is wrong here. */
 class Refused extends Error {}
@@ -72,6 +77,10 @@ export function createSounding({
   let making: AbortController | undefined;
   /** Whether the server can, once it was asked. */
   let able: boolean | undefined;
+  /** And whether it can go by a sound. */
+  let hears = false;
+  /** What is asked beneath each take. */
+  const redone = new Map<HTMLElement, Redoing>();
   const ideaOf = (): Idea | undefined => IDEAS[make].find(({ name }) => name === asked[make].idea);
 
   const [top, title, said, page, form, made] = ['div', 'h2', 'p', 'div', 'form', 'section'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLFormElement, HTMLElement]; // prettier-ignore
@@ -147,9 +156,12 @@ export function createSounding({
     show();
   });
   paces.element.title = 'How a video would go that is cut to the music';
+  const deaf = document.createElement('p');
+  [deaf.className, deaf.textContent] = ['soft', DEAF];
   made.append(
     heading('Takes', 'Those that you do not keep are gone once the page is reloaded.'),
     none,
+    deaf,
     paces.element,
     list,
   );
@@ -184,6 +196,8 @@ export function createSounding({
     go.textContent = takes === 1 ? 'Create 1 take' : `Create ${takes} takes`;
     stop.hidden = bar.hidden = !making;
     none.hidden = !!list.childElementCount;
+    deaf.hidden = !able || hears || !list.childElementCount;
+    for (const one of redone.values()) one.show(!!making, hears);
     paces.element.hidden = !paced.size;
     paces.show({ now: pace, all: PACES.map(([id, words]) => [id, words] as const) });
     for (const one of list.querySelectorAll<HTMLButtonElement>('[data-pack]')) {
@@ -194,11 +208,11 @@ export function createSounding({
   };
 
   /** One take, as a file, or an error that says why there is none. */
-  const ask = async (wish: Wish, signal: AbortSignal): Promise<Blob> => {
+  const ask = async (wish: Wish, signal: AbortSignal, of?: File): Promise<Blob> => {
     const answer = await fetch(MAKER, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(wish),
+      headers: { 'Content-Type': of ? WITH_SOUND : 'application/json' },
+      body: of ? new Blob([JSON.stringify(wish), '\n', of]) : JSON.stringify(wish),
       signal,
     }).catch((error: unknown) => {
       if (signal.aborted) throw error;
@@ -217,7 +231,7 @@ export function createSounding({
     return its ? { cue: { of, hit: Math.min(lasts, its.hit), gain: its.gain } } : {};
   };
 
-  const row = (file: File, media: Omit<Media, 'id'>, wish: Wish, first: string) => {
+  const row = (file: File, media: Omit<Media, 'id'>, wish: Wish, first: string, idea: Idea | undefined, came = '') => {
     let name = first;
     const line = document.createElement('li');
     const player = document.createElement('audio');
@@ -239,7 +253,7 @@ export function createSounding({
     its.show(name);
     const about = document.createElement('p');
     about.className = 'soft';
-    about.textContent = wish.says;
+    about.textContent = came ? `${came} ${wish.says}` : wish.says;
     /** Keeps it, and has what was pressed say that it did, as it is not to be kept there twice. */
     const keep = async (by: HTMLButtonElement, where: (media: Omit<Media, 'id'>, file: File) => Promise<string>) => {
       by.disabled = true;
@@ -262,7 +276,7 @@ export function createSounding({
       tell(words);
       show();
     };
-    const shelf = button('Keep in the library', () => void keep(shelf, (media, file) => library.put(media, file, { name: tidied(name) || first, words: `${MAKES[wish.make].words}. ${wish.says}` }))); // prettier-ignore
+    const shelf = button('Keep in the library', () => void keep(shelf, (media, file) => library.put(media, file, { name: tidied(name) || first, words: `${MAKES[wish.make].words}. ${about.textContent}` }))); // prettier-ignore
     const pack = button('', () => void keep(pack, (media, file) => packs.put(media, file)));
     pack.dataset.pack = '';
     const away = button('Delete', () => {
@@ -271,13 +285,25 @@ export function createSounding({
       URL.revokeObjectURL(player.src);
       line.remove();
       paced.delete(line);
+      redone.delete(line);
       show();
       (next ?? go).focus();
     });
     away.setAttribute('aria-label', `Delete ${name}`);
     line.append(its.element, player, about, group(shelf, pack, away));
-    if (wish.make === 'music') {
-      const shown = createPacing(player, pace);
+    const shown = wish.make === 'music' ? createPacing(player, pace) : undefined;
+    const source = { make: wish.make, says: wish.says, lasts: media.lasts / PARTS / RATE, file, name: () => tidied(name) || first, line }; // prettier-ignore
+    const more = createRedoing(source, {
+      pacing: shown,
+      opens() {
+        for (const other of redone.values()) if (other !== more) other.close();
+      },
+      create: (of) => void create(of, idea),
+      stop: () => making?.abort(),
+    });
+    line.append(more.element);
+    redone.set(line, more);
+    if (shown) {
       player.after(shown.element);
       paced.set(line, shown);
       // The next take is made meanwhile. One that was deleted before its turn is not listened to.
@@ -294,9 +320,16 @@ export function createSounding({
     return line;
   };
 
-  const create = async () => {
+  /** As many takes as were asked for, of what is written at the side, or of what was asked beneath one of them. */
+  const create = async (going?: Going, its = ideaOf()) => {
     if (making || !able) return;
-    const [its, idea, now, count] = [{ ...asked[make] }, ideaOf(), make, takes];
+    const now = going?.source.make ?? make;
+    const { says, seconds } = going ?? asked[now];
+    const count = going?.count ?? takes;
+    // By its name as it is now, without the number it has.
+    const from = going?.source.name();
+    const idea: Idea | undefined = from === undefined ? its : { ...its, name: from.replace(/ \d+$/, '') || from, says };
+    const came = from === undefined ? '' : baseSaid(going!.base, from);
     const mine = (making = new AbortController());
     Object.assign(bar, { max: count, value: 0 });
     tell('');
@@ -304,19 +337,24 @@ export function createSounding({
     // Those that are in the library already have their names.
     const had = await library.all().then((all) => all.map(({ name }) => name.replace(/\.\w{2,4}$/, '')), () => []); // prettier-ignore
     let done = 0;
+    let beside = going?.source.line;
     try {
       for (let i = 0; i < count && !mine.signal.aborted; i++) {
         tell(`Making take ${i + 1} of ${count}…`);
-        const wish: Wish = { make: now, says: its.says.trim(), seconds: its.seconds, seed: Math.floor(Math.random() * MOST_SEED) }; // prettier-ignore
-        const sound = await ask(wish, mine.signal);
+        const wish: Wish = { make: now, says: says.trim(), seconds, seed: Math.floor(Math.random() * MOST_SEED), ...(going && { base: going.base }) }; // prettier-ignore
+        const sound = await ask(wish, mine.signal, going?.source.file);
         // What is ready-made lends its name only for as long as its words do, but for an effect, which goes by what it is for.
-        const name = takeName(its.says, idea && (idea.of || idea.says === its.says) ? idea : undefined, [...had, ...names]); // prettier-ignore
+        const name = takeName(says, idea && (idea.of || idea.says === says) ? idea : undefined, [...had, ...names]); // prettier-ignore
         names.push(name);
         const ending = sound.type === 'audio/wav' ? 'wav' : 'mp3';
         const file = new File([sound], fileNameOf(name, ending), { type: sound.type });
         const media = await look(file);
         const cue = await cueFor(file, idea ?? {}, media.lasts);
-        list.prepend(row(file, { ...media, ...cue }, wish, name));
+        const line = row(file, { ...media, ...cue }, wish, name, its, came);
+        // The newest first, and beside what it came from, to be held against it, unless that was deleted meanwhile.
+        if (beside?.isConnected) beside.before(line);
+        else list.prepend(line);
+        if (going) beside = line;
         bar.value = ++done;
         show();
       }
@@ -339,8 +377,10 @@ export function createSounding({
 
   const find = async () => {
     const answer = await fetch(MAKER).catch(() => undefined);
-    const its = answer?.ok && ((await answer.json().catch(() => undefined)) as { maker?: unknown } | undefined);
+    const its =
+      answer?.ok && ((await answer.json().catch(() => undefined)) as { maker?: unknown; hears?: unknown } | undefined);
     able = !!its && its.maker === true;
+    hears = able && !!its && its.hears === true;
     tell(able ? '' : NOT_HERE);
     show();
   };
