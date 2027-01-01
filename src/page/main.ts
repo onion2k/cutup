@@ -29,7 +29,7 @@ import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
 import type { Assistant } from './assistant';
 import type { Heard } from './writing';
-import { idsOf, isOn } from './choosing';
+import { idsOf, isOn, layerName } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
@@ -56,6 +56,7 @@ import { fileNameOf, isBlank, type KeptFile } from './kept';
 import type { Library } from './library';
 import type { Packs } from './packs';
 import { createPicker } from './picker';
+import { createMuting } from './muting';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews, thumbOf } from './previews';
@@ -132,7 +133,17 @@ const stage = createStage(canvas, fileOf, tell, (items) => {
   small = items;
   later();
 });
-const playing = createPlaying(stage, sound, moved);
+const playing = createPlaying(stage, sound, moved, (project) => muting.heard(project));
+const muting = createMuting(() => {
+  void playing.set(editor.project, editor.busy);
+  show();
+});
+/** Mutes a layer while one edits, or has it heard again, and says what that is not. */
+const mute = (id: string) => {
+  const [is, words] = [!muting.has(id), layerName(editor.project, id)];
+  muting.set(id, is);
+  tell(is ? `${words} is muted while you edit. The video you export still has it.` : `${words} is heard again.`);
+};
 const plays = () => playing.on;
 const frame = () => Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.floor(playing.seconds * RATE + 1e-6)));
 const go = (to: number) => void playing.go(to);
@@ -191,6 +202,8 @@ const timeline = createTimeline({
     )
       go(whole);
   },
+  isMuted: (id) => muting.has(id),
+  mute,
   part: (id) => toPart(id),
   caption(which) {
     toWords('captions');
@@ -337,6 +350,7 @@ const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
   ...{ clipboard, tools, hushing, shaping, guiding, planning, pointing, frame },
+  muting: { has: (id) => muting.has(id), toggle: mute },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
@@ -363,6 +377,7 @@ const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
+  muted: () => muting.names(editor.project),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape, ending = 'mp4') =>
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), ending),
@@ -960,6 +975,7 @@ async function start(): Promise<void> {
     const its = await projects.begin();
     if (its.fresh) await begin();
     keeping = its;
+    muting.open(its.id);
     saved.show(its);
   } finally {
     app.inert = false;

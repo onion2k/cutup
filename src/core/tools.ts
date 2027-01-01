@@ -3,12 +3,25 @@ import { heardIn, type Heard } from './at';
 import { cardsIn } from './cards';
 import { add, addCard, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
 import { fading } from './fades';
-import { endOf, LONGEST_FADE, overlapAt, RATE, type Item, type Place, type Project } from './project';
+import { endOf, LONGEST_FADE, overlapAt, RATE, type Item, type Layer, type Place, type Project } from './project';
 import type { Varying } from './varying';
 
 /** Whether there is any sound in what an item shows. */
 export const canBeHeard = ({ media }: Project, { what }: Item): boolean =>
   'speed' in what && media.some((one) => one.id === what.media && one.heard);
+
+/** Whether there is anything on a layer that has a sound. */
+export const hasSound = (project: Project, { items }: Pick<Layer, 'items'>): boolean =>
+  items.some((item) => canBeHeard(project, item));
+/** A project in which nothing on these layers is heard, and all else is as it was. It is as long, and looks the same. */
+export function withoutSound(project: Project, ids: readonly string[]): Project {
+  const layers = project.layers.map((layer) =>
+    ids.includes(layer.id) && hasSound(project, layer)
+      ? { ...layer, items: layer.items.map((item) => (canBeHeard(project, item) ? { ...item, volume: 0 } : item)) }
+      : layer,
+  );
+  return layers.every((layer, i) => layer === project.layers[i]) ? project : { ...project, layers };
+}
 
 /** Has a sound take so many frames to come in, or to go. What is not said stays. */
 export function setFades(project: Project, id: string, to: { readonly in?: number; readonly out?: number }): Project {

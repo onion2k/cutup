@@ -70,6 +70,7 @@ export function createSaver({
   say,
   worth,
   posted,
+  muted,
 }: {
   readonly project: () => Project;
   /** Which frame is on show. */
@@ -83,6 +84,8 @@ export function createSaver({
   readonly worth: Worth;
   /** Has it put in the journal, which is offered once it is saved. */
   readonly posted: () => void;
+  /** The layers that are not heard on the page, which are heard in the file. */
+  readonly muted: () => readonly string[];
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [save, cancel, line, words] = [find<HTMLButtonElement>('save'), find('cancel'), find('saving'), find('doing')];
@@ -279,6 +282,11 @@ export function createSaver({
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
     check();
+    const names = muted();
+    find('muted-said').hidden = !names.length;
+    find('muted-said').textContent = names.length
+      ? `Muted here while you edit, but heard in the video: ${names.join(', ')}.`
+      : '';
     dialog.showModal();
     all.focus();
   });

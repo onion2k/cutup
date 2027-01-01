@@ -17,7 +17,17 @@ import {
 import { mixing, type Sound } from '../src/core/mix';
 import { lengthOf, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
-import { addCards, addSound, missing, punch, setFades, setUnder, soundApart, withMusic } from '../src/core/tools';
+import {
+  addCards,
+  addSound,
+  missing,
+  punch,
+  setFades,
+  setUnder,
+  soundApart,
+  withMusic,
+  withoutSound,
+} from '../src/core/tools';
 import { addShot } from '../src/core/script';
 import { voiced } from '../src/core/voice';
 import { files, line, PICTURES, SOUNDS } from './scene';
@@ -294,4 +304,25 @@ describe('a title and credits', () => {
   it('are not missed where there is nothing yet', () => {
     expect(addCards(project)).toBe(project);
   });
+});
+
+it('leaves out the sound of some layers, and nothing else of them', () => {
+  const all = files();
+  const music = addSound(add(all.project, PICTURES, { media: all.long }), all.song);
+  const ids = music.layers.map(({ id }) => id);
+  const loud = (project: Project) =>
+    heardIn(project)
+      .filter(({ volume }) => volume !== 0)
+      .map(({ media }) => media);
+  expect(loud(music).sort()).toEqual([all.long, all.song].sort());
+  const without = withoutSound(music, [SOUNDS]);
+  expect(loud(without)).toEqual([all.long]);
+  expect([line(without), lengthOf(without)]).toEqual([line(music), lengthOf(music)]);
+  // A video is seen all the same, and loses its sound alone.
+  expect(loud(withoutSound(music, [PICTURES]))).toEqual([all.song]);
+  expect(loud(withoutSound(music, ids))).toEqual([]);
+  // Where nothing was to be heard it is the very same project.
+  for (const none of [[], ['gone']]) expect(withoutSound(music, none)).toBe(music);
+  const still = add(all.project, PICTURES, { media: all.image });
+  expect(withoutSound(still, [PICTURES, SOUNDS])).toBe(still);
 });
