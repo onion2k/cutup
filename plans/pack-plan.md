@@ -1,6 +1,6 @@
 # Cutup: the plan of a video, as a part of its pack
 
-State: building, part 5 of 5.
+State: landed on main at bfc2699, 2027-01-01.
 
 Asked for 2027-01-01. Facts hold on `abbdfbc`. It changes what `video-plan.md` built: there the plan was worked out from the script, and grew with it. The owner asked for a guide that is the same for every video of a series, is a part of the pack, is set in Settings, and is seen wherever a video is made. The rest was chosen by whoever built it, and is for the owner to judge.
 
@@ -35,4 +35,8 @@ _Edge cases:_ under _The plan_ in `AGENTS.md`.
 - [x] **2. How a video stands to it.** _Check: `test/plan.test.ts` and the fuzzer._
 - [x] **3. The timeline and the script.** _Check: `smoke/plan.spec.ts`._
 - [x] **4. Settings, and into the pack.** _Check: `smoke/plan.spec.ts`, by mouse and keyboard, and looked at at 1280, 375 and 320 wide._
-- [ ] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+- [x] **5. The pass.** _Check: the full check, but for the speed, which wants a graphics card._
+
+## As built
+
+In the pass all unit and slow tests and 8,000 seeds of the fuzzer passed, and 552 of 553 browser tests. The other, the sound of a saved file, and one like it among the tests of the decoders, want an encoder that the machine it was built on does not have. Eight bugs were planted, of which one could not be put in, and the other seven were found. The speed was not measured. Nobody but whoever built it has used it.
