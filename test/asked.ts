@@ -1,6 +1,7 @@
 /** What an assistant could ask for, made up at random by what each thing says it takes: mostly what can be, and some of what cannot. */
 import type { Field, Takes } from '../src/core/asking';
 import { captionsIn } from '../src/core/captions';
+import { turnsIn } from '../src/core/onmusic';
 import { DOINGS, type DoingId, type Known } from '../src/core/doing';
 import type { Project } from '../src/core/project';
 import { marksOf } from '../src/core/motion';
@@ -124,7 +125,7 @@ export function askFor(project: Project, random: Random): { readonly do: string 
   const few = project.layers.flatMap(({ items }) => items).length < 5 && random() < 0.5;
   // Few have points, and those that do are soon gone again.
   const pointed = project.layers.some(({ items }) => items.some((one) => marksOf(one, 'place', project.frame).length));
-  const id = pointed && random() < 0.05 ? 'remove_point' : filesToHear(project).length && random() < 0.04 ? 'begin_captions' : random() < 0.02 ? 'line_up' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
+  const id = pointed && random() < 0.05 ? 'remove_point' : filesToHear(project).length && random() < 0.04 ? 'begin_captions' : turnsIn(project).length && random() < 0.08 ? 'cuts_to_music' : random() < 0.02 ? 'line_up' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
   return {
     ...inputFor(project, id, DOINGS[id].takes, random),
     ...aimed(project, id, random),
