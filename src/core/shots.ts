@@ -73,6 +73,59 @@ export function mainOf(project: Project): Layer | undefined {
   );
 }
 
+/** A shot where it is on the timeline, by its number in the script, in frames. */
+export interface Stretch {
+  readonly shot: string;
+  readonly i: number;
+  readonly from: number;
+  readonly to: number;
+}
+/**
+ * Where each shot is on the timeline, in the order they come there: by its pictures, and by its voice where it has none. No
+ * two lie over each other, as one goes on until the next begins. One that is in two places is there twice.
+ */
+export function stretches(project: Project): readonly Stretch[] {
+  const shots = numbers(project);
+  const own = ({ shot }: Item) => shots.has(shot ?? '');
+  const main = (mainOf(project)?.items ?? []).filter(own);
+  const seen = new Set(main.map(({ shot }) => shot));
+  const heard = project.layers.filter((layer) => !isPicture(layer)).flatMap(({ items }) => items.filter(own));
+  const ends = new Map<string, number>();
+  for (const one of [...main, ...heard]) ends.set(one.shot!, Math.max(ends.get(one.shot!) ?? 0, endOf(one)));
+  const all: Stretch[] = [];
+  for (const one of [...main, ...heard.filter(({ shot }) => !seen.has(shot))].sort((a, b) => a.at - b.at)) {
+    const last = all.at(-1);
+    const shot = one.shot!;
+    if (last?.shot === shot) {
+      all[all.length - 1] = { ...last, to: Math.max(last.to, endOf(one)) };
+      continue;
+    }
+    if (last) all[all.length - 1] = { ...last, to: Math.min(last.to, one.at) };
+    all.push({ shot, i: shots.get(shot)!, from: one.at, to: endOf(one) });
+  }
+  // What is still said once its picture is gone is of the shot too, up to where the next begins.
+  return all.flatMap((one, k) => {
+    const next = all[k + 1];
+    const later = all.slice(k + 1).some(({ shot }) => shot === one.shot);
+    const to = later ? one.to : Math.max(one.to, Math.min(ends.get(one.shot)!, next?.from ?? Infinity));
+    return to > one.from ? [{ ...one, to }] : [];
+  });
+}
+/**
+ * The moments to go to from shot to shot, each once its picture has wholly come. What is of no shot, as a title is or all of a
+ * video with no script, is gone to by itself.
+ */
+export function stops(project: Project): readonly number[] {
+  const { items } = mainOf(project) ?? { items: [] };
+  const own = items.flatMap((one, i) => {
+    const before = items[i - 1];
+    return before && one.shot !== undefined && before.shot === one.shot ? [] : [one.at + overlapAt(items, i)];
+  });
+  const pictured = new Set(items.map(({ shot }) => shot));
+  const heard = stretches(project).flatMap(({ shot, from }) => (pictured.has(shot) ? [] : [from]));
+  return [...new Set([...own, ...heard])].sort((a, b) => a - b);
+}
+
 /** Whether what there is of the shots comes in the order of the script. */
 export function inOrder(project: Project): boolean {
   const shots = numbers(project);
@@ -91,13 +144,15 @@ function opening({ what, lasts }: Item): number {
   const words = what.kind === 'title' ? what.text.split(/\s+/).filter(Boolean).length : 0;
   return Math.min(lasts, Math.max(LEAST_TITLE, 15 + 8 * words));
 }
+/** The cards that lining a video up can bring. */
+const ENDS: readonly string[] = ['title', 'credits'];
 /** A project with its title card before all there is on a layer, and its credits after, where it has none of them. */
-function withCards(project: Project, items: readonly Item[]): [Project, readonly Item[]] {
+function withCards(project: Project, items: readonly Item[], wanted: readonly string[]): [Project, readonly Item[]] {
   let [now, all] = [project, items];
   const there = project.layers.filter(isPicture).flatMap((layer) => layer.items);
   const offered = cardsIn(project);
-  for (const style of ['title', 'credits']) {
-    if (!offered.includes(style) || there.some(cardOn(style))) continue;
+  for (const style of ENDS) {
+    if (!wanted.includes(style) || !offered.includes(style) || there.some(cardOn(style))) continue;
     // The hook has been said by then.
     const says = style === 'title' ? beginning(project.script?.filter(({ part }) => part !== 'hook')) : undefined;
     const start = startOf(style, project.pack);
@@ -333,13 +388,14 @@ function onlyVoices(project: Project): boolean {
 
 /**
  * Puts everything that is of a shot in the order of the script, one after another, with a title card before it and credits
- * after it where there are none, unless `cards` is false. With nothing of any shot there is nothing to line up.
+ * after it where there are none, unless `cards` is false, or only those that it names. With nothing of any shot there is nothing to line up.
  */
-export function lineUp(project: Project, { cards = true } = {}): Project {
+export function lineUp(project: Project, { cards = true }: { cards?: boolean | readonly string[] } = {}): Project {
   const shots = numbers(project);
   const main = mainOf(project);
   if (!main || !(main.items.some((one) => shots.has(one.shot ?? '')) || isOnlyHeard(project, main))) return project;
-  const [from, items] = cards ? withCards(project, main.items) : [project, main.items];
+  const wanted = cards === true ? ENDS : cards || [];
+  const [from, items] = withCards(project, main.items, wanted);
   const next = lined(from, main, items);
   return next === from ? project : sameAs(project, next);
 }
@@ -407,7 +463,7 @@ export function film(project: Project, shot: string, media: string): Project {
     const last = closingFrom(main.items);
     const at = last < 0 ? main.items.length : last;
     const more = [...main.items.slice(0, at), one, ...main.items.slice(at)];
-    const [from, items] = first ? withCards(made, more) : [made, more];
+    const [from, items] = first ? withCards(made, more, ENDS) : [made, more];
     const next = lined(from, main, items);
     return next === from ? undefined : next;
   };

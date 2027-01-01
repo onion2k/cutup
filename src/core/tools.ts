@@ -77,8 +77,8 @@ export function setUnder(project: Project, layerId: string, to: number | undefin
   if (layer?.kind !== 'sound' || (to !== undefined && !Number.isFinite(to))) return project;
   const under = to === undefined ? undefined : Math.max(0, Math.min(1, to)) + 0;
   if (under === layer.under) return project;
-  const { id, kind, items } = layer;
-  const next = { id, kind, items, ...(under === undefined ? {} : { under }) };
+  const { id, kind, items, name } = layer;
+  const next = { id, kind, items, ...(name ? { name } : {}), ...(under === undefined ? {} : { under }) };
   return { ...project, layers: project.layers.map((one) => (one === layer ? next : one)) };
 }
 

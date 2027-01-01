@@ -1,6 +1,9 @@
 /** What the page works by, without a page: undo, drags, what is chosen, and the sums of the timeline. */
 import { expect, it, vi } from 'vitest';
-import { addLayer, addMedia, idOf, move, remove, setJoin, trimEnd } from '../src/core/edits';
+import { add, addLayer, addMedia, idOf, move, moveLayer, remove, setJoin, setLayerName, trimEnd } from '../src/core/edits'; // prettier-ignore
+import { addShot } from '../src/core/script';
+import { addSound } from '../src/core/tools';
+import { ME, voiced } from '../src/core/voice';
 import {
   allOf,
   beside,
@@ -16,11 +19,24 @@ import {
   toggled,
 } from '../src/page/choosing';
 import { createEditor, OPEN } from '../src/page/editor';
-import { caught, clock, edgesIn, fitting, marksAlong, spoken, stepFor } from '../src/page/scale';
+import { caught, clock, edgesIn, fitting, lasting, marksAlong, spoken, stepFor, whole } from '../src/page/scale';
 import { newProject, type Project } from '../src/core/project';
-import { laid, line } from './scene';
+import { files, laid, line, PICTURES } from './scene';
 
 const LOOK = { id: 'InkBleed', settings: {} };
+
+it('knows whether anything was done since, but for what nobody did', () => {
+  const editor = createEditor(laid([0, 100]).project, () => {});
+  const { step } = editor;
+  editor.choose({ kind: 'layer', id: PICTURES });
+  editor.amend((project) => ({ ...project, made: project.made + 1 }));
+  expect(editor.step).toBe(step);
+  editor.edit((project) => addLayer(project, 'picture'));
+  const next = editor.step;
+  expect(next).not.toBe(step);
+  editor.undo();
+  expect(editor.step).not.toBe(next);
+});
 
 it('takes in what was found out as no step, and keeps the way back and on', () => {
   const editor = createEditor(newProject(), () => {});
@@ -167,7 +183,7 @@ it('goes from one to the next as they are in time, and to the nearest on another
   expect(beside(moved, c!, 'down')).toEqual(b);
   expect(beside(moved, a!, 'up')).toEqual(c);
   expect(beside(moved, a!, 'down')).toBeUndefined();
-  expect(listed(moved).map(({ id }) => layerName(moved, id))).toEqual(['Picture 2', 'Picture 1', 'Sound 1']);
+  expect(listed(moved).map(({ id }) => layerName(moved, id))).toEqual(['Overlay', 'Main video', 'Sound']);
   expect(moved.layers.map(({ id }) => layerBeside(moved, id, -1))).toEqual([undefined, 2, undefined]);
   expect(itemName(moved, moved.layers[1]!.items[0]!)).toBe('image');
 });
@@ -186,13 +202,44 @@ it('takes a transition to be for the join that is chosen, or that of the item, o
   expect(isThere(joined, { kind: 'join', id: ids[1]! })).toBe(true);
 });
 
+it('calls a layer after what is on it, or by the name it was given', () => {
+  const all = files();
+  const names = (project: Project) => listed(project).map(({ id }) => layerName(project, id));
+  const first = add(all.project, PICTURES, { media: all.image });
+  expect(names(first)).toEqual(['Main video', 'Sound']);
+  const music = addSound(first, all.song);
+  expect(names(music)).toEqual(['Main video', 'Music']);
+  // One that is heard for a shot is the narration, on a layer of its own beside the music.
+  const script = addShot(music, { says: 'One.' });
+  const file = addMedia(script, { kind: 'sound', name: 'me', lasts: 9000, width: 0, height: 0, heard: true });
+  const said = voiced(file, idOf(script), idOf(file), { by: ME, parts: [{ says: 'One.', ends: 9000 }] });
+  expect(names(said).sort()).toEqual(['Main video', 'Music', 'Narration']);
+  // It goes by its words, as its file is named after the place its shot had then.
+  const voice = said.layers.flatMap(({ items }) => items).find(({ shot }) => shot === idOf(script))!;
+  expect(itemName(said, voice)).toBe('One.');
+  const two = addLayer(addLayer(addLayer(first, 'picture'), 'picture'), 'sound');
+  expect(names(two)).toEqual(['Overlay 2', 'Overlay 1', 'Main video', 'Sound 1', 'Sound 2']);
+  const back = moveLayer(two, two.layers.at(-2)!.id, 0);
+  expect(names(back)).toEqual(['Overlay', 'Main video', 'Behind', 'Sound 1', 'Sound 2']);
+  const own = setLayerName(two, two.layers[2]!.id, ' Name  strips ');
+  expect(names(own)).toEqual(['Overlay', 'Name strips', 'Main video', 'Sound 1', 'Sound 2']);
+  expect(names(setLayerName(own, two.layers[2]!.id, ' '))).toEqual(names(two));
+  expect(layerName(two, 'gone')).toBe('');
+});
+
+it('writes times in tenths of a second, as a length is said', () => {
+  expect([0, 1, 2, 29, 30, 222, 1800, 2065, 8999].map((frame) => clock(frame))).toEqual(['0:00.0', '0:00.0', '0:00.1', '0:01.0', '0:01.0', '0:07.4', '1:00.0', '1:08.8', '5:00.0']); // prettier-ignore
+  for (let frame = 0; frame < 1800; frame++) expect(`${Number(clock(frame).slice(2)).toFixed(1)} s`).toBe(frame < 1799 ? lasting(frame) : '0.0 s'); // prettier-ignore
+  expect([0, 29, 30, 2065].map(whole)).toEqual(['0:00', '0:00', '0:01', '1:08']);
+});
+
 it('counts minutes, seconds and frames', () => {
-  expect([0, 29, 30, 222, 1800, 8999].map(clock)).toEqual(['0:00.00', '0:00.29', '0:01.00', '0:07.12', '1:00.00', '4:59.29']); // prettier-ignore
+  expect([0, 29, 30, 222, 1800, 8999].map((frame) => clock(frame, true))).toEqual(['0:00.00', '0:00.29', '0:01.00', '0:07.12', '1:00.00', '4:59.29']); // prettier-ignore
   expect([0, 1, 222, 1860].map(spoken)).toEqual(['the start', '1 frame', '7 seconds 12 frames', '1 minute 2 seconds']);
 });
 
 it('has the times far enough apart to read, and all of a video in sight', () => {
-  expect([16, 2, 0.5, 0.1].map((scale) => stepFor(scale, 64))).toEqual([5, 60, 150, 900]);
+  expect([16, 2, 0.5, 0.1].map((scale) => stepFor(scale, 64))).toEqual([6, 60, 150, 900]);
   expect(fitting(9000, 1000) * 9000).toBeLessThan(1000);
   expect(fitting(3, 1000)).toBe(fitting(300, 1000));
 });

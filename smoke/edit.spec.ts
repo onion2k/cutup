@@ -23,7 +23,7 @@ const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xm
 /** Three images on the timeline, each four seconds long and one second into the next. */
 async function three(page: Page): Promise<void> {
   await page.getByLabel('Add files').setInputFiles([picture('Leaves.svg', LEAVES), picture('Bricks.svg', BRICKS), picture('Ferns.svg', LEAVES)]); // prettier-ignore
-  await expect(page.locator('#time')).toHaveText('0:00.00 of 0:10.00');
+  await expect(page.locator('#time')).toHaveText('0:00.0 of 0:10.0');
   await expect(page.locator('#status')).toBeEmpty();
 }
 /** Where the items of each layer are, from the front layer to the back. */
@@ -141,7 +141,7 @@ test('everything on the timeline is done by the keyboard', async ({ page }) => {
   await expect(details(page).getByRole('heading')).toHaveText('Bricks');
   await press(page, 'Shift+ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowLeft');
   expect((await laid(page))[0]).toContain('Bricks 91+120');
-  await expect(page.locator('#said')).toHaveText(/^Picture 1, from/);
+  await expect(page.locator('#said')).toHaveText(/^Main video, from/);
   await press(page, 'ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+z');
   expect((await laid(page))[0]).toBe(FIRST);
   await press(page, 'ControlOrMeta+Shift+z');
@@ -229,7 +229,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await expect.poll(async () => Math.max(...(await drawn('Push')).filter((_, i) => i % 4 < 3))).toBeGreaterThan(90);
   await page.getByRole('button', { name: 'Soft wipe', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Soft wipe', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');
+  await expect(page.locator('#time')).toHaveText('0:03.5 of 0:10.0');
   const looks = async () => (await project(page)).layers[1]!.items.map(({ transition }) => transition);
   expect((await looks())[1]!.id).toBe('DirectionalWipe');
   await page.getByRole('button', { name: 'Back to the details' }).click();
@@ -419,14 +419,14 @@ test('layers are added, moved and taken away, up to as many as there can be', as
   const more = page.getByRole('button', { name: 'Add picture layer' });
   for (let i = 0; i < 3; i++) await more.click();
   await expect(more).toBeDisabled();
-  await page.getByRole('button', { name: 'Picture 1, layer' }).click();
+  await page.getByRole('button', { name: 'Main video, layer' }).click();
   await expect(details(page).getByRole('button', { name: 'Move down' })).toBeDisabled();
   await details(page).getByRole('button', { name: 'Move up' }).click();
   expect(await laid(page)).toEqual(['', '', FIRST, '', '']);
-  await expect(details(page).getByRole('heading')).toHaveText('Picture 2');
+  await expect(details(page).getByRole('heading')).toHaveText('Main video');
   await details(page).getByRole('button', { name: 'Delete the layer' }).click();
   expect(await laid(page)).toEqual(['', '', '', '']);
-  await page.getByRole('button', { name: 'Sound 1, layer' }).focus();
+  await page.getByRole('button', { name: 'Sound, layer' }).focus();
   await press(page, 'Enter');
   await expect(details(page).getByRole('button', { name: 'Delete the layer' })).toBeDisabled();
 });
@@ -713,7 +713,7 @@ test('the line is put anywhere by the mouse and by the keyboard', async ({ page 
   const scale = await scaleOf(page);
   const place = page.getByRole('slider', { name: 'Place in the video' });
   await place.click({ position: { x: 150.5 * scale, y: 20 } });
-  await expect(page.locator('#time')).toHaveText('0:05.00 of 0:10.00');
+  await expect(page.locator('#time')).toHaveText('0:05.0 of 0:10.0');
   await place.focus();
   await press(page, 'ArrowLeft');
   await expect(place).toHaveAttribute('aria-valuenow', '149');

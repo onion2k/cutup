@@ -565,13 +565,35 @@ header .side {
 #sizes [aria-pressed='true'] span {
   font-weight: 500;
 }
+/* All of it goes in one row beside two sides of the usual width, also once an item is chosen, or the picture would jump as one is. */
 .transport {
   flex-wrap: wrap;
+  column-gap: 4px;
   justify-content: center;
 }
 #time {
   color: var(--soft);
   font-variant-numeric: tabular-nums;
+}
+#play {
+  width: 52px;
+  --line: var(--rule);
+}
+#play svg {
+  width: 22px;
+  height: 22px;
+}
+#told {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+#told button {
+  flex: none;
+}
+#lining ul {
+  padding-left: 18px;
 }
 #status:empty,
 #trouble:empty,
@@ -1605,6 +1627,13 @@ h3 {
   flex-direction: column;
   gap: 10px;
 }
+/* A voice goes by what it says, which can be all of a paragraph. */
+#details-panel h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 /* One thing there is to say of an item from the next. */
 .part,
 #details-panel > :not(:first-child):has(> h2),
@@ -1862,8 +1891,10 @@ dd {
   grid-area: 2 / 1 / 3 / -1;
   min-width: 0;
   border-top: 1px solid var(--rule);
-  --head: 96px;
+  --head: 112px;
   --lane: 52px;
+  --shut: 18px;
+  --band: var(--ground);
   --join: 26px;
 }
 .tools {
@@ -1983,11 +2014,49 @@ dd {
   padding-bottom: 8px;
 }
 .corner,
-.head {
+.front {
   position: sticky;
   left: 0;
   z-index: 6;
   background: var(--ground);
+}
+.front {
+  display: flex;
+  margin-right: 4px;
+}
+/* A row that is folded says whose it is, and where its things are, and no more. */
+.front .head {
+  flex: 1;
+  min-width: 0;
+}
+.front .folds {
+  flex: none;
+  width: 24px;
+  min-width: 0;
+  min-height: 0;
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--soft);
+}
+.front .folds svg {
+  width: 14px;
+  height: 14px;
+}
+.front.shut .folds svg {
+  transform: rotate(-90deg);
+}
+.front.shut .head {
+  min-height: 0;
+  padding-block: 0;
+}
+#rows .shut:not(.front) {
+  height: var(--shut);
+}
+#rows .lane.shut :is(canvas, .name, .nth, .marks, .join, [data-edge], .caption > span) {
+  display: none;
+}
+#rows .lane.shut .backdrop {
+  color: transparent;
 }
 .corner {
   top: 0;
@@ -2000,8 +2069,8 @@ button.head {
   color: var(--soft);
   font-size: 0.75rem;
   justify-content: flex-start;
-  margin: 0 4px 0 0;
-  padding: 0 8px 0 12px;
+  margin: 0;
+  padding: 0 0 0 12px;
   border-color: transparent;
   border-radius: 0;
   white-space: normal;
@@ -2038,14 +2107,10 @@ button.head[aria-pressed='true'] {
 .lane {
   height: var(--lane);
   position: relative;
-  background: var(--field);
+  background: var(--bands, none) var(--field);
 }
 .lane.over {
   background: var(--item);
-}
-#ruler,
-.lane,
-#rows .plan:not(.head) {
 }
 
 /* The plan: names under the times, a line where each part begins, and a place for what is still to come. */
@@ -2238,6 +2303,24 @@ button.head[aria-pressed='true'] {
   border-radius: 4px;
   pointer-events: none;
 }
+/* Which shot it is of, in the script's own numbers. It stays when there is no room for a name. */
+#timeline .item .nth {
+  position: relative;
+  flex: none;
+  min-width: 18px;
+  margin: 4px -2px 0 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#timeline .item .nth:empty {
+  display: none;
+}
 #timeline .item [data-edge] {
   position: absolute;
   top: 0;
@@ -2316,6 +2399,9 @@ button.head[aria-pressed='true'] {
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+}
+#timeline .caption.slight > :first-child {
+  display: none;
 }
 #timeline .caption [data-edge] {
   position: absolute;
@@ -2727,6 +2813,9 @@ button.head[aria-pressed='true'] {
   }
   #timeline .item [data-mark]:not(.above) {
     height: 44px;
+  }
+  .front .folds {
+    display: none;
   }
   #scroll {
     max-height: none;

@@ -21,7 +21,8 @@ import { captionsIn } from '../core/captions';
 import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
-import { film, nextToFilm, withTitles } from '../core/shots';
+import { lengthAfter } from '../core/outcome';
+import { film, nextToFilm, stops, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
@@ -58,7 +59,8 @@ import { createPicker } from './picker';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
-import { clock } from './scale';
+import { createLining } from './lining';
+import { timeOf } from './times';
 import type { Scripting } from './scripting';
 import { createSaved } from './saved';
 import { createSaver } from './saver';
@@ -87,7 +89,23 @@ const OPENING = 'Opening…';
 /** What everyone is to see, and what only someone who cannot see it has to be told. */
 const tell = (words: string) => {
   status.textContent = words;
+  undoes = undefined;
+  takeBack.hidden = true;
 };
+/** What can be taken back by the button beside the words that say it was done, and only until something else is. */
+let undoes: { readonly step: unknown } | undefined;
+const takeBack = find<HTMLButtonElement>('take-back');
+/** Says what was done to more than one thing at once, with a way back from it beside the words. */
+const done = (words: string) => {
+  tell(words);
+  undoes = { step: editor.step };
+  takeBack.hidden = false;
+};
+takeBack.addEventListener('click', () => {
+  editor.undo();
+  say('Undone');
+  play.focus({ preventScroll: true });
+});
 const say = (words: string) => {
   // The same words again are only said where they are not quite the same.
   said.textContent = said.textContent === words ? `${words}\u00a0` : words;
@@ -153,7 +171,7 @@ const tools = createTools(editor, { frame, say, tell, silences: () => hushing.pr
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
 const hushing = createHushing(editor, {
-  ...{ say, tell, changed: () => later() },
+  ...{ say, tell, done, changed: () => later() },
   loud: (media) => sound.allLoud(media, framesOf(media)),
 });
 const timeline = createTimeline({
@@ -211,11 +229,14 @@ function addThem(): void {
   const [first] = missing(editor.project);
   const its = (project: Project) =>
     project.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title' && what.style === first)?.id;
-  const done = editor.edit(withTitles, {
+  const before = editor.project;
+  const put = editor.edit(withTitles, {
     choose: (next) => ({ kind: 'item', id: its(next)! }),
   });
-  say(done ? 'Added. What the first of them says is in the details.' : 'There is no room for them.');
-  const item = done && findItem(editor.project, its(editor.project)!);
+  if (!put) return tell('There is no room for them.');
+  const came = missing(before).filter((one) => !missing(editor.project).includes(one));
+  done(`${came.length > 1 ? 'Title and credits are' : first === 'title' ? 'A title is' : 'Credits are'} in, and can be changed in the details.${lengthAfter(before, editor.project)}`); // prettier-ignore
+  const item = findItem(editor.project, its(editor.project)!);
   if (!item) return;
   go(item.item.at + overlapAt(item.items, item.i));
   tabs.go('details');
@@ -239,7 +260,7 @@ const guiding = createGuiding(() => editor.project, {
   music: () => find('music').click(),
   even() {
     editor.edit((from) => setEvened(from, {}));
-    tell('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
+    done('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
   },
   prompter: () => {
     tabs.go('script');
@@ -306,7 +327,8 @@ const make = (id: string, by: 'film' | 'voice') => {
       ?.click();
   });
 };
-const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem() });
+const lining = createLining(editor, done);
+const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem(), lineUp: () => lining(false) });
 const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
@@ -469,6 +491,7 @@ function withScript(wanted = find('panels').dataset.tab === 'script'): void {
         quiet: () => void playing.pause(),
         take: takeFiles,
         part: toPart,
+        lineUp: () => lining(true),
       });
       scripting.show();
       done(true);
@@ -514,11 +537,14 @@ const settings = createSettings(editor, {
     show();
   },
   closed: () => show(),
+  timed: () => moved(),
 });
 
 /** All that shows the project, once for however much was changed. */
 function show(): void {
   const { project } = editor;
+  // What was said of it is as old as the button, once something else is done.
+  if (undoes && undoes.step !== editor.step) tell('');
   for (const media of project.media) thumbs.want(media);
   tones.show();
   cueing.show();
@@ -561,6 +587,16 @@ function show(): void {
   settings.show();
   moved();
 }
+let ways: { readonly of: Project; readonly all: readonly number[] } | undefined;
+/** Where the next shot begins, or the one before. Well into a shot that is its own beginning, as with songs. */
+const shotBy = (by: -1 | 1): number | undefined => {
+  const { project } = editor;
+  if (ways?.of !== project) ways = { of: project, all: [0, ...stops(project)] };
+  const at = frame();
+  return by > 0 ? ways.all.find((one) => one > at) : ways.all.findLast((one) => one < (at > RATE ? at - RATE + 1 : at));
+};
+const [before, after] = [find<HTMLButtonElement>('before'), find<HTMLButtonElement>('after')];
+for (const [one, by] of [[before, -1], [after, 1]] as const) one.addEventListener('click', () => go(shotBy(by) ?? 0)); // prettier-ignore
 let asked = 0;
 /** Not at once, as much can come of one press, or of many small pictures. */
 function later(): void {
@@ -592,8 +628,9 @@ function moved(): void {
     play.querySelector('use')!.setAttribute('href', `#i-${words.toLowerCase()}`);
   }
   play.disabled = !length;
-  const at = `${clock(frame())} of ${clock(length)}`;
+  const at = `${timeOf(frame())} of ${timeOf(length)}`;
   if (time.textContent !== at) time.textContent = at;
+  [before.disabled, after.disabled] = [!length || !frame(), !length || shotBy(1) === undefined];
   timeline.at(frame(), playing.on);
   handles.show();
   // As it plays nobody sets anything, and the rows wait.
@@ -712,9 +749,18 @@ function bring(all: readonly File[]): void {
     // For the shots, as they were filmed, by the numbers that a camera or a phone gives them.
     if (nextToFilm(editor.project)) others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const filmed: string[] = [];
+    let scored = '';
     const { wrong } = await open([...others, ...sounds], (project, media) => {
       if (media.kind === 'font') return project;
-      if (media.kind === 'sound') return addSound(project, media.id);
+      if (media.kind === 'sound') {
+        const next = addSound(project, media.id);
+        const its = next.layers.find(({ items }) =>
+          items.some(({ what }) => 'media' in what && what.media === media.id),
+        );
+        // The first is taken for its music, which is as long as the picture, and nobody asked for that in so many words.
+        if (its?.under !== undefined && !project.layers.some(({ id, under }) => id === its.id && under !== undefined)) scored = media.name; // prettier-ignore
+        return next;
+      }
       const shot = media.kind === 'video' ? nextToFilm(project) : undefined;
       if (shot) {
         const next = film(project, shot.id, media.id);
@@ -724,9 +770,11 @@ function bring(all: readonly File[]): void {
       }
       return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
-    const words = [wrong, filmed.length ? `${filmed.join(', ')}. Undo takes ${filmed.length > 1 ? 'them' : 'it'} out again.` : ''].filter(Boolean).join(' '); // prettier-ignore
+    const did = [filmed.length ? `${filmed.join(', ')}.` : '', scored ? `${scored} is under the picture, ends with it, and goes quieter under speech.` : ''].filter(Boolean); // prettier-ignore
+    const words = [wrong, ...did].filter(Boolean).join(' ');
     // A pack that came with them may have been put on meanwhile, and what was said of that is not to go unread.
-    if (words || status.textContent === OPENING) tell(words);
+    if (did.length) done(words);
+    else if (words || status.textContent === OPENING) tell(words);
     if (first) timeline.fit();
   });
 }

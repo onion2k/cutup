@@ -3,7 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { add, addLayer, addMedia, change, findItem, idOf, move, remove, setJoin, setTransition, split } from '../src/core/edits'; // prettier-ignore
 import type { Item, Project } from '../src/core/project';
 import { addShot, beginning, changeShot, moveShot, removeShot } from '../src/core/script';
-import { film, itemsOf, lineUp, nextToFilm, opened, setShot, voicedInLine, withTitles } from '../src/core/shots';
+import {
+  film,
+  itemsOf,
+  lineUp,
+  nextToFilm,
+  opened,
+  setShot,
+  stops,
+  stretches,
+  voicedInLine,
+  withTitles,
+} from '../src/core/shots';
 import { soundApart } from '../src/core/tools';
 import { ME, unread, voiced } from '../src/core/voice';
 import { broken } from './rules';
@@ -357,4 +368,52 @@ it('a script begins with its first words', () => {
   expect(beginning(project.script)).toBe('Hello');
   expect(beginning(changeShot(project, one, { says: 'Why  now? Because' }).script)).toBe('Why now');
   expect(beginning([])).toBeUndefined();
+});
+
+describe('where the shots are', () => {
+  const where = (project: Project) => stretches(project).map(({ i, from, to }) => `${i + 1}: ${from}-${to}`);
+
+  it('is from where each begins to where the next does, in the order they come', () => {
+    const { project, one, two, three, short } = begun();
+    expect([where(project), stops(project)]).toEqual([[], []]);
+    const all = [one, two, three].reduce((from, shot) => film(from, shot, short), project);
+    // The title goes into the first, each into the next, and the last into the credits.
+    const items = layer(all);
+    expect(where(all)).toEqual([1, 2, 3].map((n) => `${n}: ${items[n]!.at}-${n < 3 ? items[n + 1]!.at : items[3]!.at + 60}`)); // prettier-ignore
+    const overs = items.map((item, i) => (i ? items[i - 1]!.at + items[i - 1]!.lasts - item.at : 0));
+    expect(stops(all)).toEqual(items.map((item, i) => item.at + overs[i]!));
+    // Cut in two it is still one shot.
+    const cut = split(all, items[1]!.id, items[1]!.at + 30);
+    expect([where(cut), stops(cut)]).toEqual([where(all), stops(all)]);
+  });
+
+  it('is twice where it is in two places, and up to the end of what is said', () => {
+    const { project, one, two, short } = begun();
+    const bare = [one, two].reduce((from, shot) => add(from, PICTURES, { media: short }, shot === one ? 0 : 100), project); // prettier-ignore
+    const [a, b] = layer(bare).map(({ id }) => id) as [string, string];
+    const again = add(bare, PICTURES, { media: short }, 200);
+    const all = setShot(setShot(setShot(again, a, one), b, two), idOf(again), one);
+    expect(where(all)).toEqual(['1: 0-60', '2: 100-160', '1: 200-260']);
+    expect(stops(all)).toEqual([0, 100, 200]);
+    // A voice of 4 seconds goes on after its picture, and no farther than the next.
+    expect(where(say(setShot(setShot(bare, a, one), b, two), one, 4))[0]).toBe('1: 0-100');
+  });
+
+  it('is by its voice where nothing was filmed for it', () => {
+    const { project, one, two } = begun();
+    const said = say(say(project, one, 2), two, 1);
+    const [first, second] = layer(said, SOUNDS);
+    expect(where(said)).toEqual([`1: ${first!.at}-${first!.at + 60}`, `2: ${second!.at}-${second!.at + 30}`]);
+    expect(stops(said)).toEqual([first!.at, second!.at]);
+  });
+});
+
+it('brings only the cards that it is asked for', () => {
+  const { project, one, short } = begun();
+  const bare = add(project, PICTURES, { media: short }, 0);
+  const shot = setShot(bare, idOf(bare), one);
+  expect(order(good(lineUp(shot, { cards: ['credits'] })))).toBe(`${one} credits`);
+  expect(order(good(lineUp(shot, { cards: ['title'] })))).toBe(`title ${one}`);
+  expect(lineUp(shot, { cards: [] })).toBe(shot);
+  expect(lineUp(shot, { cards: ['title', 'credits'] })).toEqual(lineUp(shot));
 });

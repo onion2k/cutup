@@ -29,7 +29,7 @@ const tool = (page: Page, name: string) => page.getByRole('toolbar', { name: 'Ti
 const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
 };
-const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
+const undo = (page: Page) => page.locator('#undo');
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
 const itemsOf = async (page: Page) => (await project(page)).layers.flatMap(({ items }) => items);
 
@@ -158,7 +158,7 @@ test('a sound comes in and goes, is taken off its picture, and the picture is pu
   await settings(page).getByRole('button', { name: 'Take the sound off' }).click();
   await page.getByRole('button', { name: 'Back to editing' }).click();
   expect((await laid(page)).map((all) => all.length > 0)).toEqual([true, true]);
-  await expect(details(page).getByText('Sound 1')).toBeVisible();
+  await expect(details(page).getByText('Sound', { exact: true })).toBeVisible();
   const [sound, video] = await itemsOf(page);
   expect([sound!.what.kind, sound!.lasts, sound!.fades, video!.volume, video!.fades]).toEqual(['sound', lasts, { in: 15, out: 1 }, 0, undefined]); // prettier-ignore
   await undo(page).click();
@@ -225,7 +225,7 @@ test('silences are shown on a sound, and cut out by the button and by the key', 
   await at(page, 'Talk').focus();
   await press(page, 'q');
   expect((await laid(page)).at(-1)).toBe('Talk 0+60, Talk 60+30, Talk 90+33');
-  await expect(page.locator('#said')).toHaveText('2 silences, 1.5 s in all, cut');
+  await expect(page.locator('#status')).toHaveText(/^2 silences, 1\.5 s in all, cut\. It was .* long, and is .*\.$/);
   await undo(page).click();
   expect(await laid(page)).toEqual(was);
   await at(page, 'Talk').click();
@@ -261,7 +261,7 @@ test('a sound layer goes quieter under what is said on another', async ({ page }
     });
   };
   expect(await loud()).toBeCloseTo(1, 1);
-  await page.locator('.head', { hasText: 'Sound 1' }).click();
+  await page.locator('.head', { hasText: 'Music 1' }).click();
   const box = details(page).getByRole('checkbox', { name: 'Quieter under speech' });
   const down = details(page).getByRole('spinbutton', { name: 'Goes down to' });
   await expect(down).toBeHidden();

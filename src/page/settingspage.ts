@@ -10,6 +10,7 @@ import type { Project } from '../core/project';
 import { createColouring } from './colouring';
 import type { Editor } from './editor';
 import { createOutlining } from './outlining';
+import { byFrames, setByFrames } from './times';
 import { ownUndo, selectRow, textRow, type Row } from './rows';
 
 const FACES: Readonly<Record<Font, string>> = { heading: 'Title font', body: 'Text font', label: 'Label font' };
@@ -44,7 +45,11 @@ export interface SettingsPage {
 
 export function createSettings(
   editor: Editor,
-  { opened, closed }: { opened: () => void; closed: () => void },
+  {
+    opened,
+    closed,
+    timed,
+  }: { opened: () => void; closed: () => void; /** Told once times are written otherwise. */ timed: () => void },
 ): SettingsPage {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [page, app, leads] = [find('settings'), find('app'), find('to-settings')];
@@ -59,6 +64,12 @@ export function createSettings(
   const files = ({ media }: Project) => [['', 'This device’s own'], ...media.filter(({ kind }) => kind === 'font').map(({ id, name }) => [id, name.replace(/\.(ttf|otf|woff2?)$/i, '')])] as [string, string][]; // prettier-ignore
   for (const font of FONTS)
     row(selectRow(FACES[font], (media) => editor.edit((from) => setPack(from, { fonts: { [font]: media } }))), (from) => ({ now: packOf(from).fonts[font] ?? '', all: files(from) })); // prettier-ignore
+  const times = selectRow('Times are in', (to) => {
+    setByFrames(to === 'frames');
+    timed();
+  });
+  times.show({ now: byFrames() ? 'frames' : 'tenths', all: [['tenths', 'Seconds, as 0:07.4'], ['frames', 'Seconds and frames, as 0:07.12']] }); // prettier-ignore
+  find('settings-times').append(times.element);
   const keys = document.createElement('dl');
   for (const [key, words] of KEYS) {
     const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];

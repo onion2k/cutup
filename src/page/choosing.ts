@@ -2,6 +2,8 @@
 import { nameOfTitle } from '../core/cards';
 import { findItem, setJoin, setTransition } from '../core/edits';
 import { planOf } from '../core/plan';
+import { mainOf } from '../core/shots';
+import { isMusic } from '../core/tools';
 import { endOf, overlapAt, type Item, type Layer, type Look, type Project } from '../core/project';
 
 /** A join goes by the id of the item that is come to, and a part of the plan by that of `planOf`. */
@@ -53,12 +55,36 @@ export const listed = ({ layers }: Project): Layer[] => [
   ...layers.filter(({ kind }) => kind === 'picture').reverse(),
   ...layers.filter(({ kind }) => kind === 'sound'),
 ];
-/** Pictures are counted from the back, so that one that is added does not give the others new names. */
-export function layerName({ layers }: Project, id: string): string {
-  const layer = layers.find((one) => one.id === id);
-  if (!layer) return '';
-  const nth = layers.filter(({ kind }) => kind === layer.kind).indexOf(layer) + 1;
-  return `${layer.kind === 'picture' ? 'Picture' : 'Sound'} ${nth}`;
+const named = new WeakMap<Project, ReadonlyMap<string, string>>();
+/**
+ * What a layer is called: what somebody named it, or after what is on it. Those that would have one name are counted from the
+ * back, so that one that is added does not give the others new ones.
+ */
+export function layerName(project: Project, id: string): string {
+  let names = named.get(project);
+  if (!names) named.set(project, (names = namesOf(project)));
+  return names.get(id) ?? '';
+}
+function namesOf(project: Project): ReadonlyMap<string, string> {
+  const { layers, media, script = [] } = project;
+  const main = mainOf(project);
+  const shots = new Set(script.map((shot) => shot.id));
+  const voices = new Set(media.flatMap(({ id, voice }) => (voice ? [id] : [])));
+  const usual = (layer: Layer, i: number) => {
+    if (layer.kind === 'picture')
+      return layer === main ? 'Main video' : i < layers.indexOf(main!) ? 'Behind' : 'Overlay';
+    const says = ({ shot, what }: Item) => shots.has(shot ?? '') || ('media' in what && voices.has(what.media));
+    if (layer.items.some(says)) return 'Narration';
+    return layer.items.some((one) => isMusic(project, one)) ? 'Music' : 'Sound';
+  };
+  const all = layers.map((layer, i) => ({ id: layer.id, own: layer.name, name: layer.name ?? usual(layer, i) }));
+  return new Map(
+    all.map(({ id, own, name }) => {
+      const same = all.filter((one) => one.own === undefined && one.name === name);
+      const nth = same.findIndex((one) => one.id === id) + 1;
+      return [id, own ?? (same.length > 1 ? `${name} ${nth}` : name)];
+    }),
+  );
 }
 /** Where a layer is to be put, among all of them, to go one up or down in the list. */
 export function layerBeside(project: Project, id: string, by: -1 | 1): number | undefined {
@@ -68,10 +94,15 @@ export function layerBeside(project: Project, id: string, by: -1 | 1): number | 
   return other && other.kind === list[i]?.kind ? project.layers.indexOf(other) : undefined;
 }
 
-/** The name of its file without its ending, or the words of a title. */
+/**
+ * The name of its file without its ending, or the words of a title. A voice that was read or recorded for a shot goes by what
+ * it says, as its file is named after the place that shot had then, which is another once it is moved.
+ */
 export function itemName({ media, pack }: Project, { what }: Item): string {
   if (what.kind === 'title') return nameOfTitle(what, pack);
-  return (media.find(({ id }) => id === what.media)?.name ?? 'A file that is not here').replace(/\.\w{2,4}$/, '');
+  const file = media.find(({ id }) => id === what.media);
+  const says = file?.voice?.parts.map(({ says }) => says).join(' ');
+  return says?.trim() || (file?.name ?? 'A file that is not here').replace(/\.\w{2,4}$/, '');
 }
 
 /** What there is on a layer to go through, in order: each item, and before it how it is come to. */

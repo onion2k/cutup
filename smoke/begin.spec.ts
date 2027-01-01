@@ -77,5 +77,5 @@ test('music ends with the picture and goes quieter under speech, whichever of a 
   await expect.poll(async () => (await project(page)).layers[0]!.items.length).toBe(1);
   const [sounds] = (await project(page)).layers;
   expect(sounds).toMatchObject({ under: 0.25, items: [{ at: 0, lasts: 15, fades: { out: 7 } }] });
-  await expect(page.locator('#time')).toContainText('of 0:00.15');
+  await expect(page.locator('#time')).toContainText('of 0:00.5');
 });

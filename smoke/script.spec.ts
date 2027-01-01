@@ -226,7 +226,7 @@ test('it is read in large type that goes by itself, as fast as is said, and is h
   await page.keyboard.press('Space');
 
   // From shot to shot, and in another size at the same words.
-  await page.getByRole('button', { name: 'Next shot' }).click();
+  await page.getByLabel('Teleprompter').getByRole('button', { name: 'Next shot' }).click();
   const second = await where();
   expect(second).toBeGreaterThan(0.25);
   await page.keyboard.press('ArrowRight');

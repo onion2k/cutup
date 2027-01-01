@@ -8,17 +8,24 @@ export const NEAREST = 16;
 /** A video shorter than this is not spread over the whole of the timeline, in frames. */
 const SHORT = 10 * RATE;
 
-/** Minutes, seconds and frames, as in 0:07.12, which is twelve frames after seven seconds. */
-export function clock(frame: number): string {
-  const seconds = Math.floor(frame / RATE);
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${Math.floor(seconds / 60)}:${two(seconds % 60)}.${two(Math.floor(frame) % RATE)}`;
+const two = (value: number) => String(value).padStart(2, '0');
+const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+/** Minutes and whole seconds, as in 0:07. */
+export const whole = (frame: number): string => minutes(Math.floor(frame / RATE));
+/**
+ * Minutes and seconds to the nearest tenth, as in 0:07.4, which is what `lasting` says of a length. By `frames` it is
+ * 0:07.12, which is twelve frames after seven seconds, and which most people would take for seven seconds and some.
+ */
+export function clock(frame: number, frames = false): string {
+  if (frames) return `${whole(frame)}.${two(Math.floor(frame) % RATE)}`;
+  const tenths = Math.round((Math.floor(frame) * 10) / RATE);
+  return `${minutes(Math.floor(tenths / 10))}.${tenths % 10}`;
 }
 /** The same for someone who hears it. */
 export function spoken(frame: number): string {
-  const [minutes, seconds, frames] = [Math.floor(frame / RATE / 60), Math.floor(frame / RATE) % 60, Math.floor(frame) % RATE]; // prettier-ignore
+  const [mins, seconds, frames] = [Math.floor(frame / RATE / 60), Math.floor(frame / RATE) % 60, Math.floor(frame) % RATE]; // prettier-ignore
   const some = (value: number, what: string) => (value ? [`${value} ${what}${value === 1 ? '' : 's'}`] : []);
-  const words = [...some(minutes, 'minute'), ...some(seconds, 'second'), ...some(frames, 'frame')];
+  const words = [...some(mins, 'minute'), ...some(seconds, 'second'), ...some(frames, 'frame')];
   return words.join(' ') || 'the start';
 }
 /** A length, in seconds. */
@@ -28,7 +35,8 @@ export const lasting = (frames: number): string => `${(frames / RATE).toFixed(1)
 export const fitting = (length: number, width: number): number =>
   Math.max(0.01, Math.min(NEAREST, (width * 0.94) / Math.max(SHORT, length)));
 
-const STEPS = [1, 5, 15, 30, 60, 150, 300, 600, 900, 1800, 3600] as const;
+/** Each is so many tenths of a second, so that no two times that are written are the same. */
+const STEPS = [3, 6, 15, 30, 60, 150, 300, 600, 900, 1800, 3600] as const;
 /** How many frames there are from one time that is written to the next, for them to be so many pixels apart at least. */
 export const stepFor = (scale: number, apart: number): number =>
   STEPS.find((step) => step * scale >= apart) ?? STEPS[STEPS.length - 1]!;

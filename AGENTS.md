@@ -84,6 +84,8 @@ pinned to a version whose browser is on this machine.
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
     The first clip or voice brings the title and the credits, by `opened` for a voice, and `withTitles` puts in those that are missing. A script that is only read aloud is lined up too, as long as those cards are all there is to see.
+    `stretches` says where each shot is on the timeline, and `stops` where one is gone to from shot to shot.
+  - `outcome.ts`: what something done to all of a video comes to, in a few words, from the two projects alone: said before the video is lined up, and after.
   - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
     before one is saved: black, silence, a shot that is not in it, words over a picture, nothing round one. What only a drawing tells is worked out there too,
     of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
@@ -166,11 +168,12 @@ pinned to a version whose browser is on this machine.
   - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It goes by itself and is steered, so it can be
     a frame or two out as it plays. Held still, it is exact.
   - `sound.ts`, `sound.worker.ts`: what can be heard in a file, and the mix. `spans.ts`: which parts of which files that needs decoded.
-  - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed.
+  - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed. **What is done to more than one thing at once is said by its `done`,** which has Undo beside the words until something else is done.
   - `editor.ts`: the project as it is worked on, what is chosen in it, and the way back. **Every change goes through its `edit` or `drag`.**
     `doing` makes many changes one step back, up to `settle`. Files that come in together are one by `OPEN`, which no other `settle` ends. An id that was undone is never given to another.
   - `choosing.ts`: what can be chosen (items, a join, a layer: with several, `also` has all but the first), what it is called, and what is beside it. A join goes by the item it leads to.
-  - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
+  - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. Every other shot lies on another ground, by `--bands`, and each item says the number of its shot. `fronts.ts`: what stands before a row, with the button that folds it, which a phone has no room for.
+    A layer is called after what is on it, by `layerName` in `choosing.ts`, or by its own `name`. `times.ts`: whether times are in tenths or in frames, and **every time that is read is written by its `timeOf`**. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
     The points of what is chosen are marks on it, by `allMarks`, which a press goes to and the mouse drags.
   - `pointing.ts`: the rows for how something moves, and for how an effect comes and goes, with the way from point to point.
@@ -201,6 +204,7 @@ pinned to a version whose browser is on this machine.
     `reading.worker.ts`: have one read, a sentence at a time.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
+    `lining.ts`: what is asked before the video is lined up, wherever that is pressed.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
   - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer. How all of them look is on the page of settings.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
@@ -322,6 +326,9 @@ wrote it, and is never written again.
 - **Checks that were let be:** more of the same since; less, and then as much again; undone; all said again; a check that is not known here; a file that is missing, which cannot be; put right in Save, which stays open.
 - **A ready-made hook:** a blank left empty, or that ends in `?` or in dots, or has a `$` in it; one's own words typed first, which come back; the words changed by hand after, when the blanks go.
 - **The page of settings:** nothing chosen; what is chosen gone by undoing while it is open; opened from what is not there any more as it closes; Escape in a dialog over it; typed in and closed at once; a phone, where the way back has to be in sight; the graphics card drawing at another size.
+- **Where the shots are:** no script; a shot in two places, or in pieces; one with a voice alone, or whose voice goes on after its picture; one over the next; nothing on the timeline.
+- **What can be undone beside the words that say it was done:** undone by the key instead; something else done since; something measured since, which nobody did; other words said meanwhile.
+- **Rows:** two layers of one name; a name of spaces, or too long; a layer moved behind the main one; folded, with what is on it chosen or drawn round; folded, and the window then made a phone's.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
@@ -478,6 +485,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How long a script takes to say is a guess, by words a minute and a pause for each full stop. A language written with no spaces counts as next to nothing.
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
+- Which layers are folded is forgotten on a reload, but for the captions and the plan. On a phone no row is folded. What `layerName` takes for narration is whatever is of a shot or was read or recorded, so a voiceover that was made elsewhere is called Music.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
 - Which shots could be which part of the plan is a guess by time alone, tried on two scripts. What only a drawing tells is said in the details once somebody asks for it there or has opened Save, and after the next change it is to be asked for again.
