@@ -107,9 +107,10 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
     ...(transition ? { comes_by: transition.id, over: seconds(overlapAt(items, i)) } : {}),
   };
 }
-const layerOf = (project: Project, { id, kind, items, under }: Layer) => ({
+const layerOf = (project: Project, { id, kind, items, under, name }: Layer) => ({
   id,
   kind,
+  ...(name ? { name } : {}),
   ...(under === undefined ? {} : { quieter_under_speech: round(under) }),
   items: items.map((_, i) => itemOf(project, items, i)),
 });
@@ -214,6 +215,8 @@ export function differs(before: Project, after: Project): string[] {
   ended();
   const gone = [...was.keys()].filter((id) => !is.has(id));
   if (gone.length) all.push(`Gone: ${gone.join(', ')}.`);
+  const names = ({ layers }: Project) => JSON.stringify(layers.map(({ id, name }) => [id, name]).filter(([, name]) => name)); // prettier-ignore
+  if (names(before) !== names(after)) all.push('The names of layers were changed.');
   if (before.frame !== after.frame) all.push(`The shape was ${before.frame}, and is ${after.frame}.`);
   if (before.pack !== after.pack) all.push(after.pack ? `The pack that is on is ${after.pack.from?.name || 'one of its own'}, as it is now.` : 'No pack is on.'); // prettier-ignore
   if (before.script !== after.script) all.push('The script was changed.');

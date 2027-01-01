@@ -460,6 +460,19 @@ export const DOINGS = {
     if (next === project) refuse('No sound layer has room for it there, and there can be no more of them.');
     return { project: next, said: `The sound of ${id} is ${edits.idOf(next)}, on ${edits.findItem(next, edits.idOf(next))!.layer.id}.` }; // prettier-ignore
   }), // prettier-ignore
+  layer_name: doing(
+    'Calls a layer by a name of its own on the timeline',
+    {
+      layer: { is: 'text', words: 'The id of a layer', needed: true },
+      name: { is: 'text', words: 'Up to 30 letters. After what is on it, if it is left out' },
+    },
+    (project, { layer: id, name = '' }) => {
+      layerIn(project, id);
+      const next = edits.setLayerName(project, id, name);
+      const now = edits.layerNamed(name);
+      return next === project ? already(project, `${id} is so`) : { project: next, said: now ? `${id} is called ${now}.` : `${id} has no name of its own.` }; // prettier-ignore
+    },
+  ),
   quieter_under_speech: doing(
     'Has a sound layer go quieter while something is said on the others, as music does',
     {

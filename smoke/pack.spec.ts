@@ -105,9 +105,9 @@ test('its clips go on the timeline, become each other by its transition, and are
   // prettier-ignore
   await wear(page);
   await page.getByRole('button', { name: 'Add bricks.svg to the timeline' }).click();
-  await expect(page.locator('#time')).toContainText('of 0:04.00');
+  await expect(page.locator('#time')).toContainText('of 0:04.0');
   await page.getByRole('button', { name: 'Add sting.mp4 to the timeline' }).click();
-  await expect(page.locator('#time')).toContainText('of 0:06.00');
+  await expect(page.locator('#time')).toContainText('of 0:06.0');
   const items = (await project(page)).layers[1]!.items;
   expect(items.map(({ what }) => what.kind)).toEqual(['image', 'video']);
   expect(items[1]!.transition).toEqual({ id: 'WhipPan', settings: { blur: 0.3 } });

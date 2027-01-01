@@ -5,7 +5,7 @@
  */
 import { FIRST, mannerOf } from './aloud';
 import { BYS, canLeave, COMING, comes, isThroughout, wayOf } from './appearing';
-import { limited, settingsFrom } from './edits';
+import { layerNamed, limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
 import { CAPTIONS } from './cards';
 import { NO_CUE } from './cues';
@@ -416,7 +416,7 @@ export function readProject(value: unknown): Read {
   const layers: Layer[] = [];
   listOf(given.layers).forEach((one, l) => {
     const { kind, items } = loose(one) ?? {};
-    const under = loose(one)?.under;
+    const { under, name } = loose(one) ?? {};
     const known = kind === 'picture' || kind === 'sound' ? kind : undefined;
     const full = known && layers.filter((layer) => layer.kind === known).length >= MOST_LAYERS[known];
     const id = known && !full ? idOf(one) : undefined;
@@ -439,7 +439,8 @@ export function readProject(value: unknown): Read {
     });
     const quieter =
       known === 'sound' && typeof under === 'number' && under >= 0 && under <= 1 ? { under: under + 0 } : {};
-    layers.push({ id, kind: known, items: all, ...quieter });
+    const called = typeof name === 'string' ? layerNamed(name) : '';
+    layers.push({ id, kind: known, items: all, ...quieter, ...(called ? { name: called } : {}) });
   });
 
   const script: Shot[] = [];

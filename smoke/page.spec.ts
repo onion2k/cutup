@@ -8,7 +8,7 @@ const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xm
 test('files are lined up with a transition between each, and what cannot be used is named', async ({ page }) => {
   await expect(page.locator('#play')).toBeDisabled();
   await page.getByLabel('Add files').setInputFiles(['smoke/clips/thirty.mp4', 'smoke/clips/sixty.mov']);
-  await expect(page.locator('#time')).toHaveText('0:00.00 of 0:04.00');
+  await expect(page.locator('#time')).toHaveText('0:00.0 of 0:04.0');
   const files = [picture('a.svg', LEAVES), { name: 'odd.mp4', mimeType: 'video/mp4', buffer: Buffer.from('no') }, picture('b.svg', BRICKS)]; // prettier-ignore
   await page.getByLabel('Add files').setInputFiles(files);
   await expect(page.locator('#status')).toHaveText('odd.mp4 cannot be used. This browser cannot play it.');
@@ -33,7 +33,7 @@ for (const [width, height, scheme] of [
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme });
     await page.getByLabel('Add files').setInputFiles([picture('a.svg', LEAVES), picture('b.svg', BRICKS)]);
-    await expect(page.locator('#time')).toHaveText('0:00.00 of 0:07.00');
+    await expect(page.locator('#time')).toHaveText('0:00.0 of 0:07.0');
     // From the top of the page to the bottom by one key alone, and the keyboard is never lost.
     const seen: string[] = [];
     await page.getByLabel('Add files').focus();
@@ -48,7 +48,7 @@ for (const [width, height, scheme] of [
       seen.push(now);
       await page.keyboard.press('Tab');
     }
-    expect(seen).toEqual(expect.arrayContaining(['Add files', 'Undo', 'Play', 'Split', 'Fit', 'Place in the video', 'Picture 1, layer', 'Files', 'Remove a.svg'])); // prettier-ignore
+    expect(seen).toEqual(expect.arrayContaining(['Add files', 'Undo', 'Play', 'Split', 'Fit', 'Place in the video', 'Main video, layer', 'Files', 'Remove a.svg'])); // prettier-ignore
     expect(seen.filter((name) => name.startsWith('unseen'))).toEqual([]);
 
     const place = page.getByRole('slider', { name: 'Place in the video' });

@@ -9,7 +9,7 @@ import type { Journal } from './journal';
 import { createKeeping, type Keeping } from './keeping';
 import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
-import { clock } from './scale';
+import { timeOf } from './times';
 import type { Store } from './store';
 import { faceOf, wearing } from './wearing';
 
@@ -174,7 +174,7 @@ export function createProjects({
     [name.className, name.textContent, about.className] = ['name', title, 'soft'];
     const when = new Date(changed).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const why = refused === 'newer' ? 'Made by a newer version of Cutup' : 'It cannot be read';
-    about.textContent = [own ? 'Open now' : '', refused ? why : clock(lasts), when].filter(Boolean).join(', ');
+    about.textContent = [own ? 'Open now' : '', refused ? why : timeOf(lasts), when].filter(Boolean).join(', ');
     const press = (words: string, what: string, by: () => void) => {
       const made = button(words, by);
       made.setAttribute('aria-label', what);

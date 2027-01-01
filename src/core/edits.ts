@@ -20,6 +20,7 @@ import {
   lengthOf,
   LIMITS,
   LONGEST,
+  LONGEST_LAYER_NAME,
   LONGEST_TRANSITION,
   MOST_EFFECTS,
   MOST_ITEMS,
@@ -272,6 +273,18 @@ export function addLayer(project: Project, kind: Layer['kind']): Project {
 export function removeLayer(project: Project, id: string): Project {
   const layers = project.layers.filter((layer) => layer.id !== id);
   return layers.length === project.layers.length ? project : { ...project, layers };
+}
+/** What is left of something typed as the name of a layer: one line, and no longer than there is room for. */
+export const layerNamed = (name: string): string =>
+  cutShort(name.replace(/\s+/g, ' ').trim(), LONGEST_LAYER_NAME).trim();
+/** Calls a layer by a name of its own, or with nothing in that after what is on it. */
+export function setLayerName(project: Project, id: string, name: string): Project {
+  const layer = project.layers.find((one) => one.id === id);
+  const next = layerNamed(name);
+  if (!layer || next === (layer.name ?? '')) return project;
+  const { kind, items, under } = layer;
+  const named = { id, kind, items, ...(under === undefined ? {} : { under }), ...(next ? { name: next } : {}) };
+  return { ...project, layers: project.layers.map((one) => (one === layer ? named : one)) };
 }
 /** Puts a layer so many from the back. */
 export function moveLayer(project: Project, id: string, to: number): Project {

@@ -8,11 +8,14 @@ import { planOf, type Section } from '../core/plan';
 import { lengthOf } from '../core/project';
 import { mainOf } from '../core/shots';
 import type { Chosen } from './choosing';
-import { isOpen } from './folds';
+import { isOpen, setOpen } from './folds';
+import { canFold, createFront } from './fronts';
 import { spoken } from './scale';
 
 /** The name of what is remembered of somebody who wants none of this on the timeline. */
 export const HIDDEN = 'no plan';
+/** And of somebody who has its row folded to a strip, where the script still goes by it. */
+const SHUT = 'shut plan';
 
 export interface PlanRow {
   readonly on: boolean;
@@ -23,6 +26,8 @@ export interface PlanRow {
   /** Puts the places over the layer they are of, once that is where it is to be. */
   lie(): void;
 }
+
+const isShut = () => isOpen(SHUT) && canFold();
 
 const APART = 4;
 /** About how wide a letter is, and what is round the words of a button, in pixels, by which a name is said whole or not at all. */
@@ -40,10 +45,15 @@ const isThere = ({ spans }: Section) => spans.length > 0;
 /** How the video stands to it, for whoever hears it. */
 const stands = (one: Section) => (isThere(one) ? 'there' : one.shots.length ? 'written, and not in the video yet' : 'not there yet'); // prettier-ignore
 
-export function createPlanRow(rows: HTMLElement): PlanRow {
+/** `again` has all of the timeline shown, once its row was folded or unfolded. */
+export function createPlanRow(rows: HTMLElement, again: () => void): PlanRow {
   const [head, lane] = [document.createElement('div'), document.createElement('div')];
   [head.className, head.textContent] = ['head plan', 'Plan'];
   lane.className = 'plan';
+  const front = createFront(head, () => {
+    setOpen(SHUT, !isOpen(SHUT));
+    again();
+  });
   lane.setAttribute('role', 'group');
   lane.setAttribute('aria-label', 'Plan');
   const kept = new Map<string, HTMLElement>();
@@ -77,13 +87,20 @@ export function createPlanRow(rows: HTMLElement): PlanRow {
       return !isOpen(HIDDEN);
     },
     ends(project) {
-      return this.on ? Math.max(0, ...planOf(project).map(({ due }) => due?.to ?? 0)) : 0;
+      return this.on && !isShut() ? Math.max(0, ...planOf(project).map(({ due }) => due?.to ?? 0)) : 0;
     },
     show(project, chosen, scale) {
       used = new Set();
       places = [];
       const all = this.on ? planOf(project).flatMap((one) => (one.due ? [{ ...one, due: one.due }] : [])) : [];
       if (!all.length) return { row: [], over: [] };
+      const shut = isShut();
+      front.show('the plan', shut);
+      lane.classList.toggle('shut', shut);
+      if (shut) {
+        lane.replaceChildren();
+        return { row: [front.element, lane], over: [] };
+      }
       main = mainOf(project)?.id;
       const end = lengthOf(project);
       const over: HTMLElement[] = [];
@@ -137,7 +154,7 @@ export function createPlanRow(rows: HTMLElement): PlanRow {
       names.forEach((one, i) => lane.children[i] !== one && lane.insertBefore(one, lane.children[i] ?? null));
       while (lane.children.length > names.length) lane.lastElementChild!.remove();
       for (const key of kept.keys()) if (!used.has(key)) kept.delete(key);
-      return { row: [head, lane], over };
+      return { row: [front.element, lane], over };
     },
     lie() {
       const its = main && rows.querySelector<HTMLElement>(`.lane[data-layer="${main}"]`);

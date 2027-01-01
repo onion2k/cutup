@@ -15,7 +15,8 @@ import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { idOf, placeBy, placeName, PLACES, placesFor } from './placing';
 import { button, group, numberRow, ownUndo, selectRow, write } from './rows';
-import { clock, spoken } from './scale';
+import { spoken } from './scale';
+import { timeOf } from './times';
 import { timesOf, toTime } from './timing';
 import { createWriting, type Heard } from './writing';
 
@@ -389,7 +390,7 @@ export function createCaptioning(
       while (rows.length < all.length) rows.push(make(rows.length));
       all.forEach(({ says, at }, k) => {
         const { go, box } = rows[k]!;
-        const words = clock(at);
+        const words = timeOf(at);
         if (go.textContent !== words) {
           go.textContent = words;
           go.setAttribute('aria-label', `Go to caption ${k + 1}, at ${spoken(at)}`);
