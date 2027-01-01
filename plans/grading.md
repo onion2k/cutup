@@ -1,6 +1,6 @@
 # Cutup: the colours of a whole video
 
-State: building, part 4 of 4.
+State: landed on main at 84c2c02, 2027-01-01.
 
 Asked for 2026-12-31. Facts hold on `ea67b34`. The owner agreed to evening out clips and to one look for a video, and asked for colour grading as a shader. Which looks there are, and how the controls look, were chosen by whoever built it, and are for the owner to judge.
 
@@ -34,4 +34,4 @@ _Edge cases:_ under _The colours of a whole video_ and _Evening out_ in `AGENTS.
 - [x] **1. The shader.** _Check: `smoke/grading.spec.ts`, by sums done apart from it._
 - [x] **2. The look, in a project and a pack.** _Check: `test/grading.test.ts`, both fuzzers._
 - [x] **3. Evening out.** _Check: `test/grading.test.ts`, and two made clips in `smoke/grading.spec.ts`._
-- [ ] **4. The page, looked at, and all of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
+- [x] **4. The page, looked at, and all of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
