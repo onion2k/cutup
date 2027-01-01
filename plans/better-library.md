@@ -1,6 +1,6 @@
 # Cutup: folders, parts and dragging for the library
 
-State: building, part 4 of 4.
+State: landed on main at 6332c99, 2027-01-01.
 
 Agreed 2027-01-01. Facts hold on `51feb26`. It takes up what `clip-library.md` left out.
 
@@ -25,7 +25,7 @@ Agreed 2027-01-01. Facts hold on `51feb26`. It takes up what `clip-library.md` l
 - [x] 1. Folders and parts in `core/library.ts`, and a part put on a layer by `add` (`test/library.test.ts`, `test/edits.test.ts`, the fuzzer)
 - [x] 2. Folders on the page (`smoke/library.spec.ts`)
 - [x] 3. Parts, from the library and from the timeline (the same)
-- [ ] 4. Dragging, onto the timeline and onto folders (the same), and landed
+- [x] 4. Dragging, onto the timeline and onto folders (the same), and landed
 
 ## Left out
 
