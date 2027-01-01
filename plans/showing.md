@@ -32,11 +32,17 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-It stands at 715.6 KB of 750, measured. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room. Room is not needed: by what the library (7.1 KB) and the page for sounds (6.4 KB) came to, all six are guessed at 23 KB. Each part has a most, below. **One that goes over it stops and says so,** before anything is taken out or the limit is asked about.
+It stands at 717.7 KB of 750, measured at b4b3d5c. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room.
+
+Zoom and the post came out larger than was guessed, at up to 7 KB and 4.2 KB. With those, and 4 KB for starting from a video, 17.1 KB are left for the other three. They are guessed at 12 KB and have 14 KB at most, which leaves some 3 KB over. So all six fit, as long as nothing else of any size goes to main meanwhile. It is measured again before each part is begun.
+
+If they do not fit, the first place to look is the fonts of the looks, which are 274 KB of it. Made anew without their hints, and with the letters of western Europe alone, they came to 21 KB less. That was only weighed: nobody has looked at what it does to the letters, and a look that has been given out is not to change.
+
+Each part has a most, below. **One that goes over it stops and says so,** before anything is taken out or the limit is asked about.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Most, in KB gzipped | 4 | 4 | 5 | 3 | 4 | 3 |
+| Most, in KB gzipped | 4 | 7 | 6 | 3 | 5 | 4.2 |
 
 ## How it is built
 
