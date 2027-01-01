@@ -177,7 +177,7 @@ it('a countdown has a second for each number, then says what is at the end, and 
 });
 
 describe.each(FIGURES)('what is drawn of %s', (style) => {
-  const TEXTS = [MORE[style]!.text, '', ' \n\n ', 'One', 'W'.repeat(LONGEST_TEXT), 'x\n'.repeat(LONGEST_TEXT / 2), 'a: 1\n'.repeat(LONGEST_TEXT / 5), 'A: -5\nB: 1e9\n\nC: : :\nשלום: 4', '\u{1F600}'.repeat(250)]; // prettier-ignore
+  const TEXTS = [MORE[style]!.text, '', ' \n\n ', 'One', 'W'.repeat(LONGEST_TEXT), 'x\n'.repeat(LONGEST_TEXT / 2), 'a: 1\n'.repeat(LONGEST_TEXT / 5), 'A: -5\nB: 1e9\n\nC: : :\nשלום: 4', '\u{1F600}'.repeat(250), 'Oslo\n'.repeat(100), 'Rome > Lima > Suva > Nuuk\n'.repeat(19), '99, 0: Far\n85, 180: x\n-85, -180: y']; // prettier-ignore
   it.each(SHAPES)('stays in its room, clear of phones, whatever it says, at any moment, %s', (shape) => {
     const { width, height } = FRAMES[shape];
     const clear = clearOf(shape) ?? { left: 0, top: 0, right: 1, bottom: 1 };
@@ -189,7 +189,7 @@ describe.each(FIGURES)('what is drawn of %s', (style) => {
     for (const text of TEXTS)
       for (const arriving of [undefined, build(0), build(7), build(100), build(299), build(0, 1), build(2, 5)])
         for (const one of drawn(style, text, arriving, shape)) {
-          const at = 'box' in one ? one.box : 'words' in one ? one.at : 'ring' in one ? ([one.ring[0] - one.ring[2], one.ring[1] - one.ring[2], 2 * one.ring[2], 2 * one.ring[2]] as const) : undefined; // prettier-ignore
+          const at = 'box' in one ? one.box : 'words' in one ? one.at : 'ring' in one ? ([one.ring[0] - one.ring[2], one.ring[1] - one.ring[2], 2 * one.ring[2], 2 * one.ring[2]] as const) : 'picture' in one ? one.picture : 'path' in one ? one.inside : undefined; // prettier-ignore
           const all = at ? [at] : 'line' in one ? one.line.map(([left, top]): Box => [left, top, 0, 0]) : [];
           // Asked of each by itself it would take most of a minute.
           const inside = all.every(
@@ -211,7 +211,10 @@ describe.each(FIGURES)('what is drawn of %s', (style) => {
     const said = wordsIn(whole).join(' ').toLowerCase();
     // A countdown is never whole: it has one thing at a time.
     if (style === 'countdown') return;
-    for (const word of MORE[style]!.text.toLowerCase().match(/[^\s:|*]+/g)!)
+    // Where a name points is not said, but shown.
+    for (const word of MORE[style]!.text.toLowerCase()
+      .replace(/^\d+, \d+/gm, '')
+      .match(/[^\s:|*>]+/g)!)
       expect(said.replace('–', '-')).toContain(word);
     const late = drawn(style, undefined, build(270));
     expect(JSON.stringify(late).replace(/"letters":\d+/g, '')).toBe(JSON.stringify(whole).replace(/"letters":\d+/g, '')); // prettier-ignore

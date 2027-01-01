@@ -390,7 +390,9 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
   const layers = project.layers.filter(({ kind }) => kind === 'picture');
   const mine = layers.find(({ id }) => id === layerId) ?? layers[0];
   if (!isName(style)) return project;
-  const given = { ...startOf(style, project.pack), style };
+  // What is labelled is a picture, and the last that came is the likeliest.
+  const image = cardOf({ style }, project.pack).figure?.kind === 'labels' && project.media.findLast(({ kind }) => kind === 'image'); // prettier-ignore
+  const given = { ...startOf(style, project.pack), style, ...(image ? { picture: image.id } : {}) };
   if (style === 'title' && mine) {
     // Before the first there is, however short that is, and all of them make way together.
     const { items } = mine;

@@ -292,7 +292,7 @@ export interface Shot {
 }
 
 /** Everything that is looked for before a video is saved. An id is kept once given out, as what was let be goes by it. `checks.ts` has what each says. */
-export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare'] as const; // prettier-ignore
+export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured'] as const; // prettier-ignore
 export type CheckId = (typeof CHECKS)[number];
 /** One of them that somebody has let be, and how much there was of it then: so many times, or so many seconds. */
 export interface LetBe {
