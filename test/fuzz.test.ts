@@ -18,6 +18,7 @@ import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
 import { lengthOf, newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
 import { outlineOf } from '../src/core/outline';
+import * as posts from '../src/core/post';
 import * as plan from '../src/core/plan';
 import { checksOf, trimmed } from '../src/core/checks';
 import { begun as beginning, fitOf, fitted, isOffered } from '../src/core/fitting';
@@ -531,7 +532,33 @@ function fittedTo(from: Project, random: Random): Done {
   return { name: 'toMusic', next, check };
 }
 
+/** Writes the post, or has it go by the script again, by which nothing else is changed, and says nothing that nobody did. */
+function postedTo(project: Project, random: Random): Done {
+  const place = oneOf(random, ['linkedin', 'youtube'] as const);
+  const says = oneOf(random, [undefined, undefined, ...WORDS, posts.postOf(project, place), 'x'.repeat(4999) + '😀']);
+  const next = posts.putPost(project, place, says);
+  const check = () => {
+    if (!same({ ...next, post: undefined }, { ...project, post: undefined })) return 'something else was changed';
+    const { text, own } = posts.postFor(next, place);
+    if (text !== (says ?? posts.postOf(project, place)).slice(0, text.length)) return 'it says something else';
+    if (own && says === undefined) return 'it does not go by the script again';
+    const [feed, film] = [posts.postOf(next, 'linkedin'), posts.postOf(next, 'youtube')];
+    if (Math.max(feed.length, film.length) > 5000) return 'it is longer than a post can be';
+    const bare = (words: string) => words.replace(/\s/g, '');
+    const said = bare((next.script ?? []).map((shot) => shot.says).join(''));
+    if (bare(feed) !== said.slice(0, bare(feed).length) || (feed.length < 4990 && bare(feed) !== said)) return 'it is not what the script says'; // prettier-ignore
+    const { lines, why } = posts.chapterTimes(next);
+    if (!!why !== !lines.length || lines.length === 1 || lines.length === 2) return 'its chapters are neither there nor not'; // prettier-ignore
+    const starts = lines.map((one) => Number(one.slice(0, 2)) * 60 + Number(one.slice(3, 5)));
+    const ends = [...starts.slice(1), Math.floor(lengthOf(next) / 30)];
+    if (lines.length && (starts[0] !== 0 || starts.some((at, i) => ends[i]! - at < 10))) return 'its chapters are not as YouTube has them'; // prettier-ignore
+    return film.endsWith(film ? lines.join('\n') : '') ? undefined : 'its chapters were left off';
+  };
+  return { name: `post ${place} ${says?.slice(0, 20)}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.01) return postedTo(project, random);
   if (random() < 0.05) return fittedTo(project, random);
   if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);

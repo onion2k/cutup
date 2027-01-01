@@ -5,7 +5,7 @@
  */
 import type { Project } from '../core/project';
 import { addressed, addressOf } from './address';
-import type { Journal } from './journal';
+import type { Journal, Written } from './journal';
 import { createKeeping, type Keeping } from './keeping';
 import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
@@ -41,7 +41,7 @@ export interface Projects {
   /** Has the one that is open be downloaded as a file, and says what that is called. */
   export(): Promise<string>;
   /** Has the one that is open be put in the journal, as it was saved and may be posted. */
-  posted(): void;
+  posted(words?: Written): void;
   /** Says what the one that is open is called, which can go by what is in it. */
   show(): void;
 }
@@ -58,6 +58,7 @@ export function createProjects({
   saving,
   trouble,
   told,
+  write,
   say,
 }: {
   readonly store: Store | undefined;
@@ -74,6 +75,8 @@ export function createProjects({
   readonly trouble: (words: string) => void;
   /** Told each time that what is open was kept, or may have to be. */
   readonly told: (keeping: Keeping) => void;
+  /** Opens the words to post with the one that is open. */
+  readonly write: () => void;
   readonly say: (words: string) => void;
 }): Projects {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -197,6 +200,10 @@ export function createProjects({
         await show();
         say(`${title} was copied`);
       }))]), // prettier-ignore
+      ...(own && !refused ? [press('Write the post', `Write the post for ${title}`, () => {
+        dialog.close();
+        write();
+      })] : []), // prettier-ignore
       ...(store ? [press('Delete', `Delete ${title}`, () => {
         buttons.replaceChildren(sure, keep);
         keep.focus();
@@ -271,7 +278,10 @@ export function createProjects({
     journal ??= import('./journal').then(({ createJournal }) =>
       createJournal(find('journal'), {
         ...{ download, say: (words) => (said.textContent = words) },
-        suggested: () => (blank() ? undefined : { project: keeping.id, name: keeping.title.replace(/^Untitled$/, '') }),
+        suggested: () =>
+          blank()
+            ? undefined
+            : { project: keeping.id, name: keeping.title.replace(/^Untitled$/, ''), says: project().post ?? {} },
       }),
     );
     journal.then(shows).catch((error: unknown) => {
@@ -434,10 +444,10 @@ export function createProjects({
       if (words || (await store.list()).length) await open(words);
       return keeping;
     },
-    posted() {
+    posted(words) {
       if (dialog.open) return;
       warned = false;
-      view('journal', (its) => its.posted());
+      view('journal', (its) => its.posted(words));
       dialog.showModal();
       // It is one press away from there.
       void keeping.flush().then(show);

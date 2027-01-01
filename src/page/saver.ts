@@ -70,6 +70,7 @@ export function createSaver({
   say,
   worth,
   posted,
+  written,
   muted,
 }: {
   readonly project: () => Project;
@@ -84,6 +85,8 @@ export function createSaver({
   readonly worth: Worth;
   /** Has it put in the journal, which is offered once it is saved. */
   readonly posted: () => void;
+  /** Has the words to post with it be written, which is offered beside that. */
+  readonly written: () => void;
   /** The layers that are not heard on the page, which are heard in the file. */
   readonly muted: () => readonly string[];
 }): Saver {
@@ -188,7 +191,7 @@ export function createSaver({
       // There is nothing to be had from it, and whoever called it off knows.
       if (mine.signal.aborted && !done.length) line.hidden = true;
     }
-    if (done.length) links.append(button('Add it to the journal', posted));
+    if (done.length) links.append(button('Write the post', written), button('Add it to the journal', posted));
     words.textContent = [...done, ...said, wrong].filter(Boolean).join(' ');
     going = undefined;
     show();

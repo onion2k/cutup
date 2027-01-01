@@ -24,6 +24,7 @@ import {
 import { BAR, beatsOn, rateOf } from './onbeat';
 import { turnsOn } from './onturn';
 import { planOf } from './plan';
+import { chapterTimes, hasPost } from './post';
 import { runs } from './script';
 import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
@@ -129,6 +130,12 @@ const layerOf = (project: Project, { id, kind, items, under, name }: Layer) => (
   items: items.map((_, i) => itemOf(project, items, i)),
 });
 
+const posted = (project: Project) => {
+  const [{ linkedin, youtube }, { lines, why }] = [project.post ?? {}, chapterTimes(project)];
+  const by = 'as the script has it';
+  return { linkedin: linkedin ?? by, youtube: youtube ?? by, chapter_times: why ?? lines };
+};
+
 /** All of it, in the order it comes: the script, and then what there is on the timeline, from the back to the front. */
 export function telling(project: Project): Record<string, unknown> {
   const { script = [], layers, media, pack, frame, evened } = project;
@@ -183,6 +190,7 @@ export function telling(project: Project): Record<string, unknown> {
       const { sits } = captionOf(project, one)!;
       return { id: captionId(project, one), says: one.says, from: seconds(one.at), to: seconds(one.ends), ...(sits ? { place: sitsOf(project, sits) } : {}) }; // prettier-ignore
     }),
+    ...(hasPost(project) ? { post: posted(project) } : {}),
     steps: stepsOf(project).map(({ id, done, state }) => `${id}: ${done ? 'done' : 'to do'}, ${state}`),
     next: step.id,
     checks: checksOf(project).map(inWords),
@@ -236,6 +244,7 @@ export function differs(before: Project, after: Project): string[] {
   if (before.script !== after.script) all.push('The script was changed.');
   if (JSON.stringify(before.without) !== JSON.stringify(after.without))
     all.push('What the video does without was changed.');
+  if (JSON.stringify(before.post) !== JSON.stringify(after.post)) all.push('The words of a post were changed.');
   if (before.letBe !== after.letBe) all.push('What is let be of the checks was changed.');
   const had = new Map(before.media.map((one) => [one.id, one]));
   const files = after.media.filter(({ id }) => !had.has(id));

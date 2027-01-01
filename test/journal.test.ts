@@ -375,12 +375,13 @@ describe('the table', () => {
   it('has a row to each time numbers were read, and nothing that a spreadsheet would run', () => {
     let entry = posted('a', 10, [1, 5], [7, 1240]);
     entry = setEntry(entry, { name: '=1+1', topic: 'How, to', note: 'Said "yes"\nand no' }, NOW);
+    entry = setPost(entry, 'ap', { says: '=2+2' }, NOW);
     const rows = tableOf([entry, newEntry('b', { name: 'No post' }, 1), takeOut(posted('c', 1), NOW)], (at) => `d${Math.round((at - NOW) / DAY)}`); // prettier-ignore
     expect(rows.split('\r\n')).toEqual([
-      'Video,Topic,Place,Posted,Link,Numbers from,Days after,Views,Reactions,Comments,Note',
-      `'=1+1,"How, to",LinkedIn,d-10,,d-9,1,5,,,"Said ""yes""\nand no"`,
-      `'=1+1,"How, to",LinkedIn,d-10,,d-3,7,1240,,,"Said ""yes""\nand no"`,
-      'No post,,,,,,,,,,',
+      'Video,Topic,Place,Posted,Link,Numbers from,Days after,Views,Reactions,Comments,Note,Words of the post',
+      `'=1+1,"How, to",LinkedIn,d-10,,d-9,1,5,,,"Said ""yes""\nand no",'=2+2`,
+      `'=1+1,"How, to",LinkedIn,d-10,,d-3,7,1240,,,"Said ""yes""\nand no",'=2+2`,
+      'No post,,,,,,,,,,,',
       '',
     ]);
   });
@@ -390,4 +391,38 @@ it('has a way to say every number it keeps', () => {
   const all: Required<Pick<Look, (typeof COUNTS)[number]>> = { views: 1, reactions: 2, comments: 3 };
   const entry = addLook(posted('a', 7), 'ap', 'l', NOW, all, NOW);
   expect(looksOf(only(again([entry]).all[0] as Entry))[0]).toMatchObject(all);
+});
+
+describe('the words that were posted', () => {
+  const words = 'The hook.\n\nAnd more. 😀';
+  const mine = addPost(newEntry('a', { name: 'a' }, NOW), 'ap', { place: 'linkedin', at: NOW, says: words }, NOW);
+  it('are read as the first journal that had any wrote them', () => {
+    const text = readFileSync('test/journals/2.json', 'utf8');
+    const { all, left } = read(text);
+    expect([left, all.map((one) => only(one as Entry).says)]).toEqual([0, ['The hook.\n\nAnd more. 😀', undefined]]);
+    expect(writeJournal(all)).toBe(text);
+  });
+  it('are kept as they were, and not there where there are none', () => {
+    expect(only(again([mine]).all[0] as Entry).says).toBe(words);
+    expect(only(posted('b', 1))).not.toHaveProperty('says');
+    expect(only(setPost(mine, 'ap', { says: '' }, NOW))).not.toHaveProperty('says');
+    for (const wrong of [7, null, ['x'], ''])
+      expect(only(readEntries([{ ...mine, posts: [{ ...only(mine), says: wrong }] }]).all[0] as Entry)).not.toHaveProperty('says'); // prettier-ignore
+    const long = setPost(mine, 'ap', { says: `a${'😀'.repeat(3000)}` }, NOW);
+    expect(only(long).says!.length).toBe(4999);
+  });
+  it('are changed by themselves, and stay as something else of the post is', () => {
+    const next = setPost(mine, 'ap', { says: 'Other.' }, NOW);
+    expect(only(next)).toMatchObject({ says: 'Other.', place: 'linkedin', changed: NOW + 1 });
+    expect(setPost(next, 'ap', { says: 'Other.' }, NOW)).toBe(next);
+    expect(only(setPost(next, 'ap', { place: 'x' }, NOW)).says).toBe('Other.');
+  });
+  it('are joined as the rest of a post is, and come back where an older page left them out', () => {
+    const next = setPost(mine, 'ap', { says: 'Later.' }, NOW);
+    for (const both of [join([mine], [next]), join([next], [mine])]) expect(only(both[0] as Entry).says).toBe('Later.');
+    const { says, ...bare } = only(mine);
+    expect(says).toBe(words);
+    const older = { ...mine, posts: [bare] };
+    for (const both of [join([mine], [older]), join([older], [mine])]) expect(only(both[0] as Entry).says).toBe(words);
+  });
 });
