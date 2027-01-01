@@ -246,6 +246,19 @@ export function broken(project: Project): string[] {
           `${item.id} neither fills the frame nor says nothing of it`,
         );
       }
+      if ('zooms' in item) {
+        const zooms = item.zooms!;
+        say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is gone in to`);
+        say(zooms.length > 0 && zooms.length <= 20, `${item.id} has no zooms and says so, or too many`);
+        say(new Set(zooms.map(({ id }) => id)).size === zooms.length, `${item.id} has a zoom twice`);
+        zooms.forEach(({ id, at, lasts, box: [x, y, wide, high], ...rest }, i) => {
+          say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
+          say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
+          const before = zooms[i - 1];
+          say(!before || at >= before.at + before.lasts, `${id} is over another`);
+          say(x >= 0 && y >= 0 && wide >= 0.02 && high >= 0.02 && x + wide < 1 + 1e-9 && y + high < 1 + 1e-9, `${id} is not in the picture`); // prettier-ignore
+        });
+      }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       if ('fades' in item) {
@@ -275,6 +288,44 @@ export function lies({ at, place, fit, shapes }: Item, frame: number, shape: Pro
   const own = shapes?.[shape];
   const [its, how] = own ? [own.place, own.fit] : [place, fit];
   return { ...Object.fromEntries(Object.entries(its).map(([key, one]) => [key, valueAt(one as Varying, frame - at)])), fit: how ?? 'whole' }; // prettier-ignore
+}
+
+/**
+ * What is wrong with where a picture is that is gone in to, by the corners of the box alone. Once it is there the box is whole
+ * in the frame, and as large as goes or six times as large as it was. Far from any it is where it lies, which `false` says.
+ */
+export function missed(
+  project: Project,
+  { at, what, zooms = [], ...item }: Item,
+  frame: number,
+  place: Record<'x' | 'y' | 'size' | 'turn', number>,
+): string | false | undefined {
+  const into = frame - at;
+  const near = zooms.filter((one) => into > one.at - 30 && into < one.at + one.lasts + 30);
+  if (!near.length) return false;
+  const on = zooms.find((one) => into >= one.at + Math.min(21, one.lasts / 3) + 1 && into <= one.at + one.lasts - Math.min(21, one.lasts / 3) - 1); // prettier-ignore
+  if (!on || !('media' in what)) return undefined;
+  const { width, height } = project.media.find(({ id }) => id === what.media)!;
+  const [wide, high] = SIZES[project.frame];
+  const rest = lies({ at, what, ...item }, frame, project.frame);
+  const [across, down] = [wide / width, high / height];
+  const covers = rest.fit === 'cover' || (rest.fit === 'fill' && (what.kind === 'image' || Math.min(across, down) / Math.max(across, down) >= 0.9 - 1e-9)); // prettier-ignore
+  const scale = (covers ? Math.max(across, down) : Math.min(across, down)) * place.size;
+  const by = (place.turn * Math.PI) / 180;
+  const [x, y, w, h] = on.box;
+  const all = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([u, v]) => {
+    const [a, b] = [(u! - 0.5) * width * scale, (v! - 0.5) * height * scale];
+    return [place.x * wide + a * Math.cos(by) - b * Math.sin(by), place.y * high + a * Math.sin(by) + b * Math.cos(by)];
+  }); // prettier-ignore
+  const spans = [wide, high].map((most, i) => {
+    const [from, to] = [Math.min(...all.map((one) => one[i]!)), Math.max(...all.map((one) => one[i]!))];
+    return { out: from < -0.01 || to > most + 0.01, full: to - from > most - 0.01 };
+  });
+  if (spans.some(({ out }) => out)) return 'what is gone in to is cut off';
+  const larger = place.size / (rest as unknown as { size: number }).size;
+  return spans.some(({ full }) => full) || Math.abs(larger - 6) < 1e-6
+    ? undefined
+    : 'what is gone in to could be larger';
 }
 
 /** Which part of its file an item shows at a frame of the video, in hundredths of a frame, or which image or title it is. */

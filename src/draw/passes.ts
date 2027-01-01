@@ -5,12 +5,9 @@
  */
 import type { Seen, Shown } from '../core/at';
 import type { Look } from '../core/project';
-import { liesIn } from '../core/shapes';
+import { laidIn, type Sides } from '../core/spots';
 
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
+export type Size = Sides;
 export type Target = 'screen' | 'from' | 'to';
 /** The picture that effects are at work on, one on what the last has made. */
 export const SHOT = '(shot)';
@@ -48,14 +45,11 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return [];
-  const { place, opacity } = shown;
-  // At 1 it is as large as goes in the frame whole, or as small as covers it.
-  const lies = liesIn(shown.what.kind, shown.fit, size, frame);
-  const scale =
-    Math[lies === 'cover' ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
-  const [width, height] = [size.width * scale, size.height * scale];
-  // They go little by little as it is made smaller, and not all at once.
-  const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size - INSET) / (1 - INSET))) : 0;
+  const { place, opacity, fit, larger = 1 } = shown;
+  const { middle, half, turn, lies } = laidIn({ kind: shown.what.kind, fit, place }, size, frame);
+  const [width, height] = [half[0] * 2, half[1] * 2];
+  // They go little by little as it is made smaller, and not all at once. One that is gone in to is as it was without.
+  const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size / larger - INSET) / (1 - INSET))) : 0;
   // At no strength at all it is not run, and what is left is the picture itself to the last dot.
   const effects = shown.effects.filter(({ strength }) => strength > 0);
   return [
@@ -65,9 +59,9 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
       kind: 'place',
       source: effects.length ? SHOT : source,
       to,
-      middle: [place.x * frame.width, place.y * frame.height],
-      half: [width / 2, height / 2],
-      turn: (place.turn * Math.PI) / 180,
+      middle,
+      half,
+      turn,
       opacity,
       ...(around ? { around } : {}),
     },

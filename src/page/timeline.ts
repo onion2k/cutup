@@ -8,6 +8,7 @@ import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { allMarks, movePoints } from '../core/motion';
+import { setZoom, zoomsOf } from '../core/zoom';
 import { hasSound } from '../core/tools';
 import { beatsOn, type Beat } from '../core/onbeat';
 import { turnsOn } from '../core/onturn';
@@ -84,6 +85,8 @@ export interface Around extends Omit<Drawn, 'beats' | 'turns'> {
   /** Whether a layer is not heard here, and has it so or not. */
   isMuted(layer: string): boolean;
   mute(layer: string): void;
+  /** Has the box of a zoom on the picture, to be changed. */
+  zoom(id: string, zoom: string): void;
   /** Goes on with a caption where captions are worked on. */
   caption(which: Which): void;
   /** Says what came of something to someone who does not see it. */
@@ -255,11 +258,23 @@ export function createTimeline(around: Around): Timeline {
     })); // prettier-ignore
     return [front.element, lane];
   };
-  /** Has a caption begin or end somewhere else, or all of it be there sooner or later, as it is dragged. */
-  const holdCaption = (event: PointerEvent, k: number) => {
+  const holdCaption = (event: PointerEvent, k: number) =>
+    hold(event, () => words?.all[k], `Caption ${k + 1}`, (from, one, edge, by, to) => {
+      if (edge === 'start') return startCaption(from, one, to(one.at));
+      // Its last frame is the one before that at which it is gone.
+      if (edge === 'end') return endCaption(from, one, to(one.ends) - 1);
+      return shiftCaption(from, one, by);
+    }); // prettier-ignore
+  /** Has what lies on a row by itself begin or end somewhere else, or all of it be there sooner or later, as it is dragged. */
+  const hold = <T extends { readonly at: number; readonly ends: number }>(
+    event: PointerEvent,
+    its: () => T | undefined,
+    called: string,
+    change: (from: Project, one: T, edge: string | undefined, by: number, to: (was: number) => number) => Project,
+  ) => {
     event.stopPropagation();
     dragged = false;
-    const one = words?.all[k];
+    const one = its();
     // A finger goes over the timeline to move it.
     if (!one || event.button || event.pointerType !== 'mouse') return;
     const edge = (event.target as HTMLElement).dataset.edge;
@@ -270,8 +285,8 @@ export function createTimeline(around: Around): Timeline {
       abort();
       over = undefined;
       drag?.[how]();
-      const now = words?.all[k];
-      if (drag && how === 'end' && now) say(`Caption ${k + 1}, from ${spoken(now.at)}, lasts ${lasting(now.ends - now.at)}`); // prettier-ignore
+      const now = its();
+      if (drag && how === 'end' && now) say(`${called}, from ${spoken(now.at)}, lasts ${lasting(now.ends - now.at)}`); // prettier-ignore
     };
     window.addEventListener('pointermove', (move) => {
       if (!drag && Math.abs(move.clientX - startX) < STIRS) return;
@@ -280,12 +295,7 @@ export function createTimeline(around: Around): Timeline {
       over = () => finish('cancel');
       const by = Math.round(frameAt(move.clientX) - grabbed);
       const to = (was: number) => was + by + (snaps ? caught([was + by], [frame], CATCHES / scale) : 0);
-      drag.to((from) => {
-        if (edge === 'start') return startCaption(from, one, to(one.at));
-        // Its last frame is the one before that at which it is gone.
-        if (edge === 'end') return endCaption(from, one, to(one.ends) - 1);
-        return shiftCaption(from, one, by);
-      });
+      drag.to((from) => change(from, one, edge, by, to));
     }, { signal }); // prettier-ignore
     window.addEventListener('pointerup', () => finish('end'), { signal });
     window.addEventListener('pointercancel', () => finish('cancel'), { signal });
@@ -315,7 +325,34 @@ export function createTimeline(around: Around): Timeline {
       marks.set(item.at + frames[k]!, one);
       return one;
     }); // prettier-ignore
-    fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, all);
+    const zooms = zoomsOf(item).map(({ id }, k) => {
+      const now = () => {
+        const held = findItem(editor.project, item.id)?.item;
+        const one = held?.zooms?.find((one) => one.id === id);
+        return one && { at: held!.at + one.at, ends: held!.at + one.at + one.lasts };
+      };
+      const one = element(`zoom ${id} of ${item.id}`, () => {
+        const made = document.createElement('span');
+        made.dataset.zoom = id;
+        for (const edge of ['start', 'end']) {
+          const grip = document.createElement('span');
+          grip.dataset.edge = edge;
+          made.append(grip);
+        }
+        made.addEventListener('pointerdown', (event) => hold(event, now, `Zoom ${k + 1}`, (from, { at, ends }, edge, by, to) => setZoom(from, item.id, id, edge === 'start' ? { from: to(at) } : edge === 'end' ? { to: to(ends) } : { at: at + by }))); // prettier-ignore
+        made.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!dragged) around.zoom(item.id, id);
+        });
+        return made;
+      });
+      const { at, ends } = now()!;
+      one.title = `Zoom ${k + 1}`;
+      one.style.left = `${(at - item.at) * scale}px`;
+      one.style.width = `${(Math.min(endOf(item), ends) - at) * scale}px`;
+      return one;
+    });
+    fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, [...zooms, ...all]);
   };
   /** The number in the script of the shot it is of, or -1. */
   const numberOf = (project: Project, items: readonly Item[], i: number) => {
