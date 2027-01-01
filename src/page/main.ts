@@ -63,6 +63,7 @@ import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
 import { createLining } from './lining';
+import { createToMusic } from './tomusic';
 import { timeOf } from './times';
 import type { Scripting } from './scripting';
 import type { Sounding } from './sounding';
@@ -182,6 +183,7 @@ const cardFrom = (id: string) => {
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tones = createTones(editor, thumbs);
 const beating = createBeating(editor, {
+  fit: () => toMusic(),
   beats: (media, lasts) => sound.beats(media, lasts),
   has: (media) => files.has(media),
   say,
@@ -360,6 +362,7 @@ const make = (id: string, by: 'film' | 'voice') => {
   });
 };
 const lining = createLining(editor, done);
+const toMusic = createToMusic(editor, done);
 const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem(), lineUp: () => lining(false) });
 const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {

@@ -32,12 +32,15 @@ export function createBeating(
     has,
     say,
     steady,
+    fit,
   }: {
     beats: Sound['beats'];
     has: (media: string) => boolean;
     say: (words: string) => void;
     /** Whether the beats are on the timeline too, which is for whoever sits here, and not in the project. */
     steady: { is(): boolean; set(is: boolean): void };
+    /** Asks how the cuts are to go to the changes. */
+    fit: () => void;
   },
 ): Beating {
   const found = new Map<string, { readonly beats: Beats; readonly turns: Turns }>();
@@ -82,7 +85,8 @@ export function createBeating(
         does('More marks', more, 'More changes are marked', 'No more changes were heard.'),
       );
       const beat = switchRow('Show the steady beat too', (is) => steady.set(is));
-      add(title, many, beat.element);
+      const fits = button('Fit cuts to the music', fit);
+      add(title, fits, many, beat.element);
       const counted = [
         group(
           does('Half as many', half, 'Half as many beats', 'There are too few beats for that.'),
@@ -105,6 +109,7 @@ export function createBeating(
               ? 'None of its changes are in this part of it.'
               : 'No clear change was heard, so none is marked.';
         if (note.textContent !== words) note.textContent = words;
+        fits.hidden = !marked;
         many.hidden = !its?.turns?.at.length;
         const rate = its?.beats && rateOf(its.beats);
         beat.element.hidden = !rate;

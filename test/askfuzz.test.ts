@@ -4,6 +4,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it, vi } from 'vitest';
+import { putHeard } from '../src/core/onbeat';
 import { DOINGS, doAll } from '../src/core/doing';
 import { addMedia } from '../src/core/edits';
 import { readProject, writeProject } from '../src/core/reading';
@@ -18,12 +19,19 @@ const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map
 vi.setConfig({ testTimeout: timeFor(first, last) });
 const STEPS = 75;
 
+/** What there is to begin from, with a song that was listened to, as it is once the page has it. */
+function sung() {
+  const { project, song } = files();
+  const turns = { at: [3000, 7000, 12_000, 20_000], size: [200, 200, 200, 200], marked: 4 };
+  return putHeard(project, new Map([[song, { beats: { at: [], bar: 0 }, turns }]]));
+}
+
 it(`does what an assistant asks for, or says why not, from seeds ${first} to ${last}`, () => {
   const [made, refused] = [new Map<string, number>(), new Map<string, number>()];
   const count = (all: Map<string, number>, id: string) => all.set(id, (all.get(id) ?? 0) + 1);
   for (let seed = first; seed <= last; seed++) {
     const random = randomFrom(seed);
-    let project = addMedia(files().project, { kind: 'sound', name: 'x'.repeat(150), lasts: 9000, width: 0, height: 0, heard: true }); // prettier-ignore
+    let project = addMedia(sung(), { kind: 'sound', name: 'x'.repeat(150), lasts: 9000, width: 0, height: 0, heard: true }); // prettier-ignore
     frozen(project);
     const asks: string[] = [];
     const fail = (what: string) => expect.fail(`Seed ${seed}: ${what}.\n${asks.slice(-8).join('\n')}`);
@@ -55,7 +63,7 @@ it(`does what an assistant asks for, or says why not, from seeds ${first} to ${l
       if (one) count(made, one);
       project = frozen(next);
       // Now and then from the start again, or most of the time would be spent in a full one.
-      if (random() < 0.01) project = frozen(oneOf(random, [files().project, project]));
+      if (random() < 0.01) project = frozen(oneOf(random, [sung(), project]));
     }
   }
   if (process.env.FUZZ_SAY) process.stderr.write(`${JSON.stringify(Object.fromEntries(made))}\n${JSON.stringify(Object.fromEntries(refused))}\n`); // prettier-ignore

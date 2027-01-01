@@ -4,6 +4,7 @@ import { given } from '../src/core/asking';
 import { captionsIn, putCaptions } from '../src/core/captions';
 import { doAll } from '../src/core/doing';
 import { findItem } from '../src/core/edits';
+import { putHeard } from '../src/core/onbeat';
 import type { Item, Project } from '../src/core/project';
 import { differs, telling } from '../src/core/telling';
 import { KNOWN } from './asked';
@@ -405,4 +406,17 @@ describe('what is told', () => {
     expect(differs(project, done(project, { do: 'remove', ids: [ids[4]!] }).project)).toEqual([`Gone: ${ids[4]}.`, 'The video was 10 s, and is 8 s.']); // prettier-ignore
     expect(differs(project, project)).toEqual([]);
   });
+});
+
+it('cuts go to where the music changes, once it was listened to', () => {
+  const { project } = laid([0, 100], [100, 200]);
+  const its = project.media.find(({ kind }) => kind === 'sound')!.id;
+  const sung = done(project, { do: 'add', file: its, at: 0 }).project;
+  expect(refused(sung, { do: 'cuts_to_music' })).toMatch('still being listened to');
+  const turns = { at: [13_000], size: [200], marked: 1 };
+  const heard = putHeard(sung, new Map([[its, { beats: { at: [], bar: 0 }, turns }]]));
+  const { project: next, said } = done(heard, { do: 'cuts_to_music' });
+  expect(line(next)).toBe('0-130 130-200');
+  expect(said).toMatch(/^1 cut goes to a change in the music, by 1\.0 s\./);
+  expect(done(heard, { do: 'cuts_to_music', reach: 0.5 }).project).toBe(heard);
 });

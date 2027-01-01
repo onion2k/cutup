@@ -50,6 +50,8 @@ import { film, inOrder, lineUp, roomFor, setShot } from './shots';
 import { ACROSS, apartFrom, DOWN, gather, setCaptionSits, setHeight, setSits, sitsOf } from './sitting';
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair } from './silences';
 import { captionId, cut, fileOf, framesOf, nameOf, seconds } from './telling';
+import { fittedSaid, fitToMusic, REACHES, USUAL_WISH } from './onmusic';
+import { unheard } from './onbeat';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
 import { valueAt } from './varying';
 
@@ -506,6 +508,23 @@ export const DOINGS = {
       const next = cutAll(project, spans);
       if (next === project) refuse(`There is no room for so many pieces. A layer holds ${MOST_ITEMS}.`);
       return { project: next, said: `Cut out ${many.length} silence${many.length > 1 ? 's' : ''}, ${seconds(many.reduce((sum, { from, to }) => sum + to - from, 0))} s in all.` }; // prettier-ignore
+    },
+  ),
+  cuts_to_music: doing(
+    'Moves cuts to the nearest change in the music, with the video as long as it was. Best done last, as line_up and film put pictures back by what is said',
+    {
+      reach: { is: 'number', least: seconds(REACHES.least), most: seconds(REACHES.most), words: `The most that a cut is moved, in seconds, ${seconds(USUAL_WISH.reach)} if it is left out` }, // prettier-ignore
+      heard: {
+        is: 'flag',
+        words: 'true moves cuts beside clips with sound of their own too, which can cut off what is said',
+      },
+    },
+    (project, { reach = seconds(USUAL_WISH.reach), heard = false }) => {
+      if (unheard(project).length) refuse('The music is still being listened to. Ask again in a moment.');
+      const fitted = fitToMusic(project, { reach: framesOf(reach), heard });
+      const said = fittedSaid(fitted).join(' ');
+      if (!fitted.turns || !fitted.cuts) refuse(said);
+      return { project: fitted.project, said: fitted.moved ? said : `${said} It is as it was: nothing was changed.` };
     },
   ),
   transition: doing(

@@ -140,7 +140,7 @@ function loose(project: Project, given: Parameters<typeof add>[2]): [Project, It
   return [{ ...project, made: next.made }, next.layers[0]!.items[0]];
 }
 /** How long a title is there before anything happens: no longer than it takes to read, or whoever scrolls by is gone. */
-function opening({ what, lasts }: Item): number {
+export function opening({ what, lasts }: Item): number {
   const words = what.kind === 'title' ? what.text.split(/\s+/).filter(Boolean).length : 0;
   return Math.min(lasts, Math.max(LEAST_TITLE, 15 + 8 * words));
 }

@@ -603,7 +603,8 @@ header .side {
 #told button {
   flex: none;
 }
-#lining ul {
+#lining ul,
+#to-music ul {
   padding-left: 18px;
 }
 #status:empty,

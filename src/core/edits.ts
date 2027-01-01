@@ -473,11 +473,22 @@ export function trimStart(project: Project, id: string, at: number): Project {
   );
   const by = whole(at, least, Math.min(endOf(item) - 1, next?.at ?? Infinity)) - item.at;
   if (!by) return project;
-  const lasts = item.lasts - by;
-  const go = (one: Varying) => (through(one, item.lasts) ? fitted(one, item.lasts, lasts) : shifted(one, by));
-  const begun = { ...begunLater(item, by), ...varied(item, item.place, go) };
+  const begun = refit(item, by, item.lasts - by);
   return put(project, { [layer.id]: items.map((one) => (one === item ? begun : one)) });
 }
+/** An item that begins so many frames later, or sooner, lasts for so many, and shows at each that is left what it did. */
+export function refit(item: Item, by: number, lasts: number): Item {
+  const go = (one: Varying) => (through(one, item.lasts) ? fitted(one, item.lasts, lasts) : shifted(one, by));
+  return { ...begunLater(item, by), lasts, ...varied(item, item.place, go) };
+}
+/** How many frames there are of its file before it begins, and after it ends. One that is past its end already has no more. */
+export const footageAt = (
+  item: Item,
+  media: readonly Media[],
+): { readonly before: number; readonly after: number } => ({
+  before: 'speed' in item.what ? Math.floor(item.what.from / item.what.speed) : Infinity,
+  after: Math.max(0, footageOf(item.what, media) - item.lasts),
+});
 
 /** Has an item end at another frame, with all the others where they are. */
 export function trimEnd(project: Project, id: string, end: number): Project {
