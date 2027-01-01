@@ -1,6 +1,6 @@
 /** The looks that come with Cutup: put on by whoever has nothing yet, and from then on packs as all others are. */
 import type { Page } from '@playwright/test';
-import { expect, project, test } from './app';
+import { apart, expect, preview, project, test } from './app';
 
 const start = (page: Page) => page.locator('#start');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Packs' });
@@ -15,7 +15,9 @@ const drawn = (page: Page) => page.locator('#looks canvas').evaluateAll((all) =>
   const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
   return new Set(new Uint32Array(data.buffer)).size;
 })); // prettier-ignore
-const pixels = (page: Page) => page.evaluate(() => window.cutup.go(20).then(() => window.cutup.pixels()).then(({ data }) => data.reduce((sum, one, i) => (sum * 31 + one * (i % 7)) % 1e9, 0))); // prettier-ignore
+/** What the title looks like. Letters drawn again on another page can be off by one of 255 in a dot or two, as Chrome rounds on a Mac. */
+const titled = (page: Page) => preview(page, 20);
+const ROUNDED = 2;
 const again = async (page: Page) => {
   await page.evaluate(() => window.cutup.keeping.flush());
   await page.reload();
@@ -53,10 +55,10 @@ test('a title is in it with its fonts, which are there after a reload, and what 
   await expect(worn(page)).toHaveText('Playbill is on. Only what is in it is on show.');
   expect((await project(page)).media.map(({ name }) => name)).toEqual(['Ultra.woff2', 'RobotoCondensed-Bold.woff2']);
   await page.locator('#cards').getByRole('button', { name: 'Title', exact: true }).click();
-  const before = await pixels(page);
+  const before = await titled(page);
   await again(page);
   await expect(worn(page)).toHaveText('Playbill is on. Only what is in it is on show.');
-  expect(await pixels(page)).toBe(before);
+  expect(apart(await titled(page), before).most).toBeLessThanOrEqual(ROUNDED);
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Your name').fill('Ada');
@@ -69,7 +71,7 @@ test('a title is in it with its fonts, which are there after a reload, and what 
   expect(pack!.always).toEqual({ name: 'Ada' });
   expect(media.map(({ name }) => name)).toEqual(['RobotoSlab-SemiBold.woff2', 'RobotoCondensed-Bold.woff2']);
   await page.getByRole('button', { name: 'Back to editing' }).click();
-  expect(await pixels(page)).not.toBe(before);
+  expect(apart(await titled(page), before).most).toBeGreaterThan(100);
   // Both are kept by now, each once.
   await page.locator('#wearing').click();
   await expect(dialog(page).locator('li .name')).toHaveText(['Playbill', 'Margin']);

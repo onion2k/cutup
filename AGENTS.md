@@ -12,7 +12,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     npm run dev            the page, served by Vite
     npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
     npm run test:slow      all that is heard in sound, and all that is not, on the processor (~2.5 min)
-    npm run smoke          a build, and the browser tests against it, WebGL done in software (~45 s)
+    npm run smoke          a build, and the browser tests against it, WebGL done in software, those of playing by themselves at the end (~1 min)
     npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
     npm run check          the quick check, the slow tests, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~4 min)
     npm run fuzz           those seeds alone; `npm run fuzz -- 1-50000` for more
@@ -400,6 +400,7 @@ anything else that uses the graphics card slows it. Work is the worker's own tim
 A test that fails once is run again with more workers than there are processors, `npx playwright test --workers=10`, which brings most of it out. It has been one of these each time:
 pressing or typing before what is fetched or drawn is there; a picture of a project, or what is kept after 0.4 s, which come in their own time and change what is kept; a finger or a mouse near the
 edge of the timeline, which goes along for as long as it is held there; something that plays by itself and has not stopped. A test waits for the thing itself, and never for a time. A limit of time is only for what is stuck, and is generous.
+What is drawn again on another page is compared by `apart` and not by a sum of it: on a Mac a dot or two of a letter can be off by 1 of 255.
 
 ## Done, here
 
