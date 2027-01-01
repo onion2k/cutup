@@ -76,6 +76,7 @@ import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
+import { createBeating } from './beating';
 import { createTones } from './tones';
 import { createTools } from './tools';
 import { createWearing } from './wearing';
@@ -178,6 +179,7 @@ const cardFrom = (id: string) => {
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tones = createTones(editor, thumbs);
+const beating = createBeating(editor, { beats: (media, lasts) => sound.beats(media, lasts), has: (media) => files.has(media), say }); // prettier-ignore
 const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!keeping, say });
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
 const framesOf = (media: string) =>
@@ -349,8 +351,8 @@ const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
-  ...{ clipboard, tools, hushing, shaping, guiding, planning, pointing, frame },
   muting: { has: (id) => muting.has(id), toggle: mute },
+  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, frame },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
@@ -593,6 +595,7 @@ function show(): void {
   if (undoes && undoes.step !== editor.step) tell('');
   for (const media of project.media) thumbs.want(media);
   tones.show();
+  beating.show();
   cueing.show();
   const { width, height } = FRAMES[project.frame];
   find('picture').style.setProperty('--ratio', String(width / height));
@@ -1002,6 +1005,7 @@ async function start(): Promise<void> {
               ...{ editor, fileOf, heard, saver, take: takeFiles, packs: withPacks, library: withLibrary },
               evened: async () => {
                 await tones.ready();
+                await beating.ready();
                 await cueing.ready();
               },
               projects: projects!,

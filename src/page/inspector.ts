@@ -36,6 +36,7 @@ import { idsOf, isOn, itemName, joinBy, layerBeside, layerName, listed } from '.
 import { cardRows } from './carding';
 import type { Choice } from './choosers';
 import type { Clipboard } from './clipboard';
+import type { Beating } from './beating';
 import type { Hushing } from './hushing';
 import type { Planning } from './planning';
 import type { Pointing } from './pointing';
@@ -70,6 +71,7 @@ export function createInspector(
     clipboard,
     tools,
     hushing,
+    beating,
     shaping,
     guiding,
     planning,
@@ -86,6 +88,7 @@ export function createInspector(
     clipboard: Clipboard;
     tools: Tools;
     hushing: Hushing;
+    beating: Beating;
     shaping: Shaping;
     guiding: Pick<Guiding, 'panel'>;
     planning: Planning;
@@ -197,6 +200,8 @@ export function createInspector(
       part('Volume', 'volume', ...LIMITS.volume, parts);
       if (sound) showUnder(findItem(project, id)!.layer.id);
       hushing.rows([id], add, row);
+      const file = 'media' in what && project.media.find((one) => one.id === what.media);
+      if (sound && file && !file.voice && !file.cue) beating.rows(file.id, add, away, (show) => refresh.push(show));
     }
     if (!sound) showCue(id);
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];

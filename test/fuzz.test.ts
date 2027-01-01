@@ -29,6 +29,7 @@ import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { setAloud, toReadAgain } from '../src/core/aloud';
 import { CUE_IDS, cuesHeard, NO_CUE, putCue, setCue, setCues } from '../src/core/cues';
+import * as beats from '../src/core/onbeat';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
@@ -37,7 +38,7 @@ import { backedAt, broken, frozen, heardAt, lies, onAt, saidAt, sourceAt, unwove
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
-const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
+const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-250').split('-').map(Number) as [number, number?];
 vi.setConfig({ testTimeout: timeFor(first, last) });
 const STEPS = 75;
 
@@ -471,7 +472,30 @@ function cued(project: Project, random: Random): Done {
   return { name: kind, next, check };
 }
 
+/** The beats of music, found and counted otherwise, by which no item is changed and each that is heard is in its item. */
+function beaten(project: Project, random: Random): Done {
+  const { media } = project;
+  const kind = oneOf(random, ['found', 'twice', 'half', 'later'] as const);
+  // Of one that has some, where there is any, as there is nothing to count otherwise in the rest.
+  const some = media.filter(({ beats }) => beats?.at.length);
+  const file = some.length ? oneOf(random, some).id : media.length ? oneOf(random, media).id : 'n9999';
+  const step = 0.2 + random();
+  const its = (lasts: number) => beats.beatsFrom(random() < 0.1 ? undefined : { at: Array.from({ length: between(random, 1, 60) }, (_, i) => i * step), bar: between(random, 0, 3) }, lasts); // prettier-ignore
+  const next = kind === 'found' ? beats.putBeats(project, new Map(media.map(({ id, lasts }) => [id, its(lasts)]))) : beats[kind](project, file); // prettier-ignore
+  const check = () => {
+    if (!same(next.layers, project.layers)) return 'an item was changed';
+    if (kind === 'found' && beats.unheard(next).length) return 'one is still to be listened to';
+    for (const item of all(next)) {
+      const heard = beats.beatsOn(next, item).map(({ at }) => at);
+      if (heard.some((at, i) => at < item.at || at > endOf(item) || at < (heard[i - 1] ?? 0))) return `a beat of ${item.id} is not in it`; // prettier-ignore
+    }
+    return undefined;
+  };
+  return { name: `beats-${kind} ${file}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);
@@ -856,6 +880,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'film',
       'shotOf',
       'lineUp',
+      ...['beats-found', 'beats-twice', 'beats-half', 'beats-later'],
       'colour-grade',
       'colour-evened',
       'colour-measured',

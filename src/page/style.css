@@ -2642,6 +2642,17 @@ button.head[aria-pressed='true'] {
   border: 1px dashed var(--ink);
   pointer-events: none;
 }
+/* Where a beat is that something dragged has come to. */
+.pulse {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--head);
+  z-index: 4;
+  width: 1px;
+  border-left: 1px dashed var(--ink);
+  pointer-events: none;
+}
 #line {
   position: absolute;
   top: 0;

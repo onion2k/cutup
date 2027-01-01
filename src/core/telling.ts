@@ -21,6 +21,7 @@ import {
   type Media,
   type Project,
 } from './project';
+import { BAR, beatsOn, rateOf } from './onbeat';
 import { planOf } from './plan';
 import { runs } from './script';
 import { sitsOf } from './sitting';
@@ -53,6 +54,16 @@ const told = (varying: Varying) =>
     : varying.map(({ at, value }) => ({ into: seconds(at), value: round(value, 1000) }));
 /** Only what is not as it would be if nobody had said anything. */
 const unless = <T>(key: string, value: T, usual: T) => (value === usual || value === undefined ? {} : { [key]: value });
+
+/** Of music, how fast it goes and when each of its bars begins in the video, for cuts to be put there. */
+function beaten(project: Project, item: Item): Record<string, unknown> {
+  const beats = item.what.kind === 'sound' ? fileOf(project, item)?.beats : undefined;
+  const rate = beats && rateOf(beats);
+  if (!beats) return {};
+  if (!rate) return { beat: 'none that is clear' };
+  const bars = beatsOn(project, item).flatMap(({ at, each }) => (each >= BAR ? [seconds(at)] : []));
+  return { beat: { a_minute: Math.round(rate), bars } };
+}
 
 function itemOf(project: Project, items: readonly Item[], i: number): Record<string, unknown> {
   const item = items[i]!;
@@ -98,6 +109,7 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
     ...(file?.heard ? { volume: told(volume) } : {}),
+    ...beaten(project, item),
     ...(fades ? { fades: { in: seconds(fades.in), out: seconds(fades.out) } } : {}),
     ...(effects.length
       ? {

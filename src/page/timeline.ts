@@ -9,6 +9,7 @@ import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, typ
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { allMarks, movePoints } from '../core/motion';
 import { hasSound } from '../core/tools';
+import { beatsOn, type Beat } from '../core/onbeat';
 import { endOf, lengthOf, LONGEST, overlapAt, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
 import {
@@ -27,7 +28,20 @@ import {
 import type { Drag, Editor } from './editor';
 import { isOpen, setOpen } from './folds';
 import { canFold, createFront, type Front } from './fronts';
-import { CATCHES, caught, edgesIn, fitting, lasting, marksAlong, NEAREST, spoken, stepFor, whole } from './scale';
+import {
+  beatsShown,
+  CATCHES,
+  caught,
+  caughtOn,
+  edgesIn,
+  fitting,
+  lasting,
+  marksAlong,
+  NEAREST,
+  spoken,
+  stepFor,
+  whole,
+} from './scale';
 import { createPlanRow } from './planrow';
 import { drawStrip, type Drawn } from './strip';
 import { timeOf } from './times';
@@ -52,7 +66,7 @@ export interface Timeline {
   several: boolean;
 }
 
-export interface Around extends Drawn {
+export interface Around extends Omit<Drawn, 'beats'> {
   readonly editor: Editor;
   readonly frame: () => number;
   go(frame: number): void;
@@ -102,6 +116,10 @@ export function createTimeline(around: Around): Timeline {
   /** The marks on the item that is chosen, by the frame of the video each is at, and the one the line is at. */
   const marks = new Map<number, HTMLElement>();
   let lit: HTMLElement | undefined;
+  /** Where a beat is that what is dragged has come to. */
+  const pulse = document.createElement('div');
+  pulse.className = 'pulse';
+  pulse.hidden = true;
   /** Each head, lane, item and join, by what it shows, so that one that has the keyboard keeps it. */
   const shown = new Map<string, HTMLElement>();
 
@@ -326,8 +344,43 @@ export function createTimeline(around: Around): Timeline {
     return one;
   };
 
+  /** The beats of each piece of music, for as long as it and its file are as they were. */
+  const beaten = new WeakMap<Item, { readonly by: unknown; readonly beats: readonly Beat[] }>();
+  const beatsOf = (item: Item): readonly Beat[] => {
+    if (item.what.kind !== 'sound') return [];
+    const { media } = item.what;
+    const by = editor.project.media.find(({ id }) => id === media)?.beats;
+    let its = beaten.get(item);
+    if (its?.by !== by || !its) beaten.set(item, (its = { by, beats: by ? beatsOn(editor.project, item) : [] }));
+    return its.beats;
+  };
+  /** The frames of all that are marked, but for those of what is moved itself. */
+  const beatsAt = (but: readonly string[] = []): number[] =>
+    editor.project.layers.flatMap(({ items }) =>
+      items.flatMap((item) => (but.includes(item.id) ? [] : beatsShown(beatsOf(item), scale).map(({ at }) => at))),
+    );
+  /** Goes to the next beat there is, or the one before, whether it is marked or not. */
+  const goBeat = (way: 1 | -1) => {
+    const all = editor.project.layers.flatMap(({ items }) =>
+      items.flatMap((item) => beatsOf(item).map(({ at }) => at)),
+    );
+    const on = all.filter((at) => (at - frame) * way > 0 && at < lengthOf(editor.project));
+    if (!on.length)
+      return say(all.length ? 'There is no beat farther on.' : 'There is no music here with a clear beat.');
+    const to = way > 0 ? Math.min(...on) : Math.max(...on);
+    goTo(to);
+    say(`Beat at ${spoken(to)}`);
+  };
+  /** Shows that what is dragged has come to be on a beat, all the way down to the music, or that nothing is. */
+  const showCaught = (ends: readonly number[], but?: readonly string[]) => {
+    const on = snaps ? beatsAt(but).find((at) => ends.includes(at)) : undefined;
+    pulse.hidden = on === undefined;
+    if (on !== undefined) pulse.style.transform = `translateX(${on * scale}px)`;
+  };
+
   /** What is drawn on each item, of which only the part in sight is. */
   let asked = 0;
+  const strip: Drawn = { ...around, beats: (item) => beatsShown(beatsOf(item), scale) };
   const draw = () => {
     asked ||= requestAnimationFrame(() => {
       asked = 0;
@@ -338,7 +391,7 @@ export function createTimeline(around: Around): Timeline {
           const canvas = shown.get(`item ${item.id}`)?.querySelector('canvas');
           if (!canvas) continue;
           const [at, lasts] = [item.at * scale, item.lasts * scale];
-          drawStrip(canvas, item, scale, Math.max(0, left - at), Math.min(lasts, right - at), around);
+          drawStrip(canvas, item, scale, Math.max(0, left - at), Math.min(lasts, right - at), strip);
         }
       }
     });
@@ -452,7 +505,7 @@ export function createTimeline(around: Around): Timeline {
       }
       all.push(front.element, lane);
     }
-    fill(rows, [...all, ...planned.over, line, ...(box ? [box] : [])]);
+    fill(rows, [...all, ...planned.over, pulse, line, ...(box ? [box] : [])]);
     plan.lie();
     for (const [key, one] of shown)
       if (!one.isConnected && !key.startsWith('time')) {
@@ -501,7 +554,7 @@ export function createTimeline(around: Around): Timeline {
   };
 
   const near = (at: number, lasts: number, but?: readonly string[]) =>
-    snaps ? at + caught([at, at + lasts], edgesIn(editor.project, but, frame), CATCHES / scale) : at;
+    snaps ? at + caughtOn([at, at + lasts], edgesIn(editor.project, but, frame), beatsAt(but), scale) : at;
   const under = (x: number, y: number) => {
     const within = scroll.getBoundingClientRect();
     if (x < within.left + headWide() || x > within.right || y < within.top || y > within.bottom) return undefined;
@@ -551,6 +604,8 @@ export function createTimeline(around: Around): Timeline {
     const [startX, startY] = [event.clientX, event.clientY];
     let [x, y] = [startX, startY];
     let drag: Drag | undefined;
+    /** Those of music stay where they are as its own ends are moved. */
+    const beats = beatsAt();
 
     const goMark = (from: number) => {
       // No farther than what is in sight, or the line would have the timeline jump to it.
@@ -572,8 +627,11 @@ export function createTimeline(around: Around): Timeline {
       if (edge) {
         const was = edge === 'start' ? item.at : endOf(item);
         const edges = edgesIn(project, [item.id], frame);
-        const to = was + by + (snaps ? caught([was + by], edges, CATCHES / scale) : 0);
+        const to = was + by + (snaps ? caughtOn([was + by], edges, beats, scale) : 0);
         drag!.to((from) => (edge === 'start' ? trimStart(from, item.id, to) : trimEnd(from, item.id, to)));
+        // As it came out, as there may be no more of its file.
+        const now = findItem(editor.project, item.id)?.item;
+        showCaught(now ? [edge === 'start' ? now.at : endOf(now)] : []);
         return;
       }
       const to = under(x, y)?.layer;
@@ -586,6 +644,8 @@ export function createTimeline(around: Around): Timeline {
         // Those of several layers stay each on its own.
         return all === from ? moveAll(from, ids, at - item.at) : all;
       });
+      const now = findItem(editor.project, item.id)?.item;
+      showCaught(now ? [now.at, endOf(now)] : [], ids);
     };
     const creeping = setInterval(() => {
       if (!drag) return;
@@ -602,6 +662,7 @@ export function createTimeline(around: Around): Timeline {
       clearInterval(creeping);
       abort();
       over = undefined;
+      pulse.hidden = true;
       drag?.[how]();
       if (drag && mark !== undefined) {
         if (how === 'end') say(`Point at ${spoken(item.at + stands)}`);
@@ -711,18 +772,24 @@ export function createTimeline(around: Around): Timeline {
     const { left, right } = scroll.getBoundingClientRect();
     return Math.max(left + headWide(), Math.min(right, x));
   };
+  /** To what is under a place on the ruler, or a beat right beside it, for something to be cut there. */
+  const goNear = (x: number) => {
+    const at = frameAt(inSight(x)) - 0.5;
+    goTo(at + (snaps ? caughtOn([at], [], beatsAt(), scale) : 0));
+  };
   ruler.addEventListener('pointerdown', (event) => {
     if (event.button) return;
     // What is being typed is for the moment that it was typed at, and is done before the line goes on.
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     ruler.setPointerCapture(event.pointerId);
-    goTo(frameAt(inSight(event.clientX)) - 0.5);
+    goNear(event.clientX);
   });
   ruler.addEventListener('pointermove', (event) => {
-    if (ruler.hasPointerCapture(event.pointerId)) goTo(frameAt(inSight(event.clientX)) - 0.5);
+    if (ruler.hasPointerCapture(event.pointerId)) goNear(event.clientX);
   });
   ruler.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.toLowerCase() === 'b') return goBeat(event.shiftKey ? -1 : 1);
     const step = event.shiftKey ? RATE : 1;
     const to = { ArrowLeft: frame - step, ArrowDown: frame - step, ArrowRight: frame + step, ArrowUp: frame + step, PageUp: frame + 5 * RATE, PageDown: frame - 5 * RATE, Home: 0, End: LONGEST }[event.key]; // prettier-ignore
     if (to === undefined) return;
@@ -841,6 +908,7 @@ export function createTimeline(around: Around): Timeline {
       focus();
     } else if (key === 'Delete' || key === 'Backspace') removeNow(shiftKey);
     else if (key === 'm' || key === 'M') around.mute(layer.id);
+    else if (key === 'b' || key === 'B') goBeat(shiftKey ? -1 : 1);
     else if (key === ' ') around.playPause();
     else if (key === 'Enter') editor.choose(chosen);
     else if (own && around.tool(key, shiftKey)) focus();
