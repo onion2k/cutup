@@ -7,11 +7,11 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const RED = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#f00"/></svg>'; // prettier-ignore
 const small = { place: { x: 0.5, y: 0.5, size: 0.4, turn: 0 } };
-const shapeOf = (page: Page) => page.getByLabel('Shape of the video');
-const only = (page: Page) => page.getByRole('button', { name: 'Only this shape' });
-const every = (page: Page) => page.getByRole('button', { name: 'All shapes' });
+const shapeOf = (page: Page) => page.getByLabel('Aspect ratio');
+const only = (page: Page) => page.getByRole('button', { name: 'Only this format' });
+const every = (page: Page) => page.getByRole('button', { name: 'All formats' });
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
-const row = (page: Page) => page.getByRole('group', { name: 'All shapes' });
+const row = (page: Page) => page.getByRole('group', { name: 'All formats' });
 const NAMES = ['Wide', 'Square', 'Portrait', 'Tall'] as const;
 /** One of the small ones, by the name of its shape, and its colour at a place, in parts of it. */
 const one = (page: Page, name: string) => row(page).getByRole('button', { name });
@@ -63,7 +63,7 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   await only(page).click();
   await shapeOf(page).selectOption('wide');
   await expect(settings(page).getByLabel('Down').first()).toHaveValue('50');
-  await expect(details(page).getByRole('button', { name: 'Place it as in the other shapes' })).toBeHidden();
+  await expect(details(page).getByRole('button', { name: 'Place it as in the other formats' })).toBeHidden();
   await page.locator('#handles .box').focus();
   await page.keyboard.press('Shift+ArrowUp');
   await page.keyboard.press('Shift+ArrowUp');
@@ -73,9 +73,9 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   const files: { name: string; path: string }[] = [];
   page.on('download', async (down) => files.push({ name: down.suggestedFilename(), path: await down.path() }));
   await lay(page, [{ ...(await first(page)), lasts: 3 }]);
-  await page.getByRole('button', { name: 'Save video' }).click();
+  await page.getByRole('button', { name: 'Export video' }).click();
   await page.getByRole('checkbox', { name: 'Tall' }).check();
-  await page.getByRole('button', { name: 'Save 2 videos' }).click();
+  await page.getByRole('button', { name: 'Export 2 videos' }).click();
   await expect.poll(() => files.length, { timeout: 25_000 }).toBe(2);
   for (const { name, path } of files) {
     const text = readFileSync(path).toString('base64');
@@ -114,7 +114,7 @@ test('a clip made for a tall video keeps what is near its top and its bottom in 
 
   // One that is to cover the frame whatever is cut off does, and is told from the other in the details.
   await page.locator('.item').click();
-  await expect(details(page).getByRole('button', { name: 'Fit every shape' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(details(page).getByRole('button', { name: 'Fit every format' })).toHaveAttribute('aria-pressed', 'true');
   await details(page).getByRole('button', { name: 'Fill the frame' }).click();
   await expect.poll(() => at('Wide')).toEqual(['blue', 'blue', 'blue', 'blue', 'blue']);
   expect(await at('Tall')).toEqual(['white', 'white', 'blue', 'blue', 'blue']);
@@ -133,7 +133,7 @@ test('it is placed as in the other shapes again, by the keyboard, and all of it 
   expect(alone.shapes).toEqual({ square: { place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, fit: 'cover' } });
   expect(alone.fit).toBeUndefined();
   await expect(details(page).getByRole('button', { name: 'Fill the frame' })).toHaveAttribute('aria-pressed', 'true');
-  await details(page).getByRole('button', { name: 'Place it as in the other shapes' }).focus();
+  await details(page).getByRole('button', { name: 'Place it as in the other formats' }).focus();
   await page.keyboard.press('Enter');
   expect('shapes' in (await first(page))).toBe(false);
   await expect(details(page).getByText('Placed by itself')).toBeHidden();

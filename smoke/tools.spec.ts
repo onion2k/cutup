@@ -392,12 +392,12 @@ test.describe('several at once', () => {
   });
 
   test('are chosen one press after another without a key, as a finger does', async ({ page }) => {
-    await tool(page, 'Choose several').click();
+    await tool(page, 'Select several').click();
     for (const name of ['Leaves', 'Ferns']) await at(page, name).click({ position: { x: 20, y: 12 } });
     expect(await chosen(page)).toBe('Leaves,Ferns');
     await details(page).getByRole('button', { name: 'Delete and close the gaps' }).click();
     expect((await laid(page))[0]).toMatch(/^Bricks \d+\+120, Moss \d+\+120$/);
-    await tool(page, 'Choose several').click();
+    await tool(page, 'Select several').click();
     await at(page, 'Bricks').click();
     await at(page, 'Moss').click();
     expect(await chosen(page)).toBe('Moss');

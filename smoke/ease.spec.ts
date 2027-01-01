@@ -12,7 +12,7 @@ const undo = (page: Page) => press(page, 'Undo');
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
 const step = (page: Page, name: string) => details(page).getByRole('listitem').filter({ hasText: name });
 const start = (page: Page) => page.getByRole('group', { name: /Make a video|Now add your clips/ });
-const says = (page: Page, nth: number) => page.getByRole('textbox', { name: `Said in shot ${nth}` });
+const says = (page: Page, nth: number) => page.getByRole('textbox', { name: `Narration of shot ${nth}` });
 /** What is in sight, in order, by the names of the files or what kind of card it is. */
 const pictures = async (page: Page) => (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items;
 const line = async (page: Page): Promise<string[]> => {
@@ -25,7 +25,7 @@ const plays = (page: Page) => page.evaluate(() => window.cutup.playing.on);
 
 test('it leads from nothing to a script, and from there to its clips, each on its own shot', async ({ page }) => {
   await expect(start(page)).toContainText('Make a video');
-  await expect(step(page, 'Save your video').getByRole('button')).toBeDisabled();
+  await expect(step(page, 'Export your video').getByRole('button')).toBeDisabled();
   await start(page).getByRole('button', { name: 'Write a script' }).click();
   // Whoever comes can type at once.
   await expect(says(page, 1)).toBeFocused();
@@ -37,7 +37,7 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect(step(page, 'Write a script')).toContainText('Done. 2 shots');
   await expect(step(page, 'Add your clips').getByRole('button')).toHaveClass(/strong/);
   // One thing at a time stands out.
-  await expect(press(page, 'Save video')).not.toHaveClass(/strong/);
+  await expect(press(page, 'Export video')).not.toHaveClass(/strong/);
 
   const chooser = page.waitForEvent('filechooser');
   await start(page).getByRole('button', { name: 'Add clips' }).click();
@@ -75,9 +75,9 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'leaves.svg', 'credits']);
   await step(page, 'Add captions').getByRole('button').click();
   await expect(step(page, 'Add captions')).toContainText(/Done\. \d captions/);
-  await expect(press(page, 'Save video')).toHaveClass(/strong/);
-  await step(page, 'Save your video').getByRole('button').click();
-  await expect(page.getByRole('dialog', { name: 'Save your video' })).toBeVisible();
+  await expect(press(page, 'Export video')).toHaveClass(/strong/);
+  await step(page, 'Export your video').getByRole('button').click();
+  await expect(page.getByRole('dialog', { name: 'Export your video' })).toBeVisible();
 });
 
 test('what is used seldom is folded away until it is wanted, and stays as it was left', async ({ browser, wrong }) => {
@@ -218,15 +218,15 @@ test('what may be wrong is said before it is saved, and is gone to', async ({ pa
   const { script } = await project(page);
   const at = (id: string, at: number) => item(id, at, 30, { kind: 'image', media: leaves });
   await lay(page, [at('n101', 0), at('n102', 90)]);
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
-  await press(page, 'Save video').click();
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
+  await press(page, 'Export video').click();
   await expect(dialog.locator('#checks p')).toHaveText([/^The picture is black for 2\.0 s\./, 'There is no sound in it.']); // prettier-ignore
   await dialog.getByRole('button', { name: 'Show me' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => frame(page)).toBe(30);
   await page.evaluate((script) => window.cutup.load({ ...window.cutup.project(), script }), script);
   await page.getByRole('tab', { name: 'Files' }).click();
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   await expect(dialog.locator('#checks')).toContainText('Shot 1 of the script is not in it.');
   await dialog.getByRole('button', { name: 'Go to the script' }).click();
   await expect(says(page, 1)).toBeVisible();
@@ -240,13 +240,13 @@ test('what may have people swipe on is said before it is saved, and leads to whe
   const said = item('n102', 200, 30, { kind: 'video', media: sound, from: 0, speed: 100 }, { shot: 'n90' });
   await lay(page, [card, said, item('n103', 230, 300, { kind: 'image', media: leaves })]);
   await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, script: [{ id: 'n90', says: 'One.', sees: '' }], made: 900 }))); // prettier-ignore
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
   const checks = dialog.locator('#checks');
   const lines = [/^It has no hook, which says the most surprising thing first\./, /^A card stands still for 6\.7 s\./, /^A picture stands still for 10\.0 s\./, /^There are no captions, for whoever watches with no sound\./]; // prettier-ignore
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   for (const line of lines) await expect(checks.locator('p').filter({ hasText: line })).toHaveCount(1);
   // None of it is in the way of saving.
-  await expect(dialog.getByRole('button', { name: 'Save 1 video' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Export 1 video' })).toBeEnabled();
   for (const width of [1280, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const wide = await dialog.evaluate((one) => [one.scrollWidth - one.clientWidth, one.getBoundingClientRect().right - innerWidth]); // prettier-ignore
@@ -257,14 +257,14 @@ test('what may have people swipe on is said before it is saved, and leads to whe
   const picture = checks.locator('p').filter({ hasText: lines[2] });
   await picture.getByRole('button', { name: 'Show me' }).click();
   await expect.poll(() => frame(page)).toBe(230);
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   await checks.getByRole('button', { name: 'Add captions' }).click();
   await expect(page.getByRole('tab', { name: 'Captions' })).toHaveAttribute('aria-selected', 'true');
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   await checks.getByRole('button', { name: 'Add a hook' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'This video needs no hook' }).click();
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   await expect(checks).toContainText('A card stands still');
   await expect(checks).not.toContainText('hook');
 });
@@ -375,7 +375,7 @@ test('one shot of the script has all there is to do with it, and the others only
     await page.getByRole('button', { name: 'Add a shot' }).click();
     await says(page, nth).fill('Something that is said.');
   }
-  const seen = (nth: number) => page.getByRole('textbox', { name: `Seen in shot ${nth}` });
+  const seen = (nth: number) => page.getByRole('textbox', { name: `Visuals of shot ${nth}` });
   await expect(seen(2)).toBeVisible();
   await expect(seen(1)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Record shot 1' })).toBeHidden();
@@ -436,7 +436,7 @@ for (const width of [375, 320])
     await expect(next).toBeHidden();
     await expect(page.getByRole('toolbar', { name: 'Timeline' })).toBeHidden();
     // It can be said what it is for before there is anything in it.
-    await page.getByLabel('Shape of the video').selectOption('tall');
+    await page.getByLabel('Aspect ratio').selectOption('tall');
     await start(page).getByRole('button', { name: 'Write a script' }).click();
     // The script is fetched only now, and nobody types before there is somewhere to.
     await expect(says(page, 1)).toBeFocused();
@@ -449,12 +449,15 @@ for (const width of [375, 320])
     await expect(next).toHaveText('Next: add captions');
     await next.click();
     await expect(page.getByRole('textbox', { name: 'Caption 1', exact: true })).toBeVisible();
-    await expect(next).toHaveText('Next: save your video');
+    await expect(next).toHaveText('Next: export your video');
     await expect(next).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const small = await page.locator('button, summary, input[type=text]').evaluateAll((all) => all.filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < 44).length); // prettier-ignore
     expect(small).toBe(0);
     await next.click();
-    await page.getByRole('dialog', { name: 'Save your video' }).getByRole('button', { name: 'Save 1 video' }).click();
-    await expect(page.locator('#doing')).toHaveText(/^Saved as /, { timeout: 80_000 });
+    await page
+      .getByRole('dialog', { name: 'Export your video' })
+      .getByRole('button', { name: 'Export 1 video' })
+      .click();
+    await expect(page.locator('#doing')).toHaveText(/^Exported as /, { timeout: 80_000 });
   });

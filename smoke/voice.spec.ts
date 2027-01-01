@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { BRICKS, expect, LEAVES, open, project, test } from './app';
 
 const PLAYS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const box = (page: Page, shot: number) => page.getByRole('textbox', { name: `Said in shot ${shot}`, exact: true });
+const box = (page: Page, shot: number) => page.getByRole('textbox', { name: `Narration of shot ${shot}`, exact: true });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The shots `says`, typed. */
 async function write(page: Page, ...says: string[]): Promise<void> {
@@ -117,7 +117,7 @@ test('it is called off, and its shot can go meanwhile', async ({ page }) => {
   await press(page, 'Record, shot 1').click();
   await expect(press(page, 'Stop recording shot 1')).toBeVisible();
   await page.waitForTimeout(300);
-  await press(page, 'Take out shot 1').click();
+  await press(page, 'Delete shot 1').click();
   // Its own button went with it, so it is ended as its shot is.
   await expect(page.locator('#script-said')).toHaveText('Its shot is gone, so its voice was not kept.');
   expect((await project(page)).media).toEqual([]);
@@ -169,9 +169,9 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
   await write(page, 'Hello there. This is a test.', '…', 'Goodbye.');
   await to(page, 2);
-  await expect(press(page, 'Read shot 2 aloud')).toBeDisabled();
+  await expect(press(page, 'Generate the voiceover of shot 2')).toBeDisabled();
   await to(page, 3);
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(press(page, 'Record again, shot 3')).toBeVisible({ timeout: 20_000 });
   const [sounds] = await heard(page);
   expect(sounds!.map(({ file }) => file!.name)).toEqual(['Shot 1, Heart.wav', 'Shot 3, Heart.wav']);
@@ -184,7 +184,7 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   expect(parts[0]!.ends).toBeLessThan(4500);
   expect(one!.at).toBe(await titled(page));
   expect(three!.at).toBe(one!.at + one!.lasts + 12);
-  await expect(press(page, 'Read aloud what is left')).toBeDisabled();
+  await expect(press(page, 'Generate missing voiceovers')).toBeDisabled();
   await page.waitForFunction(() => window.cutup.playing.heard);
   const loud = await page.evaluate((from) => Math.sqrt(window.cutup.playing.mix!.left.subarray(from, from + 48000).reduce((sum, one) => sum + one * one, 0) / 48000), one!.at * 1600); // prettier-ignore
   expect(loud).toBeGreaterThan(0.03);
@@ -196,14 +196,14 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   // One whose words changed is read again, and that alone.
   await box(page, 3).fill('Farewell.');
   await expect(state(page, 3)).toContainText('of other words');
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(press(page, 'Record again, shot 3')).toBeEnabled({ timeout: 20_000 });
   await expect(state(page, 3)).toHaveText(/ s$/);
   expect((await heard(page))[0]!.map(({ file }) => file!.name)).toEqual(['Shot 1, Heart.wav', 'Shot 3, Heart 2.wav']);
   await to(page, 1);
-  await press(page, 'Read shot 1 aloud').press('Enter');
+  await press(page, 'Generate the voiceover of shot 1').press('Enter');
   await expect.poll(async () => (await heard(page))[0]![0]!.file!.name).toBe('Shot 1, Heart 2.wav');
-  await expect(press(page, 'Read shot 1 aloud')).toBeFocused();
+  await expect(press(page, 'Generate the voiceover of shot 1')).toBeFocused();
 
   // What it asked for were its own scripts, by which nothing can be sent.
   const own = new URL(page.url()).origin;
@@ -223,12 +223,12 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
 test('reading is called off, and says what the voice cannot', async ({ page }) => {
   await write(page, 'One.', 'Two.');
   for (const shot of [1, 2]) await box(page, shot).fill('This is one long sentence after another. '.repeat(48));
-  await press(page, 'Read aloud what is left').click();
-  await press(page, 'Stop reading').click();
-  await expect(press(page, 'Read aloud what is left')).toBeEnabled({ timeout: 20_000 });
+  await press(page, 'Generate missing voiceovers').click();
+  await press(page, 'Stop generating').click();
+  await expect(press(page, 'Generate missing voiceovers')).toBeEnabled({ timeout: 20_000 });
   expect((await project(page)).media).toEqual([]);
   await box(page, 1).fill('שלום');
-  await press(page, 'Read shot 1 aloud').click();
+  await press(page, 'Generate the voiceover of shot 1').click();
   await expect(page.locator('#script-said')).toHaveText('Heart could not say shot 1. It reads English alone.', {
     timeout: 20_000,
   });
@@ -238,19 +238,19 @@ test('what is left to read is what no clip says, and it comes where its shot doe
   await write(page, 'Hello there.', 'Goodbye.');
   await page.getByLabel('Add a clip for shot 1').setInputFiles('smoke/clips/heard.mp4');
   await expect(page.getByRole('group', { name: 'Clips of shot 1', exact: true })).toContainText('heard');
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await to(page, 2);
   await expect(press(page, 'Record again, shot 2')).toBeVisible({ timeout: 20_000 });
-  await expect(press(page, 'Read aloud what is left')).toBeDisabled();
+  await expect(press(page, 'Generate missing voiceovers')).toBeDisabled();
   await to(page, 1);
   await expect(press(page, 'Record, shot 1')).toBeVisible();
   const [clip, credits] = (await project(page)).layers[1]!.items.slice(1);
   const voice = (await heard(page))[0]![0]!;
   expect(voice.at).toBe(clip!.at + clip!.lasts);
   expect(credits!.at).toBe(voice.at + voice.lasts + 12);
-  await expect(press(page, 'Line up the video')).toBeDisabled();
+  await expect(press(page, 'Arrange from script')).toBeDisabled();
   // One that is asked for by itself is read all the same, and it is said that both are heard.
-  await press(page, 'Read shot 1 aloud').click();
+  await press(page, 'Generate the voiceover of shot 1').click();
   await expect(page.locator('#script-said')).toContainText('so both are heard', { timeout: 20_000 });
 });
 
@@ -267,13 +267,13 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   });
   await page.reload();
   await write(page, 'Hello there. This is a test.', 'Goodbye.');
-  await press(page, 'Read aloud what is left').click();
-  await expect(press(page, 'Read aloud what is left')).toBeDisabled({ timeout: 20_000 });
+  await press(page, 'Generate missing voiceovers').click();
+  await expect(press(page, 'Generate missing voiceovers')).toBeDisabled({ timeout: 20_000 });
   await expect(press(page, 'Record again, shot 2')).toBeEnabled({ timeout: 20_000 });
   const lasting = async () => (await heard(page))[0]!.map(({ lasts }) => lasts);
   const own = await lasting();
 
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   await expect(press(page, 'Read all again')).toBeHidden();
   const speed = page.getByRole('spinbutton', { name: 'Speed' });
   await speed.fill('80');
@@ -281,18 +281,18 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   await press(page, 'Read all again').click();
   await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
-  await expect(press(page, 'Read aloud what is left')).toBeVisible({ timeout: 20_000 });
+  await expect(press(page, 'Generate missing voiceovers')).toBeVisible({ timeout: 20_000 });
   const slow = await lasting();
   expect(slow[0]! / own[0]!).toBeGreaterThan(1.08);
   // The pause is between two sentences, so the shot that has one alone is left as it is.
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   const pause = page.getByRole('spinbutton', { name: 'Pause between sentences' });
   await pause.fill('1.3');
   await pause.press('Enter');
   await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toContainText('at another speed or pause');
   await expect(state(page, 2)).toHaveText(/ s$/);
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   await press(page, 'Read all again').click();
   await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toHaveText(/ s$/, { timeout: 20_000 });
@@ -301,11 +301,11 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   // A second more, and a frame either way.
   expect(Math.abs(halting[0]! - slow[0]! - 30)).toBeLessThanOrEqual(1);
 
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Miles, resonant' });
   await press(page, 'Back to editing').click();
   await expect(state(page, 1)).toContainText('by Heart');
-  await press(page, 'Voice: Miles').click();
+  await press(page, 'Voice for new voiceovers: Miles').click();
   await press(page, 'Hear it').click();
   await expect(press(page, 'Stop')).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => document.documentElement.dataset.played)).toBe('1');
@@ -322,7 +322,7 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
   await press(page, 'Undo').click();
   await press(page, 'Undo').click();
   await press(page, 'Back to editing').click();
-  await expect(press(page, 'Voice: Heart')).toBeVisible();
+  await expect(press(page, 'Voice for new voiceovers: Heart')).toBeVisible();
   await press(page, 'Redo').click();
   for (const [width, height] of [
     [1280, 800],
@@ -330,7 +330,7 @@ test('the voice, its speed and its pauses are chosen, heard, and read again by, 
     [320, 568],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await press(page, 'Voice: Miles').click();
+    await press(page, 'Voice for new voiceovers: Miles').click();
     await expect(press(page, 'Hear it')).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/aloud-${width}.png`, fullPage: true });
@@ -351,14 +351,14 @@ test('a British voice fetches what Britons say, and what works out a word only o
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));
   const many = (name: string) => asked.filter((one) => one.includes(`/${name}-`)).length;
   await write(page, 'Dance after the bath.');
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   // The small one is offered no more, but goes on reading where it was chosen, and is in the list for as long as it does.
   const voice = page.getByRole('combobox', { name: 'Voice' });
   await expect(voice.locator('option', { hasText: 'Maeve' })).toHaveText(['Maeve, sparky']);
   await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, aloud: { by: 'maeve' } })));
   await expect(voice.locator('option:checked')).toHaveText('Maeve small, bright');
   await press(page, 'Back to editing').click();
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 60_000 });
   expect([many('british'), many('guess')]).toEqual([1, 0]);
   const before = (await heard(page))[0]![0]!.file!;
@@ -369,7 +369,7 @@ test('a British voice fetches what Britons say, and what works out a word only o
     .getByRole('textbox', { name: /shot 1/i })
     .first()
     .fill('A Zorblax bath.');
-  await press(page, 'Read shot 1 aloud').click();
+  await press(page, 'Generate the voiceover of shot 1').click();
   await expect.poll(async () => (await heard(page))[0]![0]!.file!.words!.map(({ says }) => says), { timeout: 60_000 }).toEqual(['A', 'Zorblax', 'bath.']); // prettier-ignore
   expect([many('british'), many('guess')]).toEqual([1, 1]);
 });
@@ -379,7 +379,7 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
   const asked: string[] = [];
   page.on('request', (request) => asked.push(request.url()));
   await write(page, 'Hello there. This is a test.');
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   const more = page.getByText('some 75 MB is fetched for it');
   await expect(more).toBeHidden();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Hadley full, calm, American woman' });
@@ -395,13 +395,13 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-${width}.png`, fullPage: true });
   }
   await press(page, 'Back to editing').click();
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(state(page, 1)).toContainText(/Fetching the voice, \d+%…/, { timeout: 20_000 });
-  await press(page, 'Stop reading').click();
-  await expect(press(page, 'Read aloud what is left')).toBeEnabled({ timeout: 60_000 });
+  await press(page, 'Stop generating').click();
+  await expect(press(page, 'Generate missing voiceovers')).toBeEnabled({ timeout: 60_000 });
   expect((await project(page)).media).toEqual([]);
 
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 90_000 });
   const { name, voice, words } = (await heard(page))[0]![0]!.file!;
   expect(name).toBe('Shot 1, Hadley full.wav');
@@ -426,11 +426,11 @@ test('a voice of Kokoro is fetched with an engine of its own, and says when each
   const asked: string[] = [];
   page.on('request', (request) => asked.push(request.url()));
   await write(page, 'The tomato. A Zorblax test.');
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Emma, even' });
   await expect(page.getByText('some 97 MB is fetched for it')).toBeVisible();
   await press(page, 'Back to editing').click();
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(state(page, 1)).toContainText(/Fetching the voice, \d+%…/, { timeout: 20_000 });
   await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 120_000 });
   const { name, voice, words } = (await heard(page))[0]![0]!.file!;
@@ -446,8 +446,8 @@ test('a voice of Kokoro is fetched with an engine of its own, and says when each
 
 test('a video that is laid out stays together as its voice is read again slower', async ({ page }) => {
   await write(page, 'Hello there. This is a test.', 'Goodbye to all of you.');
-  await press(page, 'Read aloud what is left').click();
-  await expect(press(page, 'Read aloud what is left')).toBeDisabled({ timeout: 20_000 });
+  await press(page, 'Generate missing voiceovers').click();
+  await expect(press(page, 'Generate missing voiceovers')).toBeDisabled({ timeout: 20_000 });
   await expect(press(page, 'Record again, shot 2')).toBeEnabled({ timeout: 20_000 });
   // Without the title and the credits that came with the first voice, as what is laid out here is laid by hand.
   await page.evaluate(() => {
@@ -485,7 +485,7 @@ test('a video that is laid out stays together as its voice is read again slower'
   const before = await laid();
   expect(before.captions.length).toBeGreaterThan(1);
   await page.getByRole('tab', { name: 'Script' }).click();
-  await press(page, 'Voice: Heart').click();
+  await press(page, 'Voice for new voiceovers: Heart').click();
   const speed = page.getByRole('spinbutton', { name: 'Speed' });
   await speed.fill('80');
   await speed.press('Enter');

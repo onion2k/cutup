@@ -29,7 +29,7 @@ describe('the steps to a video', () => {
       '+script: 2 shots, about 8 seconds',
       '-clips: 0 of 2 shots filmed',
       '-voice: 2 shots with nothing heard yet',
-      '-save: As an MP4, in any shape',
+      '-save: As an MP4, in any format',
     ]);
     expect(nextStep(two).id).toBe('clips');
     const half = film(two, idOf(one), long);

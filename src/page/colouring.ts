@@ -66,7 +66,7 @@ export function createColouring(editor: Editor): (project: Project) => void {
   room = section;
 
   row(
-    selectRow('Even out the clips', (value) => editor.edit((from) => setEvened(from, value === NONE ? undefined : value === EACH ? {} : { to: value }))), // prettier-ignore
+    selectRow('Match colours', (value) => editor.edit((from) => setEvened(from, value === NONE ? undefined : value === EACH ? {} : { to: value }))), // prettier-ignore
     (from) => ({
       now: !from.evened ? NONE : (from.evened.to ?? EACH),
       all: [

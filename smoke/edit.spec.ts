@@ -433,19 +433,19 @@ test('layers are added, moved and taken away, up to as many as there can be', as
 
 test('the shape of the video is chosen', async ({ page }) => {
   await three(page);
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   expect((await project(page)).frame).toBe('tall');
   await expect.poll(() => page.evaluate(async () => { const { width, height } = await window.cutup.pixels(); return width < height; })).toBe(true); // prettier-ignore
   const { width, height } = (await page.locator('#stage').boundingBox())!;
   expect(width / height).toBeCloseTo(9 / 16, 1);
   await undo(page).click();
-  await expect(page.getByLabel('Shape of the video')).toHaveValue('wide');
+  await expect(page.getByLabel('Aspect ratio')).toHaveValue('wide');
 });
 
 test('a picture fills the frame, and goes on filling it in every other shape', async ({ page }) => {
   const [leaves] = (await open(page, LEAVES)) as [string];
   await lay(page, [item('n1', 0, 60, { kind: 'image', media: leaves })]);
-  const shape = page.getByLabel('Shape of the video');
+  const shape = page.getByLabel('Aspect ratio');
   /** What is at the top and at the bottom, where one that goes in whole leaves the frame empty. */
   const edges = () => page.evaluate(async () => {
     const { data, width, height } = await window.cutup.pixels();
@@ -477,9 +477,9 @@ test('a picture fills the frame, and goes on filling it in every other shape', a
 
 test('what phones lay over a tall video is shown on the picture, and is in no way of it', async ({ page }) => {
   await three(page);
-  const guide = page.getByRole('button', { name: 'Phone guide' });
+  const guide = page.getByRole('button', { name: 'Safe areas' });
   await expect(guide).toBeHidden();
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   await guide.focus();
   await press(page, 'Enter');
   await expect(guide).toHaveAttribute('aria-pressed', 'true');
@@ -490,7 +490,7 @@ test('what phones lay over a tall video is shown on the picture, and is in no wa
   expect(clear.height / whole.height).toBeCloseTo(0.51, 2);
   await page.locator('#handles').click({ position: { x: whole.width / 2, y: whole.height / 2 } });
   await expect(page.getByRole('button', { name: /^Place of/ })).toBeFocused();
-  await page.getByLabel('Shape of the video').selectOption('portrait');
+  await page.getByLabel('Aspect ratio').selectOption('portrait');
   await expect(page.locator('.covered')).toHaveCount(0);
   await expect(guide).toBeHidden();
 });

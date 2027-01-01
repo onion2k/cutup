@@ -197,7 +197,7 @@ test('those that were just done are put back all at once, and only up to the nex
   await press(page, 'Put it on 2 videos');
   await expect(said(page)).toHaveText('Field guide is on 2 videos.');
   await leave(page);
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   await flush(page);
   await spread(page);
   await expect(row(page, 'One').getByRole('button', { name: 'Put back One' })).toBeVisible();

@@ -94,10 +94,10 @@ test('what moves by points of its own is set for the moment the line is at, and 
   await expect(far(page, 'Across')).toHaveValue('50');
   await press(page, 'Next point of movement').click();
   await expect(far(page, 'Across')).toHaveValue('65');
-  await press(page, 'Take point out').click();
+  await press(page, 'Remove the point').click();
   await expect(press(page, 'Add a point')).toBeEnabled();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(press(page, 'Take point out')).toBeVisible();
+  await expect(press(page, 'Remove the point')).toBeVisible();
   // Past its end there is nothing to put one at.
   await go(page, 10);
   await expect(press(page, 'Add a point')).toBeDisabled();
@@ -167,9 +167,9 @@ test('a point is moved, and the last one taken out, by the keyboard alone', asyn
   await page.keyboard.press('ArrowUp');
   expect((await first(page)).place.x).toMatchObject([{ at: 0 }, { at: 62 }]);
   await expect(when).toBeFocused();
-  await press(page, 'Take point out').press('Enter');
+  await press(page, 'Remove the point').press('Enter');
   await press(page, 'Previous point of movement').press('Enter');
-  await press(page, 'Take point out').press('Enter');
+  await press(page, 'Remove the point').press('Enter');
   await expect(press(page, 'None')).toBeFocused();
   expect((await first(page)).place.x).toBe(0.5);
 });

@@ -341,11 +341,11 @@ export function createPackMaker({
       const what = { font: 'Font', image: 'Picture', video: 'Video', sound: 'Sound' }[kind];
       about.textContent = kind === 'video' || kind === 'sound' ? `${what}, ${lasting(lasts / PARTS)}` : what;
       row(textRow(`Name of ${name}`, { settle, set: (to) => to.trim() && bench.edit((pack) => packing.renameFile(pack, id, to), `file ${id}`) }), (pack) => pack.media.find((one) => one.id === id)?.name ?? ''); // prettier-ignore
-      const out = button('Take out', () => {
+      const out = button('Remove', () => {
         bench.edit((pack) => packing.dropFile(pack, id));
-        bench.say(`${name} was taken out`);
+        bench.say(`${name} was removed`);
       });
-      out.setAttribute('aria-label', `Take out ${name}`);
+      out.setAttribute('aria-label', `Remove ${name}`);
       add(about, group(out));
     }
   }); // prettier-ignore

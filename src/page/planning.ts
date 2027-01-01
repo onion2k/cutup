@@ -195,12 +195,12 @@ export function createPlanning(
           paragraph('Nothing of it is in the video yet.'),
           group(
             button('Add a clip', () => does.make(shots[0]!.id, 'film')),
-            ...(speaks(shots[0]!) ? [button('Read it aloud', () => does.make(shots[0]!.id, 'voice'))] : []),
+            ...(speaks(shots[0]!) ? [button('Generate its voiceover', () => does.make(shots[0]!.id, 'voice'))] : []),
           ),
         );
       }
       if (spans.length && lineUp(project, { cards: false }) !== project)
-        add(group(button('Line up the video', () => void editor.edit((from) => lineUp(from, { cards: false })))));
+        add(group(button('Arrange from script', () => void editor.edit((from) => lineUp(from, { cards: false })))));
       if (kind !== 'chapter') {
         add(
           group(

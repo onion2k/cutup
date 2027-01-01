@@ -61,7 +61,7 @@ test('its colours are right to a decoder that is not the browser', async ({ page
     // Large enough to cover the frame, for its middle to be all bars.
     const place = { x: 0.5, y: 0.5, size: 1, turn: 0 };
     await load(page, [{ kind: 'picture', items: [item('n600', 0, 10, { kind: 'image', media }, { place })] }]);
-    await page.getByLabel('Shape of the video').selectOption(frame);
+    await page.getByLabel('Aspect ratio').selectOption(frame);
     const coming = page.waitForEvent('download');
     await save(page);
     const path = info.outputPath(`${frame}.mp4`);

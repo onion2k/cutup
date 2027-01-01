@@ -144,7 +144,7 @@ export function createSaver({
       const gone = performance.now() - start;
       made.value = so;
       const left = gone > TELLS && so > since ? `, ${leftOf(((gone / (so - since)) * (1 - so)) / 1000)}` : '';
-      const now = `Saving${its > 1 ? ' again, as it came out too large' : ''}${many ? ` ${count + 1} of ${frames.length}` : ''}, ${Math.floor(so * 100)}%${left}`;
+      const now = `Exporting${its > 1 ? ' again, as it came out too large' : ''}${many ? ` ${count + 1} of ${frames.length}` : ''}, ${Math.floor(so * 100)}%${left}`;
       if (words.textContent !== now) words.textContent = now;
     };
     tell(0);
@@ -152,13 +152,13 @@ export function createSaver({
     line.hidden = false;
     // The button that was pressed can no longer be.
     if (takes) cancel.focus();
-    say(`Saving the ${many ? 'videos' : 'video'}. You can go on with it meanwhile.`);
+    say(`Exporting the ${many ? 'videos' : 'video'}. You can go on with it meanwhile.`);
     let wrong = '';
     try {
       for (const [i, frame] of frames.entries()) {
         const { file, notes } = await saveVideo({ project: setFrame(its, frame), wishes: how, fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
         give(file, called[i]!, many ? `Download ${frame} again` : 'Download again');
-        done.push(`Saved as ${called[i]}, ${sizeOf(file.size)}.`);
+        done.push(`Exported as ${called[i]}, ${sizeOf(file.size)}.`);
         count++;
         // What is so of each of them is said once.
         said.add(notes);
@@ -185,7 +185,7 @@ export function createSaver({
         done.push(`Its captions are ${file}.`);
       }
     } catch (error) {
-      wrong = mine.signal.aborted ? 'Saving was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be saved.'; // prettier-ignore
+      wrong = mine.signal.aborted ? 'The export was cancelled.' : error instanceof Unsaved ? error.message : 'The video could not be exported.'; // prettier-ignore
       // There is nothing to be had from it, and whoever called it off knows.
       if (mine.signal.aborted && !done.length) line.hidden = true;
     }
@@ -245,7 +245,7 @@ export function createSaver({
   };
   const choose = () => {
     all.disabled = !showFiles() || !wanted.size;
-    all.textContent = wanted.size > 1 ? `Save ${wanted.size} videos` : 'Save 1 video';
+    all.textContent = wanted.size > 1 ? `Export ${wanted.size} videos` : 'Export 1 video';
   };
   const rows = shapes.map(([frame, words]) => {
     const row = switchRow(`${words}. ${FOR[frame]}`, (is) => {

@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const says = async (page: Page) => ((await project(page)).script ?? []).map((one) => one.says);
 const sees = async (page: Page) => ((await project(page)).script ?? []).map((one) => one.sees);
-const box = (page: Page, what: 'Said' | 'Seen', shot: number) => page.getByRole('textbox', { name: `${what} in shot ${shot}`, exact: true }); // prettier-ignore
+const box = (page: Page, what: 'Narration' | 'Visuals', shot: number) => page.getByRole('textbox', { name: `${what} of shot ${shot}`, exact: true }); // prettier-ignore
 const tab = (page: Page) => page.getByRole('tab', { name: 'Script' }).click();
 const type = (page: Page, words: string) => page.keyboard.type(words);
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
@@ -21,20 +21,20 @@ async function three(page: Page): Promise<void> {
   await tab(page);
   await page.getByRole('button', { name: 'Add a shot' }).click();
   await paste(page, 'One.\n\nTwo.\n\nThree.');
-  await expect(box(page, 'Said', 3)).toHaveValue('Three.');
+  await expect(box(page, 'Narration', 3)).toHaveValue('Three.');
 }
 
 test('it is typed from the first shot to the last without the mouse', async ({ page }) => {
   await tab(page);
   await page.getByRole('button', { name: 'Add a shot' }).press('Enter');
-  await expect(box(page, 'Said', 1)).toBeFocused();
+  await expect(box(page, 'Narration', 1)).toBeFocused();
   await type(page, 'Hello there.');
   await page.keyboard.press('Shift+Enter');
   await type(page, 'I am here.');
   await page.keyboard.press('Tab');
   await type(page, 'Me at a desk');
   await page.keyboard.press('Enter');
-  await expect(box(page, 'Said', 2)).toBeFocused();
+  await expect(box(page, 'Narration', 2)).toBeFocused();
   await type(page, 'Three things');
   await page.keyboard.press('Enter');
   await type(page, 'Bye');
@@ -45,15 +45,15 @@ test('it is typed from the first shot to the last without the mouse', async ({ p
   await expect(page.locator('#shots .shot').first()).toContainText('about 3 seconds');
 
   // Cut in the middle and joined again, with the keyboard where it was.
-  await box(page, 'Said', 2).focus();
+  await box(page, 'Narration', 2).focus();
   // By the arrows alone, as Home goes to the start of a line on some computers and not on others.
   for (let i = 0; i < 'Three things'.length; i++) await page.keyboard.press('ArrowLeft');
   for (let i = 0; i < 'Three'.length; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   expect(await says(page)).toEqual(['Hello there.\nI am here.', 'Three', 'things', 'Bye']);
-  await expect(box(page, 'Said', 3)).toBeFocused();
+  await expect(box(page, 'Narration', 3)).toBeFocused();
   await page.keyboard.press('Backspace');
-  await expect(box(page, 'Said', 2)).toBeFocused();
+  await expect(box(page, 'Narration', 2)).toBeFocused();
   await type(page, 'odd ');
   expect((await says(page))[1]).toBe('Three odd things');
 });
@@ -66,17 +66,17 @@ test('what is pressed before its code has come is done once it has, and once eac
   await add.click();
   expect(await says(page)).toEqual([]);
   come();
-  await expect(box(page, 'Said', 2)).toBeFocused();
+  await expect(box(page, 'Narration', 2)).toBeFocused();
   expect(await says(page)).toEqual(['', '']);
   // No press is done twice from then on.
   await add.click();
-  await expect(box(page, 'Said', 3)).toBeFocused();
+  await expect(box(page, 'Narration', 3)).toBeFocused();
   expect(await says(page)).toEqual(['', '', '']);
 });
 
 test('it goes back a rest at a time, by the keyboard and by the button', async ({ page }) => {
   await three(page);
-  await box(page, 'Said', 2).focus();
+  await box(page, 'Narration', 2).focus();
   await page.keyboard.press('End');
   await type(page, ' First');
   await page.waitForFunction(() => !window.cutup.editor.busy);
@@ -85,9 +85,9 @@ test('it goes back a rest at a time, by the keyboard and by the button', async (
   expect(await says(page)).toEqual(['One.', 'Two. First second', '', 'Three.']);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await says(page)).toEqual(['One.', 'Two. First second', 'Three.']);
-  await box(page, 'Said', 2).focus();
+  await box(page, 'Narration', 2).focus();
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(box(page, 'Said', 2)).toHaveValue('Two. First');
+  await expect(box(page, 'Narration', 2)).toHaveValue('Two. First');
   // It goes on from where the change was.
   await type(page, '!');
   expect((await says(page))[1]).toBe('Two. First!');
@@ -96,7 +96,7 @@ test('it goes back a rest at a time, by the keyboard and by the button', async (
   await undo(page).click();
   expect(await says(page)).toEqual(['']);
   await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(box(page, 'Said', 3)).toHaveValue('Three.');
+  await expect(box(page, 'Narration', 3)).toHaveValue('Three.');
 });
 
 test('a shot is moved by its handle and by keys, called off, and taken out', async ({ page }) => {
@@ -135,12 +135,12 @@ test('a shot is moved by its handle and by keys, called off, and taken out', asy
   await undo(page).click();
   expect(await says(page)).toEqual(['Two.', 'Three.', 'One.']);
 
-  await page.getByRole('textbox', { name: 'Said in shot 2' }).click();
-  await page.getByRole('button', { name: 'Take out shot 2' }).click();
+  await page.getByRole('textbox', { name: 'Narration of shot 2' }).click();
+  await page.getByRole('button', { name: 'Delete shot 2' }).click();
   expect(await says(page)).toEqual(['Two.', 'One.']);
-  await expect(box(page, 'Said', 2)).toBeFocused();
-  await page.getByRole('button', { name: 'Take out shot 2' }).click();
-  await page.getByRole('button', { name: 'Take out shot 1' }).click();
+  await expect(box(page, 'Narration', 2)).toBeFocused();
+  await page.getByRole('button', { name: 'Delete shot 2' }).click();
+  await page.getByRole('button', { name: 'Delete shot 1' }).click();
   await expect(page.getByRole('button', { name: 'Add a shot' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Teleprompter', exact: true })).toBeDisabled();
   expect(await project(page)).not.toHaveProperty('script');
@@ -153,7 +153,7 @@ test('it says what there is no room for, and changes nothing', async ({ page }) 
   expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
   await paste(page, `${'word\n\n'.repeat(97)}last`);
   await expect(page.locator('#script-said')).toBeEmpty();
-  await expect(box(page, 'Said', 100)).toBeFocused();
+  await expect(box(page, 'Narration', 100)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#script-said')).toHaveText('A script can have 100 shots at most.');
   expect(await says(page)).toHaveLength(100);
@@ -166,10 +166,10 @@ test('a script and nothing else is kept, listed, and goes out and in as a file',
   await page.waitForFunction(() => 'cutup' in window);
   expect(await says(page)).toEqual(['One.', 'Two.', 'Three.']);
   await tab(page);
-  await expect(box(page, 'Said', 2)).toHaveValue('Two.');
+  await expect(box(page, 'Narration', 2)).toHaveValue('Two.');
   await page.getByRole('button', { name: 'Projects' }).click();
   const coming = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export One' }).click();
+  await page.getByRole('button', { name: 'Back up One' }).click();
   const down = await coming;
   expect(down.suggestedFilename()).toBe('One.cutup');
   const buffer = readFileSync(await down.path());
@@ -189,8 +189,8 @@ test('it is read in large type that goes by itself, as fast as is said, and is h
   await page.getByRole('button', { name: 'Add a shot' }).click();
   // Three shots of twenty seconds each.
   await paste(page, [1, 2, 3].map((i) => `shot${i} ${'word '.repeat(49)}`).join('\n\n'));
-  await box(page, 'Said', 2).focus();
-  await box(page, 'Seen', 2).fill('The desk');
+  await box(page, 'Narration', 2).focus();
+  await box(page, 'Visuals', 2).fill('The desk');
   await page.clock.install();
   await page.getByRole('button', { name: 'Teleprompter', exact: true }).click();
   const view = page.getByRole('region', { name: 'The script' });
@@ -250,8 +250,8 @@ for (const [width, height, scheme] of [
     await tab(page);
     await page.getByRole('button', { name: 'Add a shot' }).click();
     await paste(page, 'Most videos lose people in three seconds. Here is why.\n\nThe first thing I do is cut the hello.\n\nTry it on your next one.'); // prettier-ignore
-    await box(page, 'Said', 1).focus();
-    await box(page, 'Seen', 1).fill('Me at the desk, close up, looking straight into the lens');
+    await box(page, 'Narration', 1).focus();
+    await box(page, 'Visuals', 1).fill('Me at the desk, close up, looking straight into the lens');
     const least = width < 900 ? 44 : 24;
     const check = async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

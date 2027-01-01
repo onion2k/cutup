@@ -395,8 +395,8 @@ export function createLibrary({
       });
       return its.element;
     });
-    const sure = press('Take out for good', `Take ${one.name} out of the library for good`, () => does(away));
-    const out = press('Take out', `Take ${one.name} out of the library`, () => {
+    const sure = press('Delete for good', `Take ${one.name} out of the library for good`, () => does(away));
+    const out = press('Remove', `Take ${one.name} out of the library`, () => {
       out.replaceWith(sure);
       sure.focus();
     });

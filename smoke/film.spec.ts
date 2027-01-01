@@ -59,7 +59,7 @@ test('clips dropped on their shots stand in the order of the script, between a t
   // A cut beside what is heard, as nobody is to be faded out of a word.
   expect(items.map(({ transition }) => transition?.id)).toEqual([undefined, 'Fade', undefined, undefined, 'Fade']);
   expect(items[0]!.what).toMatchObject({ text: 'Two days in Rome' });
-  await expect(press(page, 'Line up the video')).toBeDisabled();
+  await expect(press(page, 'Arrange from script')).toBeDisabled();
   // Both that were dropped at once are one step back, and the first and its cards are another.
   await press(page, 'Undo').click();
   expect(await line(page)).toEqual(['title', 'larger.mp4', 'credits']);
@@ -95,7 +95,7 @@ test('shots put in another order are lined up by the button, once and in one ste
   await expect(clips(page, 1)).toContainText('thirty');
   await drop(page, 2, ['larger.mp4']);
   await expect(clips(page, 2)).toContainText('larger');
-  const [lines, note] = [press(page, 'Line up the video'), page.locator('#out-of-order')];
+  const [lines, note] = [press(page, 'Arrange from script'), page.locator('#out-of-order')];
   await expect(note).toBeHidden();
   await press(page, 'Move shot 1').press('ArrowDown');
   await expect(note).toBeVisible();
@@ -125,7 +125,7 @@ test('what is on the timeline already is said to be of a shot in its details', a
   expect(await line(page)).toEqual(['larger.mp4', 'thirty.mp4']);
   await press(page, 'Back to editing').click();
   await script(page);
-  await press(page, 'Line up the video').click();
+  await press(page, 'Arrange from script').click();
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
   expect((await project(page)).media.map(({ id }) => id)).toEqual([a, b]);
 });
@@ -162,7 +162,7 @@ for (const width of [1280, 375, 320])
     await clips(page, 2).getByRole('button', { name: 'thirty.mp4' }).tap();
     expect(await line(page)).toEqual(['title', 'thirty.mp4', 'twenty-four.mp4', 'thirty.mp4', 'credits']);
     await press(page, 'Move shot 2').press('ArrowUp');
-    await press(page, 'Line up the video').tap();
+    await press(page, 'Arrange from script').tap();
     expect(await line(page)).toEqual(['title', 'thirty.mp4', 'thirty.mp4', 'twenty-four.mp4', 'credits']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const small = await page.locator('#shots .film').evaluateAll((all) => all.flatMap((one) => [...one.querySelectorAll('button, .button')].filter((its) => its.checkVisibility() && its.getBoundingClientRect().height < 44).length)); // prettier-ignore
@@ -200,7 +200,7 @@ test('a shot that is heard and not filmed has the background of the pack, until 
     editor.edit((from) => ({ ...from, pack: { colours: { paper: '#102030', ink: '#405060', accent: '#002fa7', second: '#ffe500', subject: '#ffb0a3' }, fonts: {}, always: {} } })); // prettier-ignore
   });
   expect(await seen(at + 5)).toEqual([[64, 80, 96], [16, 32, 48]]); // prettier-ignore
-  await press(page, 'Save video').click();
+  await press(page, 'Export video').click();
   await expect(page.locator('#checks')).toContainText(/Only the background is seen for .* in shot 2\./);
   await expect(page.locator('#checks')).not.toContainText('black');
   await page.keyboard.press('Escape');

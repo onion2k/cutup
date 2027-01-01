@@ -21,6 +21,7 @@
       <symbol id="i-delete" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.500 6l1 10h7l1-10" /></symbol>
       <symbol id="i-left" viewBox="0 0 20 20"><path d="M3.500 4h13v12h-13zM8.500 4v12" /></symbol>
       <symbol id="i-right" viewBox="0 0 20 20"><path d="M3.500 4h13v12h-13zM11.500 4v12" /></symbol>
+      <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.500 10.500 4 4 7-8.500" /></symbol>
       <symbol id="i-grip" viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12" /></symbol>
       <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></symbol>
       <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4 10h12" /></symbol>
@@ -51,6 +52,9 @@
             aria-label="Name of the project"
             title="Press to rename the project"
           />
+          <button id="is-saved" type="button" aria-haspopup="dialog" title="Where this project is kept" hidden>
+            <svg aria-hidden="true"><use href="#i-check" /></svg><span id="is-saved-words"></span>
+          </button>
           <button id="wearing" type="button" aria-haspopup="dialog"></button>
           <button id="to-settings" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
         </div>
@@ -61,12 +65,12 @@
         <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo" disabled>
           <svg><use href="#i-redo" /></svg>
         </button>
-        <button id="save" type="button" aria-haspopup="dialog" disabled>Save video</button>
+        <button id="save" type="button" class="main" aria-haspopup="dialog" disabled>Export video</button>
         <button id="right-side" type="button" class="icon side" aria-label="The right side" aria-expanded="true">
           <svg><use href="#i-right" /></svg>
         </button>
       </header>
-      <section id="saving" aria-label="Saving" hidden>
+      <section id="saving" aria-label="Exporting" hidden>
         <label for="made" id="doing"></label>
         <progress id="made" max="1" value="0"></progress>
         <span id="made-files" class="choices"></span>
@@ -87,13 +91,13 @@
               </div>
             </div>
           </div>
-          <div id="sizes" role="group" aria-label="All shapes" hidden></div>
+          <div id="sizes" role="group" aria-label="All formats" hidden></div>
           <div class="transport">
             <button id="play" type="button" class="icon" aria-label="Play" title="Play" disabled>
               <svg><use href="#i-play" /></svg>
             </button>
             <span id="time"></span>
-            <select id="frame" aria-label="Shape of the video">
+            <select id="frame" aria-label="Aspect ratio">
               <option value="wide">Wide, 16:9</option>
               <option value="square">Square, 1:1</option>
               <option value="portrait">Portrait, 4:5</option>
@@ -103,15 +107,15 @@
               id="only"
               type="button"
               aria-pressed="false"
-              title="What you move, turn or make larger is placed so in this shape alone, and stays as it was in the others"
+              title="What you move, turn or make larger is placed so in this format alone, and stays as it was in the others"
             >
-              Only this shape
+              Only this format
             </button>
-            <button id="every" type="button" aria-pressed="false" title="Shows the video in every shape at once">
-              All shapes
+            <button id="every" type="button" aria-pressed="false" title="Shows the video in every format at once">
+              All formats
             </button>
             <button id="guide" type="button" title="Shows what the apps of phones lay over a tall video" hidden>
-              Phone guide
+              Safe areas
             </button>
           </div>
           <p id="status" role="status"></p>
@@ -131,7 +135,7 @@
               <button id="duplicate" type="button">Duplicate</button>
               <button id="copy" type="button">Copy</button>
               <button id="paste" type="button">Paste</button>
-              <button id="several" type="button" aria-pressed="false">Choose several</button>
+              <button id="several" type="button" aria-pressed="false">Select several</button>
               <button
                 id="plan"
                 type="button"
@@ -206,9 +210,9 @@
               <h3 id="settings-voice-title" tabindex="-1">Voice that reads the script</h3>
             </section>
             <section id="settings-saving" aria-labelledby="settings-saving-title">
-              <h3 id="settings-saving-title" tabindex="-1">Saving</h3>
+              <h3 id="settings-saving-title" tabindex="-1">Exporting</h3>
               <p>
-                Turns each video up or down as it is saved, to how loud most sites play them, so that none is louder
+                Turns each video up or down as it is exported, to how loud most sites play them, so that none is louder
                 than the next. What you hear here stays as it is.
               </p>
             </section>
@@ -325,11 +329,11 @@
               <button id="add-shot" type="button">Add a shot</button>
               <button id="read" type="button" aria-haspopup="dialog" disabled>Teleprompter</button>
               <button id="read-all" type="button" title="Leaves out shots whose clips have sound of their own" disabled>
-                Read aloud what is left
+                Generate missing voiceovers
               </button>
             </div>
             <div class="choices">
-              <button id="line-up" type="button" disabled>Line up the video</button>
+              <button id="line-up" type="button" disabled>Arrange from script</button>
               <span id="out-of-order" role="status" hidden>The video is not in the order of the script.</span>
             </div>
             <button id="voice-of" type="button" data-settings="voice">Voice</button>
@@ -347,7 +351,7 @@
               <button id="begin-captions" type="button" disabled>Begin from the script</button>
               <button id="hear-captions" type="button" disabled>Write down what is said</button>
               <button id="add-caption" type="button">Add one at the line</button>
-              <button id="clear-captions" type="button" hidden>Take all out</button>
+              <button id="clear-captions" type="button" hidden>Delete all captions</button>
             </div>
           </section>
           <section id="transitions-panel" class="chooser" aria-labelledby="transitions-title">
@@ -440,19 +444,36 @@
         </div>
       </div>
     </dialog>
+    <dialog id="saved" aria-labelledby="saved-title">
+      <div class="top">
+        <h2 id="saved-title">Your project</h2>
+        <button id="saved-close" type="button">Close</button>
+      </div>
+      <p id="saved-about"></p>
+      <p>
+        It is nowhere else, so its address opens nothing in another browser or on another computer. A backup is one file
+        with all of it, files too. To go on with it anywhere, press Projects there, and then Open a file. A video you
+        export is not a backup, as it cannot be edited here.
+      </p>
+      <p id="saved-said" role="status"></p>
+      <div class="choices">
+        <button id="backup" type="button" class="strong">Download a backup</button>
+        <button id="saved-all" type="button">All projects</button>
+      </div>
+    </dialog>
     <dialog id="shapes" aria-labelledby="shapes-title">
       <div class="top">
-        <h2 id="shapes-title">Save your video</h2>
+        <h2 id="shapes-title">Export your video</h2>
         <button id="shapes-close" type="button">Close</button>
       </div>
       <div id="checks" role="group" aria-label="Worth a look first" hidden></div>
       <p>
-        Choose where it is for. Each shape is a video of its own, and All shapes, under the picture, shows them first.
+        Choose where it is for. Each format is a video of its own, and All formats, under the picture, shows them first.
       </p>
       <div id="which"></div>
       <div id="files-of" role="group" aria-label="The files"></div>
       <p id="files-said" role="status"></p>
-      <button id="save-all" type="button" class="strong">Save</button>
+      <button id="save-all" type="button" class="main">Export</button>
     </dialog>
     <p id="said" class="unseen" aria-live="polite"></p>
     <noscript><p>Your video is made in your browser, so this page needs JavaScript.</p></noscript>

@@ -117,7 +117,7 @@ test('a project is known by a picture of its first shot, which changes with that
 
   // By itself, a moment after it was changed.
   await lay(page, [item('n101', 0, 30, card), shot(bricks)]);
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   await expect.poll(async () => (await inside(page))[0]!.key, { timeout: 10_000 }).not.toBe(first!.key);
   await list(page);
   await expect.poll(() => pictured(page, 0)).toMatchObject({ width: 160, height: 284 });
@@ -162,7 +162,7 @@ test('no picture is made as it plays, nor without a file that is in it', async (
   await page.reload();
   await ready(page);
   await expect(page.locator('#status')).toContainText('is not here');
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   await page.waitForTimeout(3000);
   expect((await inside(page))[0]).toMatchObject({ key: second!.key, there: true });
 });

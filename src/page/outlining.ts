@@ -68,7 +68,7 @@ export function createOutlining(editor: Editor, say: (words: string) => void): (
         (press(i + by, what)?.matches(':disabled') ? press(i + by, by < 0 ? 'later' : 'earlier') : press(i + by, what))?.focus(); // prettier-ignore
     };
     const [up, down] = [does('Earlier', 'earlier', move(-1, 'earlier')), does('Later', 'later', move(1, 'later'))];
-    const out = does('Take out', 'out', () => {
+    const out = does('Remove', 'out', () => {
       const called = nameOf(outlineOf(editor.project), i);
       change((plan) => dropPlanned(plan, i));
       say(`${called} is out of the plan. Undo brings it back.`);

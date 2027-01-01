@@ -117,16 +117,16 @@ test('a clip that was filmed darker and warmer is evened out with another, and o
   const before = await both();
   expect(off(before)).toBeGreaterThan(35);
   await page.getByRole('tab', { name: 'Details' }).click();
-  await page.getByRole('button', { name: 'Even out the clips' }).click();
+  await page.getByRole('button', { name: 'Match colours' }).click();
   await expect.poll(async () => evenable(await project(page)).every(({ tone }) => tone)).toBe(true);
-  await expect(page.getByRole('button', { name: 'Even out the clips' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Match colours' })).toBeHidden();
   const after = await both();
   // The grey in the middle is as good as the same, and the lighter one, on which the light fell otherwise, far nearer.
   expect(off([[after[0][0]!], [after[1][0]!]])).toBeLessThan(6);
   expect(off(after)).toBeLessThan(off(before) / 3);
   // To look like the first it is brought all of the way, and the first is as it was.
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await chooser(page, 'Even out the clips').selectOption('To look like day.mp4');
+  await chooser(page, 'Match colours').selectOption('To look like day.mp4');
   const like = await both();
   expect(like[0]).toEqual(before[0]);
   expect(off(like)).toBeLessThan(off(before) / 3);
