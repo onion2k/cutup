@@ -59,7 +59,7 @@ import { createPicker } from './picker';
 import { createMuting } from './muting';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
-import { createPreviews, thumbOf } from './previews';
+import { createPreviews } from './previews';
 import { createLining } from './lining';
 import { timeOf } from './times';
 import type { Scripting } from './scripting';
@@ -544,7 +544,6 @@ function withScript(wanted = find('panels').dataset.tab === 'script'): void {
         take: takeFiles,
         part: toPart,
         captions: () => captioning!.rows(),
-        picture: (item) => thumbOf(thumbs, item, item.lasts / 2),
         on: (shot) => {
           worked = shot;
           showWorked();
