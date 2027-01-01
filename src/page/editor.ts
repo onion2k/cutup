@@ -21,6 +21,8 @@ export interface Editor {
   readonly chosen: Chosen | undefined;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  /** Stays the same until something is done, undone or done again, for whoever offers to undo one thing and no other. */
+  readonly step: unknown;
   /** Whether more of the same is still to come, so that what takes long can wait for the last of it. */
   readonly busy: boolean;
   /** Whether something is being dragged, which any other change would put back. */
@@ -88,6 +90,9 @@ export function createEditor(
     },
     get canRedo() {
       return history.future.length > 0;
+    },
+    get step() {
+      return history.past;
     },
     get busy() {
       return dragging !== undefined || history.doing !== undefined;

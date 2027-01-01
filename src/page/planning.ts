@@ -68,7 +68,7 @@ const paragraph = (words: string) => Object.assign(document.createElement('p'), 
 
 export function createPlanning(
   editor: Editor,
-  does: { readonly say: (words: string) => void; /** Goes to a shot in the script. */ readonly toShot: (id: string) => void; /** Has a shot be seen, or be heard. */ readonly make: (id: string, by: 'film' | 'voice') => void; readonly cards: () => void }, // prettier-ignore
+  does: { readonly say: (words: string) => void; /** Goes to a shot in the script. */ readonly toShot: (id: string) => void; /** Has a shot be seen, or be heard. */ readonly make: (id: string, by: 'film' | 'voice') => void; readonly cards: () => void; /** Asks before it lines the video up. */ readonly lineUp: () => void }, // prettier-ignore
 ): Planning {
   const find = (project: Project, id: string) => planOf(project).find((one) => one.id === id);
   const part = (id: string) => ({ kind: 'part', id }) as const;
@@ -200,7 +200,7 @@ export function createPlanning(
         );
       }
       if (spans.length && lineUp(project, { cards: false }) !== project)
-        add(group(button('Arrange from script', () => void editor.edit((from) => lineUp(from, { cards: false })))));
+        add(group(button('Arrange from script', does.lineUp)));
       if (kind !== 'chapter') {
         add(
           group(

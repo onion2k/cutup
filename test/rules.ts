@@ -171,7 +171,8 @@ export function broken(project: Project): string[] {
     for (const { picture } of Object.values(cards))
       say(!picture || project.media.find(({ id }) => id === picture)?.kind === 'image', 'a card begins with a picture that is none'); // prettier-ignore
   }
-  for (const { kind, items, under } of project.layers) {
+  for (const { kind, items, under, name } of project.layers) {
+    say(name === undefined || (name.length > 0 && name.length <= 30 && name === name.replace(/\s+/g, ' ').trim()), 'a layer has a name that is none'); // prettier-ignore
     say(under === undefined || (kind === 'sound' && under >= 0 && under <= 1), 'a layer makes way for no speech');
     const same = project.layers.filter((layer) => layer.kind === kind);
     say(same.length <= (kind === 'picture' ? 4 : 2), 'too many layers');

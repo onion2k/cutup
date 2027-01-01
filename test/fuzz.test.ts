@@ -682,9 +682,10 @@ function edit(project: Project, random: Random): Done {
     ];
     return { name: `effects of ${id}`, next: edits.setEffects(project, id, effects) };
   }
-  if (kind < 0.98 && project.media.length)
+  if (kind < 0.976 && project.media.length)
     return { name: 'removeMedia', next: edits.removeMedia(project, oneOf(random, project.media).id) };
-  if (kind < 0.988 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
+  if (kind < 0.98 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
+  if (random() < 0.25) return { name: 'setLayerName', next: edits.setLayerName(project, layer.id, oneOf(random, ['', ' ', 'B roll', 'x'.repeat(50), '  two  words 😀'])) }; // prettier-ignore
   if (random() < 0.6) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
   return { name: 'removeLayer', next: edits.removeLayer(project, layer.id) };
 }
@@ -811,6 +812,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'removeMedia',
       'addLayer',
       'moveLayer',
+      'setLayerName',
       'removeLayer',
       ...TOOLS,
       ...CAPTIONING,

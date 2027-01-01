@@ -255,7 +255,11 @@ export interface Layer {
   readonly items: readonly Item[];
   /** Of a sound layer that makes way for whatever is said on the others: how much of it is left meanwhile, from 0 to 1. */
   readonly under?: number;
+  /** What somebody calls it. One with no name is called after what is on it. */
+  readonly name?: string;
 }
+/** The longest that the name of a layer can be, in letters. */
+export const LONGEST_LAYER_NAME = 30;
 
 /** One shot of a script: what is said in it, and what is seen. */
 export interface Shot {

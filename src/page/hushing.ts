@@ -1,6 +1,7 @@
 /** Finding the silences in what is chosen, or in all that is said where nothing is, which are shown on it in the timeline before anything is cut. */
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair, type Hush, type Span } from '../core/silences';
 import { findItem } from '../core/edits';
+import { lengthAfter } from '../core/outcome';
 import { RATE, type Item, type Project } from '../core/project';
 import { canBeHeard } from '../core/tools';
 import { idsOf } from './choosing';
@@ -28,12 +29,15 @@ export function createHushing(
     changed,
     say,
     tell,
+    done,
   }: {
     /** How loud a file is at each of its frames, once all of it is known. */
     loud: (media: string) => Float32Array | undefined;
     changed: () => void;
     say: (words: string) => void;
     tell: (words: string) => void;
+    /** Says what was done, with a way back from it. */
+    done: (words: string) => void;
   },
 ): Hushing {
   /** Which are searched, and what was chosen as that began. Whoever chooses something else is done with it. */
@@ -85,10 +89,10 @@ export function createHushing(
     if (!spans) return tell('It is still being listened to.');
     if (none(spans)) return tell('There is no silence in it to cut.');
     const words = many(spans);
+    const before = editor.project;
     if (!editor.edit((from) => cutAll(from, spans))) return tell('There is no room for so many pieces. A longer silence to look for finds fewer.'); // prettier-ignore
-    tell('');
-    say(`${words}, cut`);
     show([]);
+    done(`${words}, cut.${lengthAfter(before, editor.project)}`);
   };
   const begin = (ids: readonly string[]) => {
     tell('');

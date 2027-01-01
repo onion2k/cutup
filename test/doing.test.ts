@@ -209,6 +209,12 @@ describe('sound', () => {
     expect([line(next, SOUNDS), said]).toEqual(['0-300', 'The sound of n7 is n8, on n1.']);
     expect(refused(two().project, { do: 'volume', id: two().a, volume: 0 })).toMatch('There is no sound in');
   });
+  it('has its layer called something', () => {
+    const { project: next, said } = done(project, { do: 'layer_name', layer: SOUNDS, name: ' Theme ' });
+    expect([next.layers[0]!.name, said]).toEqual(['Theme', 'n1 is called Theme.']);
+    expect(done(next, { do: 'quieter_under_speech', layer: SOUNDS }).project.layers[0]!.name).toBe('Theme');
+    expect(done(next, { do: 'layer_name', layer: SOUNDS }).project.layers[0]).not.toHaveProperty('name');
+  });
   it('makes way for speech', () => {
     const { project: next } = done(project, { do: 'quieter_under_speech', layer: SOUNDS });
     expect(next.layers[0]!.under).toBe(0.25);

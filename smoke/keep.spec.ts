@@ -81,7 +81,7 @@ async function elsewhere(browser: Browser, baseURL: string): Promise<Page> {
 
 test('after a reload all of it is there, and goes on', async ({ page }) => {
   await add(page, 'smoke/clips/thirty.mp4', picture('a.svg', LEAVES), 'smoke/clips/heard.webm');
-  await expect(length(page)).toHaveText('0:00.00 of 0:06.15');
+  await expect(length(page)).toHaveText('0:00.0 of 0:06.5');
   await page.locator('.join').first().click();
   await page.getByRole('tab', { name: 'Details' }).click();
   await page.getByRole('button', { name: 'Pick another' }).click();
@@ -109,7 +109,7 @@ test('after a reload all of it is there, and goes on', async ({ page }) => {
 
 test('no more than a second is lost where the page just goes, in the middle of a drag as well', async ({ page }) => {
   await add(page, picture('a.svg', LEAVES), picture('b.svg', BRICKS));
-  await expect(length(page)).toHaveText('0:00.00 of 0:07.00');
+  await expect(length(page)).toHaveText('0:00.0 of 0:07.0');
   await kept(page);
   // One change after another, never a moment's rest, and no word that the page is going.
   await page.evaluate(async () => {
@@ -137,7 +137,7 @@ test('no more than a second is lost where the page just goes, in the middle of a
 
 test('projects are listed, opened, named, copied and deleted, by the keyboard as well', async ({ page, context }) => {
   await add(page, picture('leaves.svg', LEAVES));
-  await expect(length(page)).toHaveText('0:00.00 of 0:04.00');
+  await expect(length(page)).toHaveText('0:00.0 of 0:04.0');
   await call(page, 'One');
   await expect(page).toHaveTitle('One - Cutup');
   // Its video goes by its name too.
@@ -151,14 +151,14 @@ test('projects are listed, opened, named, copied and deleted, by the keyboard as
   await expect(dialog(page)).toBeHidden();
   // The same ids, and other files.
   await add(page, picture('bricks.svg', BRICKS), picture('leaves.svg', LEAVES));
-  await expect(length(page)).toHaveText('0:00.00 of 0:07.00');
+  await expect(length(page)).toHaveText('0:00.0 of 0:07.0');
   await kept(page);
 
   await page.getByRole('button', { name: 'Projects' }).focus();
   await page.keyboard.press('Enter');
   const rows = dialog(page).getByRole('listitem');
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText('Open now, 0:07.00');
+  await expect(rows.first()).toContainText('Open now, 0:07.0');
   await expect(rows.first().getByLabel('Name')).toHaveAttribute('placeholder', 'bricks');
   await expect(dialog(page)).toContainText(/take \d+ MB\. There is room for/);
   await dialog(page).getByRole('button', { name: 'Copy One' }).press('Enter');
@@ -175,7 +175,7 @@ test('projects are listed, opened, named, copied and deleted, by the keyboard as
   await dialog(page).getByRole('button', { name: 'Open One copy' }).press('Enter');
   await expect(page).toHaveTitle('One copy - Cutup');
   await ready(page);
-  await expect(length(page)).toHaveText('0:00.00 of 0:04.00');
+  await expect(length(page)).toHaveText('0:00.0 of 0:04.0');
   await expect(page.locator('#status')).toHaveText('');
   const [got] = await drawnAt(page, 5);
   expect(got!.data[(got!.width * 5 + 5) * 4 + 1]).toBeGreaterThan(100);
@@ -187,7 +187,7 @@ test('projects are listed, opened, named, copied and deleted, by the keyboard as
   await dialog(other).getByRole('button', { name: 'Open One copy' }).click();
   await expect(dialog(other).getByRole('status')).toHaveText('One copy is open in another tab.');
   await dialog(other).getByRole('button', { name: 'Open bricks' }).click();
-  await expect(length(other)).toHaveText('0:00.00 of 0:07.00');
+  await expect(length(other)).toHaveText('0:00.0 of 0:07.0');
   await other.close();
 
   // The one that is open is deleted, and there is a new one in its place.
@@ -292,7 +292,7 @@ test('where there is no room it is said, and nothing that was kept is lost', asy
   await devtools.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: usage + 2000 });
   await add(page, 'smoke/clips/thirty.mp4');
   await expect(page.locator('#trouble')).toContainText('thirty.mp4 could not be kept');
-  await expect(length(page)).toHaveText('0:00.00 of 0:06.00');
+  await expect(length(page)).toHaveText('0:00.0 of 0:06.0');
   // It is asked about before it goes.
   const asked = page.waitForEvent('dialog');
   void page.reload().catch(() => {});
