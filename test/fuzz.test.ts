@@ -228,7 +228,10 @@ function speak(project: Project, random: Random): Done {
       const there = voiceOf(next, id);
       if (there?.media.id !== edits.idOf(file)) return 'it is not what is heard';
       if (there.items.length !== old.items.length) return 'it is not in as many pieces';
-      if (there.items[0]!.at !== old.items[0]!.at && !lined) return 'it begins at another time';
+      // One that is over another waits, or it would be over before that is.
+      const { items, i, item: first } = edits.findItem(next, there.items[0]!.id)!;
+      const waits = i > 0 && first.at > old.items[0]!.at && endOf(items[i - 1]!) === endOf(first);
+      if (first.at !== old.items[0]!.at && !lined && !waits) return 'it begins at another time';
       if ((there.media.captions?.length ?? 0) !== (old.media.captions?.length ?? 0)) return 'captions are gone';
       if (!same(all(next).map(({ id }) => id).sort(), all(file).map(({ id }) => id).sort())) return 'something is gone, or new'; // prettier-ignore
       const [before, after] = [kept(file), kept(next)].map((one) => new Map(one.flat() as [string, boolean][]));
