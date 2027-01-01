@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: agreed 2027-01-01.
+State: building, part 1 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -52,7 +52,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 
 - [ ] **1. Start from a video.** _Check: criteria 1 and 2, by `test/again.test.ts`, the fuzzer, and `smoke/again.spec.ts` by the real buttons._
 - [ ] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
-- [ ] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
+- [x] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
 - [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
 - [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
@@ -91,35 +91,35 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 
 - `Item` gets `panes`, one for each of the four shapes, or none. It is a key of its own and not in `shapes`, or every item in a layout would be placed by itself in every shape from then on. Panes are plain numbers, at least a twentieth of the frame each way, inside it.
 - **Drawing:** a `place` pass gets `inside`, a box in pixels and how round its corners are. The compositor cuts by distance to that box, with the soft edge that there is now. What goes on round a clip goes as far as the pane. In a transition it is cut before the two are joined, and the transition goes over the whole frame.
-- **`LAYOUTS`** in `core/panes.ts`, as data with a box for each place in each shape: `beside`, `over`, `corner`, `three`, `four`. Ids are kept once given out. What is chosen is as its name says in the shape on show. In another shape where `beside` or `over` would give panes more than 2.2 times as long as they are wide, it is the other of the two. The corner is clear of captions and of what `clear.ts` says apps lay over. Which layout is on is worked out from the panes and is not saved.
+- **`LAYOUTS`** in `core/panes.ts`, as data with a box for each place in each shape: `beside`, `over`, `corner`, `three`, `four`. Ids are kept once given out. What is chosen is as its name says in the shape on show. In another shape where `beside` or `over` would give panes more than 2.2 times as long as they are wide, it is the other of the two. **Panes meet with nothing between them and fill the frame,** with square corners, as was chosen from the pictures. Two that meet share the very same number, so that no line of what is behind shows at any size. The small one in the corner has a thin white edge, and no shadow. The corner is clear of captions and of what `clear.ts` says apps lay over. Which layout is on is worked out from the panes and is not saved.
 - **`layOut(project, id, layout)`** puts the chosen clip in the first place, and empty places (part 1) on layers in front for the rest, for as long as the clip lasts and with its shot. Filling one is part 1's. Another layout moves what is there, and one with fewer places is refused where it would throw a file away, which is said.
 - **Sound:** the first is heard, and the others come silent, which the details say with one press to change it.
 - There are four picture layers, and each place takes one. Where a layer is not free for all of the clip, `layOut` takes another or adds one, and past four it is refused with the reason. A name strip and four places do not go together. The limit stays, as the speed is measured with four.
 - **Before and after** is an effect, `Reveal.glsl`: the picture up to an edge, with a line there. Its settings are the edge, the direction, and the line's width and colour. `reveal` puts the second file over the first, whole, with the edge going across all through by points that are there already. So it can be steered by points, and is in the grid of effects too.
 - **On the page:** `Layout` in the details of a clip, as small drawn pictures. On the picture the box is that of the pane, whose sides are dragged in the shape on show alone, and a button has the clip inside it moved instead. An edge that two panes share is moved for both.
-- **Backgrounds:** `emptyIn` counts items with panes together. Where they leave some of the frame bare the background of the pack is behind them.
+- **Backgrounds:** `emptyIn` counts items with panes together. Those of a layout leave nothing bare, so it is seen where a pane was made smaller by hand, its clip is over, or it has a frame in it.
 - **Edge cases:** no layer free; a clip longer or shorter than the other; one of them cut, moved, or taken out; a pane over another; effects, a look and a transition in a pane; a card in one; rounded corners by effect; a turned clip; a phone's width; a pane of a few dots in a small preview; undone in a drag.
-- **Out of scope:** panes that move or grow as it plays, a layout of one's own kept by name, and layouts in a pack.
+- **Out of scope:** panes that move or grow as it plays, a layout of one's own kept by name, and layouts in a pack, and gaps and round corners between panes.
 
 ### 5. Frames for recordings
 
-- `Item` gets `mount`: `{ kind: 'plain' | 'browser' | 'phone', says?, dark? }`. `says` is what stands in the address of a browser, 80 letters at most. No window or phone is that of any company.
+- `Item` gets `mount`: `{ kind: 'plain' | 'browser' | 'phone', says? }`. `says` is what stands in the address of a browser, 80 letters at most. **It looks the same with every pack,** as was chosen from the pictures: a light grey window with three grey dots and a white address, a near black phone, and a plain one that is the clip with round corners and a shadow. Those colours are said once, in `mounts.ts`. No window or phone is that of any company.
 - `core/mounts.ts` (new): `mountOn(item, pane)` gives what is drawn as the plain shapes of `figuring.ts`, and the box the clip is laid in, with how round it is. The pane is the outside. With no pane yet `setMount` gives it one: as large as goes in 84% of the frame in each shape, in the form of the file, and for a phone in the form of a phone. Taken off, it takes that pane along unless somebody has changed it.
 - A `Shape` gets `shade`, a soft shadow under a box, which `draw/card.ts` draws by the canvas. **There is no new shader.** The frame is a picture from there, made once and not for each frame, and laid beneath the clip with the same `place` pass.
 - An item that is faded or in a transition is put together aside and laid as one, or its frame would be seen through it. The two rooms aside that transitions use are there for it.
 - **The background** is that of the pack, as with layouts, and an image or a clip on a layer beneath goes before it.
-- **On the page:** `Frame` in the details: None, Plain, Browser, Phone. Address and light or dark are shown only for those that have them.
+- **On the page:** `Frame` in the details: None, Plain, Browser, Phone. The address is shown only for a browser.
 - **Edge cases:** a wide recording in a phone, which covers its screen; a clip with an effect, which stays inside; zoomed until its edge comes in; half clear pictures; a frame in a small pane, where it gets thinner and then goes; no pack; a pack whose background is as dark as the frame; the graphics card lost; an address from right to left; two with frames in one layout.
-- **Out of scope:** frames turned in space, laptops, a frame of one's own, and frames in a pack.
+- **Out of scope:** frames in the colours of the pack, frames turned in space, laptops, a frame of one's own, and frames in a pack.
 
 ### 6. Arrows, circles, boxes and underlines
 
 - `Item` gets `marks`, 12 at most: a moment with `kind: 'arrow' | 'circle' | 'box' | 'underline'`, `from` and `to` in spots, a colour of the pack, `accent` by itself, and `wide`, as one of three.
-- `core/marks.ts` (new): `marksOn(item, file, pane, into)` gives lines of the frame, by `figuring.ts`, each up to as far as it has been drawn. It draws itself on in 0.5 s and fades in 0.2 s. A circle is a little open and uneven, as by hand, the same each time. Each has an edge of `paper` beneath it, so it can be seen on anything, as the lines of `labelled.ts` have. **How thick a line is goes by the frame and not by the zoom,** so it stays sharp.
+- `core/marks.ts` (new): `marksOn(item, file, pane, into)` gives lines of the frame, by `figuring.ts`, each up to as far as it has been drawn. It draws itself on in 0.5 s and fades in 0.2 s. **All of them are as if drawn by hand,** as was chosen from the pictures: an arrow is bent, a circle goes a little past where it began, a box has corners that do not quite meet, and an underline goes twice. How uneven each is comes from its id, so it is the same in every frame. Each has an edge of `paper` beneath it, so it can be seen on anything, as the lines of `labelled.ts` have. **How thick a line is goes by the frame and not by the zoom,** so it stays sharp.
 - They are drawn by `draw/card.ts` to a picture as large as the frame, cut off at the pane, and only again when something in it has changed. In a zoom that is every frame, which is measured in part 8 as words that come on were not.
 - **On the page:** `Point at something` in the details, then which, then a drag on the picture by `drawing.ts`. An arrow points at where the drag ends. One is chosen by a press, and its ends are dragged, as `labelling.ts` has its dots. It begins where the line is, for 3 s. Rows as those of zooms.
 - **Edge cases:** a drag of no length; off the picture; on a turned clip; in a zoom that has it out of sight; two at once; in a transition; cut while it draws itself on; on a clip that is faded out; a file replaced; no pack; a colour like that of the clip; over a caption, which stays in front.
-- **Out of scope:** words on a mark, for which there are name strips and labelled pictures; drawing by free hand; and following something that moves in the clip.
+- **Out of scope:** words on a mark, for which there are name strips and labelled pictures; exact shapes; drawing by free hand; and following something that moves in the clip.
 
 ### 7. The post
 
