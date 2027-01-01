@@ -30,19 +30,24 @@ MOST = 0.89
 QUIET, BEFORE, AFTER = 0.001, 0.01, 0.2
 
 
-def trimmed(sound, rate, both):
-    """Without the silence at its end, or music would seem longer than it is, and of an effect without that before it, or its
-    hit would come late."""
-    window = max(1, rate // 500)
+def heard(sound, window):
+    """Which stretches of so many moments are louder than what is no part of it."""
     count = sound.shape[1] // window
     each = sound[:, : count * window].reshape(sound.shape[0], count, window)
-    loud = np.flatnonzero(np.sqrt(np.mean(each**2, axis=(0, 2))) > QUIET)
-    if not len(loud):
+    return np.flatnonzero(np.sqrt(np.mean(each**2, axis=(0, 2))) > QUIET)
+
+
+def trimmed(sound, rate, both):
+    """Without the silence at its end, or music would seem longer than it is, and of an effect without that before it, or its
+    hit would come late. The end is looked for in longer stretches, as one crackle in the hiss after music is not its end."""
+    short, long = max(1, rate // 500), max(1, rate // 20)
+    first, last = heard(sound, short), heard(sound, long)
+    if not len(first) or not len(last):
         return sound
-    begins = max(0, int(loud[0]) * window - int(BEFORE * rate)) if both else 0
-    sound = sound[:, begins : (int(loud[-1]) + 1) * window + int(AFTER * rate)].copy()
+    begins = max(0, int(first[0]) * short - int(BEFORE * rate)) if both else 0
+    sound = sound[:, begins : (int(last[-1]) + 1) * long + int(AFTER * rate)].copy()
     if begins:
-        sound[:, :window] *= np.linspace(0, 1, window)
+        sound[:, :short] *= np.linspace(0, 1, short)
     return sound
 
 
@@ -51,10 +56,11 @@ def make(wish):
         sound = np.asarray(sound, dtype=np.float32)
         if not np.isfinite(sound).all():
             raise RuntimeError("There is something in it that is no sound.")
-        sound = trimmed(sound, sample_rate, wish["make"] == "effect")
         peak = float(np.abs(sound).max())
         if peak > MOST:
             sound = sound * (MOST / peak)
+        # After that, or hiss that is then too quiet to hear would still count.
+        sound = trimmed(sound, sample_rate, wish["make"] == "effect")
         sf.write(path, sound.T, sample_rate, subtype="PCM_24")
 
     sa3_mlx.save_wav = keep
