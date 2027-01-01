@@ -52,7 +52,7 @@ Each part has a most, below. **One that goes over it stops and says so,** before
 - **Each part** gives the fuzzer what a user can do, adds what must always hold to `test/rules.ts`, adds its edits to `doing.ts`, is told of in `telling.ts` and in `assistants/`, and adds its lines to `AGENTS.md`, _What is not held_ among them.
 - **New controls:** what is used often is in the details, folded where it is long, and the rest is on the page of settings. Quiet, but each thing with an edge of its own.
 
-Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 comes after 1, 2 and 3. Parts 5 and 6 come after 4, at once. Part 8 comes last.
+Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 and 6 are built side by side, and begin before 1 and 2 have landed with what needs neither: in 4 `LAYOUTS`, the box a clip is cut by and `Reveal.glsl`, and in 6 rough.js and the lines made by it. What they share with zoom, which is `moments.ts`, `spots.ts` and `drawing.ts`, comes from its branch, by a merge, and is not written again. Part 5 comes after 4, as a frame lies in a pane. Part 8 comes last.
 
 ## Parts, in order
 
