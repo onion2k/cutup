@@ -1,16 +1,17 @@
 /**
  * The script: a box for what is said in each shot and one for what is seen, in the order they come. It is typed as any text
  * is, where Enter begins the next shot and Backspace at the start of one joins it to the last. The captions are woven in, each
- * under the sentence that it says, by `core/weaving.ts`: the script hangs off a timeline at the left, and they off one at the
- * right. Either can be seen alone. All of this is fetched once its panel is opened.
+ * under the sentence that it says, by `core/weaving.ts`. There are three timelines: what is on the screen, the script, and the
+ * captions at the right. Either can be seen alone. All of this is fetched once its panel is opened.
  */
 import type { Captioned } from '../core/captions';
-import { idOf } from '../core/edits';
-import { itemsOf } from '../core/shots';
-import { woven, type Woven } from '../core/weaving';
-import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Item, type Project, type Shot } from '../core/project';
+import { findItem, idOf } from '../core/edits';
+import { BRIEF } from '../core/shots';
+import { woven, type Sight, type Woven } from '../core/weaving';
+import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Project, type Shot } from '../core/project';
 import { addPart, KINDS, planOf, type Section } from '../core/plan';
 import * as core from '../core/script';
+import { itemName } from './choosing';
 import type { Editor } from './editor';
 import { isOpen } from './folds';
 import { HIDDEN } from './planrow';
@@ -23,6 +24,9 @@ import { createVoicing, type Around } from './voicing';
 
 /** How long nothing is typed before what comes next is another step back, in milliseconds. */
 const REST = 1000;
+
+/** What each thing on the screen is, for whoever does not see its sign. */
+const SEEN = { video: 'A clip', image: 'A picture', card: 'A card', background: 'The background' } as const;
 
 /** What is on show: what is said, the captions, or both. */
 type View = 'script' | 'captions' | 'both';
@@ -58,6 +62,8 @@ interface Line {
   readonly element: HTMLElement;
   readonly when: HTMLButtonElement;
   readonly box: HTMLTextAreaElement;
+  /** What comes on the screen while it is said. */
+  readonly seen: HTMLElement;
   gap: string;
   at: number | undefined;
 }
@@ -103,8 +109,6 @@ export function createScripting(
     readonly part: (id: string) => void;
     /** All captions, and the row of each. */
     readonly captions: () => { readonly all: readonly Captioned[]; readonly rows: readonly HTMLElement[] };
-    /** A small picture of something on the timeline, once there is one. */
-    readonly picture: (item: Item) => ImageBitmap | undefined;
     /** Told which shot is worked on. */
     readonly on: (shot: string) => void;
   },
@@ -175,8 +179,8 @@ export function createScripting(
   const make = (id: string): Row => {
     const element = document.createElement('li');
     const [top, title, lasts, there, space] = ['div', 'h3', 'span', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
-    const [handle, away, opens, face] = [document.createElement('button'), document.createElement('button'), document.createElement('button'), document.createElement('canvas')]; // prettier-ignore
-    [there.className, opens.type, opens.className, face.hidden] = ['there', 'button', 'opens', true];
+    const [handle, away, opens] = ['button', 'button', 'button'].map((tag) => document.createElement(tag)) as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement]; // prettier-ignore
+    [there.className, opens.type, opens.className] = ['there', 'button', 'opens'];
     opens.addEventListener('click', (event) => {
       if (on !== id) return;
       // The press is on the shot as well, which would only open it again.
@@ -193,7 +197,6 @@ export function createScripting(
     [away.type, away.className, away.title] = ['button', 'icon', 'Delete this shot'];
     handle.append(icon('grip'));
     away.append(icon('delete'));
-    top.append(handle, face, title, lasts, there, space, opens, away);
     const typing = (box: HTMLTextAreaElement, key: 'says' | 'sees', value: () => string) => {
       [box.maxLength, box.rows] = [LONGEST_SAID, 1];
       box.addEventListener('input', () => {
@@ -237,15 +240,15 @@ export function createScripting(
     const part = document.createElement('button');
     [part.type, part.className] = ['button', 'its-part'];
     part.addEventListener('click', () => begins && around.part(begins));
+    top.append(handle, title, part, lasts, there, space, opens, away);
     element.className = 'shot';
-    // All that is one shot has one edge round it, and the name of the part that it begins is over that.
     const card = document.createElement('div');
     card.className = 'card';
     const rest = document.createElement('div');
     rest.className = 'rest';
     rest.append(sees.label, voice.element, film.element);
     card.append(top, weave, rest);
-    element.append(part, card);
+    element.append(card);
     element.addEventListener('focusin', () => openUp(id));
     element.addEventListener('click', () => openUp(id));
     const where = () => script().findIndex((one) => one.id === id);
@@ -253,8 +256,9 @@ export function createScripting(
     const makeLine = (): Line => {
       const [held, when, box] = [document.createElement('div'), document.createElement('button'), document.createElement('textarea')]; // prettier-ignore
       [held.className, when.type, when.className, box.placeholder] = ['en says', 'button', 'when', 'What you say'];
-      held.append(when, box);
-      const line: Line = { element: held, when, box, gap: '', at: undefined };
+      held.append(box, when);
+      const line: Line = { element: held, when, box, seen: document.createElement('div'), gap: '', at: undefined };
+      line.seen.className = 'seen-now';
       const k = () => lines.indexOf(line);
       const goes = () => line.at !== undefined && around.go(line.at);
       when.addEventListener('click', goes);
@@ -368,7 +372,7 @@ export function createScripting(
     /** Cuts what is said into its boxes, or leaves those it has where they say just that and one is typed in. */
     const cut = ({ shot, strands }: OfShot, i: number) => {
       if (!lines.length || !isTyped() || said() !== shot.says) {
-        while (lines.length > strands.length) lines.pop()!.element.remove();
+        while (lines.length > strands.length) lines.pop();
         while (lines.length < strands.length) lines.push(makeLine());
         strands.forEach(({ from, to }, k) => {
           const line = lines[k]!;
@@ -379,11 +383,13 @@ export function createScripting(
       const captions = around.captions().rows;
       const starts = lines.map((_, k) => startOf(k));
       const held: HTMLElement[][] = lines.map(({ element }) => [element]);
+      const seen: Sight[][] = lines.map(() => []);
       for (const line of lines) line.at = undefined;
       for (const strand of strands) {
         const k = Math.max(0, starts.findLastIndex((from) => from <= strand.from)); // prettier-ignore
         lines[k]!.at ??= strand.at;
         held[k]!.push(...strand.captions.flatMap((one) => captions[one] ?? []));
+        seen[k]!.push(...strand.sights);
       }
       lines.forEach((line, k) => {
         const part = k ? `, part ${k + 1}` : '';
@@ -394,30 +400,20 @@ export function createScripting(
         line.when.textContent = brief(line.at);
         line.when.setAttribute('aria-label', `Go to shot ${i + 1}${part}, at ${spoken(line.at)}`);
       });
-      place(weave, held.flat());
+      // What is seen stands beside all that is said meanwhile, however many lines that is.
+      let row = 1;
+      held.forEach((one, k) => {
+        place(lines[k]!.seen, seen[k]!.map(sightOf));
+        // Times are in one column, and the same is not there twice. What comes later than the words is below their time.
+        const [line, first] = [lines[k]!, seen[k]![0]];
+        const same = !!first && (line.at === undefined || brief(first.at) === brief(line.at));
+        line.element.classList.toggle('timed', same);
+        line.seen.classList.toggle('after', !!first && !same);
+        lines[k]!.seen.style.gridRow = `${row} / span ${one.length}`;
+        for (const its of one) its.style.gridRow = String(row++);
+      });
+      place(weave, held.flatMap((one, k) => [lines[k]!.seen, ...one])); // prettier-ignore
     };
-    /** What there is of it, in a few words, for whoever does not open it. */
-    const sum = (its: OfShot) => {
-      const pictures = itemsOf(editor.project, id).filter(({ what }) => what.kind !== 'sound');
-      const words = [voicing.sign(its.shot), pictures.length ? 'Clip' : '', its.strands.some(({ captions }) => captions.length) ? 'Captions' : ''].filter(Boolean); // prettier-ignore
-      const key = words.join();
-      if (there.dataset.says !== key) {
-        there.dataset.says = key;
-        there.replaceChildren(...words.map((one) => {
-          const held = document.createElement('span');
-          held.append(icon('check'), one);
-          return held;
-        })); // prettier-ignore
-      }
-      const picture = pictures[0] && around.picture(pictures[0]);
-      face.hidden = !picture;
-      if (!picture || picture === drawn) return;
-      drawn = picture;
-      [face.width, face.height] = [picture.width, picture.height];
-      face.getContext('2d')!.drawImage(picture, 0, 0);
-    };
-
-    let drawn: ImageBitmap | undefined;
     let shown: OfShot | undefined;
     let begins: string | undefined;
     return {
@@ -430,6 +426,7 @@ export function createScripting(
         const { shot } = its;
         begins = section?.id;
         part.hidden = !section;
+        part.title = section?.hint ?? '';
         if (section) {
           const [is, planned] = [Math.round(section.seconds), plannedFor(section)];
           sayPart(part, section, `${is} s${planned ? ` of ${planned} s` : ''}${section.long ? ', long' : ''}`);
@@ -440,13 +437,13 @@ export function createScripting(
           handle.setAttribute('aria-label', `Move shot ${i + 1}`);
           away.setAttribute('aria-label', `Delete shot ${i + 1}`);
           opens.setAttribute('aria-label', `All there is to do with shot ${i + 1}`);
-          face.setAttribute('aria-hidden', 'true');
           sees.box.setAttribute('aria-label', `Visuals of shot ${i + 1}`);
           shown = undefined;
         }
         voice.show(shot, i);
         film.show(shot, i);
-        sum(its);
+        const sign = voicing.sign(shot);
+        if (there.textContent !== sign) there.replaceChildren(...(sign ? [icon('check'), sign] : []));
         if (its === shown) return;
         const same = shown?.shot === shot;
         shown = its;
@@ -455,6 +452,7 @@ export function createScripting(
         write(sees.box, shot.sees);
         element.classList.toggle('seen', !!shot.sees.trim());
         const seconds = Math.ceil(core.runs([shot]));
+        lasts.hidden = !part.hidden;
         lasts.textContent = seconds ? `about ${seconds} s` : '';
       },
       at(frame) {
@@ -479,6 +477,40 @@ export function createScripting(
   };
 
   /** The parts of the plan that no shot is of yet, by their ids, each where it belongs among the shots. */
+  /** What is on the screen, a button for each, by its item or by where it begins. */
+  const sights = new Map<string, { readonly sight: Sight; readonly element: HTMLButtonElement }>();
+  const sightOf = (sight: Sight): HTMLButtonElement => {
+    const key = sight.item ?? `background ${sight.at}`;
+    const had = sights.get(key);
+    const { item, kind, at, lasts, over, changed, by } = sight;
+    const found = item === undefined ? undefined : findItem(editor.project, item)?.item;
+    const name = found ? itemName(editor.project, found) : '';
+    const does = [`${SEEN[kind]}${name && `, ${name}`}`, `from ${spoken(at)} for ${spoken(lasts)}`, by && 'after a transition', changed && 'with effects'].filter(Boolean).join(', '); // prettier-ignore
+    if (had && had.element.title === does && had.sight.by === by && had.sight.lasts === lasts) {
+      sights.set(key, { sight, element: had.element });
+      return had.element;
+    }
+    const element = had?.element ?? document.createElement('button');
+    [element.type, element.className, element.title] = ['button', `sight${over ? ' over-it' : ''}${by ? ' by' : ''}`, does]; // prettier-ignore
+    element.setAttribute('aria-label', does);
+    const [sign, when, long] = ['span', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
+    [sign.className, when.className] = ['sign', 'times'];
+    sign.append(icon(kind));
+    long.append(...(changed ? [icon('effect')] : []), `${Number((lasts / RATE).toFixed(1))} s`);
+    when.append(brief(at), long);
+    element.replaceChildren(...(by ? [icon('through')] : []), when, sign);
+    if (!had)
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const { sight } = sights.get(key)!;
+        // One that comes by a transition is gone to where it is there by itself.
+        around.go(sight.at + (sight.by ? Math.min(BRIEF, sight.lasts - 1) : 0));
+        if (sight.item !== undefined) editor.choose({ kind: 'item', id: sight.item });
+      });
+    sights.set(key, { sight, element });
+    return element;
+  };
+
   const empties = new Map<string, HTMLElement>();
   const emptyFor = (section: Section): HTMLElement => {
     const { id, kind, spans, seconds } = section;
@@ -501,9 +533,11 @@ export function createScripting(
     else delete one.dataset.there;
     const planned = plannedFor(section);
     const writes = !spans.length && kind !== 'title' && kind !== 'credits';
-    const press = one.firstElementChild as HTMLElement;
+    const press = one.querySelector<HTMLElement>('.its-part')!;
     press.title = writes ? `Write the ${KINDS[kind].name.toLowerCase()}` : '';
     sayPart(press, section, spans.length ? `${Math.round(seconds)} s${planned ? ` of ${planned} s` : ''}` : `${planned} s`); // prettier-ignore
+    // That of a card that is there has it beside it, which `withLoose` puts in.
+    if (!spans.length) for (const its of [...one.children]) if (its !== press) its.remove();
     return one;
   };
 
@@ -552,7 +586,7 @@ export function createScripting(
     showFollow();
   });
 
-  /** The captions that are in no shot, a row for each lot of them. */
+  /** What is in no shot, a row for each. */
   const loose: HTMLElement[] = [];
   let all: readonly Woven[] = [];
   let madeOf: { readonly project: Project; readonly view: View; readonly captions: readonly Captioned[] } | undefined;
@@ -568,23 +602,44 @@ export function createScripting(
       return before && before.shot === one.shot && JSON.stringify(before) === JSON.stringify(one) ? before : one;
     });
   };
-  /** Puts in those of no shot, each lot before the shot that comes after it. */
-  const withLoose = (shots: readonly HTMLElement[]): HTMLElement[] => {
+  /** Puts in what is of no shot, each before the shot that comes after it. A card of the plan has the row of that. */
+  const withLoose = (shots: readonly HTMLElement[], parts: readonly Section[]): HTMLElement[] => {
     const held = [...shots];
     const captions = around.captions().rows;
     let many = 0;
     all.forEach((one, i) => {
       if (one.shot) return;
-      const row = (loose[many] ??= document.createElement('li'));
-      many++;
-      row.className = 'loose';
-      place(row, one.captions.flatMap((k) => captions[k] ?? [])); // prettier-ignore
+      const [sight] = one.sights;
+      const part = sight?.kind === 'card' && parts.find(({ kind, spans }) => (kind === 'title' || kind === 'credits') && spans.some(({ from }) => from === sight.at)); // prettier-ignore
+      let row: HTMLElement;
+      if (part) {
+        row = emptyFor(part);
+        place(row, [sightOf(sight), row.querySelector<HTMLElement>('.its-part')!]);
+        const was = held.indexOf(row);
+        if (was >= 0) held.splice(was, 1);
+      } else {
+        row = loose[many] ??= document.createElement('li');
+        many++;
+        row.className = 'loose';
+        for (const k of one.captions) if (captions[k]) captions[k].style.gridRow = '';
+        place(row, [...one.sights.flatMap((its) => [sightOf(its), nameOf(its)]), ...one.captions.flatMap((k) => captions[k] ?? [])]); // prettier-ignore
+      }
       const next = all.slice(i + 1).find(({ shot }) => shot)?.shot;
       const at = next ? held.indexOf(rows.get(next.id)!.element) : -1;
       held.splice(at < 0 ? held.length : at, 0, row);
     });
     for (const one of loose.splice(many)) one.remove();
     return held;
+  };
+  /** What something in no shot is called, which is beside it where the words would be. */
+  const names = new Map<string, HTMLElement>();
+  const nameOf = ({ item, kind }: Sight): HTMLElement => {
+    const key = item ?? kind;
+    const one = names.get(key) ?? document.createElement('p');
+    names.set(key, one);
+    const found = item === undefined ? undefined : findItem(editor.project, item)?.item;
+    one.textContent = found ? itemName(editor.project, found) : SEEN[kind];
+    return one;
   };
 
   let now: HTMLElement | undefined;
@@ -599,6 +654,7 @@ export function createScripting(
       else row.element.removeAttribute('aria-current');
       line = row.at(is ? frame : undefined) ?? line;
     }
+    for (const { sight, element } of sights.values()) element.classList.toggle('now', sight.at <= frame && frame < sight.at + sight.lasts); // prettier-ignore
     if (line === now) return;
     now = line;
     if (goes && follows && view !== 'captions' && !list.contains(document.activeElement)) line?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
@@ -664,7 +720,11 @@ export function createScripting(
     if (on && !rows.has(on)) on = script[0]?.id ?? '';
     if (!shown?.length && script.length && !on) on = script[0]!.id;
     showOn();
-    arrange(withLoose(inPlan()));
+    arrange(withLoose(inPlan(), planned ? parts : []));
+    // Nothing is kept of what is gone.
+    const there = new Set(all.flatMap((one) => (one.shot ? one.strands.flatMap(({ sights }) => sights) : one.sights)).map(({ item, at }) => item ?? `background ${at}`)); // prettier-ignore
+    for (const key of sights.keys()) if (!there.has(key)) sights.delete(key);
+    for (const key of names.keys()) if (!there.has(key)) names.delete(key);
     mark(last, false);
     panel.classList.toggle('none', !script.length && !around.captions().all.length);
     if (script === shown || (shown && !script.length && !shown.length)) return;

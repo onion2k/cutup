@@ -327,6 +327,41 @@ test.describe('with a voice and captions', () => {
     await expect(words(page, 'Caption 1')).toBeVisible();
   });
 
+  test('what is on the screen has a line of its own, with all times before it, and leads to each thing', async ({
+    page,
+  }) => {
+    await weave(page);
+    const sight = page.locator('#shots .shot .sight');
+    await expect(sight).toHaveCount(1);
+    const item = (await project(page)).layers
+      .flatMap(({ kind, items }) => (kind === 'picture' ? items : []))
+      .find(({ shot }) => shot)!;
+    await expect(sight).toHaveAccessibleName(/^A clip, heard, from 2 seconds/);
+    await expect(sight).toContainText('0:02');
+    // Times are in one column, left of the line, then come the words, and the time they share is there once.
+    const [times, sign, first] = [(await sight.locator('.times').boundingBox())!, (await sight.locator('.sign').boundingBox())!, (await words(page, 'Narration of shot 1').boundingBox())!]; // prettier-ignore
+    expect(times.x + times.width).toBeLessThan(sign.x);
+    expect(sign.x + sign.width).toBeLessThan(first.x);
+    const when = page.getByRole('button', { name: /^Go to shot 1/, includeHidden: true });
+    await expect(when.first()).toBeHidden();
+    await expect(when.nth(1)).toBeVisible();
+    expect((await when.nth(1).boundingBox())!.x).toBeLessThan(sign.x);
+    // A press goes to it and chooses it, and it is marked for as long as it is there.
+    await page.evaluate(() => {
+      window.cutup.editor.choose(undefined);
+      void window.cutup.go(3000);
+    });
+    await expect(page.locator('#shots .shot .sight.now')).toHaveCount(0);
+    await sight.click();
+    await expect(page.locator('#shots .shot .sight.now')).toHaveCount(1);
+    await expect(page.locator(`#rows .item[data-id="${item.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    // It is beside the script alone, and beside the captions alone.
+    for (const name of ['Script', 'Captions']) {
+      await view(page, name).click();
+      await expect(sight).toBeVisible();
+    }
+  });
+
   test('either part of a shot is typed in as if it were one, and keeps the keyboard', async ({ page }) => {
     await weave(page);
     const second = words(page, 'Narration of shot 1, part 2');
@@ -383,7 +418,6 @@ test.describe('with a voice and captions', () => {
       await page.keyboard.type('And more.');
     }
     const first = page.locator('#shots .shot').first();
-    await expect(first.locator('.there')).toHaveText('ClipCaptions');
     await expect(first).not.toBeInViewport();
     const its = (await project(page)).layers.flatMap(({ items }) => items).find(({ shot }) => shot)!.id;
     await page.evaluate((id) => {

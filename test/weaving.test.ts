@@ -52,15 +52,48 @@ describe('the whole of a video', () => {
     const media = [clip('a', [says('Go on.', 2, 20), says('Do it.', 25, 50)]), clip('b', [says('Hi', 0, 9)])];
     const all = woven(made([at('n1', 'b', 0, 10), at('n2', 'a', 10, 60, 's1')], media, two));
     expect(all).toEqual([
-      { captions: [0] },
-      { shot: two[0], at: 10, ends: 70, strands: [{ from: 0, to: 6, at: 10, captions: [1] }, { from: 7, to: 13, at: 35, captions: [2] }] },
-      { shot: two[1], strands: [{ from: 0, to: 6, captions: [] }] },
+      { captions: [], sights: [{ item: 'n1', kind: 'video', at: 0, lasts: 10 }] },
+      { captions: [0], sights: [] },
+      { shot: two[0], at: 10, ends: 70, strands: [{ from: 0, to: 6, at: 10, captions: [1], sights: [{ item: 'n2', kind: 'video', at: 10, lasts: 60 }] }, { from: 7, to: 13, at: 35, captions: [2], sights: [] }] },
+      { shot: two[1], strands: [{ from: 0, to: 6, captions: [], sights: [] }] },
     ]); // prettier-ignore
   });
   it('has those of no shot together, where they are said', () => {
     const media = [clip('a', [says('Go on.', 0, 20)]), clip('b', [says('Hi', 0, 4), says('you', 5, 9)])];
     const all = woven(made([at('n2', 'a', 0, 60, 's1'), at('n1', 'b', 60, 10)], media, two));
-    expect(all.map((one) => (one.shot ? one.shot.id : one.captions))).toEqual(['s1', 's2', [1, 2]]);
-    expect(woven(made([at('n1', 'b', 0, 10)], media, undefined))).toEqual([{ captions: [0, 1] }]);
+    expect(all.map((one) => (one.shot ? one.shot.id : one.captions))).toEqual(['s1', 's2', [], [1, 2]]);
+    expect(woven(made([at('n1', 'b', 0, 10)], media, undefined))).toEqual([
+      { captions: [], sights: [{ item: 'n1', kind: 'video', at: 0, lasts: 10 }] },
+      { captions: [0, 1], sights: [] },
+    ]);
+  });
+
+  const sights = (project: Project) => woven(project).flatMap((one) => one.shot ? one.strands.flatMap((its, k) => its.sights.map((sight) => ({ in: `${one.shot.id}.${k}`, ...sight }))) : one.sights.map((sight) => ({ in: '', ...sight }))); // prettier-ignore
+  it('says what is seen beside the words it is seen with, how it comes, and what lies over another', () => {
+    const media = [clip('a', [says('Go on.', 0, 20), says('Do it.', 25, 50)]), { ...clip('p', []), kind: 'image' } as Media]; // prettier-ignore
+    const card = { ...at('t', '', 60, 20), what: { kind: 'title', style: 'title', words: {} } } as unknown as Item;
+    const later = { ...at('n3', 'p', 80, 30, 's2'), what: { kind: 'image', media: 'p' }, transition: { id: 'Fade', settings: {} }, effects: [{ id: 'Blur', strength: 1, settings: {} }] } as unknown as Item; // prettier-ignore
+    const project = made([at('n1', 'a', 0, 60, 's1'), card, later], media, two);
+    const main = project.layers.findIndex(({ kind }) => kind === 'picture');
+    // It was put over the second sentence, which begins at 25, by nobody who said which shot it is for.
+    const over = { ...project.layers[main]!, id: 'over', items: [{ ...at('o', 'p', 30, 10), what: { kind: 'image', media: 'p' } } as unknown as Item] }; // prettier-ignore
+    expect(sights({ ...project, layers: [...project.layers, over] })).toEqual([
+      { in: 's1.0', item: 'n1', kind: 'video', at: 0, lasts: 60 },
+      { in: 's1.1', item: 'o', kind: 'image', at: 30, lasts: 10, over: true },
+      { in: '', item: 't', kind: 'card', at: 60, lasts: 20 },
+      { in: 's2.0', item: 'n3', kind: 'image', at: 80, lasts: 30, changed: true, by: 'Fade' },
+    ]);
+  });
+  it('says the background of each shot that has only a voice, cut where the next one begins', () => {
+    const voice = (id: string): Media => ({ ...clip(id, []), kind: 'sound', voice: { by: 'me', parts: [] } }) as unknown as Media; // prettier-ignore
+    const said = (id: string, from: number, lasts: number, shot: string): Item => ({ ...at(id, id, from, lasts, shot), what: { kind: 'sound', media: id, from: 0, speed: 100 } }) as unknown as Item; // prettier-ignore
+    const project = made([], [voice('v1'), voice('v2')], two);
+    const with2 = (from: number) => ({ ...project, layers: project.layers.map((one, i) => i === project.layers.findIndex(({ kind }) => kind === 'sound') ? { ...one, items: [said('v1', 0, 50, 's1'), said('v2', from, 40, 's2')] } : one) }); // prettier-ignore
+    expect(sights(with2(60))).toEqual([
+      { in: 's1.0', kind: 'background', at: 0, lasts: 60 },
+      { in: 's2.0', kind: 'background', at: 60, lasts: 40 },
+    ]);
+    // One whose shot is gone from the script is still seen, by itself.
+    expect(sights({ ...with2(60), script: [] })).toEqual([{ in: '', kind: 'background', at: 0, lasts: 100 }]);
   });
 });

@@ -336,12 +336,21 @@ export function backedAt(project: Project, frame: number): boolean {
 }
 
 /** What is wrong with the script and its captions woven together: all of both are to be there, once each and in order. */
-export function unwoven({ script = [] }: Project, all: readonly Woven[], many: number): string | undefined {
+export function unwoven(project: Project, all: readonly Woven[], many: number): string | undefined {
+  const { script = [], layers } = project;
   const there = all.flatMap((one) => (one.shot ? one.strands.flatMap(({ captions }) => captions) : one.captions));
   if (there.length !== many || new Set(there).size !== many)
     return 'a caption is twice among the script, or not at all';
   const shots = all.flatMap((one) => (one.shot ? [one] : []));
   if (shots.map(({ shot }) => shot.id).join() !== script.map(({ id }) => id).join()) return 'the script is woven in another order'; // prettier-ignore
   const short = shots.find(({ shot: { says }, strands }) => strands[0]?.from !== 0 || strands.at(-1)!.to !== says.length || strands.some(({ from }, k) => says.slice(strands[k - 1]?.to ?? 0, from).trim())); // prettier-ignore
-  return short && `words of ${short.shot.id} are in no part of it`;
+  if (short) return `words of ${short.shot.id} are in no part of it`;
+  const seen = all.flatMap((one) => (one.shot ? one.strands.flatMap(({ sights }) => sights) : one.sights));
+  const items = layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : []));
+  const its = (one: { readonly at: number; readonly lasts: number }, id?: string) => `${id} ${one.at} ${one.lasts}`;
+  if (seen.filter(({ item }) => item).map((one) => its(one, one.item)).sort().join() !== items.map((one) => its(one, one.id)).sort().join()) return 'what is seen is twice beside the script, or not at all, or at another time'; // prettier-ignore
+  const behind = seen.filter(({ item }) => !item).sort((a, b) => a.at - b.at);
+  if (behind.some(({ at, lasts }, k) => lasts < 1 || at + lasts > (behind[k + 1]?.at ?? Infinity))) return 'a background is twice beside the script'; // prettier-ignore
+  const bare = behind.find((one) => !backedAt(project, one.at) || !backedAt(project, one.at + one.lasts - 1));
+  return bare && `there is no background at ${bare.at}, and the script says so`;
 }
