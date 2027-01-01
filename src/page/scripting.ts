@@ -144,7 +144,7 @@ export function createScripting(
     editor.settle();
   };
   let resting: ReturnType<typeof setTimeout> | undefined;
-  /** The project as the typing began. */
+  /** The project as the typing began, in a shot that is still to say something else than in the video before. */
   let began: Project | undefined;
   /** Goes on typing in what is said in a shot, at a place in it. */
   const goTo = (i: number, at = 0) => rows.get(script()[i]?.id ?? '')?.type(at);
@@ -213,7 +213,10 @@ export function createScripting(
         resting = setTimeout(settle, REST);
       });
       // A title that waits for the script is not written letter by letter, but once somebody has done with typing.
-      box.addEventListener('focus', () => (began = editor.project));
+      box.addEventListener('focus', () => {
+        const { project } = editor;
+        began = project.script?.some((one) => one.id === id && one.like) ? project : undefined;
+      });
       box.addEventListener('blur', () => {
         const was = began;
         if (key === 'says' && was) editor.edit((from) => titledAfter(was, from), { doing: `${id} ${key}` });

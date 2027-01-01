@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: building, part 2 of 8.
+State: building, part 4 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 

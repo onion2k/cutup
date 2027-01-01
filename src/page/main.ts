@@ -69,8 +69,8 @@ import { beatsFrom } from '../core/onbeat';
 import { turnsFrom } from '../core/onturn';
 import { createToMusic } from './tomusic';
 import { timeOf } from './times';
-import type { Posting } from './posting';
 import { createWaiting } from './waiting';
+import type { Posting } from './posting';
 import type { Scripting } from './scripting';
 import type { Sounding } from './sounding';
 import { createSaved } from './saved';
@@ -421,7 +421,7 @@ const handles = createHandles(editor, {
   frame,
   plays: () => plays() || zooming.on,
   place: shaping.place,
-  inside: layouts.inside,
+  inside: (id) => layouts.inside(id),
 });
 const pick = (place: string) => {
   wanted = place;
