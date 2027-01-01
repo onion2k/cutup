@@ -262,7 +262,7 @@ test('how long shots and cards take is set, gone back on, and gone by in a video
   await cards.fill('9');
   await cards.press('Enter');
   await expect(cards).toHaveValue('5');
-  await cards.press('Control+a');
+  await cards.press('ControlOrMeta+a');
   await page.keyboard.type('-');
   await page.keyboard.press('Enter');
   await expect(cards).toHaveValue('5');
@@ -288,7 +288,7 @@ test('how long shots and cards take is set, gone back on, and gone by in a video
   await press(page, 'Transitions');
   for (const one of [shots, cards]) {
     await one.click();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
     await page.keyboard.press('Tab');
     await expect(one).toHaveValue('');
