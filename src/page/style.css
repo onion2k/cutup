@@ -385,6 +385,10 @@ input[type='text']#called:is(:hover, :focus) {
   flex: none;
   max-width: 240px;
 }
+#open-now > :is(#to-settings, #to-sounds) {
+  flex: none;
+  white-space: nowrap;
+}
 #is-saved {
   --line: transparent;
   flex: none;
@@ -401,8 +405,10 @@ input[type='text']#called:is(:hover, :focus) {
   color: var(--ink);
 }
 /* With little room its sign says it, and only what is wrong is said in words. */
-@media (max-width: 1180px) {
+@media (max-width: 1279px) {
   #wearing {
+    flex: 0 1 auto;
+    min-width: 80px;
     max-width: 170px;
   }
   #is-saved:not([data-state='lost']) span {
@@ -411,6 +417,12 @@ input[type='text']#called:is(:hover, :focus) {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+/* Here there is no room for it beside the rest, and the files have the way there as well. */
+@media (max-width: 999px) {
+  #to-sounds {
+    display: none;
   }
 }
 .colours {
@@ -928,8 +940,13 @@ details[open]::details-content {
   gap: 8px;
   margin-top: 16px;
 }
-#sorts {
+#sorts,
+#more-sound {
   margin-bottom: 12px;
+}
+#no-files,
+#no-sound {
+  margin-bottom: 8px;
 }
 #bin:empty {
   display: none;

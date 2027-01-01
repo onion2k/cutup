@@ -125,6 +125,34 @@ test('where nothing makes sounds it says so, and what would', async ({ page }) =
   await expect(sounds(page).getByLabel('How it is to sound')).toBeDisabled();
 });
 
+test('it is opened from the top at any time, and from the files before there is any sound', async ({ page }) => {
+  const close = () => page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('#to-sounds').click();
+  await expect(sounds(page)).toBeVisible();
+  await close();
+  await expect(sounds(page)).toBeHidden();
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.locator('#this-video').getByRole('button', { name: 'Create sounds' }).click();
+  await expect(sounds(page)).toBeVisible();
+});
+
+test('it has its place at the top beside a long name, until there is no room for it', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles('smoke/clips/day.mp4');
+  await expect(page.locator('#is-saved')).toBeVisible();
+  await page.locator('#called').fill('A very long name for the case study of a game');
+  await page
+    .locator('#wearing')
+    .evaluate((one) => (one.innerHTML = '<span class="pack">A pack with a long name as well</span>'));
+  const edge = (one: string, side: 'left' | 'right') => page.locator(one).evaluate((at, side) => at.getBoundingClientRect()[side], side); // prettier-ignore
+  for (const width of [1440, 1280, 1279, 1181, 1000, 999, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('#to-sounds')).toBeVisible({ visible: width >= 1000 });
+    expect(await edge('#open-now > :nth-last-child(1 of :not([id="to-sounds"]))', 'right')).toBeLessThanOrEqual(await edge('#undo', 'left')); // prettier-ignore
+    if (width >= 1000) expect(await edge('#to-sounds', 'right')).toBeLessThanOrEqual(await edge('#undo', 'left'));
+  }
+});
+
 for (const [width, height] of [
   [1280, 800],
   [375, 740],

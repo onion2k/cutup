@@ -74,6 +74,7 @@ export function createBin(
   loud: (media: string) => Float32Array | undefined,
 ): Bin {
   const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
+  const [more, noSound] = [document.getElementById('more-sound')!, document.getElementById('no-sound')!];
   const choice = document.getElementById('sorts')!;
   const rows = new Map<string, HTMLElement>();
   let asked: Sort | undefined;
@@ -105,7 +106,9 @@ export function createBin(
     const away = button('Remove', () => {
       editor.edit((from) => removeMedia(from, media.id));
       say(`${media.name} ${font ? 'is gone' : 'and all that showed it is gone'}. Undo brings it back.`);
-      (list.querySelector<HTMLElement>('li:not([hidden]) button') ?? document.getElementById('files')!).focus();
+      const next = list.querySelector<HTMLElement>('li:not([hidden]) button');
+      const create = more.hidden ? null : more.querySelector('button');
+      (next ?? create ?? document.getElementById('files')!).focus();
     });
     away.setAttribute('aria-label', `Remove ${media.name}`);
     const library = button('Keep', () => keep(media));
@@ -154,11 +157,15 @@ export function createBin(
   };
   const show = () => {
     const media = listed();
-    const { sorts, on } = sorted(media, asked);
-    // With one kind alone there is nothing to choose.
-    choice.hidden = sorts.length < 2;
+    const { sorts, on: first } = sorted(media, asked);
+    // Sound has its place also before there is any, as that is where whoever wants some looks for it.
+    const on = asked === 'sound' && media.length ? asked : first;
+    const silent = !sorts.includes('sound');
+    choice.hidden = !media.length;
+    more.hidden = media.length > 0 && on !== 'sound';
+    noSound.hidden = !media.length || !silent;
     for (const { id, one } of buttons) {
-      one.hidden = !sorts.includes(id);
+      one.hidden = !sorts.includes(id) && id !== 'sound';
       one.setAttribute('aria-pressed', String(id === on));
     }
     none.hidden = media.length > 0;
