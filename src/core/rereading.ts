@@ -129,9 +129,10 @@ function lengthened(project: Project, item: Item, lasts: number, next?: Item): I
   const leads = goesOn && near;
   const wanted = near && lasts < item.lasts ? Math.max(what.speed, SPEEDS.usual) : what.speed;
   const speed = Math.max(SPEEDS.least, Math.min(SPEEDS.most, leads ? all : Math.min(wanted, all)));
-  if (speed === what.speed) return paced(item, 1, lasts);
   const slower = { ...what, speed };
+  // One that is as slow as can be already has no more to show either.
   const can = Math.max(1, Math.min(lasts, footageOf(slower, project.media)));
+  if (speed === what.speed) return paced(item, 1, can);
   return { ...paced(item, what.speed / speed, can), what: slower };
 }
 

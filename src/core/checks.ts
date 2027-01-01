@@ -3,6 +3,7 @@
  * while, a part of the script that is not in it, a shot that goes on after its words.
  * What only a picture of it tells is found by `drawnChecks`, of moments that the page has drawn. None of it is wrong for certain, so it is said and never put right by itself.
  */
+import { cuesHeard } from './cues';
 import { heardIn, layersAt, captionShown, type Seen } from './at';
 import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
@@ -52,14 +53,15 @@ function hookChecks(project: Project): readonly Check[] {
   return [{ words: 'It has no hook, which says the most surprising thing first.', to: 'hook' }];
 }
 /** Whether there is anything to hear in all of it. */
-export const isSilent = ({ layers, media }: Project): boolean =>
+export const isSilent = (project: Project): boolean => nothingOn(project) && !cuesHeard(project).length;
+const nothingOn = ({ layers, media }: Project): boolean =>
   !layers.some(
     ({ items }) =>
     items.some(({ what, volume }) => 'speed' in what && volume !== 0 && !!media.find(({ id }) => id === what.media)?.heard), // prettier-ignore
   );
 /** Stretches in shots with a voice in which nothing at all is heard, music neither, each from a frame up to another. */
 export function hushesIn(project: Project): readonly { readonly from: number; readonly to: number }[] {
-  const heard = heardIn(project).filter(({ volume }) => volume !== 0).sort((a, b) => a.at - b.at); // prettier-ignore
+  const heard = heardIn(project).filter(({ volume, cue }) => volume !== 0 && !cue).sort((a, b) => a.at - b.at); // prettier-ignore
   const all: { from: number; to: number }[] = [];
   for (const { kind, items } of project.layers) {
     if (kind !== 'picture') continue;

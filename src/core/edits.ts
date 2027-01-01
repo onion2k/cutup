@@ -138,7 +138,7 @@ function wentOn(
 /** An item that no longer says these things of itself. */
 export function without(
   item: Item,
-  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded')[]
+  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue')[]
 ): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];
@@ -146,7 +146,9 @@ export function without(
 }
 /** The part of an item from one of its frames up to another, which looks and sounds as it did in the whole. */
 export function pieceOf(item: Item, from: number, to: number): Item {
-  return { ...without(begunLater(item, from), 'fades'), lasts: to - from, ...fadesWithin(item, from, to) };
+  // What is heard as it comes is not heard again in the middle of it.
+  const its = without(begunLater(item, from), 'fades', ...(from > 0 ? ['cue' as const] : []));
+  return { ...its, lasts: to - from, ...fadesWithin(item, from, to) };
 }
 const moved = ({ x, y, size, turn }: Place, go: (varying: Varying) => Varying): Place => ({
   ...{ x: go(x), y: go(y), size: go(size), turn: go(turn) },

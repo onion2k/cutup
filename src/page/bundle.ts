@@ -4,6 +4,7 @@
  * anywhere by it, so a name can lead nowhere else. Neither end has more than a piece of it in memory at once.
  */
 import type { Packed } from '../core/pack';
+import { readClip, type Clip } from '../core/library';
 import type { Media, Project } from '../core/project';
 import { readPack, readProject, writePack } from '../core/reading';
 import { nameOf, NotABundle, typeOf } from './kept';
@@ -55,6 +56,10 @@ export const writeBundle = (name: string, project: Project, fileOf: FileOf): Pro
 export const writePackFile = (pack: Packed, fileOf: FileOf): Promise<Blob> =>
   write('pack.json', pack.media, fileOf, (files) => JSON.stringify({ format: FORMAT, pack: JSON.parse(writePack(pack)) as unknown, files })); // prettier-ignore
 
+/** Clips of a library, each with what it is called and found by. */
+export const writeClipsFile = (clips: readonly Clip[], fileOf: (clip: string) => Blob | undefined): Promise<Blob> =>
+  write('clips.json', clips.map(({ id, media }) => ({ ...media, id })), fileOf, (files) => JSON.stringify({ format: FORMAT, clips, files })); // prettier-ignore
+
 type FileOf = (media: string) => Blob | undefined;
 type Paths = Record<string, { path: string; type: string }>;
 async function write(
@@ -103,9 +108,11 @@ interface Entry {
   /** Whether it is in there as it is. */
   readonly plain: boolean;
 }
-type What = 'project' | 'pack';
+/** What is in one, and what it is called. */
+const CALLED = { project: 'Cutup project', pack: 'Cutup pack', clips: 'file of Cutup clips' } as const;
+type What = keyof typeof CALLED;
 async function entriesOf(file: Blob, what: What): Promise<Map<string, Entry>> {
-  const wrong = () => new NotABundle(`It is not a Cutup ${what}, or part of it is missing.`);
+  const wrong = () => new NotABundle(`It is not a ${CALLED[what]}, or part of it is missing.`);
   // The end can have words after it, of up to 64 KB.
   const from = Math.max(0, file.size - END_LONG - 0xffff);
   const tail = await viewOf(file, from, file.size);
@@ -162,13 +169,13 @@ async function read<T>(file: Blob, what: What, readIt: (given: unknown) => T | {
   try {
     given = loose(JSON.parse((await text?.text()) ?? ''));
   } catch {
-    throw new NotABundle(`It is not a Cutup ${what}, or it is damaged.`);
+    throw new NotABundle(`It is not a ${CALLED[what]}, or it is damaged.`);
   }
   const got = readIt(given[what]);
   const refused = typeof got === 'object' && got !== null && 'refused' in got ? got.refused : undefined;
   if (refused === 'newer' || (typeof given.format === 'number' && given.format > FORMAT))
     throw new NotABundle('It was made by a newer version of Cutup than this.');
-  if (refused) throw new NotABundle(`It is not a Cutup ${what}.`);
+  if (refused) throw new NotABundle(`It is not a ${CALLED[what]}.`);
   const files = new Map<string, File>();
   // Another version of this wrote them as a list, and the name of the project in that itself.
   const paths = loose(Array.isArray(given.files) ? Object.fromEntries(given.files.map((one) => [loose(one).id, one])) : given.files); // prettier-ignore
@@ -194,4 +201,14 @@ export async function readPackFile(file: Blob): Promise<{ readonly pack: Packed;
   type Good = { readonly pack: Packed; readonly problems: readonly string[] };
   const { got, files } = await read<Good>(file, 'pack', readPack, ({ pack }) => pack.media);
   return { ...got, files };
+} // prettier-ignore
+/** The clips in one that can be read and whose files are whole, in their order, and how many there are in all. */
+export async function readClipsFile(file: Blob): Promise<{ readonly clips: readonly { readonly clip: Clip; readonly file: File }[]; readonly all: number }> {
+  const readAll = (given: unknown) => (Array.isArray(given) ? { clips: given.map(readClip), all: given.length } : { refused: 'none' });
+  type Good = { readonly clips: readonly (Clip | undefined)[]; readonly all: number };
+  const { got, files } = await read<Good>(file, 'clips', readAll, ({ clips }) => clips.flatMap((one) => (one ? [{ ...one.media, id: one.id }] : [])));
+  return { clips: got.clips.flatMap((clip) => {
+    const its = clip && files.get(clip.id);
+    return its ? [{ clip, file: its }] : [];
+  }), all: got.all };
 } // prettier-ignore

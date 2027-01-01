@@ -132,7 +132,9 @@ export function* mixing(
   const weights = new Map([...speeds].map((speed) => [speed, weightsFor(speed)]));
   // What makes way comes after all that it makes way for, by how loud those are together.
   const under = heard.filter((one) => one.under !== undefined);
-  const over = under.length ? heard.filter((one) => one.under === undefined) : heard;
+  const over = under.length ? heard.filter((one) => one.under === undefined && !one.cue) : heard;
+  // An effect is no speech, so nothing makes way for it, nor does it for anything.
+  const last = [...under, ...heard.filter((one) => one.cue)];
   const loud = new Float32Array(under.length ? frames : 0);
   if (under.length)
     for (let begin = 0; begin < length; begin += SLICE) {
@@ -151,9 +153,9 @@ export function* mixing(
   let peak = 0;
   for (let begin = 0; begin < length; begin += SLICE) {
     const end = Math.min(length, begin + SLICE);
-    for (const one of dips ? under : over) {
+    for (const one of dips ? last : over) {
       const sound = sounds.get(one.media);
-      if (sound) put(out, one, sound, weights.get(one.speed), begin, end, dips);
+      if (sound) put(out, one, sound, weights.get(one.speed), begin, end, one.cue ? undefined : dips);
     }
     for (let i = begin; i < end; i++) peak = Math.max(peak, Math.abs(out.left[i]!), Math.abs(out.right[i]!));
     yield;

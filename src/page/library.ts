@@ -8,11 +8,13 @@ import { clipOf, gather, LONGEST_CLIP_WORDS, MOST_CLIPS, readClip, sameAs, seek,
 import { PARTS, type Media, type Project } from '../core/project';
 import { addSound } from '../core/tools';
 import { cover, layerFor } from './bin';
+import { isCue, putCue, setCues, CUES } from '../core/cues';
+import { readClipsFile } from './bundle';
 import type { Chosen } from './choosing';
 import type { Editor } from './editor';
 import { Unreadable } from './files';
 import type { Keeping } from './keeping';
-import { keptFile, type KeptFile } from './kept';
+import { isBlank, keptFile, NotABundle, type KeptFile } from './kept';
 import type { Packs } from './packs';
 import { button, group, textRow } from './rows';
 import { lasting } from './scale';
@@ -30,9 +32,20 @@ export interface Library {
   show(): void;
   /** Keeps a file of the project, and gives what there is to say of that. */
   keep(media: Media): Promise<string>;
+  /** The sounds in it that are for transitions and titles, by their names. */
+  effects(): Promise<readonly Found<KeptFile>[]>;
+  /**
+   * Has the project have one of those as the one of its kind, and gives its file, or nothing where that cannot be. `quiet` is
+   * for one that nobody chose, which is no step back.
+   */
+  use(key: string, quiet: boolean): Promise<File | undefined>;
+  /** Puts all in it that a file of clips has, and gives what there is to say of that. */
+  unpack(file: File): Promise<string>;
   /** Stops what is played in it. */
   quiet(): void;
 }
+/** Whether it is a file of clips, by its name. */
+export const isClips = ({ name }: File): boolean => /\.cutupclips$/i.test(name);
 /** How many are listed before somebody asks for more. */
 const PAGE = 60;
 const NO_STORE = 'This browser keeps nothing for this page, so there is no library.';
@@ -52,6 +65,7 @@ export function createLibrary({
   busy,
   hush,
   say,
+  more: renewed,
 }: {
   readonly store: Store | undefined;
   readonly editor: Editor;
@@ -67,6 +81,8 @@ export function createLibrary({
   /** Stops the video, for something else to be heard. */
   readonly hush: () => void;
   readonly say: (words: string) => void;
+  /** Told once there are others in it. */
+  readonly more: () => void;
 }): Library {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [panel, list, said, more] = [find('library'), find('library-clips'), find('library-said'), find('library-more')]; // prettier-ignore
@@ -248,6 +264,81 @@ export function createLibrary({
     return `${media.name} is in the library.`;
   };
 
+  /** One of those for transitions and titles, by where it lies. */
+  const use = async (key: string, quiet: boolean): Promise<File | undefined> => {
+    const one = all.find(({ file, media }) => file.key === key && media.cue);
+    if (!one) return undefined;
+    const file = await fileFor(one);
+    const now = keeping()?.mediaBy(key);
+    if (now && editor.project.media.some(({ id, cue }) => id === now && cue)) return file;
+    const id = editor.reserve();
+    await ready(id, one.media, file, one.file);
+    const change = (from: Project) => putCue(from, { ...one.media, name: one.name }, id);
+    if (quiet) editor.amend(change);
+    else editor.edit(change);
+    if (editor.project.media.some((one) => one.id === id)) return file;
+    forget(id);
+    return undefined;
+  };
+  /** Puts in all of a file of clips, and has the video sound by them where there are any for that. */
+  const unpack = async (from: File): Promise<string> => {
+    if (!store) return NO_STORE;
+    let its: Awaited<ReturnType<typeof readClipsFile>>;
+    try {
+      its = await readClipsFile(from);
+    } catch (error) {
+      if (error instanceof NotABundle) return `${from.name} could not be opened. ${error.message}`;
+      throw error;
+    }
+    await read();
+    const now = Date.now();
+    let [fresh, had, sounds] = [0, 0, false];
+    let full = '';
+    for (const [i, { clip, file }] of its.clips.entries()) {
+      const same = sameAs(all, clip.media, { key: '', size: file.size });
+      sounds ||= !!clip.media.cue;
+      if (same?.clip) {
+        had++;
+        continue;
+      }
+      if (clips.size >= MOST_CLIPS) {
+        full = ` The library is full, at ${MOST_CLIPS} clips.`;
+        break;
+      }
+      let kept: KeptFile | undefined;
+      try {
+        kept = same?.file ?? (await store.keep(file));
+        // In the order of the file, as the newest are listed first.
+        const mine = { ...clip, id: crypto.randomUUID(), added: now - i };
+        await store.clips.write({ id: mine.id, clip: mine, files: { file: kept } });
+        clips.set(mine.id, { clip: mine, file: kept });
+        fresh++;
+      } catch (error) {
+        console.warn(error);
+        if (kept && !same) await store.drop([kept]);
+        full = ' The rest could not be kept. There may be no room.';
+        break;
+      }
+    }
+    collect();
+    render();
+    const lost = its.all - its.clips.length;
+    if (sounds && !editor.project.cues) {
+      const on = (project: Project) => setCues(project, 1);
+      // One with nothing in it is still to begin, and begins so.
+      if (isBlank(editor.project)) editor.amend(on);
+      else editor.edit(on);
+    }
+    renewed();
+    return [
+      `${fresh} from ${from.name} ${fresh === 1 ? 'is' : 'are'} in the library.`,
+      had ? `${had} ${had === 1 ? 'was' : 'were'} there already.` : '',
+      lost ? `${lost} could not be read.` : '',
+      full.trim(),
+      sounds && editor.project.cues ? 'Transitions and titles have sounds now. Settings, Sounds has how loud they are, and turns them off.' : '',
+    ].filter(Boolean).join(' '); // prettier-ignore
+  };
+
   const press = (words: string, what: string, by: () => void) => {
     const one = button(words, by);
     one.setAttribute('aria-label', what);
@@ -323,6 +414,8 @@ export function createLibrary({
     called.textContent = called.title = name;
     const what = [media.kind === 'image' ? 'Picture' : lasting(media.lasts / PARTS), shapeOf(media)];
     const where = one.packs.length ? `In ${one.packs.map(({ name }) => name).join(' and ')}` : '';
+    const effect = media.cue && (isCue(media.cue.of) ? CUES[media.cue.of] : media.cue.of);
+    if (effect) what.push(`for ${effect}`);
     about.textContent = [what.filter(Boolean).join(', '), one.words, where].filter(Boolean).join('. ');
     const plays = press('Play', `Play ${name}`, () => {
       if (plays.textContent === 'Stop') stop();
@@ -342,6 +435,13 @@ export function createLibrary({
       }),
     );
     keeps.title = 'Keeps it in the library, whatever becomes of its pack';
+    const uses = press('Use', `Use ${name} in this video`, () =>
+      does(async () => {
+        if (!(await use(file.key, false).catch(wrong))) return `There is no room for ${name}.`;
+        editor.edit((from) => (from.cues ? from : setCues(from, 1)));
+        return `${name} is what ${effect} sounds like in this video.`;
+      }),
+    );
     const adds = press('Add', `Add ${name} to the timeline`, () =>
       does(async () => {
         const words = await put(one).catch(wrong);
@@ -349,7 +449,7 @@ export function createLibrary({
         return words;
       }),
     );
-    row.append(canvas, called, about, group(adds, ...(media.kind === 'image' ? [] : [plays]), one.clip ? edits : keeps)); // prettier-ignore
+    row.append(canvas, called, about, group(effect ? uses : adds, ...(media.kind === 'image' ? [] : [plays]), one.clip ? edits : keeps)); // prettier-ignore
     canvases.set(file.key, canvas);
     draw(file.key, canvas);
     seen.observe(row);
@@ -401,6 +501,10 @@ export function createLibrary({
       for (const [i, file] of chosen.entries()) {
         said.textContent = `Reading ${i + 1} of ${chosen.length}…`;
         try {
+          if (isClips(file)) {
+            told.push(await unpack(file));
+            continue;
+          }
           const media = await look(file);
           if (media.kind === 'font') throw new Unreadable(`${file.name} is a font, which is for a pack.`);
           told.push(await take(media, file));
@@ -445,6 +549,12 @@ export function createLibrary({
         if (!file) return `${media.name} is not here.`;
         return take(media, file, await keeping()?.copyOf(media.id));
       }),
+    async effects() {
+      await after(read);
+      return all.filter(({ media }) => media.cue).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); // prettier-ignore
+    },
+    use: (key, quiet) => after(() => use(key, quiet)),
+    unpack: (file) => after(() => unpack(file)),
     quiet: () => stop(),
   };
 }

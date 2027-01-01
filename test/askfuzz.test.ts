@@ -16,7 +16,7 @@ import { files } from './scene';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
 vi.setConfig({ testTimeout: timeFor(first, last) });
-const STEPS = 60;
+const STEPS = 75;
 
 it(`does what an assistant asks for, or says why not, from seeds ${first} to ${last}`, () => {
   const [made, refused] = [new Map<string, number>(), new Map<string, number>()];

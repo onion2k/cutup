@@ -24,6 +24,7 @@ import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
 import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { setAloud, toReadAgain } from '../src/core/aloud';
+import { CUE_IDS, cuesHeard, NO_CUE, putCue, setCue, setCues } from '../src/core/cues';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
@@ -33,7 +34,7 @@ import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
 vi.setConfig({ testTimeout: timeFor(first, last) });
-const STEPS = 60;
+const STEPS = 75;
 
 const all = (project: Project) => project.layers.flatMap(({ items }) => items);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -406,19 +407,51 @@ function coloured(project: Project, random: Random): Done {
     });
     const spread = (i: 0 | 1) => Math.max(...clips.map((one) => one[i])) - Math.min(...clips.map((one) => one[i]));
     if (next.evened && !next.evened.to && clips.length > 1 && spread(1) > spread(0) + 3) return 'they are farther from each other'; // prettier-ignore
-    for (const { ungraded, what, at } of all(next).slice(0, 5)) {
+    for (const { id, ungraded, what, at } of all(next).slice(0, 5)) {
       const seen = layersAt(next, at).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
-      if (seen.some((one) => (ungraded || what.kind === 'title') && one.what === what && one.effects.some(({ id }) => id === GRADE))) return 'one that keeps its colours has others'; // prettier-ignore
+      if (seen.some((one) => (ungraded || what.kind === 'title') && one.item === id && one.effects.some(({ id }) => id === GRADE))) return 'one that keeps its colours has others'; // prettier-ignore
     }
     return undefined;
   };
   return { name: `colour-${kind} ${file}`, next, check };
 }
 
+/** What is heard as shots and titles come, by which nothing else is changed, and each falls on its cut. */
+function cued(project: Project, random: Random): Done {
+  const kind = oneOf(random, ['cues', 'cue', 'cue', 'putCue']);
+  const item = oneOf(random, [...all(project), undefined]);
+  const of = oneOf(random, [undefined, NO_CUE, ...CUE_IDS, 'nothing']);
+  const lasts = between(random, 100, 9000);
+  const file = { kind: 'sound', name: `${of}`, lasts, width: 0, height: 0, heard: true, cue: { of: of ?? 'whoosh', hit: between(random, 0, lasts), gain: between(random, 1, 400) } } as const; // prettier-ignore
+  const ways: Record<string, () => Project> = {
+    cues: () => setCues(project, oneOf(random, [undefined, 1, 1, random() * 3 - 0.5])),
+    cue: () => (item ? setCue(project, item.id, of) : project),
+    putCue: () => (of && of !== NO_CUE ? putCue(project, file, `n${project.made + 1}`) : project),
+  };
+  const next = ways[kind]!();
+  const check = () => {
+    const bare = (one: Project) => all(one).map((item) => ({ ...item, cue: undefined }));
+    if (!same(bare(next), bare(project))) return 'an item was changed';
+    for (const { item: id, at, from, lasts, media } of cuesHeard(next)) {
+      const layer = next.layers.find(({ items }) => items.some((one) => `cue ${one.id}` === id))!;
+      const i = layer.items.findIndex((one) => `cue ${one.id}` === id);
+      const before = layer.items[i - 1];
+      const one = layer.items[i]!;
+      const cut = before && endOf(before) > one.at ? (one.at + endOf(before)) / 2 : one.at;
+      const { hit } = next.media.find((one) => one.id === media)!.cue!;
+      if (Math.abs(at * 100 - from * 3000 + hit - cut * 100) > 1e-6) return `${id} does not fall on its cut`;
+      if (at < 0 || from < 0 || lasts < 1 || at + lasts > Math.max(...all(next).map(endOf))) return `${id} is heard out of the video`; // prettier-ignore
+    }
+    return undefined;
+  };
+  return { name: kind, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);
+  if (random() < 0.015) return cued(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
   if (random() < (project.script ? 0.045 : 0.01)) return planned(project, random);
@@ -519,6 +552,8 @@ function edit(project: Project, random: Random): Done {
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
+          if (frame === item.at && !same(cuesHeard(project), cuesHeard(next)))
+            return 'what comes with shots is heard otherwise';
           if (frame % 5) continue;
           // How long a picture or a card has been there begins again, and that alone.
           const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"(?:appears|leaves)":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
@@ -796,6 +831,9 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'colour-evened',
       'colour-measured',
       'colour-ungraded',
+      'cues',
+      'cue',
+      'putCue',
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);

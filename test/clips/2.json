@@ -1,0 +1,20 @@
+{
+  "id": "a1",
+  "clip": {
+    "version": 1,
+    "id": "a1",
+    "added": 5,
+    "name": "Whoosh 1",
+    "words": "effect",
+    "media": {
+      "kind": "sound",
+      "name": "Whoosh 1.mp3",
+      "lasts": 5806,
+      "width": 0,
+      "height": 0,
+      "heard": true,
+      "cue": { "of": "whoosh", "hit": 885, "gain": 69 }
+    }
+  },
+  "files": { "file": { "key": "c0ffee", "type": "audio/mpeg", "size": 48317 } }
+}

@@ -47,8 +47,8 @@ export const tidied = (words: string): string =>
 
 /** A file as it is kept in the library: with what is said in it, but not for which shot, which is of a script elsewhere. */
 export const clipOf = (id: string, added: number, media: Omit<Media, 'id'>): Clip => {
-  const { kind, name, lasts, width, height, heard, captions } = media;
-  const its = { kind, name, lasts, width, height, heard, ...(captions ? { captions } : {}) };
+  const { kind, name, lasts, width, height, heard, captions, cue } = media;
+  const its = { kind, name, lasts, width, height, heard, ...(captions ? { captions } : {}), ...(cue ? { cue } : {}) };
   return { version: CLIP_VERSION, id, added, name: '', words: '', media: its };
 };
 

@@ -6,6 +6,7 @@ import { backdropShown } from './backdrop';
 import { arrivingAt, comingOf, leavingAt, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
+import { cuesHeard } from './cues';
 import { followingAt, type Following } from './following';
 import { gradingOf } from './grading';
 import { fadeAt } from './fades';
@@ -180,6 +181,8 @@ export interface Heard {
   /** Whether it goes on from the one before as if there were no cut, and the next from it. */
   readonly carriesOn: boolean;
   readonly carriedOn: boolean;
+  /** That it is heard by itself as a shot or a card comes, and is on no layer. */
+  readonly cue?: true;
 }
 
 /** Whether one is the rest of another that was cut in two, and as loud there. */
@@ -191,7 +194,9 @@ function carries(before: Item | undefined, one: Item | undefined): boolean {
   return valueAt(before.volume, before.lasts) === valueAt(one.volume, 0) && out === into;
 }
 
-export function heardIn({ layers, media }: Project): Heard[] {
+/** All there is to hear: what the layers have, and what comes by itself with shots and cards. */
+export const heardIn = (project: Project): Heard[] => [...layersHeard(project), ...cuesHeard(project)];
+function layersHeard({ layers, media }: Project): Heard[] {
   return layers.flatMap(({ items, under }) =>
     items.flatMap((item, i): Heard[] => {
       const { id, what, at, lasts, volume, fades = { in: 0, out: 0 } } = item;

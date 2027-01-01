@@ -53,6 +53,9 @@ pinned to a version whose browser is on this machine.
     `toneOf` measures how light a clip is and which way its colours lean, by the same sums as the shader, and that is kept as `tone` of the file. `baked` puts all of it on the items, for the picture of a project.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
+  - `cues.ts`: what is heard by itself as one shot becomes another and as a title comes, by `cuesHeard`, which `heardIn` has after what the layers have. It is on no layer, and goes along with every edit.
+    Which kind goes with which transition is in `BY` there, by the ids of the shaders; soft ones have none. `cues` of a project turns all of it on, `cue` of an item has another kind, or `none`, and `cue` of a file says which
+    kind it is, what in it falls on the cut, and how loud it is played. No sounds of that sort come with Cutup. It is mixed after music has made way, or it would count as speech.
   - `backdrop.ts`: the background there is wherever a voice is heard with nothing to see, by `backdropsIn`: the title card of the pack with only its bars and its series, which `cardOf` makes. It is
     nowhere in the project and cannot be chosen: `seenAt` alone adds it, and it goes as soon as there is a clip.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
@@ -209,10 +212,12 @@ pinned to a version whose browser is on this machine.
     of the library too.**
   - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
+    A file of clips, `.cutupclips`, goes in by `unpack`, which turns the sounds of transitions on where there are any in it.
+  - `cueing.ts`: the sounds of transitions and titles on the page of settings, and what fetches those that a video needs out of the library. They go in by `amend`, which is no step back. The list of files leaves them out.
   - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
     is kept, in a database of its own, which names no files. Each change is held in `localStorage` first, at once, until the database has it, as the page may be gone before that. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
     `saver.ts` offers to put a video in it once that is saved. `project` of an entry says what it was saved from, so that one is not put there twice.
-  - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, and a pack as another, `.cutuppack`. `projects.ts`: the list. **To open another project the page is loaded again,** as
+  - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, a pack as another, `.cutuppack`, and clips of the library as `.cutupclips`, which the page only reads. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
@@ -242,6 +247,7 @@ pinned to a version whose browser is on this machine.
 - **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
   through `setCard`, which refuses what could not be read again.
 - **A look that comes with Cutup:** `gallery` in `looks/gallery.ts`, and in `LOOKS` in `looks.ts`, with each of its fonts in `fonts/`, in `files.ts` and in `public/licences.txt`, its picture in `art/`, and its name in `smoke/looks.spec.ts`. One that has been given out is not changed, as whoever has put it on keeps it as it was. `test/looks.test.ts` and `test/lines.test.ts` take it up by themselves. Its id is kept once given out.
+- **A kind of sound that comes with a transition:** `pop` in `CUES` in `cues.ts`, and in `BY` for those it goes with. The rows, the assistant and the tests take it up by themselves. Its id is kept once given out.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
@@ -290,6 +296,7 @@ wrote it, and is never written again.
   the frame; the same at any size it is drawn; several, in either order; in a transition; eight, the most there can be; one unknown; as the graphics card is lost.
 - **The colours of a whole video:** a card, which keeps its own; an item with effects of its own, or that keeps its colours; no strength; a look that is not known here; `none` over a pack that has one; a pack taken off, or changed; the project's picture.
 - **Evening out:** one clip alone; two kinds of picture; one of a screen among filmed ones, which is left alone; black all through; no grey in it; bars at its sides; one that comes later, or is taken away, also the one the others go by; measured in the middle of a drag; undone, and done again; a file only a player can read.
+- **Sounds that come with transitions and titles:** none in the library; a kind it has none of, or whose file is gone; at the start of the video, where the beginning is left out, and at its end; a title cut in two; one chosen for a cut; undone as they are fetched, or in the middle of a drag; another of its kind, where the first is on a layer as well; music beside them, which does not make way; the same file of clips twice, cut short, or with no room for all of it; a new project, which begins as the last.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
   player can read; one that ends early; the graphics card lost, held or playing; the page resized; something else using the card.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
@@ -441,6 +448,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Nobody has listened to a fade, to music that goes under speech, or to speech with its silences cut: how fast, how far and how quiet are guesses. What counts as
   speech is anything as loud as 0.02 of 1, so a noisy recording holds the music down all through.
 - Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
+- The sounds of transitions and titles have been measured and not listened to in a video made here. Which goes with which transition, and how loud they are beside a voice, are guesses. A file of clips cannot be written by the page.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - When a word is said is known to about 0.03 s, against another model's hearing of 108 words. Nobody has judged by eye and ear whether captions that follow a voice are in step. Those of a clip that was not listened to go by a guess.
 - A caption by itself is put elsewhere one at a time, and by no more than nine places. A height is for all of them, and a pack has one only by where its card of captions lies. Captions cannot be dragged on the picture. One that is too long for two lines is in smaller letters, so its first line is a little higher. A pack whose captions have a box that is not in the middle has them lie in that box.
