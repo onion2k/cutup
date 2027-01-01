@@ -4,9 +4,10 @@
  * that is not known here, so what comes of it is always a project that every edit can go on from.
  */
 import { FIRST, mannerOf } from './aloud';
-import { BYS, COMING, comes, isThroughout } from './appearing';
+import { BYS, canLeave, COMING, comes, isThroughout, wayOf } from './appearing';
 import { limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
+import { CAPTIONS } from './cards';
 import { fading } from './fades';
 import { lookFrom } from './look';
 import { asPart } from './script';
@@ -168,9 +169,25 @@ const sitsFrom = (value: unknown): { readonly sits?: Sits } => {
   const [its, far] = [ACROSS.find((one) => one === across), DOWN.find((one) => one === down)];
   return its || far ? { sits: { ...(its ? { across: its } : {}), ...(far ? { down: far } : {}) } } : {};
 };
+/** How they leave. A way that is not known here is kept, and one that they cannot leave by is not. */
+function leavesOf(value: unknown): { readonly leaves?: Appearing } {
+  const { appears } = appearsOf(value);
+  return appears && (canLeave(appears.id) || !wayOf(appears.id)) ? { leaves: appears } : {};
+}
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
-  const { kind, media: id, from = 0, speed = SPEEDS.usual, text, style, words, picture, appears } = loose(value) ?? {};
+  const {
+    kind,
+    media: id,
+    from = 0,
+    speed = SPEEDS.usual,
+    text,
+    style,
+    words,
+    picture,
+    appears,
+    leaves,
+  } = loose(value) ?? {};
   if (kind === 'title') {
     if (typeof text !== 'string') return undefined;
     const said = wordsFrom(loose(words) ?? {});
@@ -180,6 +197,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
       ...(Object.keys(said).length ? { words: said } : {}),
       ...(its ? { picture: its.id } : {}),
       ...appearsOf(appears),
+      ...leavesOf(leaves),
     };
   }
   const its = media.find((one) => one.id === id);
@@ -283,11 +301,11 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
       problems.push(`The card ${style.slice(0, 60)} is one too many.`);
       return [];
     }
-    const { text, picture, look } = loose(one) ?? {};
+    const { text, picture, look, appears, leaves } = loose(one) ?? {};
     if (!nameOf(style) || typeof text !== 'string') return [];
     // One whose look is no good looks as one of its name usually does.
     const its = look === undefined ? undefined : lookFrom(look, style, problems);
-    return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}), ...(its ? { look: its } : {}) }]]; // prettier-ignore
+    return [[style, { text: cutShort(text), ...(has(picture, 'image') ? { picture } : {}), ...(style === CAPTIONS ? {} : { ...appearsOf(appears), ...leavesOf(leaves) }), ...(its ? { look: its } : {}) }]]; // prettier-ignore
   });
   const from = fromOf(given.from, media);
   const joins = joinsFrom(loose(given.joins) ?? {});

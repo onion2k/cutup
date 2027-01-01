@@ -8,10 +8,11 @@ import { SHAPES, SIZES } from '../core/look';
 import { COLOURS, FONTS, type Colour, type Font, type Packed } from '../core/pack';
 import * as packing from '../core/packing';
 import type { Part } from '../core/packing';
-import { FRAMES, type FrameId } from '../core/project';
+import { FRAMES, type Appearing, type FrameId } from '../core/project';
 import { downOf, sat, USUAL_ACROSS } from '../core/sitting';
 import { createDrawer } from '../draw/card';
 import { createPanel, type Bench, type Panel } from './bench';
+import { comingRows, leavingRows } from './coming';
 import { pictureOf } from './files';
 import { button, group, heading, numberRow, selectRow, textRow } from './rows';
 
@@ -312,6 +313,15 @@ export function createCardMaker(box: HTMLElement, bench: Bench, came: () => void
         row(textRow('Says at first', { lines: 3, settle, set: (text) => bench.edit((pack) => packing.setStart(pack, chosen, { text }), `${chosen} text`) }), (pack) => start(pack).text); // prettier-ignore
       if (card().picture)
         row(selectRow('Picture at first', (picture) => bench.edit((pack) => packing.setStart(pack, chosen, { picture }))), (pack) => ({ now: start(pack).picture ?? '', all: [['', 'None'] as [string, string], ...pack.media.filter(({ kind }) => kind === 'image').map(({ id, name }): [string, string] => [id, name])] })); // prettier-ignore
+      const moves = (key: 'appears' | 'leaves') => ({
+        ...{ row, settle, now: (pack: Packed) => start(pack)[key] },
+        set: (to: Partial<Appearing> | 'none', doing?: string) =>
+          void bench.edit((pack) => packing.setStart(pack, chosen, { [key]: to }), doing && `${chosen} ${doing}`),
+      });
+      if (chosen !== CAPTIONS) {
+        comingRows<Packed>({ ...moves('appears'), throughout: true });
+        leavingRows<Packed>({ ...moves('leaves'), appears: (pack) => start(pack).appears });
+      }
       row(selectRow('Behind it', (to) => change((from) => (to ? { ...from, ground: to as Colour } : packing.without(from, 'ground')))), () => ({ now: card().ground ?? '', all: colours('Nothing, so the video is seen') })); // prettier-ignore
       const own = bench.pack.cards?.[chosen]?.look && Object.hasOwn(CARDS, chosen);
       add(

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Arriving } from '../src/core/appearing';
 import { cardOf, cardsIn, nameOfTitle, startOf, type Box, type Title } from '../src/core/cards';
 import { clearOf } from '../src/core/clear';
-import { addCard, appearAlike, findItem, idOf, setAppears } from '../src/core/edits';
+import { addCard, appearAlike, findItem, idOf, setAppears, setLeaves, setTitle } from '../src/core/edits';
 import { countedTo, MORE, moreOf, shapesOn, worthOf, type Shape } from '../src/core/figures';
 import { SHAPES } from '../src/core/look';
 import { USUAL_PACK } from '../src/core/pack';
@@ -158,6 +158,20 @@ describe('a card that is drawn from its text', () => {
     expect(appearAlike(both, idOf(both))).toBe(both);
     const risen = setAppears(both, idOf(one), { id: 'rise' });
     expect(appearAlike(risen, idOf(one))).toBe(risen);
+    // It has no words that go by themselves, coming or leaving, and can stand still.
+    for (const id of ['rise', 'wave', 'roll']) expect(setAppears(both, idOf(both), { id })).toBe(both);
+    expect(setLeaves(both, idOf(both), { id: 'rise' })).toBe(both);
+    const still = setAppears(both, idOf(both), 'none');
+    expect(findItem(still, idOf(both))!.item.what).not.toHaveProperty('appears');
+    expect(findItem(appearAlike(setAppears(still, idOf(one), { id: 'rise' }), idOf(one)), idOf(both))!.item).toEqual(findItem(still, idOf(both))!.item); // prettier-ignore
+  });
+  it('that was another before stands still, however the words of that came and left', () => {
+    const id = idOf(put('title'));
+    const made = setTitle(setLeaves(setAppears(put('title'), id, { id: 'rise' }), id, { id: 'fade' }), id, { style: 'bars', text: 'a\nb: 1' }); // prettier-ignore
+    const { what } = findItem(made, id)!.item;
+    expect(what).toMatchObject({ style: 'bars', appears: { id: 'rise' }, leaves: { id: 'fade' } });
+    const fading = { id: 'rise', by: 'word', into: 2, lasts: 30 } as const;
+    expect(shapesOn(what as Title, MORE.bars!, 'wide', fading)).toEqual(shapesOn(what as Title, MORE.bars!, 'wide'));
   });
   it('can be read in the colours of every look that comes with Cutup', () => {
     for (const {

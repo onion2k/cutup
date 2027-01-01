@@ -2,7 +2,7 @@
  * Where a video stands still: stretches in which nothing at all that is seen moves or becomes something else, though what is
  * said over it may go on. It is what people swipe away from, and whoever made the video knows it too well to see it.
  */
-import { isThroughout, wayOf } from './appearing';
+import { canLeave, isThroughout, wayOf } from './appearing';
 import { cardOf, saidBy } from './cards';
 import { packOf } from './pack';
 import { endOf, overlapAt, RATE, type Item, type Project } from './project';
@@ -49,11 +49,14 @@ export function stillsIn(project: Project): readonly (Still & { readonly items: 
     // The words of a card come once it is wholly there, or are there at once where the way is not known.
     const appears = what.kind === 'title' && wayOf(what.appears?.id ?? '') ? what.appears : undefined;
     const rests = appears ? comes + appears.lasts - (appears.gone ?? 0) : comes;
+    // They are on their way again from so long before its end, where they leave.
+    const leaves = what.kind === 'title' && canLeave(what.leaves?.id ?? '') ? what.leaves : undefined;
+    const leaving = leaves ? endOf(item) - overlapAt(items, i + 1) - leaves.lasts + (leaves.gone ?? 0) : endOf(item);
     const moves = 'speed' in what || item.effects.length > 0 || (!!appears && isThroughout(appears.id));
-    return { item, rests, moves, ends: endOf(item), varies: varyingsOf(item, project) };
+    return { item, rests, leaving, moves, ends: endOf(item), varies: varyingsOf(item, project) };
   })); // prettier-ignore
-  const cuts = layers.flat().flatMap(({ item, rests, ends, varies }) => [
-    ...[item.at, rests, ends],
+  const cuts = layers.flat().flatMap(({ item, rests, leaving, ends, varies }) => [
+    ...[item.at, rests, leaving, ends],
     ...varies.flatMap((one) => typeof one === 'number' ? [] : one.map(({ at }) => item.at + at)).filter((at) => at > item.at && at < ends),
   ]); // prettier-ignore
   const all: (Still & { items: readonly Item[] })[] = [];
@@ -66,8 +69,8 @@ export function stillsIn(project: Project): readonly (Still & { readonly items: 
     for (const items of layers.toReversed()) {
       const there = items.filter(({ item, ends }) => item.at < to && ends > from);
       if (!there[0]) continue;
-      const { item, rests, moves, varies } = there[0];
-      if (there.length > 1 || moves || from < rests) return;
+      const { item, rests, leaving, moves, varies } = there[0];
+      if (there.length > 1 || moves || from < rests || from >= leaving) return;
       if (!varies.every((one) => steady(one, from - item.at, to - item.at))) return;
       seen.push(item);
       if (covers(item, project)) break;

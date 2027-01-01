@@ -3,10 +3,21 @@ import { cardOf, cardsIn, type Title } from '../core/cards';
 import { isThroughout, wayOf } from '../core/appearing';
 import { moreOf } from '../core/figures';
 import { bestOf } from '../core/going';
-import { addCard, appearAlike, enoughOf, findItem, idOf, lengthen, setAppears, setTitle } from '../core/edits';
+import {
+  addCard,
+  appearAlike,
+  enoughOf,
+  findItem,
+  idOf,
+  isDrawn,
+  lengthen,
+  setAppears,
+  setLeaves,
+  setTitle,
+} from '../core/edits';
 import { hadFrom } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
-import { comingRows } from './coming';
+import { comingRows, leavingRows } from './coming';
 import type { Editor } from './editor';
 import { fold } from './folds';
 import type { CardPictures } from './looks';
@@ -70,7 +81,8 @@ export function cardRows(
     readonly pictures: () => readonly { readonly id: string; readonly name: string }[];
     readonly take: (id: string) => Promise<string | undefined>;
     /** Plays the words of a card as they come. */
-    readonly watch: (id: string) => void;
+    /** As its words come, or as they leave. */
+    readonly watch: (id: string, leaves?: boolean) => void;
     readonly say: (words: string) => void;
   },
 ): void {
@@ -116,7 +128,7 @@ export function cardRows(
   }
   const short = document.createElement('p');
   short.setAttribute('role', 'status');
-  short.textContent = 'This card is over before all of its words are in their place. Have them come sooner, or the card be longer.'; // prettier-ignore
+  short.textContent = 'This card is over before all of its words are in their place, or have left it. Have them come or go sooner, or the card be longer.'; // prettier-ignore
   const fast = document.createElement('p');
   fast.setAttribute('role', 'status');
   fast.textContent = 'This goes by faster than most people can read it.';
@@ -128,9 +140,9 @@ export function cardRows(
   );
   const others = button('Same on every card', () => {
     const done = editor.edit((from) => appearAlike(from, id));
-    more.say(done ? 'The words of every card come in like these.' : 'Those of every card do already.');
+    more.say(done ? 'The words of every card come and go like these.' : 'Those of every card do already.');
   });
-  const watch = button('Watch it', () => more.watch(id));
+  const watch = button('Watch it', () => more.watch(id, !now(editor.project).appears));
   const both = group(watch, others);
   add(short, fast, longer);
   // A little faster than most would like is no fault.
@@ -138,13 +150,11 @@ export function cardRows(
     (enoughOf(from, id) ?? 0) * 0.8 > findItem(from, id)!.item.lasts); // prettier-ignore
   row({ element: short, show: (is: boolean) => (short.hidden = !is) }, (from) => {
     const { items, i, item } = findItem(from, id)!;
-    const { appears } = now(from);
-    return (
-      !!appears &&
-      !!wayOf(appears.id) &&
-      !isThroughout(appears.id) &&
-      appears.lasts - (appears.gone ?? 0) > item.lasts - overlapAt(items, i)
-    );
+    const { appears, leaves } = now(from);
+    if (isThroughout(appears?.id ?? '')) return false;
+    const takes = (one: typeof appears) => (one && wayOf(one.id) ? one.lasts - (one.gone ?? 0) : 0);
+    const room = item.lasts - overlapAt(items, i) - overlapAt(items, i + 1);
+    return takes(appears) + takes(leaves) > (leaves ? room : item.lasts - overlapAt(items, i));
   });
   away('Text animation', () => {
     comingRows({
@@ -155,14 +165,23 @@ export function cardRows(
         if (done && !doing && changes !== 'none') more.watch(id);
       },
     });
+    // What is drawn from its text has no words that go by themselves.
+    if (!card.figure)
+      leavingRows({
+        ...{ settle, row, appears: (from) => now(from).appears, now: (from) => now(from).leaves },
+        set(changes, doing) {
+          const done = editor.edit((from) => setLeaves(from, id, changes), doing ? { doing: `${id} ${doing}` } : {});
+          if (done && !doing && changes !== 'none') more.watch(id, true);
+        },
+      });
     add(both);
     row({ element: both, show: ([some, many]: readonly [boolean, boolean]) => {
       [watch.hidden, others.hidden] = [!some, !many];
       both.hidden = !some && !many;
     } }, (from) => {
-      const titles = from.layers.flatMap(({ items }) => items.filter(({ what }) => what.kind === 'title' && what.appears?.id !== 'build'));
-      const its = (what: unknown) => JSON.stringify((what as Title).appears ?? 0);
-      return [!!now(from).appears, now(from).appears?.id !== 'build' && titles.some(({ what }) => its(what) !== its(now(from)))] as const;
+      const titles = from.layers.flatMap(({ items }) => items.flatMap(({ what }) => what.kind === 'title' && !isDrawn(from, what) ? [what] : []));
+      const its = ({ appears, leaves }: Title) => JSON.stringify([appears, leaves]);
+      return [!!(now(from).appears ?? now(from).leaves), !card.figure && titles.some((one) => its(one) !== its(now(from)))] as const;
     }); // prettier-ignore
   });
 }

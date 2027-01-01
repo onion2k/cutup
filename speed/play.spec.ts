@@ -94,6 +94,28 @@ test('two cards over a video, with all their words on their way letter by letter
   expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
 });
 
+test('two cards over a video, whose words come into focus by the letter and leave so', async ({ page }) => {
+  const [hd] = (await bring(page, 'hd1.mp4')) as [string];
+  const appears = { id: 'focus', by: 'letter', lasts: 75 } as const;
+  const leaves = { ...appears, lasts: 150 };
+  const text = 'A long title, of as many words as anybody would ever put on a card. '.repeat(3);
+  const words = { name: 'Somebody with a name', role: 'Whoever does this kind of thing' };
+  const problems = await load(page, [
+    { kind: 'picture', items: [item('n110', 0, 200, video(hd))] },
+    { kind: 'picture', items: [item('n111', 0, 200, { kind: 'title', text, style: 'title', words, appears, leaves }, { opacity: 0.6 })] }, // prettier-ignore
+    {
+      kind: 'picture',
+      items: [item('n112', 0, 200, { kind: 'title', text: '', style: 'strip', words, appears, leaves })],
+    },
+  ]);
+  expect(problems).toEqual([]);
+  const got = await play(page, 4800);
+  console.log(JSON.stringify(got));
+  expect(got.rate).toBeGreaterThanOrEqual(29);
+  expect(got.work[1]).toBeLessThan(16);
+  expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
+});
+
 test('credits that roll and a strip that slides, over a video', async ({ page }) => {
   const [hd] = (await bring(page, 'hd1.mp4')) as [string];
   const by = { by: 'word', lasts: 30 } as const;

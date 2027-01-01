@@ -90,9 +90,10 @@ pinned to a version whose browser is on this machine.
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
   - `figures.ts`: cards that are drawn from what is typed on them: charts, a ring, a big number, lists, steps, two sides, a conversation, code. Each is worked out there as plain shapes, by `shapesOn`, for the page to
     send along and `draw/card.ts` to draw, so that nothing of it is known in two places. `MORE` is all there are. No pack has them, and each is in the colours and fonts of whichever is on, but one that a pack has under the same id goes before.
-    They come by `build`, which no other card can have.
+    They come by `build`, which no other card can have, and by nothing else: they have no words that come or leave by themselves, which `isDrawn` in `edits.ts` is asked.
   - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
     `appears` of a title is its own, and that of a project is for its captions. It begins once the card has wholly come. `seenAt` says `arriving` meanwhile, and nothing after.
+    `leaves` is how they go, by the same ways turned about, in `pieceAt`, and a way with `keeps` goes round and round, piece by piece. A pack can have both for a card, in its start.
   - `going.ts`: the ways of a card to move for as long as it is there, by how much of it is over: across, up as credits do, along in one line, a part at a time.
     A card that is cut has how long it was, in `whole`, and goes on in both. It also says how long one has to be to be read. `listing.ts`: who did what, a line each, as credits.
   - `library.ts`: a clip that is kept for any video, the one list of those and of the clips of all packs, and what a search finds in it. A clip is persisted
@@ -232,7 +233,7 @@ pinned to a version whose browser is on this machine.
   kept once given out, as is the name of each line.
 - **A card that is drawn from its text:** `bars` in `MORE` in `figures.ts`, and in `FigureId`, with what it says at first, how its text is written, and what draws it in `shapesOn`, which has to stay in its room whatever is typed. `test/figures.test.ts`, `smoke/figures.spec.ts`, the panel and the assistant take it up by themselves. Its id is kept once given out.
 - **A way for words to come:** `rise` in `WAYS` in `appearing.ts`: from nought to 1, where it is at rest, in heights of a line. The tests and the rows take it up by
-  themselves. Its id is kept once given out. One that goes on for as long as the card is there says `throughout`, and where it is then is in `wentTo` in `going.ts`.
+  themselves. Its id is kept once given out. One that says what it `goes` by is one to leave by too. One that goes on for as long as the card is there says `throughout`, and where it is then is in `wentTo` in `going.ts`.
 - **A way for captions to follow the voice:** `box` in `FOLLOWS` in `following.ts`, and how it is drawn in `spoken` in `draw/card.ts`. The rows, the packs and the tests take it up by themselves. Its id is kept once given out.
 - **A change to a pack:** `setFont` in `packing.ts`, giving back the very same pack where it cannot be, with its name in the list in `test/packfuzz.test.ts`. One of a card goes
   through `setCard`, which refuses what could not be read again.
@@ -324,7 +325,8 @@ wrote it, and is never written again.
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
-  a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
+  a line read both ways; a way not known here; a card pressed as its words come, which is shown whole;
+  coming and leaving at once; leaving, cut in the middle of it or before a transition; numbers with commas, points or 16 digits; the picture of a project.
 - **Captions that follow the voice:** no times at all, or for some of the words; a word typed in, put right or taken out since; one said twice; begun in the middle of a word; at another speed; before the first
   word; two lines; Arabic; no letters, or no spaces; a way not known here; `none` over a pack that has one; undone as a voice is read again; an older voice whose words have changed since;
   where they lie at a side or in the middle, which no word may move for as it comes; what is made ready for the frames after it, which goes by the same name; a last word that goes on past the last whole frame of its item.
@@ -435,7 +437,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - When a word is said is known to about 0.03 s, against another model's hearing of 108 words. Nobody has judged by eye and ear whether captions that follow a voice are in step. Those of a clip that was not listened to go by a guess.
 - A caption by itself is put elsewhere one at a time, and by no more than nine places. A pack whose captions have a box that is not in the middle has them lie in that box.
-- How words come on has been looked at by whoever built it alone. How words leave cannot be set, but for a card that goes across or rolls by, nor can a pack say how those of its cards come.
+- How words come on has been looked at by whoever built it alone. How those of captions leave cannot be set. The pack editor draws its cards still, so how words come is only seen in a video.
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.

@@ -1,6 +1,6 @@
 /** Cards that move for as long as they are there, and credits, with each figure worked out by hand. */
 import { describe, expect, it } from 'vitest';
-import { cutIn, isThroughout, movingAt, WAYS, type Arriving } from '../src/core/appearing';
+import { cutIn, isThroughout, movingAt, wayOf, WAYS, type Arriving } from '../src/core/appearing';
 import { seenAt } from '../src/core/at';
 import { CARDS, cardsIn } from '../src/core/cards';
 import {
@@ -100,12 +100,17 @@ describe('a card that moves throughout', () => {
       const twice = split(once, idOf(once), 80);
       expect(appears(twice, 2)).toEqual({ id, by: 'word', lasts: 30, whole: 120, gone: 80 });
       for (let frame = 0; frame < 120; frame++) expect(arriving(twice, frame)).toEqual(arriving(project, frame));
-      expect(appears(setAppears(twice, idOf(twice), { id: 'fade' }), 2)).toEqual({ id: 'fade', by: 'word', lasts: 30 });
+      if (id !== 'build')
+        expect(appears(setAppears(twice, idOf(twice), { id: 'fade' }), 2)).toEqual({
+          id: 'fade',
+          by: 'word',
+          lasts: 30,
+        });
       expect(readProject(JSON.parse(writeProject(twice)))).toEqual({ project: twice, problems: [] });
       // One that was made longer since is past its end, where it stays.
       const longer = setLength(twice, idOf(twice), 90);
-      expect(arriving(longer, 160)).toMatchObject({ into: 119, lasts: 120 });
-      expect(cutIn(appears(twice, 2)!, 85, 0, 90)[1]).toMatchObject({ gone: 119 });
+      expect(arriving(longer, 160)).toMatchObject({ into: wayOf(id)!.keeps ? 160 : 119, lasts: 120 });
+      expect(cutIn(appears(twice, 2)!, 85, 0, 90)[1]).toMatchObject({ gone: wayOf(id)!.keeps ? 165 : 119 });
     }
   });
   it('is read with what is wrong in it left out', () => {

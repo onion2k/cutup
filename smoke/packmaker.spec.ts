@@ -67,6 +67,8 @@ test('a pack is made from nothing, and is the same in another browser', async ({
   await page.getByLabel('Name of the card').fill('Quote');
   await page.getByLabel('Says at first').fill('So it goes');
   await page.getByLabel('Picture at first').selectOption('leaves.svg');
+  await maker(page).getByLabel('Text animation').selectOption('Pop');
+  await maker(page).getByLabel('As it leaves').selectOption('Fade out');
   await page.getByLabel('Behind it').selectOption('Accent');
   // Its name is on its button as it is typed.
   await expect(maker(page).locator('.kinds').getByRole('button', { name: 'Quote' })).toBeVisible();

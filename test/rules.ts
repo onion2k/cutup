@@ -124,11 +124,17 @@ export function broken(project: Project): string[] {
       ['letter', 'word', 'all'].includes(one.by) && !(one.id === 'type' && one.by === 'all'),
       'words come by nothing',
     );
-    const goes = ['across', 'ticker', 'roll', 'turns', 'drift', 'grow', 'build'].includes(one.id);
+    const goes = ['across', 'ticker', 'roll', 'turns', 'drift', 'grow', 'build', 'wave', 'pulse', 'sway', 'drawn'].includes(one.id); // prettier-ignore
     say(one.gone === undefined || (one.gone > 0 && one.gone < (goes ? (one.whole ?? 0) : one.lasts)), 'words go on coming that were all there'); // prettier-ignore
     say(one.whole === undefined || (goes && Number.isInteger(one.whole) && one.whole > 0), 'a card was cut that says it was not'); // prettier-ignore
     say(!goes || one !== project.appears, 'captions move for as long as they are there');
   }
+  for (const { leaves } of project.layers.flatMap(({ items }) => items.map(({ what }) => (what.kind === 'title' ? what : {}) as { leaves?: NonNullable<(typeof appears)[number]> }))) {
+    if (!leaves) continue;
+    const { id, by, lasts, gone, whole } = leaves;
+    say(Number.isInteger(lasts) && lasts >= 3 && lasts <= 150 && whole === undefined && (gone === undefined || (gone > 0 && gone < lasts)), 'words leave for no time that they can'); // prettier-ignore
+    say(['letter', 'word', 'all'].includes(by) && !['across', 'ticker', 'roll', 'turns', 'drift', 'grow', 'wave', 'pulse', 'sway', 'drawn', 'bounce', 'count'].includes(id), 'words leave as they cannot'); // prettier-ignore
+  } // prettier-ignore
   if (project.pack) {
     const { colours, fonts, always } = project.pack;
     say(Object.values(colours).length === 5 && Object.values(colours).every((one) => /^#[0-9a-f]{6}$/.test(one)), 'a colour is none'); // prettier-ignore

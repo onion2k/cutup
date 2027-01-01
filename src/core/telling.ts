@@ -74,6 +74,7 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...unless('words', what.words, undefined),
           ...unless('picture', what.picture, undefined),
           ...(what.appears ? { words_come: what.appears.id } : {}),
+          ...(what.leaves ? { words_leave: what.leaves.id } : {}),
         }
       : {}),
     ...('speed' in what
