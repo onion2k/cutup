@@ -4,6 +4,7 @@ import { captionsIn } from '../src/core/captions';
 import { turnsIn } from '../src/core/onmusic';
 import { DOINGS, type DoingId, type Known } from '../src/core/doing';
 import type { Project } from '../src/core/project';
+import { firstEmpty } from '../src/core/shots';
 import { marksOf } from '../src/core/motion';
 import { filesToHear } from '../src/core/fromscript';
 import { captionId } from '../src/core/telling';
@@ -48,7 +49,7 @@ function time(project: Project, random: Random): number {
 }
 
 function valueFor(project: Project, does: DoingId, name: string, field: Field, random: Random): unknown {
-  if (random() < 0.01) return oneOf(random, JUNK);
+  if (random() < 0.02) return oneOf(random, JUNK);
   switch (field.is) {
     case 'text': {
       if (does === 'caption' && name === 'id') {
@@ -105,12 +106,24 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
     const { id, effects } = oneOf(random, own);
     return { id, effect: oneOf(random, effects).id };
   }
+  if (does === 'fill' && firstEmpty(project)) {
+    const its = project.media.filter(({ kind }) => kind === 'video' || kind === 'image');
+    if (its.length) return { id: oneOf(random, [undefined, firstEmpty(project)!.id]), file: oneOf(random, its).id };
+  }
   // In no order it is only ever refused.
   if (does === 'script') {
     const its = DOINGS.script.takes.shots!;
     const rank = (one: Record<string, unknown>) => ['hook', undefined, 'close'].indexOf(one.part as string);
     const shots = Array.from({ length: between(random, 0, 4) }, () => inputFor(project, does, its.is === 'list' ? its.of : {}, random)); // prettier-ignore
     return { shots: shots.sort((a, b) => rank(a) - rank(b)) };
+  }
+  const gone = items.flatMap(({ id, zooms = [] }) => zooms.map((one) => ({ id, zoom: one.id })));
+  if (does === 'remove_zoom' && gone.length) return oneOf(random, gone);
+  const into = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+  if (does === 'zoom' && into.length) {
+    if (gone.length && random() < 0.4) return oneOf(random, gone);
+    const { id, at, lasts } = oneOf(random, into);
+    return { id, zoom: undefined, at: (at + random() * (lasts - 1)) / 30, left: random(), top: random(), wide: 0.3, high: 0.4 }; // prettier-ignore
   }
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
@@ -125,7 +138,8 @@ export function askFor(project: Project, random: Random): { readonly do: string 
   const few = project.layers.flatMap(({ items }) => items).length < 5 && random() < 0.5;
   // Few have points, and those that do are soon gone again.
   const pointed = project.layers.some(({ items }) => items.some((one) => marksOf(one, 'place', project.frame).length));
-  const id = pointed && random() < 0.12 ? 'remove_point' : filesToHear(project).length && random() < 0.04 ? 'begin_captions' : turnsIn(project).length && random() < 0.08 ? 'cuts_to_music' : random() < 0.02 ? 'line_up' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
+  const changed = project.layers.some(({ items }) => items.some(({ effects }) => effects.length));
+  const id = pointed && random() < 0.12 ? 'remove_point' : changed && random() < 0.03 ? 'remove_effect' : firstEmpty(project) && random() < 0.1 ? 'fill' : filesToHear(project).length && random() < 0.04 ? 'begin_captions' : turnsIn(project).length && random() < 0.08 ? 'cuts_to_music' : random() < 0.02 ? 'line_up' : oneOf(random, few ? (['add', 'add', 'card', 'script', 'film'] as const) : (Object.keys(DOINGS) as DoingId[])); // prettier-ignore
   return {
     ...inputFor(project, id, DOINGS[id].takes, random),
     ...aimed(project, id, random),

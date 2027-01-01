@@ -8,6 +8,7 @@ import { packOf } from './pack';
 import { endOf, overlapAt, RATE, type Item, type Project } from './project';
 import { placeIn } from './shapes';
 import { valueAt, type Varying } from './varying';
+import { stirring } from './zoom';
 
 export interface Still {
   readonly from: number;
@@ -30,7 +31,7 @@ const steady = (varying: Varying, from: number, to: number): boolean =>
 /** All that is worth one thing or goes from point to point in how an item is seen, but for its effects. */
 function varyingsOf(item: Item, project: Project): readonly Varying[] {
   const { x, y, size, turn } = placeIn(item, project.frame).place;
-  return [x, y, size, turn, item.opacity];
+  return [x, y, size, turn, item.opacity, stirring(item.zooms)];
 }
 /** Whether a card covers all there is behind it. Of a picture that is not known, as it can be clear in places. */
 function covers({ what, place, opacity, shapes, effects }: Item, project: Project): boolean {
@@ -43,17 +44,19 @@ const wordsOn = (item: Item, project: Project): number =>
 
 /** Every stretch that stands still, however short, in order. One with an effect on it is taken to move, as many do. */
 export function stillsIn(project: Project): readonly (Still & { readonly items: readonly Item[] })[] {
-  const layers = project.layers.filter(({ kind }) => kind === 'picture').map(({ items }) => items.map((item, i) => {
+  const layers = project.layers.filter(({ kind }) => kind === 'picture').map(({ items }) => items.flatMap((item, i) => {
     const { what } = item;
+    // An empty place is not seen, and nothing is long in becoming it or comes out of it.
+    if (what.kind === 'empty') return [];
     const comes = item.at + overlapAt(items, i);
     // The words of a card come once it is wholly there, or are there at once where the way is not known.
     const appears = what.kind === 'title' && wayOf(what.appears?.id ?? '') ? what.appears : undefined;
-    const rests = appears ? comes + appears.lasts - (appears.gone ?? 0) : comes;
+    const rests = appears ? comes + appears.lasts - (appears.gone ?? 0) : items[i - 1]?.what.kind === 'empty' ? item.at : comes;
     // They are on their way again from so long before its end, where they leave.
     const leaves = what.kind === 'title' && canLeave(what.leaves?.id ?? '') ? what.leaves : undefined;
     const leaving = leaves ? endOf(item) - overlapAt(items, i + 1) - leaves.lasts + (leaves.gone ?? 0) : endOf(item);
     const moves = 'speed' in what || item.effects.length > 0 || (!!appears && isThroughout(appears.id));
-    return { item, rests, leaving, moves, ends: endOf(item), varies: varyingsOf(item, project) };
+    return [{ item, rests, leaving, moves, ends: endOf(item), varies: varyingsOf(item, project) }];
   })); // prettier-ignore
   const cuts = layers.flat().flatMap(({ item, rests, leaving, ends, varies }) => [
     ...[item.at, rests, leaving, ends],

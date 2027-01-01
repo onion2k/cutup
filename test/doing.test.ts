@@ -1,5 +1,6 @@
 /** Each thing an assistant can ask for, with what comes of it worked out by hand, and the words for what cannot be. */
 import { describe, expect, it } from 'vitest';
+import { again, USUALLY } from '../src/core/again';
 import { given } from '../src/core/asking';
 import { captionsIn, putCaptions } from '../src/core/captions';
 import { doAll } from '../src/core/doing';
@@ -175,6 +176,28 @@ describe('how it looks', () => {
     expect(item(own, a).place.x).toMatchObject([{ at: 0, value: 0 }, { at: 30, value: 1 }]); // prettier-ignore
     expect(told).toBe(`${a} has 2 points, at 0 s, 1 s.`);
     expect(item(done(own, { do: 'remove_point', id: a, at: 0 }).project, a).place.x).toMatchObject([{ at: 30 }]);
+  });
+  it('has a part of a picture gone in to, and says by which id that is changed', () => {
+    const { project, a } = two();
+    const box = { left: 0.5, top: 0.25, wide: 0.25, high: 0.5 };
+    const { project: next, said } = done(project, { do: 'zoom', id: a, at: 0.5, seconds: 1, ...box });
+    const [{ id: zoom } = { id: '' }] = item(next, a).zooms!;
+    expect(item(next, a).zooms).toEqual([{ id: zoom, at: 15, lasts: 30, box: [0.5, 0.25, 0.25, 0.5] }]);
+    expect(said).toBe(`${a} is gone in to from 0.5 to 1.5 s, by the zoom ${zoom}: 0.5, 0.25, 0.25, 0.5.`);
+    expect(JSON.stringify(telling(next))).toContain(`"zooms":[{"id":"${zoom}","from":0.5,"to":1.5,"box":[0.5,0.25,0.25,0.5]}]`); // prettier-ignore
+    const { project: more } = done(next, { do: 'zoom', id: a, zoom, at: 0.2, left: 0 });
+    expect(item(more, a).zooms).toMatchObject([{ id: zoom, at: 6, lasts: 30, box: [0, 0.25, 0.25, 0.5] }]);
+    expect(done(next, { do: 'zoom', id: a, zoom, left: 0.5 }).said).toBe(`${zoom} is so already, so nothing was changed.`); // prettier-ignore
+    expect(item(done(next, { do: 'remove_zoom', id: a, zoom }).project, a).zooms).toBeUndefined();
+    expect(refused(next, { do: 'zoom', id: a, at: 1, ...box })).toBe(`${a} has the zoom ${zoom} there already.`);
+    expect(refused(project, { do: 'zoom', id: a, ...box })).toBe('Say when it begins, by at.');
+    expect(refused(project, { do: 'zoom', id: a, at: 0 })).toBe('Say where the box is: left, top, wide and high.');
+    expect(refused(project, { do: 'zoom', id: a, at: 0, ...box, left: 1 })).toMatch('next to nothing of the picture');
+    expect(refused(next, { do: 'remove_zoom', id: a, zoom: 'n99' })).toMatch(
+      `There is no zoom on ${a} by the id "n99".`,
+    );
+    const { project: card } = done(project, { do: 'card', card: 'title', text: 'Hello' });
+    expect(refused(card, { do: 'zoom', id: card.layers[1]!.items[0]!.id, at: 0, ...box })).toMatch('is a card');
   });
 });
 
@@ -419,4 +442,27 @@ it('cuts go to where the music changes, once it was listened to', () => {
   expect(line(next)).toBe('0-130 130-200');
   expect(said).toMatch(/^1 cut goes to a change in the music, by 1\.0 s\./);
   expect(done(heard, { do: 'cuts_to_music', reach: 0.5 }).project).toBe(heard);
+});
+
+describe('an empty place', () => {
+  /** Two of them, for images, from 0 to 2 s and from 2 to 5 s, with the files there to fill them. */
+  const places = () => {
+    const { project, a, b } = two();
+    return { project: { ...again(project, USUALLY), media: project.media }, a, b };
+  };
+  it('is told of, and filled by its id, or the first where none is said', () => {
+    const { project, a, b } = places();
+    expect(JSON.stringify(telling(project))).toContain('"waits_for":"a picture"');
+    const first = done(project, { do: 'fill', file: long });
+    expect(first.said).toBe(`${a}, “video”, is there from 0 to 2 s.`);
+    expect([item(first.project, a).what.kind, item(first.project, b).what.kind]).toEqual(['video', 'empty']);
+    expect(item(done(project, { do: 'fill', id: b, file: image }).project, b).what).toEqual({ kind: 'image', media: image }); // prettier-ignore
+  });
+  it('cannot be filled twice, by a sound, or where there is none, nor made faster or gone in to', () => {
+    const { project, a } = places();
+    expect(refused(project, { do: 'fill', id: a, file: song })).toBe(`${song} is a sound, and cannot be seen.`);
+    expect(refused(project, { do: 'fill', id: a, file: image }, { do: 'fill', id: a, file: image })).toContain(`${a} is not empty.`); // prettier-ignore
+    expect(refused(two().project, { do: 'fill', file: image })).toBe('There is no empty place in it.');
+    expect(refused(project, { do: 'speed', id: a, speed: 2 })).toBe(`${a} is an empty place, and has no speed. Its length is set by length.`); // prettier-ignore
+  });
 });

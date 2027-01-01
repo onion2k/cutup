@@ -10,6 +10,7 @@ import { canLeave, comes, comingAfter, cutIn, isThroughout, USUAL_COMING } from 
 import { CARDS, cardOf, closingAt, CLOSING, isTitleOf, LATER, startOf, unpictured, type Title } from './cards';
 import { fadesWithin } from './fades';
 import { enoughFor } from './going';
+import { carried } from './moments';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
@@ -142,7 +143,7 @@ function wentOn(
 /** An item that no longer says these things of itself. */
 export function without(
   item: Item,
-  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue')[]
+  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'panes')[]
 ): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];
@@ -167,6 +168,7 @@ const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => 
     strength: go(effect.strength),
   })),
   ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
+  ...(item.zooms ? { zooms: carried(item.zooms, go) } : {}),
 });
 /** What it says of each shape, with it somewhere else in all of them. */
 export const eachShape = (

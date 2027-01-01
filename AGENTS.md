@@ -48,6 +48,9 @@ pinned to a version whose browser is on this machine.
     What goes all through an item, whatever that comes to last, says so by `ends` at its last point, and `lasting` in `edits.ts` stretches it.
   - `motion.ts`: how an item moves and its effects change: what is ready-made, points of one's own, and `placedAt` and `effectAt`, by which the page sets
     all of it for the moment the line is at. **All that varies in a track, its place with how solid it is or one effect, has its points at the same moments.**
+  - `moments.ts`: what an item has for a while, `{ id, at, lasts }` by the frames of the item, as points are. `varied` in `edits.ts` has them go along with every edit, by `carried`, so **no edit has to know of them.** One may lie outside its item after a trim.
+  - `spots.ts`: a spot of a clip, a place in its own picture from 0 to 1, and where that is in the frame, by `laidIn`. **The preview, the passes, zooms and what is pressed all go by this one sum.** It can lay a clip in a part of the frame, by a `Pane`, as if that were all of it.
+  - `zoom.ts`: a clip that goes in to a part of itself for a while, `zooms` of an item, each a moment with a box in spots. Where that puts the picture is worked out for each frame by `zoomedAt`, over where it is anyway, and `shown` in `at.ts` alone asks it. How many times larger it is then is `larger` of what is shown.
   - `grading.ts`: the colours of a whole video: one look over all of it, which a pack can say, and clips evened out. No item says any of it: `gradingOf` works it out, after the item's own
     effects, as settings of the one shader `Grade`. Cards have none of it, nor has an item that is `ungraded`. A look is kept as its settings and not by a name, so those that are ready-made can be changed.
     `toneOf` measures how light a clip is and which way its colours lean, by the same sums as the shader, and that is kept as `tone` of the file. `baked` puts all of it on the items, for the picture of a project.
@@ -76,6 +79,8 @@ pinned to a version whose browser is on this machine.
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
     `fromspeech.ts`: captions written down from what is heard: which parts of which files are listened to, 27 s at most at once and cut where it is quietest, and words with times
     made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are kept as `words` of the file.
+  - `again.ts`: a video begun as another was, by `again`: an item of the kind `empty` where each clip was, as long and as laid as it, and the words of each shot as `like`, which go as something is said there. **An empty place is never seen**: `layersAt`
+    leaves it out, and behind it is the background, by `placesIn` of `backdrop.ts`. What has one is asked of that alone. A file goes in one by `fill` in `shots.ts`, which `film` does for its shot, and the title waits for the first words by `titledAfter` in `plan.ts`.
   - `following.ts`: captions that go by the words as they are said: the ways there are, and which word of one is said at a frame. `words` of a file has when each word in it is said, for a voice that
     reads and any speech that was listened to, by `putWords`. A caption's words are matched to those, and what is not known is shared out by its letters. `follows` of a project goes before that of its pack, and `none` is one.
   - `weaving.ts`: the script and the captions as one thing, by `woven`: under each sentence of a shot the captions that say it, by their words, and those of no shot by their time. Beside them is what comes on the screen meanwhile, as `sights`: each item, and the background of a shot that has only a voice. Nothing of it is saved.
@@ -179,6 +184,8 @@ pinned to a version whose browser is on this machine.
   and only to itself: what `netlify.toml` says for a page on the web stays as it is. A new server has to be started for a change to any of it.
 - `assistants/` has the guide by which an assistant makes a video, and how it is set up. A tool that is renamed is renamed there too.
 - `src/page/` is the page.
+  - `drawing.ts`: a box drawn on the picture, by the mouse, a finger or the keyboard, fetched as it is wanted. It knows nothing of what the box is for.
+    `zooming.ts`: that for zooms, their rows in the details, and `plain`, by which the preview has the clip without its zooms meanwhile. Nothing of that is in the project. Their bars in the timeline are in `timeline.ts`, by `hold`, which captions are dragged by too.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
   - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It can also say that a file has loaded before there is any picture to give, and asking for one then throws, so a player is `ready` once it has told of its first. It goes by itself and is steered, so it can be
@@ -236,6 +243,8 @@ pinned to a version whose browser is on this machine.
   - `face.ts`: draws that picture by a `stage.ts` of its own, 160 wide, 1.5 s after the last change, and only where `lookOf` says it would be another. It is a
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
+  - `anew.ts`: what is asked before a video is started from another, out of the list, and what is then kept beside that one, which is never opened or written. `waiting.ts`: what is said over the picture where a place is empty. It is in the page
+    and in no frame. A file that is chosen for one goes by `wanted` in `main.ts`, one that is dropped by where it lands, and all others to the first there is.
   - `saved.ts`: the sign at the top that says whether the project is kept, by `state` of `keeping.ts`, and the window it opens, where a backup is made. **A video is exported, and a project is saved or backed up,** in all that the page says.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `across.ts`: one pack on many videos, fetched as it is opened. What it says beforehand is `alike` itself, and those that are not open are written where they are kept. `before` of what is
@@ -323,6 +332,7 @@ wrote it, and is never written again.
 - **Files:** one that turns out shorter than it was, whose last frame is held; taken away while it is shown; the same twice; no sound.
 - **Speed:** a very short item, which could go past the end of its file; one all spent in transitions; two points that come to one frame.
 - **Points:** outside the item; minus nought, which is saved as nought.
+- **Zooms:** a box at an edge, past it, of no size, or larger than what is seen; a clip that is turned, small, whole, covering, or whose edges go on round it; in a transition; on a still, which then moves; over a slow zoom; cut in the glide; one right after another, or over it, which is refused; so fast that it is a frame long; a file of another form in its place; its box open as it is undone, trimmed away, played, or as something else is chosen.
 - **Reading:** a newer version; anything at all in any place; an id twice; `__proto__`; three at once.
 - **Music:** longer than the picture, or shorter; with nothing to see yet; beside voices; a second one; no sound layer; in one lot with the clips.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
@@ -408,6 +418,8 @@ wrote it, and is never written again.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
+- **Started from another:** no script; nothing but cards; open in another tab, or newer; a file missing; no room; itself started from another and half empty; all four kept, which is a copy without its voices; pieces of one clip, which are one place; a shot that was only heard; while a video is being saved.
+- **Empty places:** filled, undone, and filled by another; by a clip that is shorter than it, or than the transitions beside it; by an image where a clip was; cut, pasted or trimmed; gone in to or made faster, which they cannot be; beside a clip, which is then there whole and cut to; under something on another layer; the file chosen as the place goes by undoing.
 - **The address:** of a project that is gone, newer, or open in another tab; no address at all; one with nothing done in it yet; back, and on again before the
   page is ready; a browser that keeps nothing.
 - **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
@@ -487,6 +499,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The colours of cards are changed in their pack alone.
 - How far a ready-made movement goes at first is a guess. One of a thing that is ten times as large as the frame cannot get larger, and is points from then on. Something turned past half way round between two points turns back the
   other way. Points of volume have no control, and marks on the timeline are not dragged by a finger.
+- That a zoom glides for 0.7 s, goes in no more than six times, goes straight to one that is less than a second away and is 3 s long at first are guesses, as is that a file looks soft at over twice its own dots. Nobody has judged one by eye in a real screen recording. What one costs on a graphics card has not been measured: a clip is drawn as often as before, only larger. Its bar in the timeline is dragged by a mouse alone; a finger has the rows.
 - The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
 - The ready-made looks and the evening out have been tried on made clips and still photos alone, and on nothing filmed. How far a clip is put right, and at what distance it is another kind of picture (3 stops), are guesses. Evening goes by the middle of
   each clip, as one number for all of it: one whose light changes partway is not followed. What a look costs on a graphics card has not been measured, with one more pass for each item in sight, or two with evening.
@@ -545,6 +558,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.
+- Nobody but whoever built it has started a video from another. A place beside a clip is a cut, and the transition comes back once both are there. A file that is longer than its place shows its beginning, and is moved about in it by hand. Nothing says that the music is the same as last time.
 - One pack on many videos: the picture in the list of one that is not open is as it was until that is opened. Nobody has judged the cuts it makes by ear, nor tried it with hundreds of videos.
 - A transition put on a cut by hand takes a second, whatever the pack says of it.
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its

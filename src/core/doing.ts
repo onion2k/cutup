@@ -33,6 +33,7 @@ import {
   MOST_ITEMS,
   MOST_LAYERS,
   MOST_SHOTS,
+  MOST_ZOOMS,
   overlapAt,
   SPEEDS,
   suits,
@@ -43,11 +44,11 @@ import {
   type Project,
   type Shot,
 } from './project';
-import { spare } from './plan';
+import { spare, titledAfter } from './plan';
 import { countOf, LONGEST_POST, POST_PLACES, postFor, putPost } from './post';
 import { asChapter, asPart } from './script';
 import { fitOf, placeIn } from './shapes';
-import { film, inOrder, lineUp, roomFor, setShot } from './shots';
+import { fill, film, firstEmpty, inOrder, lineUp, roomFor, setShot } from './shots';
 import { ACROSS, apartFrom, DOWN, gather, setCaptionSits, setHeight, setSits, sitsOf } from './sitting';
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair } from './silences';
 import { captionId, cut, fileOf, framesOf, nameOf, seconds } from './telling';
@@ -55,6 +56,8 @@ import { fittedSaid, fitToMusic, REACHES, USUAL_WISH } from './onmusic';
 import { unheard } from './onbeat';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
 import { valueAt } from './varying';
+import { momentAt } from './moments';
+import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
 
 /** A transition or an effect, as far as what can be set of it goes. A shader is one of these. */
 export interface Choice {
@@ -360,7 +363,7 @@ export const DOINGS = {
     },
     (project, { id, speed }) => {
       const { item, layer } = itemIn(project, id);
-      if (!('speed' in item.what)) return refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an image'}, and has no speed. Its length is set by length.`); // prettier-ignore
+      if (!('speed' in item.what)) return refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : item.what.kind === 'empty' ? 'an empty place' : 'an image'}, and has no speed. Its length is set by length.`); // prettier-ignore
       const to = Math.round(speed * 100);
       if (to === item.what.speed) return already(project, `${id} goes at ${to / 100}`);
       const next = edits.setSpeed(project, id, to);
@@ -389,7 +392,7 @@ export const DOINGS = {
     },
     (project, { id, at, way = 'in' }) => {
       const { item, layer } = pictureIn(project, id, 'has no picture');
-      if (item.what.kind === 'title') refuse(`${id} is a card, and only an image or a video can be gone in to.`);
+      if (item.what.kind === 'title' || item.what.kind === 'empty') refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an empty place'}, and only an image or a video can be gone in to.`); // prettier-ignore
       const frame = momentIn(item, at);
       const next = punch(project, id, frame, way === 'in' ? CLOSER : 1 / CLOSER);
       if (next === project) return layer.items.length >= MOST_ITEMS ? noRoom(layer) : refuse(`${id} cannot be cut at ${seconds(frame)} s, where it is becoming what is beside it, or is as large or as small as can be.`); // prettier-ignore
@@ -656,6 +659,49 @@ export const DOINGS = {
       return { project: removePoint(project, id, 'place', into), said: `The point of ${id} at ${at} s is out.` };
     },
   ),
+  zoom: doing(
+    'Goes in to a part of an image or a video for a while, and out again. The box is in parts of the picture itself, from 0 to 1, and is right in every shape',
+    {
+      id: ID,
+      zoom: { is: 'text', words: 'The id of one it has already, to change that' },
+      at: at('When it begins, needed for a new one'),
+      seconds: { is: 'seconds', words: 'How long it takes with the way there and back, 3 if left out' },
+      left: { is: 'number', least: 0, most: 1, words: 'The left edge of the box' }, // prettier-ignore
+      top: { is: 'number', least: 0, most: 1, words: 'Its top edge' },
+      wide: { is: 'number', least: 0.02, most: 1, words: 'Its width' },
+      high: { is: 'number', least: 0.02, most: 1, words: 'Its height' },
+    },
+    (project, { id, zoom, at, seconds: lasts, left, top, wide, high }) => {
+      const { item } = pictureIn(project, id, 'has nothing to go in to');
+      if (!canZoom(item)) refuse(`${id} is a card, which there is no going in to.`);
+      const zooms = item.zooms ?? [];
+      const was = zoom === undefined ? undefined : (zooms.find((one) => one.id === zoom) ?? wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id))); // prettier-ignore
+      const sides = [left ?? was?.box[0], top ?? was?.box[1], wide ?? was?.box[2], high ?? was?.box[3]];
+      const box = sides.every((one) => one !== undefined) ? (sides as [number, number, number, number]) : refuse('Say where the box is: left, top, wide and high.'); // prettier-ignore
+      if (!was && at === undefined) refuse('Say when it begins, by at.');
+      const line = at === undefined ? undefined : momentIn(item, at);
+      if (!was && zooms.length >= MOST_ZOOMS) refuse(`${id} can have no more than ${MOST_ZOOMS}.`);
+      const there = was ? undefined : momentAt(zooms, line! - item.at);
+      if (there) refuse(`${id} has the zoom ${there.id} there already.`);
+      const begun = was ? setZoom(project, id, was.id, { box, ...(line === undefined ? {} : { at: line }) }) : addZoom(project, id, line!, box); // prettier-ignore
+      if (!was && begun === project) refuse('The box has next to nothing of the picture in it, or there is less than half a second for it there.'); // prettier-ignore
+      const its_ = was?.id ?? edits.idOf(begun);
+      const now = (from: Project) => its(from, id).zooms!.find((one) => one.id === its_)!;
+      const next = lasts === undefined ? begun : setZoom(begun, id, its_, { to: item.at + now(begun).at + framesOf(lasts) }); // prettier-ignore
+      if (next === project) return already(project, `${its_} is so`);
+      const { at: from, lasts: long, box: on } = now(next);
+      return { project: next, said: `${id} is gone in to from ${seconds(item.at + from)} to ${seconds(item.at + from + long)} s, by the zoom ${its_}: ${on.join(', ')}.` }; // prettier-ignore
+    },
+  ),
+  remove_zoom: doing(
+    'Takes a zoom out',
+    { id: ID, zoom: { is: 'text', words: 'Which it is', needed: true } },
+    (project, { id, zoom }) => {
+      const zooms = zoomsOf(itemIn(project, id).item);
+      if (!zooms.some((one) => one.id === zoom)) wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id)); // prettier-ignore
+      return { project: removeZoom(project, id, zoom), said: `${zoom} is out of ${id}.` };
+    },
+  ),
   words_come: doing(
     'How the words of a card come on, or those of all captions',
     {
@@ -881,7 +927,12 @@ export const DOINGS = {
         if (its !== undefined && its !== 'chapter' && chapter !== undefined)
           refuse(`A chapter cannot begin in the ${its}.`);
         const begins = chapter ?? (part === undefined || part === 'chapter' ? was?.chapter : undefined);
-        const shot: Shot = { id: id ?? `n${++made}`, says: says ?? was?.says ?? '', sees: sees ?? was?.sees ?? '' };
+        const shot: Shot = {
+          id: id ?? `n${++made}`,
+          says: says ?? was?.says ?? '',
+          sees: sees ?? was?.sees ?? '',
+          ...(was?.like && !says ? { like: was.like } : {}),
+        };
         return asChapter(asPart(shot, its === 'chapter' ? undefined : its), begins);
       });
       const ranks = script.map(({ part }) => (part === 'hook' ? 0 : part === 'close' ? 2 : 1));
@@ -892,9 +943,10 @@ export const DOINGS = {
       const left = everything(project).filter(({ shot }) => before.some(({ id }) => id === shot) && !had.has(shot!));
       const next: Project = { ...rest, made, ...(script.length ? { script } : {}) };
       return {
+        // A title that waits for the script says what it begins with now.
         project: SPARED.reduce(
           (so, one) => (script.some(({ part }) => part === one) ? spare(so, one, false) : so),
-          next,
+          titledAfter(project, next),
         ),
         said: `The script has ${script.length} shot${script.length === 1 ? '' : 's'}: ${listed(script.map(({ id }) => id), MOST_SHOTS)}.${left.length ? ` ${listed(left.map(({ id }) => id))} on the timeline ${left.length > 1 ? 'are' : 'is'} of a shot that is gone, and stays there.` : ''}`, // prettier-ignore
       };
@@ -925,9 +977,25 @@ export const DOINGS = {
       const next = film(project, shot, id);
       if (next === project)
         refuse(`There is no room for ${id} in the video, which can be ${seconds(LONGEST)} s at most.`);
-      const has = new Set(everything(project).map((one) => one.id));
-      const fresh = everything(next).filter((one) => !has.has(one.id));
+      const has = new Set(everything(project).flatMap((one) => (one.what.kind === 'empty' ? [] : [one.id])));
+      const fresh = everything(next).filter((one) => !has.has(one.id) && one.what.kind !== 'empty');
       return { project: next, said: fresh.map((one) => `${named(next, one)} is there ${spanOf(one)}.`).join(' ') };
+    },
+  ),
+  fill: doing(
+    'Puts a picture or a video in an empty place, as that is laid. What follows comes sooner if it is shorter',
+    {
+      id: { is: 'text', words: 'The id of the place. The first, if it is left out' },
+      file: { is: 'text', words: 'The id of a file', needed: true },
+    },
+    (project, { id = firstEmpty(project)?.id, file: media }) => {
+      if (id === undefined) return refuse('There is no empty place in it.');
+      const { item } = itemIn(project, id);
+      if (item.what.kind !== 'empty') refuse(`${id} is not empty.`);
+      const file = fileIn(project, media);
+      const next = fill(project, id, media);
+      if (next === project) refuse(`${media} is a ${file.kind}, and cannot be seen.`);
+      return { project: next, said: `${named(next, its(next, id))} is there ${spanOf(its(next, id))}.` };
     },
   ),
   of_shot: doing(

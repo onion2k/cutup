@@ -24,7 +24,8 @@ import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
 import { lengthAfter } from '../core/outcome';
-import { film, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
+import { placesIn } from '../core/backdrop';
+import { fill, film, firstEmpty, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
@@ -68,6 +69,7 @@ import { turnsFrom } from '../core/onturn';
 import { createToMusic } from './tomusic';
 import { timeOf } from './times';
 import type { Posting } from './posting';
+import { createWaiting } from './waiting';
 import type { Scripting } from './scripting';
 import type { Sounding } from './sounding';
 import { createSaved } from './saved';
@@ -85,6 +87,7 @@ import { createTimeline } from './timeline';
 import { createBeating } from './beating';
 import { createTones } from './tones';
 import { createTools } from './tools';
+import { createZooming } from './zooming';
 import { createWearing } from './wearing';
 import { createWorth, type Lead } from './worth';
 
@@ -141,10 +144,12 @@ const stage = createStage(canvas, fileOf, tell, (items) => {
   later();
 });
 const playing = createPlaying(stage, sound, moved, (project) => muting.heard(project));
-const muting = createMuting(() => {
-  void playing.set(editor.project, editor.busy);
+/** The same project to be seen or heard here in another way. */
+const again = () => {
+  void playing.set(zooming.plain(editor.project), editor.busy);
   show();
-});
+};
+const muting = createMuting(again);
 /** Mutes a layer while one edits, or has it heard again, and says what that is not. */
 const mute = (id: string) => {
   const [is, words] = [!muting.has(id), layerName(editor.project, id)];
@@ -199,7 +204,11 @@ const beating = createBeating(editor, {
   },
 });
 const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!keeping, say });
-const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
+const zooming = createZooming(editor, {
+  ...{ frame, go, plays, again, watch, say, tell },
+  pause: () => void playing.pause(),
+});
+const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press(), zoom: (id) => zooming.open(id) }); // prettier-ignore
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
 const hushing = createHushing(editor, {
@@ -224,6 +233,7 @@ const timeline = createTimeline({
   },
   isMuted: (id) => muting.has(id),
   mute,
+  zoom: (id, zoom) => zooming.open(id, zoom),
   part: (id) => toPart(id),
   caption(which) {
     toWords('captions');
@@ -371,8 +381,9 @@ const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
+  pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
-  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, frame },
+  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, frame },
   shelve(id) {
     const item = findItem(editor.project, id)?.item;
     const of = item && 'media' in item.what ? item.what.media : undefined;
@@ -404,7 +415,12 @@ const inspector = createInspector(editor, {
     },
   },
 });
-const handles = createHandles(editor, { frame, plays, place: shaping.place });
+const handles = createHandles(editor, { frame, plays: () => plays() || zooming.on, place: shaping.place });
+const pick = (place: string) => {
+  wanted = place;
+  input.click();
+};
+const waiting = createWaiting(editor, frame, pick);
 const saver = createSaver({
   ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
@@ -718,7 +734,7 @@ function later(): void {
   });
 }
 function changed(): void {
-  void playing.set(editor.project, editor.busy);
+  void playing.set(zooming.plain(editor.project), editor.busy);
   keeping?.changed();
   if (keeping) remember(editor.project);
   faces.changed();
@@ -744,7 +760,9 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   [before.disabled, after.disabled] = [!length || !frame(), !length || shotBy(1) === undefined];
   timeline.at(frame(), playing.on);
+  zooming.show();
   handles.show();
+  waiting.show();
   // As it plays nobody sets anything, and the rows wait.
   if (!playing.on) inspector.at();
   captioning?.at(frame(), playing.on);
@@ -829,7 +847,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
 
 let opening: Promise<unknown> = Promise.resolve();
 /** One lot after another, as each is lined up after the last. All of a lot is one step back. */
-function bring(all: readonly File[]): void {
+function bring(all: readonly File[], place?: string): void {
   if (!all.length) return;
   const pack = all.find(({ name }) => /\.cutuppack$/i.test(name));
   if (pack) {
@@ -860,8 +878,9 @@ function bring(all: readonly File[]): void {
     const sounds = all.filter(({ type }) => type.startsWith('audio/'));
     const others = all.filter((one) => !sounds.includes(one));
     // For the shots, as they were filmed, by the numbers that a camera or a phone gives them.
-    if (nextToFilm(editor.project)) others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const filmed: string[] = [];
+    if (nextToFilm(editor.project) || firstEmpty(editor.project))
+      others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const [filmed, filled]: [string[], string[]] = [[], []];
     let scored = '';
     const { wrong } = await open([...others, ...sounds], (project, media) => {
       if (media.kind === 'font') return project;
@@ -874,6 +893,15 @@ function bring(all: readonly File[]): void {
         if (its?.under !== undefined && !project.layers.some(({ id, under }) => id === its.id && under !== undefined)) scored = media.name; // prettier-ignore
         return next;
       }
+      // Where it was dropped, and then wherever something is still to come.
+      const given = place === undefined ? undefined : findItem(project, place)?.item;
+      const empty = given?.what.kind === 'empty' ? given : firstEmpty(project);
+      if (empty) {
+        const next = fill(project, empty.id, media.id);
+        if (next === project) return undefined;
+        filled.push(`${media.name} is at ${timeOf(empty.at)}`);
+        return next;
+      }
       const shot = media.kind === 'video' ? nextToFilm(project) : undefined;
       if (shot) {
         const next = film(project, shot.id, media.id);
@@ -883,7 +911,8 @@ function bring(all: readonly File[]): void {
       }
       return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
-    const did = [filmed.length ? `${filmed.join(', ')}.` : '', scored ? `${scored} is under the picture, ends with it, and goes quieter under speech.` : ''].filter(Boolean); // prettier-ignore
+    const left = placesIn(editor.project).length;
+    const did = [filled.length ? `${filled.join(', ')}, where it was empty.${left ? ` ${left} more to fill.` : ''}` : '', filmed.length ? `${filmed.join(', ')}.` : '', scored ? `${scored} is under the picture, ends with it, and goes quieter under speech.` : ''].filter(Boolean); // prettier-ignore
     const words = [wrong, ...did].filter(Boolean).join(' ');
     // A pack that came with them may have been put on meanwhile, and what was said of that is not to go unread.
     if (did.length) done(words);
@@ -892,10 +921,13 @@ function bring(all: readonly File[]): void {
   });
 }
 
+/** The place that a file is being chosen for. */
+let wanted: string | undefined;
 input.addEventListener('change', () => {
-  bring([...(input.files ?? [])]);
-  input.value = '';
+  bring([...(input.files ?? [])], wanted);
+  [input.value, wanted] = ['', undefined];
 });
+input.addEventListener('cancel', () => (wanted = undefined));
 const music = find<HTMLInputElement>('music');
 music.addEventListener('change', () => {
   bring([...(music.files ?? [])]);
@@ -904,7 +936,9 @@ music.addEventListener('change', () => {
 document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
   event.preventDefault();
-  bring([...(event.dataTransfer?.files ?? [])]);
+  const on = event.target as HTMLElement;
+  const place = waiting.at(event) ?? on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
+  bring([...(event.dataTransfer?.files ?? [])], place);
 });
 
 play.addEventListener('click', playPause);

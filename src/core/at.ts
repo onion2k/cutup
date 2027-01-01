@@ -12,6 +12,7 @@ import { gradingOf } from './grading';
 import { fadeAt } from './fades';
 import {
   endOf,
+  FRAMES,
   overlapAt,
   PARTS,
   RATE,
@@ -21,6 +22,7 @@ import {
   type Item,
   type Look,
   type Media,
+  type Pane,
   type Place,
   type Project,
   type What,
@@ -28,6 +30,7 @@ import {
 import { placeIn } from './shapes';
 import { sitsOf, type Sitting } from './sitting';
 import { settingsAt, valueAt, type Varying } from './varying';
+import { zoomedAt } from './zoom';
 
 /** One item as it is at a frame, with each number that varies as it is then. */
 export interface Shown {
@@ -38,7 +41,11 @@ export interface Shown {
   /** How far into the video it is, in seconds, by which an effect moves. It goes on through a cut. */
   readonly clock: number;
   readonly place: { readonly [key in keyof Place]: number };
+  /** How many times as large that is as it would be, where a part of it is gone in to. */
+  readonly larger?: number;
   readonly fit?: Fit;
+  /** The part of the frame that it lies in, where that is not all of it. */
+  readonly pane?: Pane;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
@@ -82,13 +89,19 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
       ? (movingAt(item.what.appears, into, comes, item.lasts) ??
         leavingAt(item.what.leaves, item.lasts - goes - 1 - into))
       : undefined;
+  const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
+  const { what, zooms } = item;
+  const pane = item.panes?.[shape];
+  const file = zooms && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
   return {
     item: item.id,
     what: item.what,
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
-    place: { x: now(x), y: now(y), size: now(size), turn: now(turn) },
+    place: stands.place,
+    ...zoomedAt(zooms, stands, file, FRAMES[shape], into, pane),
     ...(fit ? { fit } : {}),
+    ...(pane ? { pane } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
     effects: [
@@ -144,7 +157,11 @@ export function layersAt(project: Project, frame: number): Seen[] {
     if (!one) return [];
     const comes = overlapAt(items, i);
     const over = overlapAt(items, i + 1);
-    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project, comes, over) }];
+    const alone = (item: Item, comes: number, goes: number): Seen[] =>
+      item.what.kind === 'empty' ? [] : [{ layer, one: shown(item, frame, project, comes, goes) }];
+    if (!next?.transition || next.at > frame || next.what.kind === 'empty') return alone(one, comes, over);
+    // Nothing becomes an empty place, or comes out of one: what is beside it is there whole, and is cut to or from.
+    if (one.what.kind === 'empty') return alone(next, over, overlapAt(items, i + 2));
     const progress = (frame - next.at + 1) / (over + 1);
     const { transition } = next;
     return [

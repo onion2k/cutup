@@ -4,7 +4,7 @@
  * kept apart, as captions belong to a file and can be put right by hand, so here is worked out which belong together. Nothing
  * of it is saved.
  */
-import { backdropsIn } from './backdrop';
+import { backdropsIn, isWaiting, placesIn } from './backdrop';
 import { captionsIn, type Captioned } from './captions';
 import { matched, plainWord, writtenIn } from './following';
 import { endOf, RATE, type Project, type Shot } from './project';
@@ -15,7 +15,7 @@ import { sentencesOf } from './voice';
 export interface Sight {
   /** Its item. The background behind a voice is none. */
   readonly item?: string;
-  readonly kind: 'video' | 'image' | 'card' | 'background';
+  readonly kind: 'video' | 'image' | 'card' | 'background' | 'empty';
   readonly at: number;
   readonly lasts: number;
   /** That it lies over another, and is not what the video goes on with. */
@@ -96,8 +96,8 @@ function sightsIn(project: Project): readonly { readonly sight: Sight; readonly 
   const main = mainOf(project);
   const items = project.layers.flatMap((layer) =>
     layer.kind !== 'picture' ? [] : layer.items.map((one) => {
-      const { media } = one.what.kind === 'title' ? { media: undefined } : one.what;
-      const kind = media === undefined ? 'card' : project.media.find(({ id }) => id === media)?.kind === 'image' ? 'image' : 'video'; // prettier-ignore
+      const media = 'media' in one.what ? one.what.media : undefined;
+      const kind = one.what.kind === 'empty' ? 'empty' : media === undefined ? 'card' : project.media.find(({ id }) => id === media)?.kind === 'image' ? 'image' : 'video'; // prettier-ignore
       const sight: Sight = {
         ...{ item: one.id, kind, at: one.at, lasts: one.lasts },
         ...(layer === main ? {} : { over: true }),
@@ -113,7 +113,9 @@ function sightsIn(project: Project): readonly { readonly sight: Sight; readonly 
   const at = (frame: number) => shots.findLast((one) => one.at <= frame && frame < one.ends)?.id;
   const inShot = (shot: string | undefined) => (shot === undefined ? {} : { shot });
   // One background can go on behind several shots, and is said for each, but not for the moment before the first.
-  const behind = backdropsIn(project).flatMap(({ from, to }) => {
+  // An empty place is one thing on the screen already.
+  const places = placesIn(project);
+  const behind = backdropsIn(project).filter((one) => !isWaiting(places, one)).flatMap(({ from, to }) => {
     const cuts = [from, ...new Set(shots.map((one) => one.at).filter((one) => one - from >= RATE / 2 && one < to).sort((a, b) => a - b))];
     return cuts.map((one, i) => {
       const ends = cuts[i + 1] ?? to;

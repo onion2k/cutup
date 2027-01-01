@@ -15,6 +15,10 @@ import { planFrom } from './outline';
 import { asPart } from './script';
 import { ACROSS, DOWN } from './sitting';
 import { listOf, loose, nameOf, textOf } from './loose';
+import { over } from './moments';
+import { boxOf } from './spots';
+import { canLayOut, paneOf } from './panes';
+import { canZoom } from './zoom';
 import {
   COLOURS,
   FONTS,
@@ -51,6 +55,7 @@ import {
   MOST_LAYERS,
   MOST_MEDIA,
   MOST_SHOTS,
+  MOST_ZOOMS,
   MOST_TONE,
   overlapAt,
   PARTS,
@@ -64,6 +69,7 @@ import {
   VERSION,
   type Aloud,
   type Appearing,
+  type Box,
   type Caption,
   type CheckId,
   type Effect,
@@ -76,12 +82,15 @@ import {
   type Look,
   type Media,
   type Own,
+  type Pane,
+  type Panes,
   type Place,
   type Project,
   type Said,
   type Shot,
   type Voice,
   type What,
+  type Zoom,
   type AllSit,
   type Sits,
 } from './project';
@@ -96,6 +105,8 @@ const wholeIn = (value: unknown, least: number, most: number): value is number =
 const isId = (value: unknown): value is string => typeof value === 'string' && /^n[1-9]\d{0,14}$/.test(value);
 /** The longest file there is any sense in: a day, in hundredths of a frame. */
 const A_DAY = 24 * 60 * 60 * 30 * PARTS;
+/** The farthest out of its item that a cut and a change of speed can have left anything, and far more. */
+const FAR_OUT = 1e9;
 
 /** A number, or points. Whether they are any good is still to be asked. */
 function pointsOf(value: unknown): Varying | undefined {
@@ -207,6 +218,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
     picture,
     appears,
     leaves,
+    of,
   } = loose(value) ?? {};
   if (kind === 'title') {
     if (typeof text !== 'string') return undefined;
@@ -220,6 +232,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
       ...leavesOf(leaves),
     };
   }
+  if (kind === 'empty') return { kind, of: of === 'image' ? of : 'video' };
   const its = media.find((one) => one.id === id);
   if (!its) return undefined;
   if (kind === 'image') return its.kind === kind ? { kind, media: its.id } : undefined;
@@ -481,7 +494,7 @@ export function readProject(value: unknown): Read {
     else problems.push(`Shot ${i + 1} of the script could not be read.`);
   });
   // One that is gone since was given out all the same, or another could come to be taken for it.
-  for (const { items } of layers) for (const { shot } of items) made = Math.max(made, Number(shot?.slice(1) ?? 0));
+  for (const { items } of layers) for (const { shot, zooms = [] } of items) made = Math.max(made, Number(shot?.slice(1) ?? 0), ...zooms.map(({ id }) => Number(id.slice(1)))); // prettier-ignore
 
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
@@ -527,11 +540,12 @@ function letBeOf(value: unknown): Pick<Project, 'letBe'> {
   return all.size ? { letBe: [...all].map(([check, much]) => ({ check, much })) } : {};
 }
 function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
-  const { says, sees, part, chapter } = loose(value) ?? {};
+  const { says, sees, part, chapter, like } = loose(value) ?? {};
   if (typeof says !== 'string' && typeof sees !== 'string') return undefined;
   const its = part === 'hook' || part === 'close' ? { part } : typeof chapter === 'string' ? { chapter: cutShort(chapter.replace(/\s+/g, ' '), LONGEST_NAME) } : {}; // prettier-ignore
   const text = (one: unknown) => (typeof one === 'string' ? cutShort(one.replace(/\r\n?/g, '\n'), LONGEST_SAID) : '');
-  return { says: text(says), sees: text(sees), ...its } as Omit<Shot, 'id'>;
+  const old = text(says) ? '' : text(like);
+  return { says: text(says), sees: text(sees), ...its, ...(old ? { like: old } : {}) } as Omit<Shot, 'id'>;
 }
 /** A hook that is not first is none, and so with a close that is not last. The words of either are there all the same. */
 function inParts(script: readonly Shot[]): readonly Shot[] {
@@ -563,6 +577,31 @@ function shapesOf(value: unknown): Item['shapes'] {
   return all.length ? Object.fromEntries(all) : undefined;
 }
 
+/** One for each shape, or none at all where any of them is none, as it would be over all of the frame in that alone. */
+function panesFrom(value: unknown): Panes | undefined {
+  const given = loose(value) ?? {};
+  const all = Object.keys(FRAMES).flatMap((frame): [string, Pane][] => {
+    const { x, y, wide, high } = loose(given[frame]) ?? {};
+    const pane = paneOf({ x, y, wide, high } as Pane);
+    return pane ? [[frame, pane]] : [];
+  });
+  return all.length === Object.keys(FRAMES).length ? (Object.fromEntries(all) as unknown as Panes) : undefined;
+}
+
+/** Those that can be read, in order and none over another. One that is over the one before is left out. */
+function zoomsFrom(value: unknown): readonly Zoom[] {
+  const all: Zoom[] = [];
+  for (const one of listOf(value)) {
+    const { id, at, lasts, box } = loose(one) ?? {};
+    const its = Array.isArray(box) && box.length === 4 ? boxOf(box as unknown as Box) : undefined;
+    const last = all.at(-1);
+    if (!its || !isId(id) || !wholeIn(at, -FAR_OUT, FAR_OUT) || !wholeIn(lasts, 1, FAR_OUT)) continue;
+    if (all.length >= MOST_ZOOMS || (last && at < over(last)) || all.some((other) => other.id === id)) continue;
+    all.push({ id, at: at + 0, lasts, box: its });
+  }
+  return all;
+}
+
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {
   const given = loose(value);
   if (!given) return undefined;
@@ -578,14 +617,18 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     .slice(0, MOST_EFFECTS)
     .flatMap((one) => effectOf(one) ?? []);
   const transition = lookOf(given.transition);
+  const panes = canLayOut({ what }) ? panesFrom(given.panes) : undefined;
+  const zooms = canZoom({ what }) ? zoomsFrom(given.zooms) : [];
   return {
     ...{ at, lasts, what, place, opacity, volume, effects },
     ...('speed' in what ? fadesOf(given.fades) : {}),
     ...(isFit(given.fit) ? { fit: given.fit } : {}),
     ...(shapes ? { shapes } : {}),
+    ...(zooms.length ? { zooms } : {}),
+    ...(panes ? { panes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
-    ...(given.ungraded === true && (what.kind === 'video' || what.kind === 'image') ? { ungraded: true } : {}),
+    ...(given.ungraded === true && what.kind !== 'title' && what.kind !== 'sound' ? { ungraded: true } : {}),
     ...(kind === 'picture' && nameOf(given.cue) ? { cue: given.cue as string } : {}),
   };
 }

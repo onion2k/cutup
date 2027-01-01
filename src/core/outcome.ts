@@ -21,7 +21,7 @@ function known({ layers, media }: Project) {
   const kind = (item: Item, heard: boolean): keyof Kinds => {
     if (item.what.kind === 'title') return 'cards';
     if (!heard) return 'clips';
-    return files.get(item.what.media)?.voice ? 'voices' : 'sounds';
+    return 'media' in item.what && files.get(item.what.media)?.voice ? 'voices' : 'sounds';
   };
   return new Map(
     layers.flatMap(({ kind: of, items }) =>

@@ -21,6 +21,7 @@ export const MOST_ITEMS = 300;
 export const MOST_MEDIA = 200;
 export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
+export const MOST_ZOOMS = 20;
 export const LONGEST_TEXT = 500;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
@@ -186,7 +187,9 @@ export type What =
       readonly appears?: Appearing;
       /** How they leave, where they are not there to the end. `gone` of it is how much is still to come after the item. */
       readonly leaves?: Appearing;
-    };
+    }
+  /** A place on a picture layer that waits for a file, and what was there: a clip or a picture. It is never seen. See `again.ts`. */
+  | { readonly kind: 'empty'; readonly of: 'video' | 'image' };
 
 /** How words come on. `appearing.ts` has which ways there are, and one that is not known is as none. */
 export interface Appearing {
@@ -247,6 +250,29 @@ export interface Fades {
   readonly left?: number;
 }
 
+/** What an item has for a while, in frames from its start, as points are. It may lie outside the item, once that has been trimmed. */
+export interface Moment {
+  /** No other of its item has it. A piece that was cut off has the same ones. */
+  readonly id: string;
+  readonly at: number;
+  readonly lasts: number;
+}
+/** A box in a picture of its own, and not in the frame: from its left, from its top, how wide and how high, in parts of it. */
+export type Box = readonly [left: number, top: number, wide: number, high: number];
+/** For how long a box of a picture is what is seen of it. See `zoom.ts`. */
+export interface Zoom extends Moment {
+  readonly box: Box;
+}
+
+/** A box in the frame, in parts of it from the left and from the top. */
+export interface Pane {
+  readonly x: number;
+  readonly y: number;
+  readonly wide: number;
+  readonly high: number;
+}
+export type Panes = { readonly [shape in FrameId]: Pane };
+
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
   readonly id: string;
@@ -258,10 +284,14 @@ export interface Item {
   readonly fit?: Fit;
   /** Those shapes in which it lies otherwise. See `placeIn`, by which alone it is asked where it is. */
   readonly shapes?: { readonly [key in FrameId]?: Own };
+  /** The part of the frame that it is laid in as if that were all of it, one for each shape, and cut off at. See `panes.ts`. */
+  readonly panes?: Panes;
   readonly opacity: Varying;
   readonly volume: Varying;
   readonly fades?: Fades;
   readonly effects: readonly Effect[];
+  /** Of a video or an image, in order and none over another, where there are any. */
+  readonly zooms?: readonly Zoom[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;
   /** Which shot of the script it was filmed for. That can be gone since. */
@@ -294,10 +324,12 @@ export interface Shot {
   readonly part?: 'hook' | 'close';
   /** That a chapter begins with it, and what that is called, which can be nothing. The first in no hook begins one anyway. */
   readonly chapter?: string;
+  /** What was said here in the video that this one began as, until it says something of its own. */
+  readonly like?: string;
 }
 
 /** Everything that is looked for before a video is saved. An id is kept once given out, as what was let be goes by it. `checks.ts` has what each says. */
-export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured'] as const; // prettier-ignore
+export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured', 'empty-place'] as const; // prettier-ignore
 export type CheckId = (typeof CHECKS)[number];
 /** One of them that somebody has let be, and how much there was of it then: so many times, or so many seconds. */
 export interface LetBe {
@@ -390,7 +422,7 @@ export const suits = (what: What, kind: Layer['kind']): boolean => (what.kind ==
 
 /** How many frames there are of its file from where it begins, or no end of them. */
 export function footageOf(what: What, media: readonly Media[]): number {
-  if (what.kind === 'image' || what.kind === 'title') return Infinity;
+  if (!('speed' in what)) return Infinity;
   const lasts = media.find(({ id }) => id === what.media)?.lasts ?? 0;
   return Math.max(0, Math.floor((lasts - what.from) / what.speed));
 }

@@ -100,6 +100,7 @@ export function layerBeside(project: Project, id: string, by: -1 | 1): number | 
  */
 export function itemName({ media, pack }: Project, { what }: Item): string {
   if (what.kind === 'title') return nameOfTitle(what, pack);
+  if (what.kind === 'empty') return what.of === 'image' ? 'Empty, for a picture' : 'Empty, for a clip';
   const file = media.find(({ id }) => id === what.media);
   const says = file?.voice?.parts.map(({ says }) => says).join(' ');
   return says?.trim() || (file?.name ?? 'A file that is not here').replace(/\.\w{2,4}$/, '');

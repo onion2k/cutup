@@ -5,15 +5,20 @@
  */
 import type { Seen, Shown } from '../core/at';
 import type { Look } from '../core/project';
-import { liesIn } from '../core/shapes';
+import { hasRim } from '../core/panes';
+import { laidIn, type Pane, type Sides } from '../core/spots';
 
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
+export type Size = Sides;
 export type Target = 'screen' | 'from' | 'to';
 /** The picture that effects are at work on, one on what the last has made. */
 export const SHOT = '(shot)';
+/** From the left, from the top, to the right and to the bottom, in pixels of the whole frame. */
+export interface Inside {
+  readonly box: readonly [number, number, number, number];
+  /** How round its corners are, and how wide a white edge is within it, in the same pixels. */
+  readonly round?: number;
+  readonly rim?: number;
+}
 export type Pass =
   | {
       readonly kind: 'place';
@@ -28,6 +33,8 @@ export type Pass =
       readonly opacity: number;
       /** That its edges go on from it to those of the frame, and how solid they are there. */
       readonly around?: number;
+      /** The box that it is cut off at, and nothing of it is beyond. */
+      readonly inside?: Inside;
     }
   /** A picture made the shot, upright and by itself, as large as it is laid, in pixels of the whole frame. */
   | { readonly kind: 'take'; readonly source: string; readonly width: number; readonly height: number }
@@ -44,18 +51,25 @@ export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string |
 /** At this size and under, a picture that would have its edges go on round it is one laid over others, and has none. */
 const INSET = 0.8;
 
+/** How wide the white edge is of a small picture that lies over another, in parts of the shorter side of the frame. */
+const RIM = 0.004;
+/** Two that meet say the very same number of where they do, or a line of what is behind would be seen there at some sizes. */
+const exact = (value: number) => Math.round(value * 1000) / 1000;
+/** A pane as the box that what lies in it is cut off at. */
+export const insideOf = (pane: Pane, { width, height }: Size): Inside => ({
+  box: [pane.x * width, pane.y * height, (pane.x + pane.wide) * width, (pane.y + pane.high) * height].map(exact) as [number, number, number, number], // prettier-ignore
+  ...(hasRim(pane) ? { rim: Math.min(width, height) * RIM } : {}),
+});
+
 function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return [];
-  const { place, opacity } = shown;
-  // At 1 it is as large as goes in the frame whole, or as small as covers it.
-  const lies = liesIn(shown.what.kind, shown.fit, size, frame);
-  const scale =
-    Math[lies === 'cover' ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
-  const [width, height] = [size.width * scale, size.height * scale];
-  // They go little by little as it is made smaller, and not all at once.
-  const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size - INSET) / (1 - INSET))) : 0;
+  const { place, opacity, fit, pane, larger = 1 } = shown;
+  const { middle, half, turn, lies } = laidIn({ kind: shown.what.kind, fit, place }, size, frame, pane);
+  const [width, height] = [half[0] * 2, half[1] * 2];
+  // They go little by little as it is made smaller, and not all at once. One that is gone in to is as it was without.
+  const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size / larger - INSET) / (1 - INSET))) : 0;
   // At no strength at all it is not run, and what is left is the picture itself to the last dot.
   const effects = shown.effects.filter(({ strength }) => strength > 0);
   return [
@@ -65,11 +79,12 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
       kind: 'place',
       source: effects.length ? SHOT : source,
       to,
-      middle: [place.x * frame.width, place.y * frame.height],
-      half: [width / 2, height / 2],
-      turn: (place.turn * Math.PI) / 180,
+      middle,
+      half,
+      turn,
       opacity,
       ...(around ? { around } : {}),
+      ...(pane ? { inside: insideOf(pane, frame) } : {}),
     },
   ];
 }

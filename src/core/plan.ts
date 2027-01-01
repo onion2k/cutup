@@ -190,12 +190,16 @@ export function setPart(project: Project, id: string, kind: 'hook' | 'chapter' |
 }
 /**
  * With a title that says how the script went on after its hook do so still, where the hook is another by now. Its own words
- * would be read again right after they were said. One that somebody has written says something else, and is left alone.
+ * would be read again right after they were said. One that somebody has written says something else, and is left alone. An empty
+ * one waits for the script to say something, and where that is still to be written anew, for what comes first in it.
  */
 export function titledAfter(before: Project, next: Project): Project {
-  const says = ({ script }: Project) => beginning(script?.filter(({ part }) => part !== 'hook'));
-  const [was, now] = [says(before), says(next)];
-  if (!was || !now || was === now || now.length > LONGEST_TITLE) return next;
+  const [was = '', now] = [before, next].map(({ script = [] }) => {
+    const all = script.filter(({ part }) => part !== 'hook');
+    const waits = all.findIndex(({ like }) => like);
+    return beginning(waits < 0 ? all : all.slice(0, waits));
+  });
+  if (!now || was === now || now.length > LONGEST_TITLE) return next;
   const retitled = (item: Item): Item =>
     isTitleOf(item.what, 'title') && item.what.kind === 'title' && item.what.text === was
       ? { ...item, what: { ...item.what, text: now } }

@@ -300,6 +300,20 @@ export function createAssistant({
         return { done: `This project is a new one, in ${project().frame}${name === undefined ? '' : `, called ${shown(name)}`}. ${said}`.trim() }; // prettier-ignore
       },
     ),
+    again: tool(
+      'A new project with the pack, cards, layout and timing of the one that is open, which stays, and an empty place for each clip. The page is loaded again',
+      {
+        music: { is: 'flag', words: 'Whether its music stays, which is usual' },
+        clips: { is: 'flag', words: 'Whether its clips stay' },
+        pictures: { is: 'flag', words: 'Whether its pictures stay' },
+        words: { is: 'flag', words: 'Whether its words stay' },
+      },
+      ({ music = true, clips = false, pictures = false, words = false }) => {
+        if (saver.on) refuse('A video is being saved. A new project can be begun once it is.');
+        setTimeout(() => void projects.again({ music, clips, pictures, words }).then((words) => { if (words) ended = { refused: words }; }), LOADS); // prettier-ignore
+        return Promise.resolve({ done: 'The page is being loaded again with a new project. Wait for window.cutup to be there, and ask for state.' }); // prettier-ignore
+      },
+    ),
     pack: tool(
       'Puts another pack on this project, or the newest of the one it has',
       {

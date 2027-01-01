@@ -44,6 +44,11 @@ export function broken(project: Project): string[] {
   say(new Set(ids).size === ids.length, 'an id is there twice');
   say(ids.every((id) => Number(id.slice(1)) <= project.made), 'an id was never given out'); // prettier-ignore
   say(!('script' in project) || (script!.length > 0 && script!.length <= 100), 'a script has no shots, or too many');
+  for (const { id, says, like } of script ?? [])
+    say(
+      like === undefined || (!says && !!like.trim() && like.length <= 2000),
+      `${id} says something, and what was said before`,
+    );
   for (const { id, says, sees } of script ?? [])
     say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
   const ranks = (script ?? []).map(({ part }) => ['hook', undefined, 'close'].indexOf(part));
@@ -117,7 +122,10 @@ export function broken(project: Project): string[] {
   for (const { id, kind, tone } of project.media)
     say(!tone || (kind === 'video' && Object.values(tone).every((one: number) => Number.isInteger(one) && Math.abs(one) <= 1500)), `${id} was measured as nothing can be`); // prettier-ignore
   for (const { id, what, ungraded } of project.layers.flatMap(({ items }) => items))
-    say(!ungraded || what.kind === 'video' || what.kind === 'image', `${id} keeps colours that it has not`);
+    say(
+      !ungraded || what.kind === 'video' || what.kind === 'image' || what.kind === 'empty',
+      `${id} keeps colours that it has not`,
+    );
   const { heights, ...lying } = project.sits ?? {};
   say(!heights || (Object.keys(heights).length > 0 && Object.entries(heights).every(([shape, high]) => ['wide', 'square', 'portrait', 'tall'].includes(shape) && Number.isInteger(high) && high >= 0 && high <= 100)), 'captions are at no height there is'); // prettier-ignore
   const placed = (sits: Sits | undefined, of: string) =>
@@ -220,6 +228,11 @@ export function broken(project: Project): string[] {
       say(beside <= 150, `${item.id} takes too long to come`);
       say(beside > 0 === (item.transition !== undefined), `${item.id} has a transition and no overlap, or the reverse`);
       if (i) say(at >= items[i - 1]!.at && at + lasts >= items[i - 1]!.at + items[i - 1]!.lasts, `${item.id} is out of order`); // prettier-ignore
+      if (what.kind === 'empty')
+        say(
+          Object.keys(what).join() === 'kind,of' && ['video', 'image'].includes(what.of),
+          `${item.id} waits for nothing`,
+        );
       if (what.kind === 'title') {
         const its = project.media.find(({ id }) => id === what.picture);
         say(!('picture' in what) || its?.kind === 'image', `${item.id} has a picture that is none`);
@@ -245,6 +258,25 @@ export function broken(project: Project): string[] {
           !('fit' in own) || own.fit === 'fill' || own.fit === 'cover',
           `${item.id} neither fills the frame nor says nothing of it`,
         );
+      }
+      if ('zooms' in item) {
+        const zooms = item.zooms!;
+        say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is gone in to`);
+        say(zooms.length > 0 && zooms.length <= 20, `${item.id} has no zooms and says so, or too many`);
+        say(new Set(zooms.map(({ id }) => id)).size === zooms.length, `${item.id} has a zoom twice`);
+        zooms.forEach(({ id, at, lasts, box: [x, y, wide, high], ...rest }, i) => {
+          say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
+          say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
+          const before = zooms[i - 1];
+          say(!before || at >= before.at + before.lasts, `${id} is over another`);
+          say(x >= 0 && y >= 0 && wide >= 0.02 && high >= 0.02 && x + wide < 1 + 1e-9 && y + high < 1 + 1e-9, `${id} is not in the picture`); // prettier-ignore
+        });
+      }
+      if ('panes' in item) {
+        say(['video', 'image', 'empty'].includes(what.kind), `${item.id} can be in no layout, and is in one`);
+        say(Object.keys(item.panes!).sort().join() === Object.keys(SIZES).sort().join(), `${item.id} is not laid out in every shape`); // prettier-ignore
+        for (const { x, y, wide, high, ...rest } of Object.values(item.panes!))
+          say(x >= 0 && y >= 0 && wide >= 0.05 - 1e-5 && high >= 0.05 - 1e-5 && x + wide <= 1 + 1e-5 && y + high <= 1 + 1e-5 && !Object.keys(rest).length, `${item.id} is laid out of the frame, or in next to none of it`); // prettier-ignore
       }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
@@ -277,10 +309,50 @@ export function lies({ at, place, fit, shapes }: Item, frame: number, shape: Pro
   return { ...Object.fromEntries(Object.entries(its).map(([key, one]) => [key, valueAt(one as Varying, frame - at)])), fit: how ?? 'whole' }; // prettier-ignore
 }
 
+/**
+ * What is wrong with where a picture is that is gone in to, by the corners of the box alone. Once it is there the box is whole
+ * in the frame, and as large as goes or six times as large as it was. Far from any it is where it lies, which `false` says.
+ */
+export function missed(
+  project: Project,
+  { at, what, zooms = [], ...item }: Item,
+  frame: number,
+  place: Record<'x' | 'y' | 'size' | 'turn', number>,
+): string | false | undefined {
+  const into = frame - at;
+  const near = zooms.filter((one) => into > one.at - 30 && into < one.at + one.lasts + 30);
+  if (!near.length) return false;
+  const on = zooms.find((one) => into >= one.at + Math.min(21, one.lasts / 3) + 1 && into <= one.at + one.lasts - Math.min(21, one.lasts / 3) - 1); // prettier-ignore
+  if (!on || !('media' in what)) return undefined;
+  const { width, height } = project.media.find(({ id }) => id === what.media)!;
+  const pane = item.panes?.[project.frame] ?? { wide: 1, high: 1 };
+  const [wide, high] = [SIZES[project.frame][0] * pane.wide, SIZES[project.frame][1] * pane.high];
+  const rest = lies({ at, what, ...item }, frame, project.frame);
+  const [across, down] = [wide / width, high / height];
+  const covers = rest.fit === 'cover' || (rest.fit === 'fill' && (what.kind === 'image' || Math.min(across, down) / Math.max(across, down) >= 0.9 - 1e-9)); // prettier-ignore
+  const scale = (covers ? Math.max(across, down) : Math.min(across, down)) * place.size;
+  const by = (place.turn * Math.PI) / 180;
+  const [x, y, w, h] = on.box;
+  const all = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([u, v]) => {
+    const [a, b] = [(u! - 0.5) * width * scale, (v! - 0.5) * height * scale];
+    return [place.x * wide + a * Math.cos(by) - b * Math.sin(by), place.y * high + a * Math.sin(by) + b * Math.cos(by)];
+  }); // prettier-ignore
+  const spans = [wide, high].map((most, i) => {
+    const [from, to] = [Math.min(...all.map((one) => one[i]!)), Math.max(...all.map((one) => one[i]!))];
+    return { out: from < -0.01 || to > most + 0.01, full: to - from > most - 0.01 };
+  });
+  if (spans.some(({ out }) => out)) return 'what is gone in to is cut off';
+  const larger = place.size / (rest as unknown as { size: number }).size;
+  return spans.some(({ full }) => full) || Math.abs(larger - 6) < 1e-6
+    ? undefined
+    : 'what is gone in to could be larger';
+}
+
 /** Which part of its file an item shows at a frame of the video, in hundredths of a frame, or which image or title it is. */
 export function sourceAt({ at, what }: Item, frame: number): string {
   if (what.kind === 'title') return `title ${what.text}`;
   if (what.kind === 'image') return `image ${what.media}`;
+  if (what.kind === 'empty') return 'empty';
   let place = what.from + what.speed / 2;
   for (let i = at; i < frame; i++) place += what.speed;
   return `${what.kind} ${what.media} at ${place}`;
@@ -336,20 +408,32 @@ export function frozen<T>(value: T): T {
   return value;
 }
 
-/** Whether a voice is heard over nothing at a frame, for long enough to have a background, by going from frame to frame. */
+/** Whether a voice is heard over nothing at a frame, for long enough to have a background, or a place beside it is still empty, by going from frame to frame. */
 export function backedAt(project: Project, frame: number): boolean {
   const voices = project.layers.flatMap(({ items }) => items.filter(({ what, shot, volume }) => what.kind === 'sound' && !!shot && volume !== 0 && !!project.media.find(({ id }) => id === what.media)?.voice)); // prettier-ignore
-  if (!voices.length) return false;
   const all = project.layers.flatMap(({ kind, items }) => items.map((item) => ({ kind, item })));
   const looks = project.pack?.cards;
   const over = ({ what }: Item) => what.kind === 'title' && (Object.hasOwn(looks ?? {}, what.style) && looks![what.style]!.look ? !looks![what.style]!.look!.ground : ['strip', 'ticker', 'captions'].includes(what.style)); // prettier-ignore
-  const full = all.filter(({ kind, item }) => kind === 'picture' && !over(item)).map(({ item }) => item);
+  const full = all.filter(({ kind, item }) => kind === 'picture' && item.what.kind !== 'empty' && !over(item)).map(({ item }) => item); // prettier-ignore
+  /** Whether it is half gone, or half there, beside one that leaves some of the frame bare. */
+  const passes = (one: Item, at: number) => !one.panes && project.layers.some(({ items }) => items.includes(one) && full.some((other) => other !== one && other.panes && items.includes(other) && other.at <= at && at < other.at + other.lasts)); // prettier-ignore
+  const on = (at: number) => full.filter((item) => item.at <= at && at < item.at + item.lasts && !passes(item, at));
+  const seen = on(frame);
+  if (seen.some(({ panes }) => !panes)) return false;
+  if (seen.length) {
+    const panes = seen.map((one) => one.panes![project.frame]);
+    const close = (from: number, long: number) => [from, from + long].flatMap((side) => [side - 1e-4, side + 1e-4]);
+    const points = (sides: readonly number[]) => [1e-4, 1 - 1e-4, ...sides].filter((one) => one > 0 && one < 1);
+    const [across, down] = [points(panes.flatMap(({ x, wide }) => close(x, wide))), points(panes.flatMap(({ y, high }) => close(y, high)))]; // prettier-ignore
+    return across.some((u) => down.some((v) => !panes.some(({ x, y, wide, high }) => x < u && u < x + wide && y < v && v < y + high))); // prettier-ignore
+  }
   const ends = Math.max(...all.map(({ item }) => item.at + item.lasts));
-  const bare = (at: number) => at >= 0 && at < ends && !full.some((item) => item.at <= at && at < item.at + item.lasts);
+  const bare = (at: number) => at >= 0 && at < ends && !on(at).length;
   if (!bare(frame)) return false;
   let [from, to] = [frame, frame];
   while (bare(from - 1)) from--;
   while (bare(to + 1)) to++;
+  if (all.some(({ item: { what, at, lasts } }) => what.kind === 'empty' && at <= to && at + lasts > from)) return true;
   return to - from + 1 >= 15 && voices.some(({ at, lasts }) => at <= to && at + lasts > from);
 }
 
