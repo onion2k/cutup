@@ -1,6 +1,6 @@
 # Cutup: sounds with transitions and titles
 
-State: building, 2027-01-01.
+State: landed on main at b28582d, 2027-01-01.
 
 Asked for 2027-01-01. Facts hold on `48d8b3d`. The owner listened to sounds made three ways, chose those of Stable Audio 3, and agreed that they stay out of this repository, which is public. Which sound goes with which transition was chosen by whoever built it, and is for the owner to judge.
 
@@ -34,4 +34,4 @@ _Edge cases:_ under _Sounds that come with transitions and titles_ in `AGENTS.md
 - [x] **1. What is heard, and when.** _Check: `test/cues.test.ts`, both fuzzers._
 - [x] **2. A file of clips.** _Check: `test/cues.test.ts`, `smoke/cues.spec.ts`._
 - [x] **3. The page, looked at.** _Check: `smoke/cues.spec.ts`, and the owner's 46 sounds opened in the built page._
-- [ ] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
+- [x] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
