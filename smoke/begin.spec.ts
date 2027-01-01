@@ -55,7 +55,7 @@ test('a clip fills every shape, and all of them are laid otherwise at once', asy
   await page.locator('.item').first().focus();
   await page.keyboard.press('ControlOrMeta+a');
   const details = page.locator('#details-panel');
-  await expect(details.getByRole('button', { name: 'Fill the frame' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(details.getByRole('button', { name: 'Fit every shape' })).toHaveAttribute('aria-pressed', 'true');
   await details.getByRole('button', { name: 'Show all of it' }).click();
   expect(await fits()).toEqual([undefined, undefined]);
   await expect(details.getByRole('button', { name: 'Show all of it' })).toHaveAttribute('aria-pressed', 'true');

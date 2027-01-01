@@ -355,7 +355,7 @@ export function useMotion(project: Project, items: readonly Item[], random: Rand
       return { name: `placedAt ${id} ${JSON.stringify(changes)} at ${line} ${alone ? 'alone' : ''}`, next, check };
     }
     case 'laid': {
-      const fit = oneOf(random, ['whole', 'fill'] as const);
+      const fit = oneOf(random, ['whole', 'fill', 'cover'] as const);
       const alone = random() < 0.3;
       const next = motion.laid(project, id, fit, alone, line);
       const check = () => {
