@@ -10,7 +10,7 @@ const file = (line: string, uniform: string) =>
 const setting = (line: string, uniform: string) => shaderFrom('One', file(line, uniform)).settings[0]!;
 
 it('has all that were chosen, each with a name of its own, an author and settings that are within their own limits', () => {
-  expect([TRANSITIONS.size, EFFECTS.size]).toEqual([68, 43]);
+  expect([TRANSITIONS.size, EFFECTS.size]).toEqual([80, 55]);
   for (const all of [TRANSITIONS, EFFECTS]) expect(new Set([...all.values()].map(({ name }) => name)).size).toBe(all.size); // prettier-ignore
   for (const [id, { kind, name, by, group, source, settings }] of [...TRANSITIONS, ...EFFECTS]) {
     expect(GROUPS[kind], id).toContain(group);
