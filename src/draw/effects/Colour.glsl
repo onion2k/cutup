@@ -1,5 +1,6 @@
 // Name: Colour
 // Author: Cutup
+// Group: Colour
 // Alpha: straight
 // @range(-1, 1) Lighter or darker, with black and white left as they are
 uniform float brightness; // = 0.0

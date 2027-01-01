@@ -1,5 +1,6 @@
 // Name: Blocks in 3D
 // Author: Cutup
+// Group: In 3D
 // The shot is a field of square columns, each as high as its picture is light there, and every dot of the frame is a ray that
 // is walked through them, a column at a time. The camera begins and ends straight above, where the field is flat.
 // @range(12, 72) How many blocks there are from the bottom to the top

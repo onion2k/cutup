@@ -1,5 +1,6 @@
 // Name: Clock
 // Author: Cutup
+// Group: Shapes
 
 // @spot Where the hand turns
 uniform vec2 centre; // = vec2(0.5, 0.5)

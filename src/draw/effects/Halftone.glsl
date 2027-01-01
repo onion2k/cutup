@@ -1,5 +1,6 @@
 // Name: Halftone
 // Author: Cutup
+// Group: Drawn and made
 // Alpha: straight
 // Levels: on
 // @range(0.006, 0.06) How far apart the dots are, as a part of the height

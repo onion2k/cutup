@@ -1,5 +1,6 @@
 // Name: Stretch
 // Author: gre
+// Group: Shapes
 // License: MIT
 // Description: The outgoing image stretches out long as it shoots away to one side, pulling in the incoming one squashed behind it, which overshoots and springs back to its shape
 // Tags: slide, stretch, squash, elastic, bounce, directional

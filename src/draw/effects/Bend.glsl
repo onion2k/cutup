@@ -1,5 +1,6 @@
 // Name: Bend
 // Author: Cutup
+// Group: Camera and screen
 // @range(-1, 1) Out towards you, or in
 uniform float bulge; // = 0.3
 // @range(0, 0.1) How far waves bend it, as a part of its size

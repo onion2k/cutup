@@ -1,5 +1,6 @@
 // Name: Out of focus
 // Author: Sergey Kosarevsky
+// Group: Simple
 // License: MIT
 // Description: A crossfade through an out-of-focus blur
 // Tags: blur, blend

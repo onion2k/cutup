@@ -1,5 +1,6 @@
 // Name: Glitch
 // Author: Cutup
+// Group: Camera and screen
 // @range(0, 0.4) How far a band of it slips, as a part of the width
 uniform float slip; // = 0.12
 // @range(0, 0.05) How far the colours come apart, as a part of the width

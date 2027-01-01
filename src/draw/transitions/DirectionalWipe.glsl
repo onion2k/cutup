@@ -1,5 +1,6 @@
 // Name: Soft wipe
 // Author: gre
+// Group: Simple
 // License: MIT
 // Description: A straight wipe in any direction, diagonal and soft-edged by default; a smoothness of 0 gives a hard edge
 // Tags: wipe, directional

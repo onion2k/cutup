@@ -12,5 +12,5 @@
     "types": ["vite/client", "node"],
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "test", "smoke", "speed", "*.config.ts"]
+  "include": ["build", "src", "test", "smoke", "speed", "*.config.ts"]
 }

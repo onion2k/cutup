@@ -1,5 +1,6 @@
 // Name: Made of letters
 // Author: Cutup
+// Group: Drawn and made
 // Levels: on
 // @range(0.012, 0.08) How high a letter is, as a part of the height
 uniform float size; // = 0.022

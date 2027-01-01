@@ -1,5 +1,6 @@
 // Name: Handheld
 // Author: Cutup
+// Group: Camera and screen
 // @range(0, 0.05) How far it drifts, as a part of the height
 uniform float amount; // = 0.012
 // @range(0.1, 3) How fast it moves

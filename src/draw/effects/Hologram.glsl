@@ -1,5 +1,6 @@
 // Name: Hologram
 // Author: Cutup
+// Group: Light
 // Levels: on
 // @color The colour of the light it is made of
 uniform vec3 light; // = vec3(0.25, 0.85, 1.0)

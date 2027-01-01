@@ -1,6 +1,7 @@
 // Name: Heat haze
 // Alpha: straight
 // Author: gre
+// Group: Water, fire and air
 // License: MIT
 // Description: Shimmering heat waves rise through the frame, strongest at the bottom, making the outgoing image wobble like the air over hot asphalt; the incoming image shows through the haze and settles as it calms
 // Tags: distort, heat, shimmer, noise, organic, blend

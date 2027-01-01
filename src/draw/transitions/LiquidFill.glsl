@@ -1,6 +1,7 @@
 // Name: Liquid
 // Alpha: straight
 // Author: gre
+// Group: Water, fire and air
 // License: MIT
 // Description: The incoming image rises over the outgoing one like liquid filling a glass, its surface sloshing in waves, lit by a bright meniscus line, bending the image just below it, with a few bubbles rising through it
 // Tags: liquid, water, wave, directional, reveal

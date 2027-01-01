@@ -1,5 +1,6 @@
 // Name: Blur
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Passes: 2
 // Levels: on
 // @range(0.002, 0.15) How far it is spread, as a part of the height

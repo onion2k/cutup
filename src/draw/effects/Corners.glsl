@@ -1,5 +1,6 @@
 // Name: Rounded corners
 // Author: Cutup
+// Group: Show, hide and sharpen
 // @range(0, 1) How round they are: with a square, a circle at the most
 uniform float rounding; // = 0.35
 // @switch Whether it is cut to a square, as for a face in a circle

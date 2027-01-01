@@ -1,6 +1,7 @@
 // Name: Video tape
 // Alpha: straight
 // Author: gre
+// Group: Glitch and print
 // License: MIT
 // Description: Tape-tracking bands of white snow roll down the frame, tearing the lines around them, with smeared color, wobbling lines, a jittering strip at the bottom and a dropout flash, as the incoming image is recorded over the outgoing one under the densest band
 // Tags: retro, glitch, noise, tape, scanlines
