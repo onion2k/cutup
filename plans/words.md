@@ -1,6 +1,6 @@
 # How words come
 
-State: building, part 10 of 11.
+State: building, part 11 of 11.
 
 Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captions, can come on in one of several ways, by the letter, by the word or all at once. Without one they are there at once, as they were.
 
@@ -52,11 +52,13 @@ How captions leave. What plays as a way is chosen in the pack editor, which draw
 - [x] 7. The pass, and landing.
 - [x] 8. Leaving, the new ways in and the loops, in the core and drawn. Check: `test/appearing.test.ts`, `smoke/words.spec.ts`.
 - [x] 9. The controls, packs and assistants. Check: `smoke/words.spec.ts`, `smoke/packmaker.spec.ts`, `test/brief.test.ts`.
-- [ ] 10. The pass.
-- [ ] 11. Landing.
+- [x] 10. The pass.
+- [x] 11. Landing.
 
 ## As measured
 
 On the graphics card of the Mac it is meant for, two cards over a 1080p video with every letter on its way: 30 frames a second, 5 ms of work at the 95th percentile of 16, no stall.
 
 Credits that roll and a strip that slides, over the same video: 30 frames a second, 1.6 ms of work at the 95th percentile, no stall.
+
+Words that come into focus by the letter and leave so: 30 frames a second, 2 to 6 ms of work at the 95th percentile, no stall. With a blur for each letter by itself it was 42 ms and 25 frames a second, so those about as blurred as each other are blurred as one. A few frames take 25 ms all the same, which nobody has looked into.
