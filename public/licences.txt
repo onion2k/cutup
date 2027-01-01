@@ -141,3 +141,5 @@ Tinos, copyright 2010-2012 Google Corporation
 Roboto Light, copyright 2011 Google Inc.
 Luckiest Guy, Aclonica, Redressed, Yellowtail and Special Elite, copyright Brian J. Bonislawsky, Astigmatic
 Permanent Marker and Chewy, copyright Font Diner, Inc.
+
+The map that cards can have is made from Natural Earth, which is in the public domain: https://www.naturalearthdata.com

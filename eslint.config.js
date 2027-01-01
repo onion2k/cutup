@@ -31,5 +31,9 @@ export default tseslint.config(
     rules: { 'no-restricted-globals': ['error', 'document', 'window', 'location'] },
   },
   { files: ['test/*.mjs'], languageOptions: { globals: { process: 'readonly' } } },
+  {
+    files: ['build/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly' } },
+  },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
 );

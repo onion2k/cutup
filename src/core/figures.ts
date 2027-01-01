@@ -5,40 +5,15 @@
  */
 import type { Arriving } from './appearing';
 import type { Box, Boxes, Card, Title } from './cards';
+import { COMES, eased, entryOf, GROWS, headed, inTurn, isWide, LETTER, linesOf, rowsIn, SPREAD, TINT, type Draws, type Shape, type Size } from './figuring'; // prettier-ignore
+import { labels } from './labelled';
 import { layOut } from './lines';
-import type { Colour, Font } from './pack';
+import { map } from './mapped';
+import type { Colour } from './pack';
 import type { FrameId } from './project';
 
-/** Places are in pixels of the whole frame. `on` is how solid it is, which is wholly where nothing is said. */
-export type Shape = { readonly on?: number; readonly colour?: Colour } & (
-  | { readonly box: Box; readonly round?: number }
-  /** Lines from point to point, each a place from the left and the top, so wide. */
-  | { readonly line: readonly (readonly [number, number])[]; readonly wide: number }
-  /** About a middle, so far from it, from the top and clockwise, as much of it as this is from 0 to 1. `from` is how far round it begins. */
-  | {
-      readonly ring: readonly [x: number, y: number, far: number];
-      readonly part: number;
-      readonly from?: number;
-      readonly wide: number;
-    }
-  | {
-      readonly words: string;
-      readonly at: Box;
-      readonly font: Font | 'code';
-      readonly most: number;
-      readonly least: number;
-      /** What is behind them, where their colour is to be whichever can be read on that. */
-      readonly over?: Colour;
-      readonly across?: 'centre' | 'right';
-      /** At the top of their place, and not in the middle of it. */
-      readonly top?: true;
-      /** Those of one name are all as large as the smallest of them. */
-      readonly like?: string;
-      /** How many of their letters are there yet, where that is not all. */
-      readonly letters?: number;
-    }
-);
-export type FigureId = 'bars' | 'trend' | 'share' | 'count' | 'points' | 'steps' | 'versus' | 'chat' | 'code' | 'pie' | 'dots' | 'poll' | 'quiz' | 'table' | 'flow' | 'calendar' | 'countdown'; // prettier-ignore
+export { TINT, type Shape };
+export type FigureId = 'bars' | 'trend' | 'share' | 'count' | 'points' | 'steps' | 'versus' | 'chat' | 'code' | 'pie' | 'dots' | 'poll' | 'quiz' | 'table' | 'flow' | 'calendar' | 'countdown' | 'map' | 'labels'; // prettier-ignore
 export interface Figure {
   readonly kind: FigureId;
   readonly at: Boxes;
@@ -48,7 +23,7 @@ const four = (wide: Box, square: Box, portrait: Box, tall: Box): Boxes => ({ wid
 const RULE = { colour: 'accent', at: four([112, 84, 140, 12], [80, 70, 120, 12], [80, 84, 120, 12], [80, 280, 120, 12]) } as const; // prettier-ignore
 /** Of one that has no heading, and so no rule over it. */
 const WHOLE = four([112, 84, 1696, 870], [80, 70, 920, 890], [80, 84, 920, 1136], [80, 284, 920, 882]);
-const HEADED: readonly FigureId[] = ['bars', 'trend', 'points', 'steps', 'pie', 'poll', 'quiz', 'table', 'flow', 'calendar']; // prettier-ignore
+const HEADED: readonly FigureId[] = ['bars', 'trend', 'points', 'steps', 'pie', 'poll', 'quiz', 'table', 'flow', 'calendar', 'map', 'labels']; // prettier-ignore
 const ROOM = four([112, 124, 1696, 830], [80, 108, 920, 850], [80, 124, 920, 1096], [80, 316, 920, 850]);
 const SOURCE = { name: 'source', font: 'label', most: 28, least: 18, colour: 'ink', at: four([112, 980, 1696, 44], [80, 980, 920, 44], [80, 1246, 920, 44], [80, 1190, 920, 44]) } as const; // prettier-ignore
 /** One that is drawn, with a source under it where it has numbers. */
@@ -104,26 +79,12 @@ export const MORE: Readonly<Record<string, More>> = {
   table: drawn('table', 'Table', 'A line for each row, with | between its cells. The first is what the columns are called, and a line before it with no | is what it is a table of.', 'Two ways to test\nWho | Finds bugs | Finds fun\nA script | Yes | No\nA person | Some | Yes'), // prettier-ignore
   flow: drawn('flow', 'Flow diagram', 'First what it is of, then a line for each step. An arrow leads from one to the next.', 'One round of work\nIdea\nBuild\nTest\nThrow away'), // prettier-ignore
   calendar: drawn('calendar', 'Calendar', 'The month first, such as March 2027, then a line for each day that matters, such as 14: Launch or 3-5: Filming.', 'March 2027\n3-5: Filming\n14: Launch'), // prettier-ignore
+  map: drawn('map', 'Map', 'First what it shows, then a line for each place, such as Paris: The office. Countries are coloured in. London > Rome is a way from one to the other. For a place that is not known, type its latitude and longitude, such as 51.5, -0.1: Here.', 'Where it was made\nUK\nLondon: The idea\nLondon > Lisbon > New York\nNew York: The launch'), // prettier-ignore
+  labels: { ...drawn('labels', 'Labelled picture', 'First what it is, then a line for each part. Move the dots on the picture to where each is, or type how far across and down it is, such as 30, 20: The handle.', 'What is in it\n30, 25: The first part\n70, 40: The second part\n45, 75: The third part'), picture: ROOM }, // prettier-ignore
   countdown: drawn('countdown', 'Countdown', 'From which number it counts, one each second, and under it what is said at the end.', '3\nGo!'), // prettier-ignore
 };
 export const moreOf = (style: string): More | undefined => (Object.hasOwn(MORE, style) ? MORE[style] : undefined);
 
-/** How far on it is that begins so far in and takes so long, slowing as it comes to rest. */
-const eased = (into: number, from: number, lasts: number) => 1 - (1 - Math.max(0, Math.min(1, (into - from) / lasts))) ** 3; // prettier-ignore
-/** For how many frames something by itself comes, and for how many a chart does. */
-const [COMES, GROWS] = [14, 45];
-/** How much of a card is over as the last thing of a list begins. */
-const SPREAD = 0.7;
-
-interface Entry {
-  readonly label: string;
-  readonly says: string;
-}
-const entryOf = (line: string): Entry => {
-  const [, label = '', says = line] = /^([^:]{1,60}):\s+(.+)$/.exec(line) ?? [];
-  return { label, says };
-};
-const linesOf = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean); // prettier-ignore
 /** What a number is worth, as it is written, such as `$1,200`, `3.5M` or `-4%`. */
 const NUMBER = /[-−]?\d[\d,]*(?:\.\d+)?/;
 export function worthOf(says: string): number {
@@ -142,31 +103,6 @@ export function countedTo(says: string, part: number): string {
     return its.includes(',') ? now.replace(/\B(?=(\d{3})+(?!\d))(?<!\.\d*)/g, ',') : now;
   });
 }
-
-/** How much of the colour there is behind words in the ink, which have to be read on it. */
-export const TINT = 0.4;
-type Draws = (text: string, room: Box, into: number, lasts: number) => Shape[];
-
-/** What a figure is of, over the rest of it, where its first line says no more than that. */
-function headed(text: string, [x, y, w, h]: Box): { shapes: Shape[]; rows: string[]; room: Box } {
-  const rows = linesOf(text);
-  if (rows.length < 2 || entryOf(rows[0]!).label) return { shapes: [], rows, room: [x, y, w, h] };
-  const high = Math.round(Math.min(190, 0.22 * h));
-  return {
-    shapes: [{ words: rows[0]!, at: [x, y, w, high], font: 'heading', most: 104, least: 40, colour: 'ink' }],
-    rows: rows.slice(1),
-    room: [x, y + high + 30, w, h - high - 30],
-  };
-}
-/** As many rows as there are, no higher than this each, and in the middle of their room. */
-function rowsIn([x, y, w, h]: Box, many: number, most: number): Box[] {
-  const high = Math.min(most, h / Math.max(1, many));
-  const from = y + (h - high * many) / 2;
-  return Array.from({ length: many }, (_, i): Box => [x, from + i * high, w, high]);
-}
-/** When each of so many begins that come one after another. */
-const inTurn = (lasts: number, many: number) => (i: number) => (i * SPREAD * lasts) / Math.max(1, many);
-const isWide = ([, , w]: Box) => w > 1200;
 
 const bars: Draws = (text, all, into, lasts) => {
   const { shapes, rows, room } = headed(text, all);
@@ -319,8 +255,6 @@ const versus: Draws = (text, [x, y, w, h], into, lasts) => {
   });
 };
 
-/** About how wide a letter is, in sizes, as nothing here can measure one. A little more than it is in most fonts. */
-const LETTER = 0.56;
 const chat: Draws = (text, all, into, lasts) => {
   const { shapes, rows, room } = headed(text, all);
   const its = rows.map(entryOf);
@@ -650,7 +584,7 @@ const countdown: Draws = (text, [x, y, w, h], into, lasts) => {
   ];
 };
 
-const DRAWS: Readonly<Record<FigureId, Draws>> = { bars, trend, share, count, points, steps, versus, chat, code, pie, dots, poll, quiz, table, flow, calendar, countdown }; // prettier-ignore
+const DRAWS: Readonly<Record<FigureId, Draws>> = { bars, trend, share, count, points, steps, versus, chat, code, pie, dots, poll, quiz, table, flow, calendar, countdown, map, labels }; // prettier-ignore
 
 /** What a card has drawn on it so far into being there, or all of it where it does not build up. Nothing on most cards. */
 export function shapesOn(
@@ -658,10 +592,11 @@ export function shapesOn(
   { figure }: Card,
   shape: FrameId,
   arriving?: Arriving,
+  picture?: Size,
 ): readonly Shape[] | undefined {
   if (!figure) return undefined;
   const { into, lasts } = arriving?.id === 'build' ? arriving : { into: 1e6, lasts: 1 };
-  return DRAWS[figure.kind](title.text, figure.at[shape], into, lasts);
+  return DRAWS[figure.kind](title.text, figure.at[shape], into, lasts, picture);
 }
 /** How long one is to be there, in seconds, for what is on it to be read. */
 export const readIn = (title: Title): number => {

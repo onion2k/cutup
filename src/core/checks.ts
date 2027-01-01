@@ -10,16 +10,35 @@ import { cuesHeard } from './cues';
 import { heardIn, layersAt, captionShown, type Seen } from './at';
 import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
-import { filesOfCards } from './cards';
+import { cardOf, filesOfCards } from './cards';
 import { isOffered } from './fitting';
 import { filesToHear } from './fromscript';
 import { unmeasured } from './grading';
 import { isLetBe } from './letting';
+import { readMap, unknownIn } from './mapped';
 import { planOf } from './plan';
 import { endOf, lengthOf, overlapAt, RATE, type CheckId, type Project } from './project';
 import { cutAll, type Span } from './silences';
 import { longStills } from './stills';
 import { speaks, unread, voiceOf } from './voice';
+
+/** Cards that are drawn from their text and lack something for it: a place that is on no map, or the picture that is labelled. */
+function drawnFromText(project: Project): readonly Check[] {
+  const all = project.layers.flatMap(({ items }) => items.flatMap(({ at, what }) => {
+    const kind = what.kind === 'title' && cardOf(what, project.pack).figure?.kind;
+    return what.kind === 'title' && kind ? [{ at, what, kind }] : [];
+  })); // prettier-ignore
+  const maps = all.flatMap(({ at, what, kind }) => {
+    const { lost } = kind === 'map' ? readMap(what.text) : { lost: [] };
+    return lost.length ? [{ at, lost }] : [];
+  });
+  const bare = all.filter(({ what, kind }) => kind === 'labels' && what.picture === undefined);
+  const lost = maps.flatMap((one) => one.lost);
+  return [
+    ...(maps[0] ? [{ id: 'place' as const, kind: 'error' as const, much: lost.length, words: unknownIn(lost), at: maps[0].at }] : []), // prettier-ignore
+    ...(bare[0] ? [{ id: 'unpictured' as const, kind: 'error' as const, much: bare.length, words: 'A labelled picture has no picture yet.', at: bare[0].at }] : []), // prettier-ignore
+  ];
+}
 
 /** Less than this of nothing, in frames, is seen as a blink. */
 const BLINK = 6;
@@ -224,6 +243,7 @@ function allOf(project: Project, has: (media: string) => boolean = () => true): 
   return [
     ...(lost.length ? [one('missing', 'error', lost.length, `${quoted(lost)} ${lost.length > 1 ? 'are' : 'is'} not here, and would be missing from the video.`, 'files')] : []), // prettier-ignore
     ...(out.length ? [one('shots', 'warning', out.length, out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `S${listed(out).slice(1)} of the script are not in it.`, 'script')] : []), // prettier-ignore
+    ...drawnFromText(project),
     ...said('black', 'warning', gaps, 'The picture is black', over.length ? ` in ${listed(over)}` : ''),
     ...said('hush', 'warning', hushesIn(project), 'Nothing is heard', ' in a shot that is spoken', ' in shots that are spoken'), // prettier-ignore
     ...(uneven.length ? [one('uneven', 'warning', uneven.length, `${quoted(uneven)} ${uneven.length > 1 ? 'are' : 'is'} not evened out with the others yet.`)] : []), // prettier-ignore

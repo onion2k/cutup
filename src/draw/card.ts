@@ -143,7 +143,8 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         if (edge) context.fillRect(x + EDGE, y + EDGE, w - 2 * EDGE, h - 2 * EDGE);
       }
       const picture = title.picture === undefined ? undefined : pictures.get(title.picture);
-      if (!picture || !card.picture) return;
+      // On one that is drawn from its text it lies where that has it.
+      if (!picture || !card.picture || card.figure) return;
       // Whole, and standing on the floor of its box.
       const [x, y, w, h] = card.picture[shape];
       const scale = Math.min(w / picture.width, h / picture.height);
@@ -322,6 +323,13 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         return { one, runs: size < laid.size ? laidIn(line, size).runs : laid.runs, small: size < one.least };
       });
     };
+    /** Outlines as they were read, as reading one of thousands of points takes longer than drawing it. */
+    const outlines = new Map<string, Path2D>();
+    const outlineOf = (path: string) => {
+      const its = outlines.get(path) ?? new Path2D(path);
+      outlines.set(path, its);
+      return its;
+    };
     const figure = (all: readonly Shape[]) => {
       for (const one of all) {
         if ('words' in one) continue;
@@ -331,6 +339,27 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         if ('box' in one) {
           context.roundRect(...one.box, one.round ?? 0);
           context.fill();
+          continue;
+        }
+        if ('picture' in one) {
+          const picture = title.picture === undefined ? undefined : pictures.get(title.picture);
+          context.imageSmoothingQuality = 'high';
+          if (picture) context.drawImage(picture, ...one.picture);
+          continue;
+        }
+        if ('path' in one) {
+          const [x, y, across, down] = one.by;
+          const moved = new Path2D();
+          // It is made larger and not what draws it, or its line would be too, and by more one way than the other.
+          moved.addPath(outlineOf(one.path), new DOMMatrix([across, 0, 0, down, x, y]));
+          context.save();
+          context.roundRect(...one.inside, one.round ?? 0);
+          context.clip();
+          context.lineJoin = 'round';
+          context.lineWidth = one.wide ?? 0;
+          if (one.wide) context.stroke(moved);
+          else context.fill(moved);
+          context.restore();
           continue;
         }
         context.lineWidth = one.wide;

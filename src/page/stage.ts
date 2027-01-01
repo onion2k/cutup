@@ -151,7 +151,8 @@ export function createStage(
     shown.flatMap(({ item, what, arriving, following, sits }) => {
       if (what.kind !== 'title') return [];
       const its = cardOf(what, project?.pack);
-      const shapes = shapesOn(what, its, project?.frame ?? 'wide', arriving);
+      const on = what.picture === undefined ? undefined : sizeOf(what.picture);
+      const shapes = shapesOn(what, its, project?.frame ?? 'wide', arriving, on);
       return [
         {
           ...{ key: item, title: what, card: sits ? sat(its, sits) : its },
