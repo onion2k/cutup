@@ -62,7 +62,7 @@ You cannot hear them, so have them written down before you decide anything.
 
 Captions are only of what is heard. Here the words are on cards.
 
-1. The pictures by `add`, or on cards by the edit `words` with `picture`. Several cards called `title` can be there. `choices` of cards has charts, a big number, lists, steps, two things side by side, a flow, a table, a poll, a quiz, a calendar, a countdown, a conversation and code too, drawn in the style of the pack from their `text`: it says for each how that is written. Use figures that you were given, and never ones you made up.
+1. The pictures by `add`, or on cards by the edit `words` with `picture`. Several cards called `title` can be there. `choices` of cards has charts, a big number, lists, steps, two things side by side, a flow, a table, a poll, a quiz, a calendar, a countdown, a conversation, code, a map and a picture with labels too, drawn in the style of the pack from their `text`: it says for each how that is written. Use figures that you were given, and never ones you made up.
 2. A card and a picture over it are on two layers, the picture in front. Have both come at the same time by the same transition, or one is left alone for a moment.
 3. Have the pictures move, with `movement`, and leave each card for long enough to be read twice.
 

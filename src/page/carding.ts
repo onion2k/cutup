@@ -15,11 +15,13 @@ import {
   setLeaves,
   setTitle,
 } from '../core/edits';
+import { readMap, unknownIn } from '../core/mapped';
 import { hadFrom } from '../core/pack';
 import { overlapAt, type Media, type Project } from '../core/project';
 import { comingRows, leavingRows } from './coming';
 import type { Editor } from './editor';
 import { fold } from './folds';
+import { labellingRow } from './labelling';
 import type { CardPictures } from './looks';
 import { button, group, selectRow, textRow, type Row } from './rows';
 
@@ -80,6 +82,9 @@ export function cardRows(
   more: {
     readonly pictures: () => readonly { readonly id: string; readonly name: string }[];
     readonly take: (id: string) => Promise<string | undefined>;
+    readonly fileOf: (media: string) => File | undefined;
+    /** Has a file be the picture on a card. */
+    readonly choose: (id: string, file: File) => void;
     /** Plays the words of a card as they come. */
     /** As its words come, or as they leave. */
     readonly watch: (id: string, leaves?: boolean) => void;
@@ -104,6 +109,17 @@ export function cardRows(
     said.textContent = how || 'A line each, such as Filmed by: Ada. An empty line begins a new part, and a line with no colon at its start is what that part is called.'; // prettier-ignore
     add(said);
   }
+  if (card.figure?.kind === 'map') {
+    const lost = document.createElement('p');
+    lost.setAttribute('role', 'status');
+    add(lost);
+    row({ element: lost, show: (all: readonly string[]) => {
+      lost.hidden = !all.length;
+      lost.textContent = all.length ? `${unknownIn(all)} Look at how ${all.length > 1 ? 'they are' : 'it is'} spelled, or type the latitude and longitude, such as 51.5, -0.1: ${all[0]}.` : '';
+    } }, (from) => readMap(now(from).text).lost); // prettier-ignore
+  }
+  if (card.figure?.kind === 'labels')
+    row(labellingRow(editor, id, { now: () => now(editor.project), fileOf: more.fileOf, choose: (file) => more.choose(id, file) }), now); // prettier-ignore
   for (const [name, words] of Object.entries(card.asks))
     row(textRow(words, { settle, set: (text) => editor.edit((from) => setTitle(from, id, { words: { [name]: text } }), { doing: `${id} ${name}` }) }), (from) => now(from).words?.[name] ?? ''); // prettier-ignore
   if (card.picture) {
