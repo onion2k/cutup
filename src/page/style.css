@@ -672,6 +672,9 @@ details[open]::details-content {
   gap: 8px;
   margin-top: 16px;
 }
+#sorts {
+  margin-bottom: 12px;
+}
 #bin:empty {
   display: none;
 }

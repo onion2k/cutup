@@ -19,13 +19,14 @@ import {
   overlapAt,
   RATE,
   SPEEDS,
+  type Fit,
   type Item,
   type Look,
   type Project,
   type Shot,
 } from '../core/project';
 import { comingOf, effectAt, movementOf } from '../core/motion';
-import { placeIn } from '../core/shapes';
+import { fitOf, placeIn } from '../core/shapes';
 import { settingsAt, valueAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { TRANSITIONS, transitionBy } from '../draw/transitions';
@@ -52,6 +53,10 @@ export interface Inspector {
   at(): void;
 }
 type Refresh = (project: Project) => void;
+
+/** How a picture can lie in the frame. A video can also fill each shape as far as that cuts nothing off. */
+const waysToLie = (video: boolean) =>
+  [['whole', 'Show all of it'], ...(video ? [['fill', 'Fit every shape'] as const] : []), ['cover', 'Fill the frame']] as const; // prettier-ignore
 
 export function createInspector(
   editor: Editor,
@@ -165,10 +170,10 @@ export function createInspector(
     if (still) setsLength();
     if (!sound) {
       // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
-      const lay = (fit: 'whole' | 'fill') => {
+      const lay = (fit: 'whole' | Fit) => {
         editor.edit((from) => shaping.lay(from, id, fit));
       };
-      if (!title) row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => placeIn(now(from), from.frame).fit ?? 'whole'); // prettier-ignore
+      if (!title) row(choiceRow('In the frame', waysToLie(what.kind === 'video'), lay), (from) => fitOf(what, placeIn(now(from), from.frame).fit)); // prettier-ignore
     }
     if (!sound) {
       const by = shaping.rows(id, now);
@@ -282,10 +287,10 @@ export function createInspector(
     // Of those that have a picture of their own. A card fills the frame as it is.
     const seen = (from: Project) => ids.map((id) => findItem(from, id)!.item).filter(({ what }) => what.kind === 'video' || what.kind === 'image'); // prettier-ignore
     if (seen(project).length) {
-      const lay = (fit: 'whole' | 'fill') =>
+      const lay = (fit: 'whole' | Fit) =>
         void editor.edit((from) => seen(from).reduce((so, { id }) => shaping.lay(so, id, fit), from)); // prettier-ignore
-      row(choiceRow('In the frame', [['whole', 'Show all of it'], ['fill', 'Fill the frame']] as const, lay), (from) => {
-        const all = new Set(seen(from).map((one) => placeIn(one, from.frame).fit ?? 'whole'));
+      row(choiceRow('In the frame', waysToLie(seen(project).every(({ what }) => what.kind === 'video')), lay), (from) => {
+        const all = new Set(seen(from).map((one) => fitOf(one.what, placeIn(one, from.frame).fit)));
         return all.size === 1 ? [...all][0] : undefined;
       }); // prettier-ignore
     }

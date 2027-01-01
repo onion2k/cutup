@@ -3,7 +3,7 @@
  * alone, in which it lies by itself, and the row of all of them under the picture.
  */
 import { setFrame, type Change } from '../core/edits';
-import type { FrameId, Item, Project } from '../core/project';
+import type { Fit, FrameId, Item, Project } from '../core/project';
 import { laid, placedAt } from '../core/motion';
 import { asOthers, isAlone } from '../core/shapes';
 import type { Editor } from './editor';
@@ -15,7 +15,7 @@ export interface Shaping {
   /** Places an item as it is to be where the line is, in the shape on show alone where that is what is wanted. */
   readonly place: (project: Project, id: string, changes: Change) => Project;
   /** Has it lie in the middle of the frame, whole or filling it. */
-  readonly lay: (project: Project, id: string, fit: 'whole' | 'fill') => Project;
+  readonly lay: (project: Project, id: string, fit: 'whole' | Fit) => Project;
   /** What the details say of where an item lies by itself, and how each is shown. */
   rows(id: string, find: (project: Project) => Item): { readonly all: readonly HTMLElement[]; readonly show: (project: Project) => void }; // prettier-ignore
   show(): void;

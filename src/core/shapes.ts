@@ -4,10 +4,36 @@
  * with it in the others.
  */
 import { change, findItem, limited, put, type Change } from './edits';
-import type { FrameId, Item, Own, Place, Project } from './project';
+import { isFit, type Fit, type FrameId, type Item, type Own, type Place, type Project, type What } from './project';
 
 /** Where it is in this shape, and how it lies there. Whatever shows an item goes by this. */
 export const placeIn = (item: Item, frame: FrameId): Own => item.shapes?.[frame] ?? item;
+
+/**
+ * How much of a video can be cut off where it is to fill the frame. Words are kept a twentieth away from each edge by whoever
+ * makes them for a screen, so that much at either side has none.
+ */
+const MOST_CUT = 0.1;
+interface Sides {
+  readonly width: number;
+  readonly height: number;
+}
+/** How a picture of this size lies in a frame: whole, covering it, or whole with its edges going on round it. */
+export function liesIn(
+  kind: What['kind'],
+  fit: Fit | undefined,
+  size: Sides,
+  frame: Sides,
+): 'whole' | 'cover' | 'around' {
+  if (!fit) return 'whole';
+  const [across, down] = [frame.width / size.width, frame.height / size.height];
+  // Worked out as what is seen of it, and a little over, or one at the very limit would go by how a sum is rounded.
+  const seen = Math.min(across, down) / Math.max(across, down);
+  return fit === 'cover' || kind !== 'video' || seen >= 1 - MOST_CUT - 1e-9 ? 'cover' : 'around';
+}
+/** What was chosen of how it lies, by the names it is chosen by. An image that is to fill the frame covers it. */
+export const fitOf = ({ kind }: What, fit: Fit | undefined): Fit | 'whole' =>
+  fit === 'fill' && kind !== 'video' ? 'cover' : (fit ?? 'whole');
 
 /** Whether it lies in this shape by itself. */
 export const isAlone = ({ shapes }: Item, frame: FrameId): boolean => shapes?.[frame] !== undefined;
@@ -36,7 +62,7 @@ export function placed(project: Project, id: string, changes: Change, alone: boo
     if (to === undefined) return project;
     place[key] = to;
   }
-  const own: Own = { place, ...(fit === 'fill' ? { fit } : {}) };
+  const own: Own = { place, ...(isFit(fit) ? { fit } : {}) };
   // One that is put where it is already goes on lying as in the others.
   const same = own.fit === was.fit && JSON.stringify(place) === JSON.stringify(was.place);
   const next = same ? project : written(project, { ...item, shapes: { ...item.shapes, [frame]: own } });

@@ -11,7 +11,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
     npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
-    npm run test:slow      all that is heard in sound, and all that is not, on the processor (~2.5 min)
+    npm run test:slow      all that is heard in sound, and all that is not, on the processor (~5 min)
     npm run smoke          a build, and the browser tests against it, WebGL done in software, those of playing by themselves at the end (~1 min)
     npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
     npm run check          the quick check, the slow tests, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~4 min)
@@ -41,7 +41,7 @@ pinned to a version whose browser is on this machine.
   - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture and goes on doing so
     by `withMusic`, which the editor runs after every edit. `silences.ts`: finds what is quiet in an item
     and cuts it out, or out of all that is spoken by `cutAll`, which takes along what lies over it. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
-  - `shapes.ts`: where an item is in each shape. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
+  - `shapes.ts`: where an item is in each shape, and by `liesIn` how: a video that is to `fill` covers a shape near its own, and is whole in any other with its edges going on round it, which `draw/compositor.ts` draws. One that is to `cover` always does. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
@@ -182,7 +182,7 @@ pinned to a version whose browser is on this machine.
   - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
     **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
   - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
-    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files, one kind at a time, and what is said for shots is a kind of its own. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
     The cards of `MORE` are shown there as they will look, by `createCardPictures` of `looks.ts`, once they are unfolded.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
@@ -190,7 +190,7 @@ pinned to a version whose browser is on this machine.
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
-    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. One that is `past` is offered no more, and goes on reading where it was chosen. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
@@ -318,8 +318,10 @@ wrote it, and is never written again.
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
 - **Files that are chosen:** a size it cannot go under, before and after a longer edit; one that comes out too large; grain all over it; a cover with no title, called off as it is drawn, or without its captions; captions that go on through a cut, are said twice, are empty, or are gone since; what is remembered damaged; no sound, a moment of it, or silence, which stays silent.
 - **Checks before saving:** a hook that is not wanted, or written and not filmed; under 15 s, which needs none; a card over a clip that goes on, or that hides it; a picture that stops moving partway; music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
+- **The files by kind:** none; one kind alone, which offers no choice; the last of a kind taken away, and undone; several kinds in one lot; a voice that comes as one reads, which changes nothing on show; a font of the pack.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
+- **A video in a shape unlike its own:** tall in wide, and the other way; a tenth cut off, or a little more; made smaller, until it lies over others; moved or turned; in a transition; with effects; half clear; clear edges; told to cover the frame all the same; an image, which covers it.
 - **By itself in one shape:** moved in all while it is by itself in one; back to where the others are, which leaves it by itself; whole in one and filling the
   others; with points, then cut, trimmed or sped up; its look pasted on a card; a sound, which is in no place; the row closed as it draws, or the graphics card lost.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
@@ -470,6 +472,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A part of the plan that is a few seconds long has no room for its name on the timeline, and on a phone is pressed in the script. The pack editor has no plan, and an assistant cannot change one.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
+- What goes on round a video in a shape unlike its own is as good as its edges are plain: of anything filmed it is a glow. That a tenth of one can be cut off is by the usual margin for words, and a guess. A clip made for tall is small in wide, where only one made for that is large. What it costs on a graphics card has not been measured.
 - The background of a shot with nothing filmed stands still and is cut to and from. It is the same for all of them, and is changed in the title card of the pack alone.
 - Where a clip is shorter than the voice of its shot the background is seen for the rest, or black for less than half a second.
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
@@ -480,7 +483,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
-- How a voice says names and rare words, which it guesses. Nobody has listened to any but Heart, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full one, Tilly, reads for itself, and says tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.
+- How a voice says names and rare words, which it guesses. Nobody but the owner has listened to them, to a few lines of each British one, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full ones read for themselves, and say tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.
 - Nobody has listened to a full voice slowed down or sped up, only what hears words, which understood five from 70% to 140%. How long one takes over a script on a Mac or a phone is not known: on the machine it was built on it read 1.5 times as fast
   as it is said. When its words are said was off by 0.04 s at the middle, 0.08 s for one in ten and 0.17 s at most, going by small voices timed by each other, at 189 words. It says A.I. wrong, and AI right.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.

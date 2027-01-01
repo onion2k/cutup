@@ -63,6 +63,7 @@ import {
   type Effect,
   type FrameId,
   type Graded,
+  isFit,
   type Item,
   type Layer,
   type Limited,
@@ -503,7 +504,7 @@ function shapesOf(value: unknown): Item['shapes'] {
   const all = Object.keys(FRAMES).flatMap((frame): [string, Own][] => {
     const own = loose(given[frame]);
     const place = own && placeOf(own.place);
-    return place ? [[frame, { place, ...(own.fit === 'fill' ? { fit: own.fit } : {}) }]] : [];
+    return place ? [[frame, { place, ...(isFit(own.fit) ? { fit: own.fit } : {}) }]] : [];
   });
   return all.length ? Object.fromEntries(all) : undefined;
 }
@@ -526,7 +527,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
   return {
     ...{ at, lasts, what, place, opacity, volume, effects },
     ...('speed' in what ? fadesOf(given.fades) : {}),
-    ...(given.fit === 'fill' ? { fit: given.fit } : {}),
+    ...(isFit(given.fit) ? { fit: given.fit } : {}),
     ...(shapes ? { shapes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),

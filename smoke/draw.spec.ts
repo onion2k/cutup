@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Shown } from '../src/core/at';
 import { shaderFrom } from '../src/draw/shader';
-import { apart, BRICKS, colourAt, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, see, shown, svg, test, video, WHOLE } from './app'; // prettier-ignore
+import { apart, BRICKS, colourAt, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
 
 const [TRANSITIONS, EFFECTS] = ['transitions', 'effects'].map((all) => readdirSync(`src/draw/${all}`).map((name) => name.replace('.glsl', ''))) as [string[], string[]]; // prettier-ignore
 /** All that can be chosen for one, by what its file says. */
@@ -368,6 +368,39 @@ test('one held on its side by the phone stands upright', async ({ page }) => {
   const x = 0.5 - wide / 2;
   const bars = Array.from({ length: 8 }, (_, i) => colourAt(drawn!, x + wide / 6, 1 - (i + 0.5) / 8)[0]!);
   expect(bars.reduce((sum, bar, i) => sum + (bar > 128 ? 1 << i : 0), 0)).toBe(8);
+});
+
+test('the edges of a clip go on round it: turned by the phone, with an effect on it, and as it becomes another', async ({
+  page,
+}) => {
+  const [turned, tall] = (await open(page, 'turned.mov', 'tall.mp4')) as [string, string];
+  await lay(page, [item('n10', 0, 30, video(turned)), item('n11', 30, 30, video(tall))]);
+  const its = (id: string, media: string, more: Partial<Shown> = {}) => shown(id, video(media), { seconds: 10.5 / 30 + 0.001, fit: 'fill', ...more }); // prettier-ignore
+  const transition = { id: 'Fade', settings: {} };
+  const [upright, plain, bent, joined, clear] = (await see(
+    page,
+    [{ layer: 'a', one: its('n10', turned) }],
+    [{ layer: 'a', one: its('n11', tall) }],
+    [{ layer: 'a', one: its('n11', tall, { effects: [{ id: 'Blur', settings: {}, strength: 0.1 }] }) }],
+    [{ layer: 'a', from: its('n11', tall), to: its('n11', tall), transition, progress: 0.5 }],
+    [{ layer: 'a', one: its('n11', tall, { opacity: 0.5 }) }],
+  )) as [Drawn, Drawn, Drawn, Drawn, Drawn];
+  // Its bars are up its left side, and right beside that they are as they are in it.
+  const left = 0.5 - ((9 / 16) * (96 / 256)) / 2;
+  const bars = (x: number) => Array.from({ length: 8 }, (_, i) => colourAt(upright, x, 1 - (i + 0.5) / 8)[0]! > 128);
+  expect(bars(left - 0.01)).toEqual(bars(left + 0.01));
+  expect(bars(left - 0.01).filter(Boolean)).toHaveLength(1);
+  // All along the edge of the other is one colour, and that is all there is beside it, right out to the corners.
+  const ground = colourAt(plain, 0.5, 0.5);
+  for (const [drawn, by] of [
+    [plain, 1],
+    [bent, 1],
+    [joined, 1],
+    [clear, 0.5],
+  ] as const)
+    // prettier-ignore
+    for (const [x, y] of [[0.01, 0.01], [0.3, 0.1], [0.34, 0.5], [0.7, 0.9], [0.99, 0.99]] as const) // prettier-ignore
+      colourAt(drawn, x, y).forEach((part, i) => expect(Math.abs(part - ground[i]! * by)).toBeLessThanOrEqual(3));
 });
 
 test('the same frame is the same picture, however it was come to', async ({ page }) => {

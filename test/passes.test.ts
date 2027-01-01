@@ -34,18 +34,50 @@ it('lays each whole in the frame, by its own proportions, and then by its place'
   ]);
 });
 
-it('fills the frame with one that is to, over its edges and not up to them, and then goes by its place', () => {
+it('covers the frame with one that is to, over its edges and not up to them, and then goes by its place', () => {
   const portrait = { width: 1080, height: 1350 };
   const place = { x: 0.25, y: 0.5, size: 2, turn: 0 };
   const laid = (item: string, frame: typeof FRAME, more: Partial<Shown> = {}) =>
-    passesFor([{ layer: 'n1', one: shown(item, { fit: 'fill', ...more }) }], sizes, frame);
+    passesFor([{ layer: 'n1', one: shown(item, { fit: 'cover', ...more }) }], sizes, frame);
   // Square in a wide frame goes by the width, and one four times as wide as it is high by the height of either.
   expect(laid('a', FRAME)).toMatchObject([{ middle: [960, 540], half: [960, 960] }]);
   expect(laid('b', FRAME)).toMatchObject([{ half: [2160, 540] }]);
   expect(laid('b', portrait)).toMatchObject([{ middle: [540, 675], half: [2700, 675] }]);
   expect(laid('a', portrait, { place })).toMatchObject([{ middle: [270, 675], half: [1350, 1350] }]);
-  const joined = passesFor([{ ...join('a', 'b'), to: shown('b', { fit: 'fill' }) }], sizes, FRAME);
+  const joined = passesFor([{ ...join('a', 'b'), to: shown('b', { fit: 'cover' }) }], sizes, FRAME);
   expect(joined).toMatchObject([{ to: 'from', half: [540, 540] }, { to: 'to', half: [2160, 540] }, { kind: 'join' }]);
+});
+
+it('has a video fill a shape near its own, and in any other be whole with its edges going on round it', () => {
+  const clips = new Map([
+    ['tall', { width: 1080, height: 1920 }],
+    ['laptop', { width: 1600, height: 1000 }],
+    ['phone', { width: 1000, height: 2000 }],
+  ]);
+  const lies = (item: string, frame: typeof FRAME, more: Partial<Shown> = {}) => {
+    const [pass] = passesFor([{ layer: 'n1', one: shown(item, { fit: 'fill', ...more }) }], clips, frame);
+    return pass?.kind === 'place' ? [...pass.half, pass.around] : undefined;
+  };
+  const shapes = [FRAME, { width: 1080, height: 1080 }, { width: 1080, height: 1350 }, { width: 1080, height: 1920 }];
+  // By its height in each but its own, which it fills to the last dot with nothing round it.
+  expect(shapes.map((frame) => lies('tall', frame))).toEqual([
+    [303.75, 540, 1],
+    [303.75, 540, 1],
+    [379.6875, 675, 1],
+    [540, 960, undefined],
+  ]);
+  // Just a tenth of this is cut off, which is as much as can be, and a little more than that of a long phone.
+  expect(lies('laptop', FRAME)).toEqual([960, 600, undefined]);
+  expect(lies('phone', shapes[3]!)).toEqual([480, 960, 1]);
+  // What is round it goes as it is made smaller, until it is one that lies over others.
+  const sized = (size: number) => lies('tall', FRAME, { place: { x: 0.5, y: 0.5, size, turn: 0 } })?.[2];
+  expect([2, 1, 0.9, 0.8, 0.3].map(sized)).toEqual([1, 1, expect.closeTo(0.5, 6), undefined, undefined]);
+  // One that was told to covers it all the same, as does an image, of which nobody said so but on purpose.
+  expect(lies('tall', FRAME, { fit: 'cover' })).toEqual([960, expect.closeTo(1706.667, 3), undefined]);
+  const image = { ...shown('n9', { fit: 'fill' }), what: { kind: 'image', media: 'tall' } as const };
+  expect(passesFor([{ layer: 'n1', one: image }], clips, FRAME)).toMatchObject([
+    { half: [960, expect.closeTo(1706.667, 3)] },
+  ]);
 });
 
 it('lays the two of a transition aside, the one before in from and the other in to, and joins them', () => {

@@ -91,6 +91,37 @@ test('what is moved in one shape alone is as it was in all others, on the page a
   }
 });
 
+test('a clip made for a tall video keeps what is near its top and its bottom in every shape, on its own ground', async ({
+  page,
+}) => {
+  // Blue all over, with a white bar from side to side a tenth of the way from its top, and another as far from its bottom.
+  await open(page);
+  await page.locator('#files').setInputFiles('smoke/clips/tall.mp4');
+  await expect(page.locator('.item')).toHaveCount(1);
+  await every(page).click();
+  await go(page, 10);
+  expect((await project(page)).layers.flatMap(({ items }) => items).map(({ fit }) => fit)).toEqual(['fill']);
+  /** The colour at the two bars, in the middle, and beside the picture half way down. */
+  const at = async (name: string) => {
+    const colours = await one(page, name).locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      const at = (x: number, y: number) => [...data.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4)].slice(0, 3); // prettier-ignore
+      return [at(0.5, 0.1), at(0.5, 0.9), at(0.5, 0.5), at(0.02, 0.5), at(0.98, 0.3)];
+    }); // prettier-ignore
+    return colours.map(([r, , b]) => (r! > 180 ? 'white' : b! > 100 && r! < 80 ? 'blue' : 'neither'));
+  };
+  for (const name of NAMES) await expect.poll(() => at(name), name).toEqual(['white', 'white', 'blue', 'blue', 'blue']);
+
+  // One that is to cover the frame whatever is cut off does, and is told from the other in the details.
+  await page.locator('.item').click();
+  await expect(details(page).getByRole('button', { name: 'Fit every shape' })).toHaveAttribute('aria-pressed', 'true');
+  await details(page).getByRole('button', { name: 'Fill the frame' }).click();
+  await expect.poll(() => at('Wide')).toEqual(['blue', 'blue', 'blue', 'blue', 'blue']);
+  expect(await at('Tall')).toEqual(['white', 'white', 'blue', 'blue', 'blue']);
+  await details(page).getByRole('button', { name: 'Show all of it' }).click();
+  await expect.poll(() => at('Wide')).toEqual(['white', 'white', 'blue', 'neither', 'neither']);
+});
+
 test('it is placed as in the other shapes again, by the keyboard, and all of it can be undone', async ({ page }) => {
   await red(page);
   await shapeOf(page).selectOption('square');
@@ -99,7 +130,7 @@ test('it is placed as in the other shapes again, by the keyboard, and all of it 
   await page.keyboard.press('Enter');
   await details(page).getByRole('button', { name: 'Fill the frame' }).click();
   const alone = await first(page);
-  expect(alone.shapes).toEqual({ square: { place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, fit: 'fill' } });
+  expect(alone.shapes).toEqual({ square: { place: { x: 0.5, y: 0.5, size: 1, turn: 0 }, fit: 'cover' } });
   expect(alone.fit).toBeUndefined();
   await expect(details(page).getByRole('button', { name: 'Fill the frame' })).toHaveAttribute('aria-pressed', 'true');
   await details(page).getByRole('button', { name: 'Place it as in the other shapes' }).focus();

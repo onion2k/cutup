@@ -216,7 +216,10 @@ export function broken(project: Project): string[] {
       }
       for (const own of [item, ...Object.values(item.shapes ?? {})]) {
         for (const of of ['x', 'y', 'size', 'turn'] as const) varies(own.place[of], of);
-        say(!('fit' in own) || own.fit === 'fill', `${item.id} neither fills the frame nor says nothing of it`);
+        say(
+          !('fit' in own) || own.fit === 'fill' || own.fit === 'cover',
+          `${item.id} neither fills the frame nor says nothing of it`,
+        );
       }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
