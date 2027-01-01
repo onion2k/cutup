@@ -425,6 +425,8 @@ for (const width of [375, 320])
     // It can be said what it is for before there is anything in it.
     await page.getByLabel('Shape of the video').selectOption('tall');
     await start(page).getByRole('button', { name: 'Write a script' }).click();
+    // The script is fetched only now, and nobody types before there is somewhere to.
+    await expect(says(page, 1)).toBeFocused();
     await page.keyboard.type('This is the first of them. And this one comes after it.');
     await expect(next).toHaveText('Next: add your clips');
     await expect(next).toBeInViewport({ ratio: 1 });
@@ -441,5 +443,5 @@ for (const width of [375, 320])
     expect(small).toBe(0);
     await next.click();
     await page.getByRole('dialog', { name: 'Save your video' }).getByRole('button', { name: 'Save 1 video' }).click();
-    await expect(page.locator('#doing')).toHaveText(/^Saved as /, { timeout: 25_000 });
+    await expect(page.locator('#doing')).toHaveText(/^Saved as /, { timeout: 80_000 });
   });

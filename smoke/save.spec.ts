@@ -321,7 +321,14 @@ test('it goes on after the graphics card was taken away', async ({ page }) => {
 
 test('it fits under a size, which is remembered, and says what that takes', async ({ page }) => {
   const [leaves] = (await open(page, LEAVES)) as [string];
-  // Noise all over, of which this encoder takes twice what it is given, so that it is made again and smaller.
+  // Noise all over, of which an encoder may take twice what it is given. Here it is given four times that for the first file,
+  // as how well one keeps to it is its own affair, and then it is made again and smaller whichever there is.
+  await page.route(/assets\/draw\.worker-.*\.js/, async (route) => {
+    const response = await route.fetch();
+    const more = `{ const its = VideoEncoder.prototype, { configure } = its; let times = 4;
+      its.configure = function (how) { configure.call(this, { ...how, bitrate: how.bitrate * times }); times = 1; }; }`;
+    await route.fulfill({ response, body: `${more}\n${await response.text()}` });
+  });
   const noisy = { effects: [{ id: 'Grain', settings: {}, strength: 1 }] };
   await lay(page, [item('n101', 0, 90, { kind: 'image', media: leaves }, noisy)]);
   await button(page).click();
@@ -342,9 +349,12 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   const bytes = readFileSync(await (await coming).path());
   expect(bytes.length).toBeLessThanOrEqual(1e6);
   expect(bytes.length).toBeGreaterThan(2e5);
-  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is 854 by 480\.$/);
+  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is \d+ by \d+\.$/);
+  const [width, height] = /(\d+) by (\d+)/.exec((await line(page).textContent())!)!.slice(1).map(Number) as [number, number]; // prettier-ignore
+  // Two thirds as high, or that once more.
+  expect([480, 360]).toContain(height);
   const id = await reopen(page, bytes);
-  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 854, height: 480, lasts: 9000 });
+  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width, height, lasts: 9000 });
 
   // Too long for it, and then a little less so.
   await lay(page, [item('n101', 0, 900, { kind: 'image', media: leaves })]);

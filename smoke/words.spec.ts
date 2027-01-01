@@ -186,6 +186,8 @@ test('captions come as their panel says, and the file is as the preview', async 
   const way = settings(page).getByLabel('Text animation');
   await way.selectOption('Rise up');
   expect((await project(page)).appears).toEqual({ id: 'rise', by: 'word', lasts: 12 });
+  // It plays that by itself, and is not gone about in before it has stopped.
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back to editing' }).click();
   await expect(looks).toBeFocused();
