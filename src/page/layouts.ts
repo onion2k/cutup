@@ -105,7 +105,9 @@ export function createLayouts(
         fills.hidden = !more;
         fills.textContent = `Add the ${isLayout(now) && now === 'reveal' ? 'clip that is shown after' : 'next clip'}`;
         const { item } = findItem(project, id)!;
-        within.hidden = !item.panes || item.what.kind === 'empty';
+        const pane = item.panes?.[project.frame];
+        // One whose part is all of the frame is moved as any other is.
+        within.hidden = !pane || (pane.wide === 1 && pane.high === 1) || item.what.kind === 'empty';
         if (inside === id) within.setAttribute('aria-pressed', 'true');
         // As a button that is one of several to choose from has no line round it.
         else within.removeAttribute('aria-pressed');
