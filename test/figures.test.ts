@@ -1,0 +1,172 @@
+/** Cards that are drawn from what is typed on them: what each line comes to, with places worked out by hand, and that nothing leaves its room. */
+import { describe, expect, it } from 'vitest';
+import type { Arriving } from '../src/core/appearing';
+import { cardOf, cardsIn, nameOfTitle, startOf, type Box, type Title } from '../src/core/cards';
+import { clearOf } from '../src/core/clear';
+import { addCard, appearAlike, findItem, idOf, setAppears } from '../src/core/edits';
+import { countedTo, MORE, moreOf, shapesOn, worthOf, type Shape } from '../src/core/figures';
+import { SHAPES } from '../src/core/look';
+import { USUAL_PACK } from '../src/core/pack';
+import { contrast } from '../src/core/packing';
+import { FRAMES, LONGEST_TEXT, newProject, type Project } from '../src/core/project';
+import { readProject, writeProject } from '../src/core/reading';
+import { LOOKS } from '../src/looks/looks';
+
+const title = (style: string, text = MORE[style]!.text): Title => ({ kind: 'title', style, text });
+const build = (into: number, lasts = 300): Arriving => ({ id: 'build', by: 'word', into, lasts });
+const drawn = (style: string, text?: string, arriving?: Arriving, shape: keyof typeof FRAMES = 'wide') =>
+  shapesOn(title(style, text), MORE[style]!, shape, arriving)!;
+const wordsIn = (shapes: readonly Shape[]) =>
+  shapes.flatMap((one) => ('words' in one && one.on !== 0 ? [one.words] : []));
+const boxes = (shapes: readonly Shape[]) => shapes.flatMap((one) => ('box' in one ? [one] : []));
+const FIGURES = Object.keys(MORE).filter((id) => MORE[id]!.figure);
+
+describe('a number that is written', () => {
+  it('is worth what it says, with what stands for thousands and more', () => {
+    for (const [says, worth] of [['40', 40], ['37%', 37], ['$1,200', 1200], ['3.5M', 3.5e6], ['12k', 12e3], ['−4', -4], ['-0.5 points', -0.5], ['2 bags', 2], ['none', 0], ['', 0]] as const)
+      expect(worthOf(says), says).toBe(worth);
+  }); // prettier-ignore
+  it('is counted up to as it is written, and is just that at the end', () => {
+    expect(['37%', '$1,200', '3.5M', '1,234,567', 'none'].map((says) => countedTo(says, 0.5))).toEqual(['19%', '$600', '1.8M', '617,284', 'none']); // prettier-ignore
+    expect(countedTo('$12,000.50 a day', 0.25)).toBe('$3,000.13 a day');
+    for (const says of ['007', '1,2,3', '4.50']) expect(countedTo(says, 1)).toBe(says);
+  });
+});
+
+describe('a bar chart', () => {
+  const text = 'How far\nOne: 50\nTwo: 100\nThree: 25';
+  it('has a bar for each line, as long as its number, and the longest in its colour', () => {
+    // The room is 1,696 wide, of which the longest has 0.56.
+    const all = boxes(drawn('bars', text));
+    expect(all.map(({ box }) => Math.round(box[2]))).toEqual([475, 950, 237]);
+    expect(all.map(({ box }) => Math.round(box[0]))).toEqual([587, 587, 587]);
+    expect(all.map(({ colour }) => colour)).toEqual(['ink', 'accent', 'ink']);
+    expect(wordsIn(drawn('bars', text))).toEqual(['How far', 'One', '50', 'Two', '100', 'Three', '25']);
+  });
+  it('goes to either side of nought where some are less, and is none where none are numbers', () => {
+    const [down, up] = boxes(drawn('bars', 'x\nA: -50\nB: 150')) as [{ box: Box }, { box: Box }];
+    expect(down.box[0] + down.box[2]).toBeCloseTo(up.box[0]);
+    expect(up.box[2]).toBeCloseTo(3 * down.box[2]);
+    expect(boxes(drawn('bars', 'x\nA: many\nB: few')).map(({ box }) => box[2])).toEqual([4, 4]);
+  });
+  it('grows, one after another, and is done by the middle of it', () => {
+    const longs = [0, 15, 30, 45, 150].map((into) => boxes(drawn('bars', text, build(into))).map(({ box }) => box[2]));
+    for (const i of [0, 1, 2]) for (let k = 1; k < longs.length; k++) expect(longs[k]![i]).toBeGreaterThanOrEqual(longs[k - 1]![i]!); // prettier-ignore
+    expect(longs[0]).toEqual([4, 4, 4]);
+    expect(drawn('bars', text, build(150))).toEqual(drawn('bars', text));
+  });
+});
+
+it('a line chart goes through each number, from a floor of nought', () => {
+  const [floor, line] = drawn('trend', 'x\nA: 0\nB: 10\nC: 5').flatMap((one) => ('line' in one ? [one.line] : []));
+  expect(line).toHaveLength(3);
+  const [a, b, c] = line!.map(([, y]) => y) as [number, number, number];
+  expect(a).toBe(floor![0]![1]);
+  expect(c).toBeCloseTo((a + b) / 2);
+  const halfway = drawn('trend', 'x\nA: 0\nB: 10\nC: 5', build(10)).flatMap((one) => ('line' in one ? [one.line] : []))[1]!; // prettier-ignore
+  expect(halfway.at(-1)![0]).toBeLessThan(line![2]![0]);
+});
+
+it('a ring is as full as it says, and never more than full', () => {
+  const part = (text: string) => drawn('share', text).flatMap((one) => ('ring' in one ? [one.part] : []))[1];
+  expect(['73%\nx', '3 of 4\nx', '1/5', '250%', 'nothing', '-5%', '3 of 0'].map(part)).toEqual([0.73, 0.75, 0.2, 1, 0, 0, 1]); // prettier-ignore
+});
+
+it('a side by side has a panel for each part, and a conversation a side for each who speaks', () => {
+  expect(boxes(drawn('versus', 'A\none\n\nB\ntwo\n\nC')).map(({ box }) => Math.round(box[2]))).toEqual([539, 539, 539]);
+  const says = boxes(drawn('chat', 'Ada: Hi\nBo: Hello\nBo: There\nAda: Bye'));
+  expect(says.map(({ box }) => box[0] === 112)).toEqual([true, false, false, true]);
+  for (const { box } of says.slice(1, 3)) expect(box[0] + box[2]).toBeCloseTo(1808);
+  // Whoever goes on speaking is not named again.
+  expect(wordsIn(drawn('chat', 'Ada: Hi\nBo: Hello\nBo: There'))).toEqual(['ADA', 'Hi', 'BO', 'Hello', 'There']);
+});
+
+it('code comes a letter at a time, and keeps how far in each line begins', () => {
+  const at = (into: number) => drawn('code', 'ab\n  cd', build(into, 100)).flatMap((one) => ('words' in one ? [[one.words, one.letters, one.at[0]]] : [])); // prettier-ignore
+  // Of eight letters with the ends of lines, all are there after 70 of the 100.
+  expect(at(0)).toEqual([['ab', 1, 162], ['cd', 0, 210]]); // prettier-ignore
+  expect(at(34).map(([, letters]) => letters)).toEqual([4, 1]);
+  expect(at(69)[1]![1]).toBeGreaterThanOrEqual(2);
+});
+
+describe.each(FIGURES)('what is drawn of %s', (style) => {
+  const TEXTS = [MORE[style]!.text, '', ' \n\n ', 'One', 'W'.repeat(LONGEST_TEXT), 'x\n'.repeat(LONGEST_TEXT / 2), 'a: 1\n'.repeat(LONGEST_TEXT / 5), 'A: -5\nB: 1e9\n\nC: : :\nשלום: 4', '\u{1F600}'.repeat(250)]; // prettier-ignore
+  it.each(SHAPES)('stays in its room, clear of phones, whatever it says, at any moment, %s', (shape) => {
+    const { width, height } = FRAMES[shape];
+    const clear = clearOf(shape) ?? { left: 0, top: 0, right: 1, bottom: 1 };
+    const [x, y, w, h] = MORE[style]!.figure!.at[shape];
+    expect(x).toBeGreaterThanOrEqual(clear.left * width);
+    expect(y).toBeGreaterThanOrEqual(clear.top * height);
+    expect(x + w).toBeLessThanOrEqual(clear.right * width);
+    expect(y + h).toBeLessThanOrEqual(clear.bottom * height);
+    for (const text of TEXTS)
+      for (const arriving of [undefined, build(0), build(7), build(100), build(299), build(0, 1), build(2, 5)])
+        for (const one of drawn(style, text, arriving, shape)) {
+          const at = 'box' in one ? one.box : 'words' in one ? one.at : 'ring' in one ? ([one.ring[0] - one.ring[2], one.ring[1] - one.ring[2], 2 * one.ring[2], 2 * one.ring[2]] as const) : undefined; // prettier-ignore
+          const all = at ? [at] : 'line' in one ? one.line.map(([left, top]): Box => [left, top, 0, 0]) : [];
+          for (const [left, top, wide, high] of all) {
+            expect([left, top, wide, high].every(Number.isFinite), `${text.slice(0, 20)} ${JSON.stringify(one)}`).toBe(true); // prettier-ignore
+            expect(Math.min(wide, high), `${text.slice(0, 20)} ${JSON.stringify(one)}`).toBeGreaterThanOrEqual(0);
+            expect(left).toBeGreaterThanOrEqual(x - 1);
+            expect(left + wide).toBeLessThanOrEqual(x + w + 1);
+            expect(top).toBeGreaterThanOrEqual(y - 1);
+            // What comes up from below is that much lower at first.
+            expect(top + high).toBeLessThanOrEqual(y + h + 61);
+          }
+          expect(one.on ?? 1).toBeGreaterThanOrEqual(0);
+          expect(one.on ?? 1).toBeLessThanOrEqual(1);
+        }
+  });
+  it('has every word that was typed, and is whole before it is over', () => {
+    const whole = drawn(style);
+    const said = wordsIn(whole).join(' ').toLowerCase();
+    for (const word of MORE[style]!.text.toLowerCase().match(/[^\s:]+/g)!) expect(said).toContain(word);
+    const late = drawn(style, undefined, build(270));
+    expect(JSON.stringify(late).replace(/"letters":\d+/g, '')).toBe(JSON.stringify(whole).replace(/"letters":\d+/g, '')); // prettier-ignore
+  });
+});
+
+describe('a card that is drawn from its text', () => {
+  const put = (style: string, from: Project = newProject()) => addCard(from, style, 0);
+  it('is put in with something on it, builds up, and is there for long enough to be read', () => {
+    for (const style of FIGURES) {
+      const made = put(style);
+      const { item } = findItem(made, idOf(made))!;
+      expect(item.what).toMatchObject({ kind: 'title', style, text: MORE[style]!.text, appears: { id: 'build' } });
+      expect(item.lasts).toBeGreaterThan(4 * 30);
+      expect(readProject(JSON.parse(writeProject(made)))).toEqual({ project: made, problems: [] });
+    }
+    const plain = put('part');
+    expect(findItem(plain, idOf(plain))!.item.what).not.toHaveProperty('appears');
+  });
+  it('is known by its first line, and is looked for among the cards last', () => {
+    expect(nameOfTitle(title('bars'), undefined)).toBe('Players still there');
+    expect(nameOfTitle(title('bars', ''), undefined)).toBe('Bar chart');
+    expect(moreOf('constructor')).toBeUndefined();
+    const own = { ...USUAL_PACK, cards: { chat: { text: 'Mine', look: cardOf({ style: 'strip' }, undefined) } } };
+    expect(cardOf({ style: 'chat' }, own)).toBe(own.cards.chat.look);
+    expect(startOf('chat', own).text).toBe('Mine');
+    const mine = { ...newProject(), pack: own };
+    expect(cardsIn(mine).filter((id) => id === 'chat')).toHaveLength(1);
+    const made = put('chat', mine);
+    expect(findItem(made, idOf(made))!.item.what).not.toHaveProperty('appears');
+  });
+  it('alone builds up, and hands that on to no other', () => {
+    const one = put('title');
+    expect(setAppears(one, idOf(one), { id: 'build' })).toBe(one);
+    const both = put('bars', one);
+    expect(appearAlike(both, idOf(both))).toBe(both);
+    const risen = setAppears(both, idOf(one), { id: 'rise' });
+    expect(appearAlike(risen, idOf(one))).toBe(risen);
+  });
+  it('can be read in the colours of every look that comes with Cutup', () => {
+    for (const {
+      pack: { colours, from },
+    } of LOOKS) {
+      expect(contrast(colours.ink, colours.paper), from.name).toBeGreaterThan(4.5);
+      // Large, or a shape.
+      expect(contrast(colours.accent, colours.paper), from.name).toBeGreaterThan(3);
+      expect(Math.max(contrast(colours.paper, colours.accent), contrast(colours.ink, colours.accent)), from.name).toBeGreaterThan(3.5); // prettier-ignore
+    }
+  });
+});

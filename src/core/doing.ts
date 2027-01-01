@@ -638,6 +638,8 @@ export const DOINGS = {
         return next === project ? already(project, 'Captions come so') : { project: next, said: `Captions come by ${way}.` }; // prettier-ignore
       }
       if (itemIn(project, id).item.what.kind !== 'title') refuse(`${id} is no card, and has no words.`);
+      const { what } = itemIn(project, id).item;
+      if (way === 'build' && what.kind === 'title' && !cardOf(what, project.pack).figure) refuse(`Only a card that is drawn from its text, such as a bar chart, can build up, and ${id} is none.`); // prettier-ignore
       const next = edits.setAppears(project, id, to);
       return next === project ? already(project, `Its words come so`) : { project: next, said: `The words of ${id} come by ${way}.` }; // prettier-ignore
     },

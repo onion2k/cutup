@@ -79,6 +79,8 @@ export const WAYS = {
   roll: { name: 'Roll up like credits', throughout: true, pose: () => ({}) },
   turns: { name: 'One part at a time', throughout: true, pose: () => ({}) },
   drift: { name: 'Drift slowly', throughout: true, pose: () => ({}) },
+  // Of one that is drawn from its text alone. `figures.ts` has how.
+  build: { name: 'Build up', throughout: true, pose: () => ({}) },
   grow: { name: 'Grow slowly', throughout: true, pose: () => ({}) },
 } as const satisfies Record<string, Way>;
 export type WayId = keyof typeof WAYS;

@@ -15,6 +15,7 @@ import {
   setTitle,
   split,
 } from '../src/core/edits';
+import { MORE } from '../src/core/figures';
 import { enoughFor, ranTo, turnTo, wentTo } from '../src/core/going';
 import { listOut, partsOf } from '../src/core/listing';
 import { lookFrom } from '../src/core/look';
@@ -92,7 +93,8 @@ describe('a card that moves throughout', () => {
   });
   it('goes on through any cut as if there were none, until it is told anew', () => {
     for (const id of Object.keys(WAYS).filter(isThroughout)) {
-      const plain = card();
+      // Only what is drawn from its text builds up.
+      const plain = id === 'build' ? setTitle(card(), idOf(card()), { style: 'bars' }) : card();
       const project = setAppears(plain, idOf(plain), { id });
       const once = split(project, idOf(plain), 50);
       const twice = split(once, idOf(once), 80);
@@ -227,7 +229,7 @@ describe('a card that is put in to move', () => {
   });
   it('is offered by a pack that was made before it was', () => {
     const packed: Project = { ...newProject(), pack: { ...USUAL_PACK, cards: { title: { text: 'x' } } } };
-    expect(cardsIn(packed)).toEqual(['title', 'list', 'ticker']);
+    expect(cardsIn(packed)).toEqual(['title', 'list', 'ticker', ...Object.keys(MORE)]);
     expect(styles(addCard(packed, 'list', 0))).toBe('list');
   });
 });

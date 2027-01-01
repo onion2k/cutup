@@ -87,6 +87,9 @@ pinned to a version whose browser is on this machine.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. `alike.ts`: that, and its transitions and `joins`, how long they take, on a video that is there already, for many at once. A pack can have a look of its own for any card, and cards of its own,
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
+  - `figures.ts`: cards that are drawn from what is typed on them: charts, a ring, a big number, lists, steps, two sides, a conversation, code. Each is worked out there as plain shapes, by `shapesOn`, for the page to
+    send along and `draw/card.ts` to draw, so that nothing of it is known in two places. `MORE` is all there are. No pack has them, and each is in the colours and fonts of whichever is on, but one that a pack has under the same id goes before.
+    They come by `build`, which no other card can have.
   - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
     `appears` of a title is its own, and that of a project is for its captions. It begins once the card has wholly come. `seenAt` says `arriving` meanwhile, and nothing after.
   - `going.ts`: the ways of a card to move for as long as it is there, by how much of it is over: across, up as credits do, along in one line, a part at a time.
@@ -171,6 +174,7 @@ pinned to a version whose browser is on this machine.
   - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
+    The cards of `MORE` are shown there as they will look, by `createCardPictures` of `looks.ts`, once they are unfolded.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
   - `packmaker.ts`: the page a pack is made on, fetched as it is wanted, with an undo of its own. `cardmaker.ts`: the cards on it, drawn on the page by `createDrawer`
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
@@ -225,6 +229,7 @@ pinned to a version whose browser is on this machine.
   Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone, but for our own, by `Cutup`. An id given out is kept.
 - **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is
   kept once given out, as is the name of each line.
+- **A card that is drawn from its text:** `bars` in `MORE` in `figures.ts`, and in `FigureId`, with what it says at first, how its text is written, and what draws it in `shapesOn`, which has to stay in its room whatever is typed. `test/figures.test.ts`, `smoke/figures.spec.ts`, the panel and the assistant take it up by themselves. Its id is kept once given out.
 - **A way for words to come:** `rise` in `WAYS` in `appearing.ts`: from nought to 1, where it is at rest, in heights of a line. The tests and the rows take it up by
   themselves. Its id is kept once given out. One that goes on for as long as the card is there says `throughout`, and where it is then is in `wentTo` in `going.ts`.
 - **A way for captions to follow the voice:** `box` in `FOLLOWS` in `following.ts`, and how it is drawn in `spoken` in `draw/card.ts`. The rows, the packs and the tests take it up by themselves. Its id is kept once given out.
@@ -316,6 +321,7 @@ wrote it, and is never written again.
   here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
+- **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole; the picture of a project.
 - **Captions that follow the voice:** no times at all, or for some of the words; a word typed in, put right or taken out since; one said twice; begun in the middle of a word; at another speed; before the first
@@ -409,7 +415,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How fast is too fast to read, of credits that roll and a line that runs along, is a guess. A card has room for 500 letters, which is some 20 lines of credits.
 - The fonts of the looks have the letters of western Europe alone. Others, such as those of Polish, are in the device's own beside them. Playbill, Blueprint and Margin have no room for a picture on their cards. A picture on a card is
   always whole and never fills its place, so a wide photo is small on a tall card.
-- A pack cannot leave out the rolling credits or the running line, as packs from before them say nothing of either.
+- The charts have been looked at by whoever built them alone. A number is read as English writes it, so `1.200` is a little over one. The font of code is the device's own, and how wide words are in a conversation is a guess, so a bubble may be wider than its words. Of too many lines all are drawn, too small to be read, which the details say.
+- A pack cannot leave out the cards of `figures.ts`, nor the rolling credits or the running line, as packs from before them say nothing of either.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.
 - A saved file is played back in Chromium and read by `ffmpeg`. No other player, phone or social site has been tried. The software encoder says that its

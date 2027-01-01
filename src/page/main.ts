@@ -17,6 +17,7 @@ import {
 import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { setEvened } from '../core/grading';
 import { captionsIn } from '../core/captions';
+import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { keptInLine, planOf } from '../core/plan';
 import { film, nextToFilm } from '../core/shots';
@@ -126,14 +127,14 @@ const watch = (from: number, to: number) => {
 };
 /**
  * The first frame at which the words of a card are in their place, or the last it has. Of one that moves for as long as
- * it is there that is its middle, and it is seen `throughout`.
+ * it is there `bestOf` has which, and it is seen `throughout`.
  */
 const cardFrom = (id: string) => {
   const { item, items, i } = findItem(editor.project, id)!;
   const from = item.at + overlapAt(items, i);
   const { what } = item;
   const its = what.kind === 'title' ? what.appears : undefined;
-  if (its && isThroughout(its.id)) return { from: item.at, whole: item.at + Math.floor(item.lasts / 2), throughout: true }; // prettier-ignore
+  if (its && isThroughout(its.id)) return { from: item.at, whole: item.at + bestOf(its.id, item.lasts), throughout: true }; // prettier-ignore
   return { from, whole: Math.min(from + (its && wayOf(its.id) ? its.lasts - (its.gone ?? 0) : 0), endOf(item) - 1) };
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
@@ -309,7 +310,13 @@ const faces = createFaces({
   made: async (picture) => keeping?.picture(picture),
 });
 const worn = createWearing(find<HTMLButtonElement>('wearing'));
-const showCards = createCardButtons(find('cards'), editor, { frame, go, say, edited: () => tabs.go('details') });
+const showCards = createCardButtons(find('cards'), editor, {
+  frame,
+  go,
+  say,
+  edited: () => tabs.go('details'),
+  fileOf,
+});
 
 /** Makes a file known everywhere by the id it is to have, before the project has it. */
 async function ready(id: string, { kind, heard, lasts }: Omit<Media, 'id'>, file: File, had: KeptFile | undefined) {

@@ -11,6 +11,7 @@ export function comingRows({
   settle,
   row,
   throughout = false,
+  builds = false,
   follows = () => undefined,
 }: {
   now: (project: Project) => Appearing | undefined;
@@ -21,10 +22,13 @@ export function comingRows({
   row: <T>(row: Row<T>, value: (project: Project) => T) => void;
   /** Whether those are on offer that go on for as long as the words are there. */
   throughout?: boolean;
+  /** Of a card that is drawn from its text, which builds up or does not. */
+  builds?: boolean;
   /** Of captions that go by what is said: by which way words come where none is chosen, or `none` where they do not come. */
   follows?: (project: Project) => string | undefined;
 }): void {
-  const some = (all: boolean) => Object.entries(WAYS).filter(([id]) => isThroughout(id) === all);
+  const some = (all: boolean) =>
+    Object.entries(WAYS).filter(([id]) => isThroughout(id) === all && (id === 'build') === builds);
   const ways: [string, string, string?][] = [
     ['', 'None'],
     ...some(false).map(([id, { name }]): [string, string, string?] => throughout ? [id, name, 'As it comes in'] : [id, name]), // prettier-ignore

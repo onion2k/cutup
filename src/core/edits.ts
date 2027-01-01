@@ -390,9 +390,11 @@ export function addCard(project: Project, style: string, at: number, layerId?: s
 function going(next: Project, before: Project): Project {
   if (next === before) return before;
   const its = findItem(next, idOf(next))?.item.what;
-  const style = its?.kind === 'title' && LATER.find((id) => id === its.style);
-  if (!style) return next;
-  return lengthen(setAppears(next, idOf(next), { id: CARDS[style].moves }), idOf(next));
+  if (its?.kind !== 'title') return next;
+  const style = LATER.find((id) => id === its.style);
+  // A pack can have one of its own by the name of one that is drawn.
+  const moves = style ? CARDS[style].moves : cardOf(its, next.pack).figure && 'build';
+  return moves ? lengthen(setAppears(next, idOf(next), { id: moves }), idOf(next)) : next;
 }
 /** How long a card would have to be for all of it to be read as it goes by, or nothing where that is not known. */
 export function enoughOf(project: Project, id: string): number | undefined {
@@ -652,6 +654,8 @@ export function setAppears(project: Project, id: string, changes: Partial<Appear
   if (found?.item.what.kind !== 'title') return project;
   const { item, items, i } = found;
   const was = item.what as Title;
+  // There is nothing to build up on one that is only words.
+  if (changes !== 'none' && changes.id === 'build' && !cardOf(was, project.pack).figure) return project;
   // No more than half of the time that it is there, or a short one would hardly be read.
   const usual = Math.min(USUAL_COMING.card, Math.floor((item.lasts - overlapAt(items, i)) / 2));
   const appears = changes === 'none' ? undefined : comes(was.appears, changes, usual);
@@ -661,13 +665,19 @@ export function setAppears(project: Project, id: string, changes: Partial<Appear
 /** Has the words of every card come on as those of this one do. */
 export function appearAlike(project: Project, id: string): Project {
   const what = findItem(project, id)?.item.what;
-  if (what?.kind !== 'title') return project;
+  if (what?.kind !== 'title' || what.appears?.id === 'build') return project;
   const its = what.appears && comes(what.appears, {}, what.appears.lasts);
   let changed = false;
   const layers = project.layers.map((layer) => ({
     ...layer,
     items: layer.items.map((item) => {
-      if (item.what.kind !== 'title' || item.id === id || alike(item.what.appears, its)) return item;
+      if (
+        item.what.kind !== 'title' ||
+        item.what.appears?.id === 'build' ||
+        item.id === id ||
+        alike(item.what.appears, its)
+      )
+        return item;
       changed = true;
       return { ...item, what: coming(item.what, its) };
     }),
