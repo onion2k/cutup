@@ -1,10 +1,13 @@
 /** The page that sounds are made on: asked for, listened to, kept in the library and in a pack, and used. What makes them is `maker.mjs`. */
 import { writeFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { chooser, expect, item, lay, LEAVES, open, project, test } from './app';
+import { chooser, expect as usual, item, lay, LEAVES, open, project, test } from './app';
 
 // The server that has something that makes sounds. See playwright.config.ts.
 test.use({ baseURL: `http://localhost:${Number(process.env.SMOKE_PORT ?? 5257) + 1}` });
+
+/** One thing makes all sounds, one after another, so that what a test asks for waits for all that the others asked for before it. */
+const expect = usual.configure({ timeout: 60_000 });
 
 const sounds = (page: Page): Locator => page.getByRole('dialog', { name: 'Create sounds' });
 const takes = (page: Page) => sounds(page).getByRole('list', { name: 'Takes' }).getByRole('listitem');
