@@ -12,7 +12,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const { says, seconds, seed, to } = JSON.parse(line);
   const answer = (of) => process.stdout.write(`${JSON.stringify(of)}\n`);
   // Said all the time, and wanted only where something went wrong.
-  process.stderr.write(says.includes('broken') ? 'Why it is broken.\n' : '');
+  process.stderr.write(says.includes('broken') ? 'Why it is broken.\n' : 'All is well.\n');
   if (says.includes('broken')) return setTimeout(() => answer({ wrong: 'The model could not make it.' }), 50);
   if (says.includes('gone')) process.exit(1);
   const length = seconds * RATE;
@@ -35,5 +35,5 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     bytes.writeInt16LE(Math.round(20000 * near * Math.sin((i * hertz * 2 * Math.PI) / RATE)), 44 + i * 2);
   }
   writeFileSync(to, bytes);
-  setTimeout(() => answer({ done: true }), says.includes('slow') ? 1500 : 0);
+  setTimeout(() => answer({ done: true }), says.includes('slow') ? 1500 : 50);
 });
