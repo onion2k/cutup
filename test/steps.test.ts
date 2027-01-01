@@ -49,4 +49,15 @@ describe('the steps to a video', () => {
     const gone = { ...filmed, layers: filmed.layers.map((layer) => ({ ...layer, items: [] })) };
     expect(nextStep(gone).id).toBe('clips');
   });
+  it('are worked out once for a project, as they are asked for several times with each change', () => {
+    const one = addShot(project, { says: 'Something.' });
+    const [steps, next] = [stepsOf(one), nextStep(one)];
+    expect(stepsOf(one)).toBe(steps);
+    expect(nextStep(one)).toBe(next);
+    expect(steps).toContain(next);
+    // Another has its own, and the one before keeps those it had.
+    const filmed = film(one, idOf(one), long);
+    expect(nextStep(filmed).id).toBe('captions');
+    expect(nextStep(one).id).toBe('clips');
+  });
 });
