@@ -202,3 +202,30 @@ export async function further(page: Page, work: (settings: Locator) => Promise<u
   await work(settings(page));
   await page.getByRole('button', { name: 'Back to editing' }).click();
 }
+
+/**
+ * Has every player say that it has loaded before it has any picture to give, which Chrome does now and then for a moment, and
+ * here for all of them and for longer. To ask for one until then is refused, in Chrome's own words.
+ */
+export const lateFirst = (page: Page) =>
+  page.evaluate(() => {
+    const Real = window.VideoFrame;
+    const there = new WeakSet<HTMLVideoElement>();
+    const tell = HTMLVideoElement.prototype.requestVideoFrameCallback; // eslint-disable-line @typescript-eslint/unbound-method
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (told) {
+      return tell.call(this, (...its) => {
+        if (there.has(this)) return told(...its);
+        setTimeout(() => {
+          there.add(this);
+          told(...its);
+        }, 150);
+      });
+    };
+    window.VideoFrame = new Proxy(Real, {
+      construct: (_, [of, more]: [HTMLVideoElement, VideoFrameInit | undefined]) => {
+        if (of instanceof HTMLVideoElement && !there.has(of))
+          throw new DOMException("Failed to construct 'VideoFrame': Invalid source state", 'InvalidStateError');
+        return new Real(of, more);
+      },
+    });
+  });

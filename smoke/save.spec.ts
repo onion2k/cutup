@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Seen } from '../src/core/at';
-import { apart, BRICKS, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, save, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
+import { apart, BRICKS, expect, go, item, lateFirst, lay, LEAVES, mediaOf, numbers, open, PLACE, project, save, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
 
 const line = (page: Page) => page.locator('#doing');
 const button = (page: Page) => page.getByRole('button', { name: 'Export video' });
@@ -119,6 +119,29 @@ test('a picture that comes only after its player says that it is there is waited
   }
   // At half the speed each is there twice, and the second has no other to wait for.
   expect(all).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 5, 5, 6, 6, 7, 7, 8, 8]);
+});
+
+test('a player that has loaded and has no picture yet is waited for in the preview', async ({ page }) => {
+  const [webm] = (await open(page, 'thirty.webm')) as [string];
+  await lateFirst(page);
+  // Each is an item of its own, and so has a player of its own. The first begins where its player does.
+  for (const [i, from] of [0, 1000].entries()) {
+    await lay(page, [item(`n10${i}`, 0, 4, video(webm, from))]);
+    for (const frame of [0, 2]) {
+      await go(page, frame);
+      expect((await numbers(page, WHOLE)).numbers).toEqual([from / 100 + frame]);
+    }
+  }
+});
+
+test('a player that has loaded and has no picture yet is waited for in the file', async ({ page }) => {
+  const [webm] = (await open(page, 'thirty.webm')) as [string];
+  await lay(page, [item('n101', 0, 4, video(webm, 1000))]);
+  await lateFirst(page);
+  const id = await reopen(page, await saved(page));
+  await lay(page, [item('n201', 0, 4, video(id))]);
+  await go(page, 0);
+  expect((await numbers(page, WHOLE)).numbers).toEqual([10]);
 });
 
 test('its sound is what is heard, within a hundredth of a second', async ({ page }) => {
