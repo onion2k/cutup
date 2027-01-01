@@ -144,7 +144,7 @@ export function createPointing(
         // Still there for the keyboard that has just pressed it.
         back.setAttribute('aria-disabled', String(before(project) === undefined));
         on.setAttribute('aria-disabled', String(after(project) === undefined));
-        put.textContent = there ? 'Take point out' : 'Add a point';
+        put.textContent = there ? 'Remove the point' : 'Add a point';
         put.disabled = !inside;
         ease.element.hidden = !there || after(project) === undefined;
         ease.show(there?.ease);

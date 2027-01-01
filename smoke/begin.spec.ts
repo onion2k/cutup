@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const ready = (page: Page) => page.waitForFunction(() => 'cutup' in window);
-const shape = (page: Page) => page.getByLabel('Shape of the video');
+const shape = (page: Page) => page.getByLabel('Aspect ratio');
 const add = async (page: Page, ...names: string[]) => {
   await page.getByLabel('Add files').setInputFiles(names.map((name) => `smoke/clips/${name}`));
   await expect(page.locator('#bin')).toContainText(names.at(-1)!);
@@ -55,7 +55,7 @@ test('a clip fills every shape, and all of them are laid otherwise at once', asy
   await page.locator('.item').first().focus();
   await page.keyboard.press('ControlOrMeta+a');
   const details = page.locator('#details-panel');
-  await expect(details.getByRole('button', { name: 'Fit every shape' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(details.getByRole('button', { name: 'Fit every format' })).toHaveAttribute('aria-pressed', 'true');
   await details.getByRole('button', { name: 'Show all of it' }).click();
   expect(await fits()).toEqual([undefined, undefined]);
   await expect(details.getByRole('button', { name: 'Show all of it' })).toHaveAttribute('aria-pressed', 'true');

@@ -40,8 +40,8 @@ export { expect };
 
 /** Saves it in the shape that is on show, by the button at the top and the one of what that opens. */
 export async function save(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Save video' }).click();
-  await page.getByRole('button', { name: 'Save 1 video' }).click();
+  await page.getByRole('button', { name: 'Export video' }).click();
+  await page.getByRole('button', { name: 'Export 1 video' }).click();
 }
 
 /** Opens clips by name, or pictures as the text of an SVG, and gives the ids they are known by. */

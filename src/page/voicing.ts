@@ -62,7 +62,7 @@ export function createVoicing(
   const every = document.getElementById('read-all') as HTMLButtonElement;
   const showAll = () => {
     speaker.show(!!busy, busy?.reads);
-    every.textContent = busy?.reads ? 'Stop reading' : 'Read aloud what is left';
+    every.textContent = busy?.reads ? 'Stop generating' : 'Generate missing voiceovers';
     every.disabled = busy ? !busy.reads : !unread(editor.project).length;
   };
   const set = (next: typeof busy) => {
@@ -162,7 +162,7 @@ export function createVoicing(
         busy?.take?.cancel();
         main.focus();
       });
-      const aloud = button('Read aloud', () => {
+      const aloud = button('Generate', () => {
         const shot = editor.project.script?.[place(id)];
         if (shot && !busy) void readThem([shot]);
       });
@@ -191,7 +191,7 @@ export function createVoicing(
         main.setAttribute('aria-disabled', String(!!mine && !mine.take));
         off.hidden = !recording;
         aloud.hidden = recording;
-        aloud.setAttribute('aria-label', `Read shot ${i + 1} aloud`);
+        aloud.setAttribute('aria-label', `Generate the voiceover of shot ${i + 1}`);
         aloud.disabled = !speaks(shot) || (!!busy && !mine);
         aloud.setAttribute('aria-disabled', String(!!mine));
         off.setAttribute('aria-label', `Call off recording shot ${i + 1}`);

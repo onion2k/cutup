@@ -60,7 +60,7 @@ async function drawnAt(page: Page, ...frames: number[]): Promise<Drawn[]> {
 }
 async function exported(page: Page, name: string): Promise<{ name: string; path: string }> {
   const coming = page.waitForEvent('download');
-  await dialog(page).getByRole('button', { name: `Export ${name}` }).click(); // prettier-ignore
+  await dialog(page).getByRole('button', { name: `Back up ${name}` }).click(); // prettier-ignore
   const down = await coming;
   return { name: down.suggestedFilename(), path: await down.path() };
 }
@@ -241,7 +241,7 @@ test('exported and opened in a fresh browser, it gives the same frames', async (
   await page.getByRole('button', { name: 'Projects' }).click();
   const file = await exported(page, 'Garden: the "first"');
   expect(file.name).toBe('Garden- the -first-.cutup');
-  await expect(dialog(page).getByRole('status')).toHaveText('Exported as Garden- the -first-.cutup.');
+  await expect(dialog(page).getByRole('status')).toHaveText('Backed up as Garden- the -first-.cutup.');
 
   const other = await elsewhere(browser, baseURL!);
   await other.getByRole('button', { name: 'Projects' }).click();
@@ -529,4 +529,40 @@ test('one that another version kept stays as it was where there is no room for i
   await page.evaluate(() => sessionStorage.removeItem('full'));
   await opened(page, 'Open One');
   await shows(page, 12);
+});
+
+test('it is said at the top that it is kept, and a backup of it is made there', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sign = page.locator('#is-saved');
+  await page.goto('./');
+  await page.waitForFunction(() => 'cutup' in window);
+  // There is nothing yet that could be lost.
+  await expect(sign).toBeHidden();
+  await add(page, picture('a.svg', LEAVES));
+  await expect(sign).toHaveText('Saved on this device');
+  await page.reload();
+  await expect(sign).toHaveText('Saved on this device');
+  await sign.click();
+  const box = page.getByRole('dialog', { name: 'Your project' });
+  await expect(box).toContainText(/The last change was at \d/);
+  const made = page.waitForEvent('download');
+  await box.getByRole('button', { name: 'Download a backup' }).click();
+  expect((await made).suggestedFilename()).toBe('a.cutup');
+  await expect(box.getByRole('status')).toHaveText('Backed up as a.cutup.');
+  await box.getByRole('button', { name: 'All projects' }).click();
+  await expect(dialog(page)).toBeVisible();
+});
+
+test('it is said at the top that it could not be kept', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('No room', 'QuotaExceededError');
+    };
+  });
+  await page.goto('./');
+  await page.waitForFunction(() => 'cutup' in window);
+  await add(page, picture('a.svg', LEAVES));
+  await expect(page.locator('#is-saved')).toHaveText('Not saved');
+  await page.locator('#is-saved').click();
+  await expect(page.locator('#saved-about')).toContainText('Download a backup.');
 });

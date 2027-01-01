@@ -29,9 +29,9 @@ const NAMES: Readonly<Record<Step['id'], string>> = {
   pack: 'Choose a look',
   script: 'Write a script',
   clips: 'Add your clips',
-  voice: 'Read the rest aloud',
+  voice: 'Generate the voiceover',
   captions: 'Add captions',
-  save: 'Save your video',
+  save: 'Export your video',
 };
 /** Where each is done, which is where a press leads, whether it is done yet or not. */
 const PLACES: Readonly<Record<Step['id'], string>> = {
@@ -40,7 +40,7 @@ const PLACES: Readonly<Record<Step['id'], string>> = {
   clips: 'Opens your files',
   voice: 'Opens the script, where the voices are',
   captions: 'Opens the captions',
-  save: 'Opens what there is to choose before it is saved',
+  save: 'Opens what there is to choose before it is exported',
 };
 const write = (to: HTMLElement, words: string) => {
   if (to.textContent !== words) to.textContent = words;
@@ -76,7 +76,7 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
     } else {
       title.textContent = 'Now add your clips';
       about.textContent = `Choose them all at once. They go on your ${many === 1 ? 'shot' : `${many} shots`} in the order of their names, with a title before them and credits after.`; // prettier-ignore
-      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Have it read aloud', () => does.step('voice')), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
+      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Generate the voiceover', () => does.step('voice')), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
       more.textContent =
         'Not filmed yet? The teleprompter shows your words in large type while you film. Or a voice reads them, over the background of your look.';
     }
@@ -103,13 +103,13 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
       silences.title = 'Finds where nobody speaks in all your clips, and shows it before anything is cut';
       const music = button('Add music', does.music);
       music.title = 'It ends with your video, and goes quieter wherever somebody speaks';
-      const even = button('Even out the clips', does.even);
+      const even = button('Match colours', does.even);
       even.title = 'Makes the light and the colours of your clips more alike';
       const cards = button('', does.cards);
       cards.title = 'Puts them before and after all there is, as your pack has them';
       const better = document.createElement('div');
       better.className = 'part';
-      better.append(heading('Make it better'), group(cards, silences, music, even));
+      better.append(heading('Enhance video'), group(cards, silences, music, even));
       element.append(better);
       const rows = new Map<string, { readonly row: HTMLElement; readonly state: HTMLElement; readonly press: HTMLButtonElement }>(); // prettier-ignore
       const make = (id: Step['id']) => {

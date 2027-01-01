@@ -23,7 +23,11 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const file = (name: string) => ({ name, mimeType: 'video/mp4', buffer: readFileSync(`smoke/clips/${name}`) });
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click();
 const box = (page: Page, nth: number) => page.getByRole('textbox', { name: `Caption ${nth}`, exact: true });
-const press = (page: Page, name: string) => page.locator('#captions-panel').getByRole('button', { name }).click();
+const press = (page: Page, name: string) =>
+  page
+    .locator('#captions-panel')
+    .getByRole('button', { name, exact: name === 'Delete' })
+    .click();
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const captions = async (page: Page) => (await project(page)).media.flatMap(({ captions = [] }) => captions);
 const says = async (page: Page) => (await captions(page)).map((one) => one.says);
@@ -44,7 +48,7 @@ async function begin(page: Page, script = 'This is the first of them. And this o
   await expect(page.locator('.item')).toHaveCount(1);
   await tab(page, 'Script');
   await page.getByRole('button', { name: 'Add a shot' }).click();
-  await page.getByRole('textbox', { name: 'Said in shot 1' }).fill(script);
+  await page.getByRole('textbox', { name: 'Narration of shot 1' }).fill(script);
   await tab(page, 'Captions');
   await press(page, 'Begin from the script');
   await expect(box(page, 1)).toBeVisible();
@@ -107,9 +111,9 @@ test('they are typed, cut in two, joined and taken out without the mouse', async
   await page.keyboard.press('ControlOrMeta+z');
   await expect(box(page, 1)).toHaveValue('This is the first of them.');
   await box(page, 2).focus();
-  await press(page, 'Take it out');
+  await press(page, 'Delete');
   await expect(box(page, 1)).toBeFocused();
-  await press(page, 'Take all out');
+  await press(page, 'Delete all captions');
   expect(await captions(page)).toEqual([]);
   expect((await project(page)).media[0]).not.toHaveProperty('captions');
   await expect(page.getByRole('button', { name: 'Begin from the script' })).toBeFocused();
@@ -205,7 +209,7 @@ test('they are in the look of the pack, in every shape, and are not among the ca
   }, [heard, font, [item('n101', 0, 90, video(heard))]] as const); // prettier-ignore
   const places = { wide: [0.5, 894 / 1080], square: [0.5, 902 / 1080], portrait: [0.5, 1130 / 1350], tall: [0.5, 1094 / 1920] } as const; // prettier-ignore
   for (const [shape, [x, y]] of Object.entries(places)) {
-    await page.getByLabel('Shape of the video').selectOption(shape);
+    await page.getByLabel('Aspect ratio').selectOption(shape);
     await expect.poll(async () => near(await block(page, x, y), [0, 255, 0]), shape).toBe(true);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/captions-${shape}.png` });
   }

@@ -121,7 +121,7 @@ export function createScripting(
       'icon handle',
       'Drag it, or press the up and down arrows',
     ];
-    [away.type, away.className, away.title] = ['button', 'icon', 'Take this shot out'];
+    [away.type, away.className, away.title] = ['button', 'icon', 'Delete this shot'];
     handle.append(icon('grip'));
     away.append(icon('delete'));
     top.append(handle, title, lasts, space, away);
@@ -129,7 +129,7 @@ export function createScripting(
       const [label, words, box] = [document.createElement('label'), document.createElement('span'), document.createElement('textarea')]; // prettier-ignore
       label.className = key;
       box.placeholder = key === 'says' ? 'What you say' : 'What is seen, if you like';
-      words.textContent = key === 'says' ? 'Said' : 'Seen';
+      words.textContent = key === 'says' ? 'Narration' : 'Visuals';
       [box.maxLength, box.rows] = [LONGEST_SAID, key === 'says' ? 2 : 1];
       box.addEventListener('input', () => {
         edit((from) => core.changeShot(from, id, { [key]: box.value }), '', `${id} ${key}`);
@@ -259,9 +259,9 @@ export function createScripting(
         if (title.textContent !== name) {
           title.textContent = name;
           handle.setAttribute('aria-label', `Move shot ${i + 1}`);
-          away.setAttribute('aria-label', `Take out shot ${i + 1}`);
-          says.box.setAttribute('aria-label', `Said in shot ${i + 1}`);
-          sees.box.setAttribute('aria-label', `Seen in shot ${i + 1}`);
+          away.setAttribute('aria-label', `Delete shot ${i + 1}`);
+          says.box.setAttribute('aria-label', `Narration of shot ${i + 1}`);
+          sees.box.setAttribute('aria-label', `Visuals of shot ${i + 1}`);
         }
         voice.show(shot, i);
         film.show(shot, i);
@@ -379,7 +379,7 @@ export function createScripting(
       const long = seconds > LONGEST / RATE ? ` A video can be ${LONGEST / RATE / 60} minutes at most.` : '';
       about.textContent = seconds
         ? `About ${spoken(seconds * RATE)} to say. That is a guess, by ${core.WORDS_A_MINUTE} words a minute.${long}`
-        : 'Write what is said and what is seen, shot by shot. Enter begins the next shot. A script that is pasted in becomes a shot at each empty line.'; // prettier-ignore
+        : 'Write the narration and what is to be seen, shot by shot. Enter begins the next shot. A script that is pasted in becomes a shot at each empty line.'; // prettier-ignore
       reads.disabled = !all.some(({ says, sees }) => says.trim() || sees.trim());
     },
   };

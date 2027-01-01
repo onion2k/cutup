@@ -68,7 +68,7 @@ export function createShaping(
       })
       .catch((error: unknown) => {
         console.warn(error);
-        tell('The shapes could not be shown. Reload the page to try again.');
+        tell('The formats could not be shown. Reload the page to try again.');
       });
   });
 
@@ -77,9 +77,9 @@ export function createShaping(
     lay: (project, id, fit) => laid(project, id, fit, alone, around.frame()),
     rows(id, item) {
       const note = document.createElement('p');
-      const back = button('Place it as in the other shapes', () => {
+      const back = button('Place it as in the other formats', () => {
         editor.edit((from) => asOthers(from, id, from.frame));
-        say('It lies as in the other shapes');
+        say('It lies as in the other formats');
       });
       return {
         all: [note, back],

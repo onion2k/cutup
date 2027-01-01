@@ -355,7 +355,7 @@ test('one that is changed changes no video until it is updated, and nothing is l
   expect(await files()).toBe(1);
   await page.getByRole('button', { name: 'Edit My pack' }).click();
   await press(page, 'Files');
-  await press(page, 'Take out blocks.ttf');
+  await press(page, 'Remove blocks.ttf');
   await press(page, 'Keep');
   await expect(maker(page)).toBeHidden();
   expect(await files()).toBe(0);

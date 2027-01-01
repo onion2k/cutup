@@ -59,6 +59,7 @@ import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
 import { clock } from './scale';
 import type { Scripting } from './scripting';
+import { createSaved } from './saved';
 import { createSaver } from './saver';
 import { createSettings } from './settingspage';
 import { createShaping } from './shaping';
@@ -862,11 +863,14 @@ async function start(): Promise<void> {
     saving: () => saver.on,
     blank: () => isBlank(editor.project),
     trouble: (words) => (find('trouble').textContent = words),
+    told: (its) => saved.show(its),
   });
+  const saved = createSaved({ backup: () => projects!.export() });
   try {
     const its = await projects.begin();
     if (its.fresh) await begin();
     keeping = its;
+    saved.show(its);
   } finally {
     app.inert = false;
   }

@@ -353,11 +353,11 @@ test('a video that was saved is offered to the journal, by its name, and is ther
   const [media] = (await open(page, svg('<rect width="320" height="180" fill="#369"/>'))) as [string];
   await lay(page, [item('n101', 0, 2, { kind: 'image', media })]);
   await page.locator('#called').fill('Stop opening with your logo');
-  const line = page.getByRole('region', { name: 'Saving' });
+  const line = page.getByRole('region', { name: 'Exporting' });
   const offer = line.getByRole('button', { name: 'Add it to the journal' });
   const saved = async () => {
     await save(page);
-    await expect(line).toContainText('Saved as ');
+    await expect(line).toContainText('Exported as ');
   };
   await saved();
   await offer.click();
@@ -412,9 +412,9 @@ test('nothing is offered to the journal where nothing was saved', async ({ page 
   const [media] = (await open(page, svg('<rect width="320" height="180" fill="#369"/>'))) as [string];
   await lay(page, [item('n101', 0, 2, { kind: 'image', media })]);
   await save(page);
-  const line = page.getByRole('region', { name: 'Saving' });
+  const line = page.getByRole('region', { name: 'Exporting' });
   await expect(line.getByRole('button', { name: 'Close' })).toBeVisible();
-  await expect(line).toContainText('The video could not be saved.');
+  await expect(line).toContainText('The video could not be exported.');
   await expect(line.getByRole('button', { name: 'Add it to the journal' })).toHaveCount(0);
 });
 

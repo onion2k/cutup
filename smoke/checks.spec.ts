@@ -7,7 +7,7 @@ test('a picture with nothing round it, and captions over it, are said, and not o
   const [round, bricks, clip] = await open(page, svg('<circle cx="160" cy="90" r="85" fill="#fe4"/>'), BRICKS, 'thirty.mp4'); // prettier-ignore
   const checks = page.getByRole('group', { name: 'Worth a look first' });
   const found = async () => {
-    await page.getByRole('button', { name: 'Save video' }).click();
+    await page.getByRole('button', { name: 'Export video' }).click();
     const drawn = await page.evaluate(async () => (await (await window.cutup.assistant()).call('look')).worth_a_look);
     const said = (await checks.isVisible()) ? await checks.locator('p').allTextContents() : [];
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();

@@ -102,7 +102,7 @@ export function createSpeaker(
       hears.disabled = busy;
       const { project } = editor;
       const now = aloudOf(project);
-      put(leads, `Voice: ${readerFor(project).voice.name}`);
+      put(leads, `Voice for new voiceovers: ${readerFor(project).voice.name}`);
       const [its, row] = [
         voiceBy(now.by),
         ({ id, name, who, like }: KnownVoice) => [id, `${name}, ${like}`, who] as const,

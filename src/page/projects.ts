@@ -57,6 +57,7 @@ export function createProjects({
   blank,
   saving,
   trouble,
+  told,
   say,
 }: {
   readonly store: Store | undefined;
@@ -71,6 +72,8 @@ export function createProjects({
   /** Whether a video is being saved. */
   readonly saving: () => boolean;
   readonly trouble: (words: string) => void;
+  /** Told each time that what is open was kept, or may have to be. */
+  readonly told: (keeping: Keeping) => void;
   readonly say: (words: string) => void;
 }): Projects {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -96,12 +99,12 @@ export function createProjects({
   /** Loads the page again with this one open, and says whether it does. One that is new has no address yet. */
   const go = async (id: string, { note = '', fresh = false } = {}): Promise<boolean> => {
     if (saving()) {
-      said.textContent = 'A video is being saved. Wait for it, or cancel it first.';
+      said.textContent = 'A video is being exported. Wait for it, or cancel it first.';
       return false;
     }
     if (!(await keeping.flush()) && !warned) {
       warned = true;
-      said.textContent = 'What is open now could not all be kept, and would be lost. Export it, or press again to go on without it.'; // prettier-ignore
+      said.textContent = 'What is open now could not all be kept, and would be lost. Back it up, or press again to go on without it.'; // prettier-ignore
       return false;
     }
     keeping.stop();
@@ -145,7 +148,7 @@ export function createProjects({
     const name = fileNameOf(titleOf(its.name, its.project), 'cutup');
     const { writeBundle } = await bundles();
     download(await writeBundle(its.name, its.project, files), name);
-    said.textContent = `Exported as ${name}.${missing.length ? ` ${missing.join(', ')} is not in it, as it is not here.` : ''}`; // prettier-ignore
+    said.textContent = `Backed up as ${name}.${missing.length ? ` ${missing.join(', ')} is not in it, as it is not here.` : ''}`; // prettier-ignore
   };
   const filesOf = async ({ project, files }: { project: Project; files: Readonly<Record<string, KeptFile>> }) => {
     const all = new Map<string, File>();
@@ -183,8 +186,8 @@ export function createProjects({
         ? []
         : [
             press(
-              'Export',
-              `Export ${title}`,
+              'Back up',
+              `Back up ${title}`,
               doing('Making the file…', () => exported(id)),
             ),
           ]),
@@ -377,7 +380,7 @@ export function createProjects({
     const wrote = () => {
       if (standing !== id) stand(id);
     };
-    keeping = createKeeping({ store, from, project, trouble, wrote });
+    keeping = createKeeping({ store, from, project, trouble, wrote, told: () => told(keeping) });
     sessionStorage.setItem(OPEN, id);
     // One that was never kept has no address, as it would lead nowhere.
     const its = 'project' in from ? id : undefined;

@@ -101,7 +101,7 @@ test('a script is read aloud, and its captions follow the voice, by its own time
   await page.getByRole('tab', { name: 'Script' }).click();
   await press(page, 'Add a shot').click();
   await page.keyboard.type('Our costs fell by 62%, from $4,000 to about $1,500 a month. So what should you do?');
-  await press(page, 'Read aloud what is left').click();
+  await press(page, 'Generate missing voiceovers').click();
   await expect(press(page, 'Record again, shot 1')).toBeVisible({ timeout: 20_000 });
   const voice = async () => (await project(page)).media.find((one) => one.voice)!;
   const { words, lasts } = await voice();

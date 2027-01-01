@@ -106,13 +106,13 @@ export function createCaptioning(
       core.endCaption,
       'It cannot end there. Put the line in the same clip, after the caption has begun.',
     ),
-    button('Take it out', () => {
+    button('Delete', () => {
       const one = all[on];
       if (!one) return;
       settle();
       const k = on;
       edit((from) => core.removeCaption(from, one));
-      say(`Caption ${k + 1} was taken out`);
+      say(`Caption ${k + 1} was deleted`);
       if (all.length) goTo(Math.min(k, all.length - 1));
       else (!begins.disabled ? begins : hears.disabled ? adds : hears).focus();
     }),
@@ -281,7 +281,7 @@ export function createCaptioning(
   });
   clears.addEventListener('click', () => {
     settle();
-    if (edit(core.clearCaptions)) say('All captions were taken out');
+    if (edit(core.clearCaptions)) say('All captions were deleted');
     (!begins.disabled ? begins : hears.disabled ? adds : hears).focus();
   });
   ownUndo(panel, editor);
@@ -312,7 +312,7 @@ export function createCaptioning(
   // How far down they are, in step with the picture beside it, and the way back for those that are somewhere else.
   const height = numberRow('How far down', {
     ...{ least: 0, most: 100, step: 1, unit: '%', settle },
-    words: 'Of all captions, in the shape on show. 0 is as high as they go, and 100 as low.',
+    words: 'Of all captions, in the format on show. 0 is as high as they go, and 100 as low.',
     set(to) {
       edit((from) => setHeight(from, to), '', 'captions height');
       seeOne();

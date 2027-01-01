@@ -58,7 +58,7 @@ test('shows all of a video before there is any, and has the hook written where i
   await details(page).getByLabel('Name').fill('The how');
   await expect(part(page, 'The how')).toBeVisible();
   await details(page).getByRole('button', { name: '2. Here is how.' }).click();
-  await expect(page.getByLabel('Said in shot 2')).toBeFocused();
+  await expect(page.getByLabel('Narration of shot 2')).toBeFocused();
   // The same plan is in the script, with what is there and what is not.
   await expect(page.locator('#shots .its-part')).toHaveText([/^Hook/, /^Title/, /^The how/, /^Chapter 2/, /^Chapter 3/, /^Close/, /^Credits/]); // prettier-ignore
 });
@@ -83,11 +83,11 @@ test('leads from one part to the next, and has all of it read aloud with nothing
   await expect(details(page).getByRole('button', { name: /^Next/ })).toHaveCount(0);
   // One by itself from its part, which brings the title after it and the credits.
   await part(page, 'Hook').click();
-  await details(page).getByRole('button', { name: 'Read it aloud' }).click();
+  await details(page).getByRole('button', { name: 'Generate its voiceover' }).click();
   await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /^Hook, there/, { timeout: 20_000 });
   await expect.poll(async () => (await order(page)).join()).toBe('title,credits');
   await page.evaluate(() => window.cutup.editor.choose(undefined));
-  await details(page).getByRole('button', { name: 'Read the rest aloud' }).click();
+  await details(page).getByRole('button', { name: 'Generate the voiceover' }).click();
   const heard = async () => (await project(page)).layers.find(({ kind }) => kind === 'sound')!.items;
   await expect.poll(async () => (await heard()).length, { timeout: 20_000 }).toBe(4);
   const [title, credits] = (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items;

@@ -40,6 +40,10 @@ export interface Keeping {
   flush(): Promise<boolean>;
   /** Keeps nothing from now on, as it was taken away or is to be gone on without. */
   stop(): void;
+  /** Whether all of it is kept, is about to be, or cannot be. `none` is of one that nothing was done in. */
+  readonly state: 'none' | 'saving' | 'saved' | 'lost';
+  /** When what is kept was last changed, or 0. */
+  readonly when: number;
   /** Whether something would be lost if the page were closed now, but for what a moment makes good. */
   readonly risky: boolean;
 }
@@ -51,6 +55,7 @@ export function createKeeping({
   project,
   trouble,
   wrote = () => {},
+  told = () => {},
 }: {
   readonly store: Store | undefined;
   readonly from: Kept | { readonly id: string };
@@ -58,6 +63,8 @@ export function createKeeping({
   readonly trouble: (words: string) => void;
   /** Told each time that it was kept. */
   readonly wrote?: () => void;
+  /** Told each time that `state` may be another. */
+  readonly told?: () => void;
 }): Keeping {
   const { id } = from;
   let name = 'name' in from ? from.name : '';
@@ -92,6 +99,7 @@ export function createKeeping({
     else if (lost.length)
       trouble(`${lost.join(', ')} could not be kept, and will be missing once the page is closed. There may be no room.`); // prettier-ignore
     else trouble('');
+    told();
   };
   /** Whether there is anything in it that somebody put there. */
   const begun = () => !isBlank(project());
@@ -203,6 +211,14 @@ export function createKeeping({
     },
     stop() {
       stopped = true;
+    },
+    get state() {
+      if (!there && !begun() && !name) return 'none';
+      if (!store || failed || project().media.some((one) => without.has(one.id))) return 'lost';
+      return copying || !alike() ? 'saving' : 'saved';
+    },
+    get when() {
+      return when;
     },
     get risky() {
       const { media } = project();

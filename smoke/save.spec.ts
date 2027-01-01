@@ -5,7 +5,7 @@ import type { Seen } from '../src/core/at';
 import { apart, BRICKS, expect, go, item, lay, LEAVES, mediaOf, numbers, open, PLACE, project, save, see, shown, svg, test, video, WHOLE, type Drawn } from './app'; // prettier-ignore
 
 const line = (page: Page) => page.locator('#doing');
-const button = (page: Page) => page.getByRole('button', { name: 'Save video' });
+const button = (page: Page) => page.getByRole('button', { name: 'Export video' });
 /** Saves by the button, and gives the file. */
 async function saved(page: Page, meanwhile: () => Promise<unknown> = async () => {}): Promise<Buffer> {
   const coming = page.waitForEvent('download');
@@ -171,22 +171,22 @@ test('it is called off at once, by the keyboard, and can be begun again', async 
   await button(page).focus();
   await page.keyboard.press('Enter');
   // One more is all it takes, where it is to be as it is on show.
-  await expect(page.getByRole('button', { name: 'Save 1 video' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Export 1 video' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect(button(page)).toBeDisabled();
-  await expect(page.locator('#said')).toHaveText('Saving the video. You can go on with it meanwhile.');
-  await expect(line(page)).toHaveText(/^Saving, [1-9]\d*%/);
-  await expect(page.getByRole('progressbar', { name: /^Saving/ })).toBeVisible();
+  await expect(page.locator('#said')).toHaveText('Exporting the video. You can go on with it meanwhile.');
+  await expect(line(page)).toHaveText(/^Exporting, [1-9]\d*%/);
+  await expect(page.getByRole('progressbar', { name: /^Exporting/ })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('#saving')).toBeHidden({ timeout: 200 });
   await expect(button(page)).toBeFocused();
-  await expect(page.locator('#said')).toHaveText('Saving was cancelled.');
+  await expect(page.locator('#said')).toHaveText('The export was cancelled.');
   expect(downloads).toBe(0);
 
   await lay(page, [item('n101', 0, 3, { kind: 'image', media: leaves })]);
   await saved(page);
-  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\.$/);
+  await expect(line(page)).toHaveText(/^Exported as picture\.mp4, \d+ KB\.$/);
   // For whoever's browser asked, and was told no.
   const again = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download again' }).click();
@@ -202,7 +202,7 @@ test('it is saved as it was when that was asked for, whatever is done meanwhile'
   const bytes = await saved(page, async () => {
     await page.locator('.item').nth(1).focus();
     await page.keyboard.press('Delete');
-    await page.getByLabel('Shape of the video').selectOption('tall');
+    await page.getByLabel('Aspect ratio').selectOption('tall');
   });
   await expect(page.locator('.item')).toHaveCount(1);
   const id = await reopen(page, bytes);
@@ -223,15 +223,15 @@ test('it is saved in several shapes, each a file of its own, and the project sta
   const got = names(page);
   await button(page).focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
   await expect(dialog.getByRole('checkbox', { name: 'Wide' })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Wide' }).uncheck();
   await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
   for (const shape of ['Tall', 'Portrait']) await dialog.getByRole('checkbox', { name: shape }).check();
-  await dialog.getByRole('button', { name: 'Save 2 videos' }).click();
+  await dialog.getByRole('button', { name: 'Export 2 videos' }).click();
   await expect(dialog).toBeHidden();
   await expect(line(page)).toHaveText(
-    /^Saved as picture portrait\.mp4, \d+ KB\. Saved as picture tall\.mp4, \d+ KB\.$/,
+    /^Exported as picture portrait\.mp4, \d+ KB\. Exported as picture tall\.mp4, \d+ KB\.$/,
   );
   await expect.poll(() => got).toEqual(['picture portrait.mp4', 'picture tall.mp4']);
   expect(await project(page)).toEqual(before);
@@ -256,10 +256,10 @@ test('a clip is on its own frames in a file of each shape', async ({ page }) => 
   const files: Promise<Buffer>[] = [];
   page.on('download', (down) => files.push(down.path().then((path) => readFileSync(path))));
   await button(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
   for (const box of await dialog.getByRole('checkbox').all()) await box.check();
-  await dialog.getByRole('button', { name: 'Save 4 videos' }).click();
-  await expect(line(page)).toHaveText(/^Saved as thirty wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
+  await dialog.getByRole('button', { name: 'Export 4 videos' }).click();
+  await expect(line(page)).toHaveText(/^Exported as thirty wide.*square.*portrait.*tall\.mp4, \d+ KB\./, {
     timeout: 25_000,
   });
   const shapes = [['wide', 16 / 9], ['square', 1], ['portrait', 4 / 5], ['tall', 9 / 16]] as const; // prettier-ignore
@@ -267,7 +267,7 @@ test('a clip is on its own frames in a file of each shape', async ({ page }) => 
   for (const [i, [shape, ratio]] of shapes.entries()) {
     const id = await reopen(page, await files[i]!);
     await lay(page, [item('n101', 0, 5, video(id))]);
-    await page.getByLabel('Shape of the video').selectOption(shape);
+    await page.getByLabel('Aspect ratio').selectOption(shape);
     // The clip is as wide as the frame, and in the middle of it.
     const height = ratio / (16 / 9);
     for (const frame of [0, 4]) {
@@ -284,10 +284,10 @@ test('calling it off in the second of two keeps the first', async ({ page }) => 
   const got = names(page);
   await button(page).click();
   await page.getByRole('checkbox', { name: 'Square' }).check();
-  await page.getByRole('button', { name: 'Save 2 videos' }).click();
-  await expect(line(page)).toHaveText(/^Saving 2 of 2, [5-9]\d%/, { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Export 2 videos' }).click();
+  await expect(line(page)).toHaveText(/^Exporting 2 of 2, [5-9]\d%/, { timeout: 25_000 });
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(line(page)).toHaveText(/^Saved as picture wide\.mp4, \d+ KB\. Saving was cancelled\.$/);
+  await expect(line(page)).toHaveText(/^Exported as picture wide\.mp4, \d+ KB\. The export was cancelled\.$/);
   await expect(page.getByRole('link', { name: /^Download/ })).toHaveText(['Download wide again']);
   expect(got).toEqual(['picture wide.mp4']);
   await expect(button(page)).toBeEnabled();
@@ -302,7 +302,7 @@ test('it goes on after the graphics card was taken away', async ({ page }) => {
     [item('n102', 0, 24, { kind: 'image', media: leaves }, corner)],
   );
   const bytes = await saved(page, async () => {
-    await expect(line(page)).toHaveText(/^Saving, [1-9]\d*%/);
+    await expect(line(page)).toHaveText(/^Exporting, [1-9]\d*%/);
     await page.evaluate(() => window.cutup.saver.stage!.lose(200));
   });
   const id = await reopen(page, bytes);
@@ -332,7 +332,7 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   const noisy = { effects: [{ id: 'Grain', settings: {}, strength: 1 }] };
   await lay(page, [item('n101', 0, 90, { kind: 'image', media: leaves }, noisy)]);
   await button(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
   const [size, under] = [dialog.getByLabel('File size'), dialog.getByLabel('Under', { exact: true })];
   await expect(size.locator('option')).toHaveText([
     'Best, up to 4.6 MB',
@@ -345,11 +345,11 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   await under.press('Tab');
   await expect(dialog.getByText('To fit, the picture is made 1280 by 720, and not 1920 by 1080.')).toBeVisible();
   const coming = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Save 1 video' }).click();
+  await dialog.getByRole('button', { name: 'Export 1 video' }).click();
   const bytes = readFileSync(await (await coming).path());
   expect(bytes.length).toBeLessThanOrEqual(1e6);
   expect(bytes.length).toBeGreaterThan(2e5);
-  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is \d+ by \d+\.$/);
+  await expect(line(page)).toHaveText(/^Exported as picture\.mp4, \d+ KB\. To fit, its picture is \d+ by \d+\.$/);
   const [width, height] = /(\d+) by (\d+)/.exec((await line(page).textContent())!)!.slice(1).map(Number) as [number, number]; // prettier-ignore
   // Two thirds as high, or that once more.
   expect([480, 360]).toContain(height);
@@ -368,7 +368,7 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   await under.fill('5');
   await under.press('Tab');
   await expect(dialog.getByText('To fit, the picture is made 1280 by 720, and not 1920 by 1080.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Save 1 video' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Export 1 video' })).toBeEnabled();
 });
 
 test('a smaller picture is all of it, in the shape it was', async ({ page }) => {
@@ -384,7 +384,7 @@ test('a smaller picture is all of it, in the shape it was', async ({ page }) => 
       },
       [width, height] as const,
     );
-  await page.getByLabel('Shape of the video').selectOption('tall');
+  await page.getByLabel('Aspect ratio').selectOption('tall');
   const id = await reopen(page, Buffer.from(await film(480, 854), 'base64'));
   expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 480, height: 854, lasts: 600 });
 });
@@ -393,7 +393,7 @@ test('its cover and its captions are files of their own, and the picture can be 
   const [heard, leaves] = (await open(page, 'heard.mp4', LEAVES)) as [string, string];
   await lay(page, [item('n101', 0, 10, video(heard)), item('n102', 10, 5, { kind: 'image', media: leaves })]);
   await button(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Save your video' });
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
   // With nothing said there is nothing to choose of it.
   await expect(dialog.getByLabel('Captions')).toBeHidden();
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -413,8 +413,8 @@ test('its cover and its captions are files of their own, and the picture can be 
       down.path().then((path) => readFileSync(path)),
     ),
   );
-  await dialog.getByRole('button', { name: 'Save 1 video' }).click();
-  await expect(line(page)).toHaveText(/^Saved as heard\.mp4, \d+ KB\. Its cover is heard\.jpg\. Its captions are heard\.srt\./); // prettier-ignore
+  await dialog.getByRole('button', { name: 'Export 1 video' }).click();
+  await expect(line(page)).toHaveText(/^Exported as heard\.mp4, \d+ KB\. Its cover is heard\.jpg\. Its captions are heard\.srt\./); // prettier-ignore
   await expect.poll(() => [...files.keys()]).toEqual(['heard.mp4', 'heard.jpg', 'heard.srt']);
   await expect(page.locator('#made-files a')).toHaveText(['Download again', 'Cover again', 'Captions again']);
   expect((await files.get('heard.srt')!).toString()).toBe('1\n00:00:00,000 --> 00:00:00,200\nHello there\n');
@@ -511,11 +511,11 @@ for (const [width, height] of [
       return window.cutup.load({ ...its, media: its.media.map((one) => (one.id === id ? { ...one, captions: [{ says: 'Hello', from: 0, to: 400 }] } : one)) }); // prettier-ignore
     }, heard);
     await button(page).click();
-    const dialog = page.getByRole('dialog', { name: 'Save your video' });
+    const dialog = page.getByRole('dialog', { name: 'Export your video' });
     await dialog.getByLabel('File size').selectOption('under');
     expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await dialog.screenshot({ path: `${process.env.SHOTS}/files-${width}.png` });
-    const go = dialog.getByRole('button', { name: 'Save 1 video' });
+    const go = dialog.getByRole('button', { name: 'Export 1 video' });
     await go.scrollIntoViewIfNeeded();
     await expect(go).toBeInViewport();
     if (width < 900)
@@ -524,8 +524,8 @@ for (const [width, height] of [
   });
 
 for (const [what, file, words] of [
-  ['VideoEncoder', 'draw', 'The video could not be saved. This browser cannot make a video of this size.'],
-  ['AudioEncoder', 'sound', /^Saved as heard\.mp4, \d+ KB\. This browser cannot write sound, so it has none\.$/],
+  ['VideoEncoder', 'draw', 'The video could not be exported. This browser cannot make a video of this size.'],
+  ['AudioEncoder', 'sound', /^Exported as heard\.mp4, \d+ KB\. This browser cannot write sound, so it has none\.$/],
 ] as const)
   test(`a browser without ${what} is told so`, async ({ page }) => {
     await page.route(`**/assets/${file}.worker-*.js`, async (route) => {

@@ -94,7 +94,7 @@ export async function saveVideo({
   } catch (error) {
     if (signal.aborted) throw error;
     console.warn(error);
-    throw error instanceof Unsaved ? error : new Unsaved(`The video could not be saved. ${problem}`.trim());
+    throw error instanceof Unsaved ? error : new Unsaved(`The video could not be exported. ${problem}`.trim());
   } finally {
     signal.removeEventListener('abort', stop);
     stop();

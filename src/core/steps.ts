@@ -54,7 +54,7 @@ function workOut(project: Project): Way {
     { id: 'clips', done: script.length ? !nextToFilm(project) : clips.length > 0, state: script.length && !clips.length && heard ? 'Not needed, as a voice says it all' : script.length ? `${filmed} of ${some(script.length, 'shot')} filmed` : clips.length ? some(clips.length, 'clip') : 'Videos and pictures from your device' }, // prettier-ignore
     ...(script.some(speaks) && (still || project.media.some(({ voice }) => voice)) ? [{ id: 'voice', done: !still, state: still ? `${some(still, 'shot')} with nothing heard yet` : 'Every shot is heard' } as const] : []), // prettier-ignore
     ...(captions || scripted || filesThatSpeak(project).length ? [{ id: 'captions', done: captions > 0, state: captions ? some(captions, 'caption') : 'For whoever watches with no sound' } as const] : []), // prettier-ignore
-    { id: 'save', done: false, state: lengthOf(project) ? `${(lengthOf(project) / RATE).toFixed(1)} s so far` : 'As an MP4, in any shape' }, // prettier-ignore
+    { id: 'save', done: false, state: lengthOf(project) ? `${(lengthOf(project) / RATE).toFixed(1)} s so far` : 'As an MP4, in any format' }, // prettier-ignore
   ];
   const clipped = steps.find(({ id }) => id === 'clips')!.done;
   // Whether anybody speaks in a clip is not known, only that it has a sound, so that is no reason to be led there.

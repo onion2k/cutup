@@ -17,6 +17,8 @@
   --soft: #4d4d4d;
   --edge: #808080;
   --rule: #d6d6d6;
+  --go: #1b46b8;
+  --on-go: #ffffff;
   --night: #141414;
   --day: #f3f3f3;
   --fill: transparent;
@@ -35,6 +37,8 @@
     --soft: #b8b8b8;
     --edge: #808080;
     --rule: #434343;
+    --go: #a9c0ff;
+    --on-go: #141414;
     --night: #141414;
     --day: #f3f3f3;
   }
@@ -160,6 +164,17 @@ button.icon {
   --line: transparent;
   background: var(--item);
   font-weight: 500;
+}
+/* The one thing with a colour: what a video is made for. */
+.main {
+  --line: transparent;
+  background: var(--go);
+  color: var(--on-go);
+  font-weight: 500;
+}
+.main:disabled {
+  --line: var(--rule);
+  background: none;
 }
 /* One of several has no line round it, and the one that is chosen a tint. */
 [aria-pressed] {
@@ -370,6 +385,34 @@ input[type='text']#called:is(:hover, :focus) {
 #wearing {
   flex: none;
   max-width: 240px;
+}
+#is-saved {
+  --line: transparent;
+  flex: none;
+  color: var(--soft);
+}
+#is-saved[data-state='saving'] {
+  color: var(--edge);
+}
+#is-saved[data-state='lost'] svg {
+  display: none;
+}
+#is-saved[data-state='lost'] {
+  --line: var(--edge);
+  color: var(--ink);
+}
+/* With little room its sign says it, and only what is wrong is said in words. */
+@media (max-width: 1180px) {
+  #wearing {
+    max-width: 170px;
+  }
+  #is-saved:not([data-state='lost']) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .colours {
   flex: none;
@@ -1022,7 +1065,7 @@ details[open]::details-content {
 }
 #shots label {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 68px minmax(0, 1fr);
   align-items: baseline;
 }
 #shots label span {
@@ -1058,7 +1101,7 @@ details[open]::details-content {
 /* In line with the boxes above it. */
 #shots .voice > :first-child,
 #shots .film > :first-child {
-  width: 38px;
+  width: 62px;
   color: var(--soft);
 }
 #shots .film .button {
@@ -1075,7 +1118,7 @@ details[open]::details-content {
 }
 #shots .film {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-columns: 62px minmax(0, 1fr);
   gap: 6px;
 }
 #shots .film > :first-child {
@@ -2564,6 +2607,7 @@ button.head[aria-pressed='true'] {
   /* The second line. */
   #open-now {
     order: 1;
+    flex-wrap: wrap;
     flex: 1 0 100%;
     justify-content: space-between;
     padding: 0;

@@ -57,7 +57,7 @@ type Refresh = (project: Project) => void;
 
 /** How a picture can lie in the frame. A video can also fill each shape as far as that cuts nothing off. */
 const waysToLie = (video: boolean) =>
-  [['whole', 'Show all of it'], ...(video ? [['fill', 'Fit every shape'] as const] : []), ['cover', 'Fill the frame']] as const; // prettier-ignore
+  [['whole', 'Show all of it'], ...(video ? [['fill', 'Fit every format'] as const] : []), ['cover', 'Fill the frame']] as const; // prettier-ignore
 
 export function createInspector(
   editor: Editor,
@@ -244,7 +244,7 @@ export function createInspector(
         const set = (shot: string) => {
           editor.edit((from) => setShot(from, id, shot || undefined));
           if (shot && !inOrder(editor.project))
-            say('It stays where it is until the video is lined up, under the script.');
+            say('It stays where it is until you press Arrange from script, under the script.');
         };
         row(selectRow('Shot', set), ({ script = [], ...from }) => ({ now: script.find((one) => one.id === now(from).shot)?.id ?? '', all: [['', 'None'], ...script.map((one, i) => [one.id, named(one, i)] as [string, string])] as [string, string][] })); // prettier-ignore
       }

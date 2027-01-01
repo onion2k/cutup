@@ -207,6 +207,7 @@ pinned to a version whose browser is on this machine.
   - `face.ts`: draws that picture by a `stage.ts` of its own, 160 wide, 1.5 s after the last change, and only where `lookOf` says it would be another. It is a
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
+  - `saved.ts`: the sign at the top that says whether the project is kept, by `state` of `keeping.ts`, and the window it opens, where a backup is made. **A video is exported, and a project is saved or backed up,** in all that the page says.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `across.ts`: one pack on many videos, fetched as it is opened. What it says beforehand is `alike` itself, and those that are not open are written where they are kept. `before` of what is
     kept is how a video was before, up to the first change to the project. Its files count as named.
@@ -230,8 +231,8 @@ pinned to a version whose browser is on this machine.
   - `assistant.ts`: the tools an assistant works the page by, fetched as `window.cutup.assistant()` is first called. One call is done after another, and one that takes long goes on by itself.
     **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
     sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
-  - `style.css`: the look, named Quiet: nothing has a colour but the pictures. A button is its words with a hairline round it, by `--line`, which a place of many sets to nothing;
-    what is chosen has a tint, and so has what is to be pressed next, by `strong`: nothing is filled with the ink. **Whatever is a thing of its own, as a panel, a tab, a shot or a caption is, has a line round it or lies on something else**: room alone was tried, and nobody could tell one from the next. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
+  - `style.css`: the look, named Quiet: nothing has a colour but the pictures and the one button that exports. A button is its words with a hairline round it, by `--line`, which a place of many sets to nothing;
+    what is chosen has a tint, and so has what is to be pressed next, by `strong`: nothing is filled with the ink. The one colour is that of the button that exports, by `main`. **Whatever is a thing of its own, as a panel, a tab, a shot or a caption is, has a line round it or lies on something else**: room alone was tried, and nobody could tell one from the next. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
 
 ## Model features
 

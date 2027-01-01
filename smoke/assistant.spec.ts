@@ -213,7 +213,7 @@ test('it saves a file, and says how far that is', async ({ page }) => {
   const file = page.waitForEvent('download');
   expect((await call(page, 'save', { shapes: ['wide'] })).done).toContain('state');
   expect((await file).suggestedFilename()).toMatch(/\.mp4$/);
-  await expect.poll(async () => (await call(page, 'state')).saving).toMatch(/Saved|saved/);
+  await expect.poll(async () => (await call(page, 'state')).saving).toMatch(/Exported/);
   expect((await call(page, 'save', { shapes: ['round'] })).refused).toContain('round');
   expect((await call(page, 'save', { size: 'huge' })).refused).toContain('best, smaller');
   await lay(page, [item('n51', 0, 9000, { kind: 'image', media: leaves! })]);
@@ -226,7 +226,7 @@ test('it saves a file, and says how far that is', async ({ page }) => {
   expect((await call(page, 'save', { under: 5, cover: 'now' })).done).toContain('state');
   await cover;
   await expect.poll(async () => (await call(page, 'state')).saving).toContain('Its cover is');
-  await page.getByRole('button', { name: 'Save video' }).click();
+  await page.getByRole('button', { name: 'Export video' }).click();
   await expect(page.getByLabel('File size')).toHaveValue('best');
   await expect(page.getByLabel('Cover image')).toHaveValue('none');
 });
