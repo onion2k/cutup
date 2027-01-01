@@ -9,7 +9,7 @@ import { setUngraded, takesGrade } from '../core/grading';
 import { usualIn } from '../core/pack';
 import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLayerName, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import { inOrder, setShot } from '../core/shots';
-import { canBeHeard, setFades, setUnder, USUAL_UNDER } from '../core/tools';
+import { canBeHeard, hasSound, setFades, setUnder, USUAL_UNDER } from '../core/tools';
 import {
   endOf,
   LIMITS,
@@ -74,6 +74,7 @@ export function createInspector(
     guiding,
     planning,
     pointing,
+    muting,
     frame,
   }: {
     open: (choice: Choice) => void;
@@ -89,6 +90,7 @@ export function createInspector(
     guiding: Pick<Guiding, 'panel'>;
     planning: Planning;
     pointing: Pointing;
+    muting: { has(layer: string): boolean; toggle(layer: string): void };
     frame: () => number;
   },
 ): Inspector {
@@ -425,6 +427,9 @@ export function createInspector(
       ),
     );
   };
+  /** Whether a layer is heard while one edits, which is nothing of the video. */
+  const showMute = (id: string) =>
+    row(switchRow('Mute while you edit', () => muting.toggle(id), 'The video you export still has its sound'), () => muting.has(id)); // prettier-ignore
   /** Whether a sound layer makes way for speech, and how far. */
   const showUnder = (id: string) => {
     const under = (from: Project) => from.layers.find((one) => one.id === id)?.under;
@@ -458,6 +463,7 @@ export function createInspector(
     const last = listed(project).filter(({ kind }) => kind === layer.kind).length === 1;
     const away = button('Delete the layer', () => editor.edit((from) => removeLayer(from, id)));
     away.disabled = last;
+    if (layer.kind === 'sound' || hasSound(project, layer)) showMute(id);
     if (layer.kind === 'sound') showUnder(id);
     add(group(go('Move up', -1), go('Move down', 1)), away);
   };

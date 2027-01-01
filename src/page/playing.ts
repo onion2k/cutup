@@ -33,8 +33,13 @@ export interface Playing {
   readonly mix: Stereo | undefined;
 }
 
-/** `moved` is told with each frame, and as it begins and stops. */
-export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Playing {
+/** `moved` is told with each frame, and as it begins and stops. `toHear` is the project as it is heard here, which may have less to hear. */
+export function createPlaying(
+  stage: Stage,
+  sound: Sound,
+  moved: () => void,
+  toHear: (project: Project) => Project,
+): Playing {
   const speaker = createSpeaker();
   let project: Project | undefined;
   let mix: Stereo | undefined;
@@ -79,7 +84,7 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
     const its = ++newest;
     mixed = false;
     speaker.doubt();
-    const made = await sound.mix(project);
+    const made = await sound.mix(toHear(project));
     if (its !== newest) return;
     mix = made;
     mixed = true;
@@ -97,7 +102,7 @@ export function createPlaying(stage: Stage, sound: Sound, moved: () => void): Pl
         speaker.stop();
       }
       // Most changes leave all that is heard as it was.
-      const its = JSON.stringify([lengthOf(next), heardIn(next)]);
+      const its = JSON.stringify([lengthOf(next), heardIn(toHear(next))]);
       if (!more && its !== mixedFor) {
         mixedFor = its;
         void hear();

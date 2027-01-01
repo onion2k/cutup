@@ -27,6 +27,7 @@ const KEYS = [
   ['K', 'Put a point of movement at the line, or take it out'],
   ['A', 'Take the sound off a video'],
   ['U', 'Have a sound layer go quieter under speech'],
+  ['M', 'Mute the layer of what is chosen while you edit, or hear it again'],
   ['Q', 'Find the silences in what is chosen, and again to cut them'],
   ['Ctrl or Cmd, and D', 'Duplicate'],
   ['And C, or V', 'Copy, or paste at the line'],
