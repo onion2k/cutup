@@ -8,6 +8,7 @@ import { briefFor, readAnswer, type AllKnown, type Known } from '../core/brief';
 import { did, historyOf, redone, settled, undone, type History } from '../core/history';
 import { COLOURS, FONTS, nextId, type Packed } from '../core/pack';
 import { FOLLOWS } from '../core/following';
+import { allGrades, gradeBy, gradeNamed, isGradeId } from '../core/grading';
 import * as packing from '../core/packing';
 import type { Kind } from '../core/packing';
 import { LONGEST_TRANSITION, PARTS, RATE, USUAL_TRANSITION, type Across, type Media } from '../core/project';
@@ -185,6 +186,10 @@ export function createPackMaker({
     add(note);
     each(paint);
     each(({ colours: { paper, ink } }) => (note.textContent = packing.contrast(paper, ink) < 4.5 ? 'Words in this ink are hard to read on this paper.' : '')); // prettier-ignore
+    add(heading('Pictures and clips', 'One look over all that was filmed. Cards keep their own colours.'));
+    const grade = (id: string) => bench.edit((pack) => packing.setGrade(pack, isGradeId(id) ? gradeBy(id, pack.grade?.strength || 1) : id ? pack.grade : undefined)); // prettier-ignore
+    row(selectRow('Look of the video', grade), ({ grade }) => ({ now: grade ? (gradeNamed(grade) ?? 'own') : '', all: [['', 'None'] as const, ...allGrades, ...(grade && !gradeNamed(grade) ? [['own', 'Your own'] as const] : [])] })); // prettier-ignore
+    row(numberRow('How strong', { least: 0, most: 1, step: 0.01, unit: '%', shown: 100, settle, set: (to) => bench.edit((pack) => (pack.grade ? packing.setGrade(pack, { ...pack.grade, strength: to }) : pack), 'grade') }), ({ grade }) => grade?.strength ?? 1); // prettier-ignore
     add(heading('Fonts', 'Add font files under Files, and choose them here.'));
     for (const font of FONTS)
       row(selectRow(FACES[font], (media) => bench.edit((pack) => packing.setFont(pack, font, media))), (pack) => ({ now: pack.fonts[font] ?? '', all: [['', 'This device’s own'], ...pack.media.filter(({ kind }) => kind === 'font').map(({ id, name }): [string, string] => [id, name])] as [string, string][] })); // prettier-ignore

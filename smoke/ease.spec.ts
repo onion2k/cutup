@@ -146,15 +146,19 @@ for (const [width, height] of [
       return [innerWidth > 900 || view!.bottom <= first!.top, document.documentElement.scrollWidth <= innerWidth];
     });
     expect(under).toEqual([true, true]);
-    const small = await page
-      .locator('button, select, #settings input')
-      .evaluateAll(
-        (all, least) =>
-          all
-            .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < least)
-            .map((one) => one.outerHTML.slice(0, 90)),
-        width < 900 ? 44 : 24,
-      );
+    const small = await page.locator('button, select, #settings input').evaluateAll(
+      (all, least) =>
+        all
+          // A switch is pressed by all of its row.
+          .filter(
+            (one) =>
+              one.checkVisibility() &&
+              (one.matches('[type=checkbox]') ? (one.closest('label') ?? one) : one).getBoundingClientRect().height <
+                least,
+          )
+          .map((one) => one.outerHTML.slice(0, 90)),
+      width < 900 ? 44 : 24,
+    );
     expect(small).toEqual([]);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings-${width}.png` });
     await press(page, 'Back to editing').click();

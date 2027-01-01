@@ -29,6 +29,8 @@ export interface Editor {
    */
   edit(change: (project: Project) => Project, more?: { doing?: string; alone?: boolean; choose?: (next: Project) => Chosen | undefined }): boolean; // prettier-ignore
   settle(): void;
+  /** Puts in what was found out of the project as it is, which nobody did, so that it is no step. Not while anything is dragged. */
+  amend(change: (project: Project) => Project): void;
   /** An id that nothing else will be given, for what is to be known by it before it is in the project. */
   reserve(): string;
   drag(): Drag;
@@ -95,6 +97,11 @@ export function createEditor(
       if (choose) chosen = choose(next);
       set(did(history, next, doing));
       return true;
+    },
+    amend(change) {
+      if (dragging) return;
+      const next = change(history.now);
+      if (next !== history.now) set({ ...history, now: next });
     },
     reserve: () => `n${++made}`,
     settle() {

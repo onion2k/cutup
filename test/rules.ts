@@ -77,6 +77,14 @@ export function broken(project: Project): string[] {
     say(!!by.trim() && Number.isInteger(speed) && speed >= 70 && speed <= 140 && speed !== 100 && Number.isInteger(pause) && pause >= 10 && pause <= 150 && pause !== 30, 'it is read as nothing can, or as usual and says so'); // prettier-ignore
   say(!aloud || aloud.by !== 'heart' || Object.keys(aloud).length > 1, 'it is read as usual, and says so');
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
+  const { grade, evened } = project;
+  for (const one of [grade, project.pack?.grade])
+    say(!one || (!!one.id && one.strength >= 0 && one.strength <= 1 && Object.values(one.settings).every(Number.isFinite)), 'there is a look over it that is none'); // prettier-ignore
+  say(evened?.to === undefined || project.media.some(({ id, kind }) => id === evened.to && kind === 'video'), 'its clips are to look like one that is gone'); // prettier-ignore
+  for (const { id, kind, tone } of project.media)
+    say(!tone || (kind === 'video' && Object.values(tone).every((one: number) => Number.isInteger(one) && Math.abs(one) <= 1500)), `${id} was measured as nothing can be`); // prettier-ignore
+  for (const { id, what, ungraded } of project.layers.flatMap(({ items }) => items))
+    say(!ungraded || what.kind === 'video' || what.kind === 'image', `${id} keeps colours that it has not`);
   const placed = (sits: Project['sits'], of: string) =>
     say(!sits || (Object.keys(sits).length > 0 && (Object.values(sits) as string[]).every((one) => ['left', 'centre', 'right', 'top', 'middle', 'bottom'].includes(one))), `${of} are nowhere that is known`); // prettier-ignore
   placed(project.sits, 'its captions');

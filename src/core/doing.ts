@@ -12,6 +12,7 @@ import { given, listed, refuse, Refused, shown, isObject, type Field, type Given
 import { addCaption, captionOf, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
 import { ALWAYS, cardOf, cardsIn, LATER } from './cards';
 import * as edits from './edits';
+import { gradeBy, GRADE_IDS, GRADES, setEvened, setGrade, setUngraded, takesGrade } from './grading';
 import { begun, filesToHear } from './fromscript';
 import { addPoint, comingOf, effectAt, FAR, marksOf, movementOf, placedAt, removePoint, setComing, setEase, setMovement } from './motion'; // prettier-ignore
 import { packOf, usualIn } from './pack';
@@ -669,6 +670,46 @@ export const DOINGS = {
       const own = which ? 0 : next.media.reduce((sum, { captions = [] }) => sum + captions.filter(({ sits }) => sits).length, 0); // prettier-ignore
       const there = `${now.down}, ${now.across}`;
       return { project: next, said: which ? `${listed(ids!)}: ${back ? 'as all the others, ' : ''}${there}.` : `Captions are at the ${there}${own ? `, but for ${own} with a place of their own` : ''}.` }; // prettier-ignore
+    },
+  ),
+  grade: doing(
+    'Puts one look over the colours of all pictures and clips, as the pack has it unless it is said here. Cards keep theirs',
+    {
+      look: { is: 'choice', of: ['none', 'as_pack', ...GRADE_IDS], words: GRADE_IDS.map((id) => `${id}: ${GRADES[id].name}`).join('. '), needed: true }, // prettier-ignore
+      strength: limits('strength', 'From 0 to 1, which is usual'),
+    },
+    (project, { look, strength }) => {
+      const packed = project.pack?.grade;
+      if (look === 'as_pack' && !packed)
+        refuse('The pack that is on says nothing of the colours, or there is none on.');
+      const its = look === 'none' ? undefined : look === 'as_pack' ? packed! : gradeBy(look);
+      const to = its && { ...its, strength: strength ?? its.strength };
+      const next = setGrade(project, to);
+      if (next === project) return already(project, 'It looks so');
+      return { project: next, said: to ? `All that was filmed is ${look === 'as_pack' ? 'as the pack has it' : look}, ${to.strength} strong.` : 'There is no look over the video.' }; // prettier-ignore
+    },
+  ),
+  even_out: doing(
+    'Has the light and the colours of all clips made more alike, or left as they were filmed. Pictures are never changed by it',
+    {
+      is: { is: 'flag', words: 'Whether they are evened out', needed: true },
+      like: { is: 'text', words: 'The id of a clip that they are to look like. Each other, if it is left out' },
+    },
+    (project, { is, like }) => {
+      if (like !== undefined && fileIn(project, like).kind !== 'video') refuse(`${like} is no clip.`);
+      if (like !== undefined && !is) refuse('like goes with is alone.');
+      const next = setEvened(project, is ? { ...(like === undefined ? {} : { to: like }) } : undefined);
+      if (next === project) return already(project, 'They are so');
+      return { project: next, said: !is ? 'Clips are as they were filmed.' : `Clips are evened out ${like === undefined ? 'with each other' : `to look like ${like}`}. One that is far too unlike the others is left alone.` }; // prettier-ignore
+    },
+  ),
+  own_colours: doing(
+    'Has a clip or a picture keep its own colours, whatever is said of all the video, as one of a screen',
+    { id: ID, is: { is: 'flag', words: 'Whether it keeps them', needed: true } },
+    (project, { id, is }) => {
+      if (!takesGrade(itemIn(project, id).item)) refuse(`${id} is no clip and no picture, and has its own colours anyway.`); // prettier-ignore
+      const next = setUngraded(project, id, is);
+      return next === project ? already(project, `${id} is so`) : { project: next, said: is ? `${id} keeps its own colours.` : `${id} goes with the rest of the video.` }; // prettier-ignore
     },
   ),
   background: doing(

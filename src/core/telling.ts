@@ -4,6 +4,7 @@
  */
 import { captionOf, captionsIn, type Captioned } from './captions';
 import { followOf } from './following';
+import { gradeNamed, gradeOf } from './grading';
 import { cardOf, nameOfTitle } from './cards';
 import { checksOf } from './checks';
 import { comingOf, movementOf } from './motion';
@@ -90,6 +91,7 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...unless('opacity', told(opacity), 1),
           ...unless('fit', fit, undefined),
           ...unless('movement', kind, 'still'),
+          ...unless('own_colours', item.ungraded, undefined),
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
     ...(file?.heard ? { volume: told(volume) } : {}),
@@ -111,7 +113,8 @@ const layerOf = (project: Project, { id, kind, items, under }: Layer) => ({
 
 /** All of it, in the order it comes: the script, and then what there is on the timeline, from the back to the front. */
 export function telling(project: Project): Record<string, unknown> {
-  const { script = [], layers, media, pack, frame } = project;
+  const { script = [], layers, media, pack, frame, evened } = project;
+  const look = gradeOf(project);
   const all = layers.flatMap(({ items }) => items);
   const used = new Set(all.map(({ what }) => ('media' in what ? what.media : what.picture)));
   const heard = (shot: string) => {
@@ -153,6 +156,8 @@ export function telling(project: Project): Record<string, unknown> {
       ...(voice ? { voice: voice.by } : {}),
       ...(used.has(id) || kind === 'font' ? {} : { used: false }),
     })),
+    ...(look ? { look: { of: gradeNamed(look) ?? 'one of its own', strength: round(look.strength) } } : {}),
+    ...(evened ? { evened_out: evened.to ? `to look like ${evened.to}` : 'with each other' } : {}),
     ...(followOf(project) ? { captions_follow: followOf(project) } : {}),
     ...(project.media.some(({ captions }) => captions) ? { captions_place: sitsOf(project) } : {}),
     captions: captionsIn(project).map((one) => {
@@ -215,6 +220,7 @@ export function differs(before: Project, after: Project): string[] {
   if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);
   const captions = after.media.filter(({ id, captions }) => had.has(id) && had.get(id)!.captions !== captions);
   if (before.follows !== after.follows || JSON.stringify(before.appears) !== JSON.stringify(after.appears)) all.push('How captions come on was changed.'); // prettier-ignore
+  if (JSON.stringify([before.grade, before.evened]) !== JSON.stringify([after.grade, after.evened])) all.push('The colours of all the video were changed.'); // prettier-ignore
   if (JSON.stringify(before.sits) !== JSON.stringify(after.sits)) all.push('Where captions are was changed.');
   if (captions.length) all.push(`The captions of ${captions.map(({ id }) => id).join(', ')} were changed.`);
   const [a, b] = [lengthOf(before), lengthOf(after)];

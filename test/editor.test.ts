@@ -17,9 +17,29 @@ import {
 } from '../src/page/choosing';
 import { createEditor } from '../src/page/editor';
 import { caught, clock, edgesIn, fitting, marksAlong, spoken, stepFor } from '../src/page/scale';
+import { newProject, type Project } from '../src/core/project';
 import { laid, line } from './scene';
 
 const LOOK = { id: 'InkBleed', settings: {} };
+
+it('takes in what was found out as no step, and keeps the way back and on', () => {
+  const editor = createEditor(newProject(), () => {});
+  const named = (name: string) => (project: Project) => ({ ...project, without: [name as 'hook'] });
+  editor.edit(named('hook'));
+  editor.edit(named('close'));
+  editor.undo();
+  editor.amend((project) => ({ ...project, evened: {} }));
+  expect([editor.project.evened, editor.project.without, editor.canRedo]).toEqual([{}, ['hook'], true]);
+  editor.redo();
+  expect([editor.project.evened, editor.project.without]).toEqual([undefined, ['close']]);
+  editor.undo();
+  editor.undo();
+  expect([editor.canUndo, editor.project.evened]).toEqual([false, undefined]);
+  const drag = editor.drag();
+  drag.to(named('hook'));
+  editor.amend((project) => ({ ...project, evened: {} }));
+  expect([editor.drags, editor.project.evened]).toEqual([true, undefined]);
+});
 
 it('has what follows a change go along with it, but with one that is to be left alone', () => {
   const { project } = laid([0, 100]);

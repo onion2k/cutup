@@ -7,6 +7,7 @@ import { heardIn, layersAt, captionShown, type Seen } from './at';
 import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { filesToHear } from './fromscript';
+import { unmeasured } from './grading';
 import { KINDS, planOf } from './plan';
 import { endOf, lengthOf, overlapAt, RATE, type Project } from './project';
 import { longStills } from './stills';
@@ -159,6 +160,7 @@ export function checksOf(project: Project): readonly Check[] {
   const [gaps, stills] = [gapsIn(project), longStills(project)];
   const backed = backdropsIn(project);
   const [over, plain] = [gaps, backed].map((all) => heardOver(project, all)) as [number[], number[]];
+  const uneven = unmeasured(project);
   const silent = lengthOf(project) > 0 && isSilent(project);
   return [
     ...hookChecks(project),
@@ -168,6 +170,7 @@ export function checksOf(project: Project): readonly Check[] {
     ...said(stills.filter(({ card }) => card), 'A card stands still'), // prettier-ignore
     ...said(stills.filter(({ card }) => !card), 'A picture stands still'), // prettier-ignore
     ...said(hushesIn(project), 'Nothing is heard', ' in a shot that is spoken', ' in shots that are spoken'),
+    ...(uneven.length ? [{ words: `${uneven.map(({ name }) => `“${name}”`).join(', ')} ${uneven.length > 1 ? 'are' : 'is'} not evened out with the others yet.` }] : []), // prettier-ignore
     ...(silent ? [{ words: 'There is no sound in it.' }] : []),
     ...(!silent && filesToHear(project).length && !captionsIn(project).length ? [{ words: 'There are no captions, for whoever watches with no sound.', to: 'captions' as const }] : []), // prettier-ignore
   ];

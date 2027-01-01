@@ -7,6 +7,7 @@ import { ALWAYS } from '../core/cards';
 import { setPack } from '../core/edits';
 import { FONTS, packOf, type Font } from '../core/pack';
 import type { Project } from '../core/project';
+import { createColouring } from './colouring';
 import type { Editor } from './editor';
 import { ownUndo, selectRow, textRow, type Row } from './rows';
 
@@ -64,6 +65,7 @@ export function createSettings(
     keys.append(dt, dd);
   }
   find('settings-keys').append(keys);
+  refresh.push(createColouring(editor));
   ownUndo(page, editor);
 
   let shown: Project | undefined;

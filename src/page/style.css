@@ -1404,6 +1404,9 @@ dd {
   color: var(--soft);
   font-weight: 400;
 }
+.sets label.row:has([type='checkbox']) {
+  min-height: var(--control);
+}
 /* The name of each beside what it is set by, as there is room for both here. */
 .sets {
   --names: 180px;
@@ -1420,6 +1423,86 @@ dd {
 #script-panel > [data-settings],
 #captions-panel > [data-settings] {
   margin-top: 12px;
+}
+#effects-panel > [data-settings] {
+  margin-bottom: 12px;
+}
+
+/* A wheel of colours, its middle being none of them, and a curve. */
+.graded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--gap);
+  align-items: center;
+}
+.wheels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.wheels .graded {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+}
+.graded [hidden] {
+  display: none;
+}
+.wheel {
+  position: relative;
+  width: 100%;
+  max-width: 128px;
+  aspect-ratio: 1;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #808080, #80808000),
+    conic-gradient(from 90deg, #c66, #c6c, #66c, #6cc, #6c6, #cc6, #c66);
+  touch-action: none;
+  cursor: crosshair;
+}
+.wheel > span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+.curve {
+  width: 200px;
+  max-width: 100%;
+  overflow: visible;
+}
+.sets .graded:has(.curve) {
+  grid-template-columns: 220px minmax(0, 1fr);
+  justify-items: start;
+}
+.curve rect {
+  fill: var(--field);
+  stroke: var(--rule);
+}
+.curve path {
+  fill: none;
+  stroke: var(--edge);
+}
+.curve .plain {
+  stroke: var(--rule);
+}
+.curve .line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.curve g {
+  fill: var(--ink);
+  outline-offset: -4px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.curve .hold {
+  fill: transparent;
 }
 
 /* The timeline. */

@@ -4,6 +4,7 @@
  */
 import { layersAt, type Seen, type Shown } from './at';
 import { cardOf } from './cards';
+import { baked } from './grading';
 import { atRest } from './edits';
 import { endOf, lengthOf, overlapAt, type Project } from './project';
 
@@ -41,11 +42,13 @@ export function faceOf(project: Project): Face | undefined {
   if (frame === undefined) return undefined;
   const ids = new Set(shownIn(layersAt(project, frame)).map(({ item }) => item));
   // Its words are all there, or a card would be known by none of them.
-  const layers = project.layers.map((layer) => ({
+  // How its clips are evened out is known only of all of them together.
+  const whole = baked(project);
+  const layers = whole.layers.map((layer) => ({
     ...layer,
     items: layer.items.flatMap((item) => (ids.has(item.id) ? [atRest(item)] : [])),
   }));
-  return { project: { ...project, layers }, frame };
+  return { project: { ...whole, layers }, frame };
 }
 
 /** All that the picture of it depends on, as text, by which one that would be just the same is not made again. */

@@ -8,6 +8,7 @@ import {
   LONGEST_TRANSITION,
   USUAL_TRANSITION,
   type Across,
+  type Graded,
   type Look,
   type Media,
   type Project,
@@ -61,6 +62,8 @@ export interface Pack {
   readonly follows?: string;
   /** How the lines of captions lie in such a one. How far down they are is for their card to say. */
   readonly across?: Across;
+  /** The look over all the pictures of a video that says nothing of it itself. */
+  readonly grade?: Graded;
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {

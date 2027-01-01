@@ -323,6 +323,30 @@ describe('captions', () => {
   });
 });
 
+describe('the colours of all the video', () => {
+  it('have a look over them, or none, or that of the pack', () => {
+    const { project, said } = done(bare, { do: 'grade', look: 'warm', strength: 0.5 });
+    expect(said).toBe('All that was filmed is warm, 0.5 strong.');
+    expect(telling(project)).toMatchObject({ look: { of: 'warm', strength: 0.5 } });
+    expect(differs(bare, project)).toEqual(['The colours of all the video were changed.']);
+    expect(done(project, { do: 'grade', look: 'none' }).project).toEqual(bare);
+    expect(done(bare, { do: 'grade', look: 'none' }).said).toMatch('already');
+    expect(refused(bare, { do: 'grade', look: 'as_pack' })).toMatch('there is none on');
+  });
+  it('are evened out, but for one that keeps its own', () => {
+    const { project } = two();
+    const even = done(project, { do: 'even_out', is: true, like: long });
+    expect(even.said).toMatch(`to look like ${long}`);
+    expect(telling(even.project)).toMatchObject({ evened_out: `to look like ${long}` });
+    expect(refused(project, { do: 'even_out', is: true, like: image })).toMatch('is no clip');
+    expect(refused(project, { do: 'even_out', is: false, like: long })).toMatch('like goes with');
+    const { a } = two();
+    const own = done(project, { do: 'own_colours', id: a, is: true });
+    expect(item(own.project, a).ungraded).toBe(true);
+    expect(done(own.project, { do: 'own_colours', id: a, is: false }).project).toEqual(project);
+  });
+});
+
 describe('what is told', () => {
   it('is in seconds and by names, with nothing said of what is as usual', () => {
     const { project, a, b } = two();

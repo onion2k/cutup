@@ -41,6 +41,7 @@ import {
   MOST_LAYERS,
   MOST_MEDIA,
   MOST_SHOTS,
+  MOST_TONE,
   overlapAt,
   PARTS,
   PAUSES,
@@ -56,6 +57,7 @@ import {
   type Caption,
   type Effect,
   type FrameId,
+  type Graded,
   type Item,
   type Layer,
   type Limited,
@@ -128,6 +130,21 @@ function effectOf(value: unknown): Effect | undefined {
   return { id: look.id, settings: Object.fromEntries(all.slice(0, 50)), strength };
 }
 
+/** One that is not known is kept, as an effect is, and does nothing. */
+function gradeOf(value: unknown): { readonly grade?: Graded } {
+  const look = lookOf(value);
+  const { strength = 1 } = loose(value) ?? {};
+  if (!look || typeof strength !== 'number' || !(strength >= 0 && strength <= 1)) return {};
+  return { grade: { ...look, strength: strength + 0 } };
+}
+/** Of one whose clip is gone they are evened out with each other. */
+function evenedOf(value: unknown, media: readonly Media[]): { readonly evened?: { readonly to?: string } } {
+  const given = loose(value);
+  if (!given) return {};
+  const its = media.find(({ id, kind }) => id === given.to && kind === 'video');
+  return { evened: its ? { to: its.id } : {} };
+}
+
 /** How words come on, or nothing where it cannot be told, when they are there at once. */
 function appearsOf(value: unknown): { readonly appears?: Appearing } {
   const { id, by, lasts, gone, whole } = loose(value) ?? {};
@@ -192,7 +209,15 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
     ...(voice ? { voice } : {}),
     ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
     ...(still ? {} : heardOf(loose(value)?.words, lasts)),
+    ...(kind === 'video' ? toneOf(loose(value)?.tone) : {}),
   };
+}
+/** Both ways its colours lean or neither, as it was measured. One with no more than that is measured again. */
+function toneOf(value: unknown): Pick<Media, 'tone'> {
+  const { light, warmth, tint } = loose(value) ?? {};
+  const can = (one: unknown) => wholeIn(one, -MOST_TONE, MOST_TONE);
+  if (!can(light)) return {};
+  return { tone: { light, ...(can(warmth) && can(tint) ? { warmth, tint } : {}) } };
 }
 /** Each by itself, as one that cannot be read says nothing of the others. */
 function captionsOf(value: unknown, lasts: number): Pick<Media, 'captions'> {
@@ -279,6 +304,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...(joins ? { joins } : {}),
     ...followsOf(given.follows),
     ...(across ? { across } : {}),
+    ...gradeOf(given.grade),
   };
 }
 
@@ -387,6 +413,8 @@ export function readProject(value: unknown): Read {
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
     ...sitsFrom(given.sits),
+    ...gradeOf(given.grade),
+    ...evenedOf(given.evened, media),
   };
   return { project, problems };
 }
@@ -450,6 +478,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(shapes ? { shapes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
+    ...(given.ungraded === true && (what.kind === 'video' || what.kind === 'image') ? { ungraded: true } : {}),
   };
 }
 
