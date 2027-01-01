@@ -559,44 +559,91 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
   expect(await names()).toEqual(['Hum.wav']);
 });
 
-test('the left side is made wider and narrower, and stays so', async ({ page }) => {
-  const divider = page.getByRole('separator', { name: 'Width of the left side' });
-  const wide = async () => Math.round((await page.locator('#files-panel').boundingBox())!.width);
-  const drag = async (by: number) => {
-    const { x, y } = (await divider.boundingBox())!;
+test('either side is made wider, narrower or hidden, and stays so', async ({ page }) => {
+  const edge = (side: string) => page.getByRole('separator', { name: `Width of the ${side} side` });
+  const button = (side: string) => page.getByRole('button', { name: `The ${side} side` });
+  const panels = { left: page.locator('#files-panel'), right: details(page) };
+  const wide = async (side: 'left' | 'right' = 'left') => Math.round((await panels[side].boundingBox())?.width ?? 0);
+  const drag = async (side: string, by: number, back = 0) => {
+    const { x, y } = (await edge(side).boundingBox())!;
     await page.mouse.move(x + 4, y + 100);
     await page.mouse.down();
     await page.mouse.move(x + 4 + by, y + 120, { steps: 4 });
+    if (back) await page.mouse.move(x + 4 + by + back, y + 120, { steps: 4 });
     await page.mouse.up();
   };
+  const again = async () => {
+    await page.reload();
+    await page.waitForFunction(() => 'cutup' in window);
+  };
   // By the window, 29 parts of a hundred.
-  expect(await wide()).toBe(371);
-  await drag(100);
-  expect(await wide()).toBe(471);
-  await expect(divider).toHaveAttribute('aria-valuenow', '471');
+  expect([await wide(), await wide('right')]).toEqual([371, 280]);
+  await drag('left', 100);
+  await drag('right', -60);
   await page.mouse.move(700, 300);
-  expect(await wide()).toBe(471);
-  await page.reload();
-  await page.waitForFunction(() => 'cutup' in window);
-  await expect(divider).toHaveAttribute('aria-valuenow', '471');
-  await divider.focus();
+  expect([await wide(), await wide('right')]).toEqual([471, 340]);
+  await again();
+  await expect(edge('left')).toHaveAttribute('aria-valuenow', '471');
+  await edge('left').focus();
   await press(page, 'ArrowLeft');
-  expect(await wide()).toBe(447);
-  // The picture and the details keep what they need, and the tabs too.
-  await drag(900);
-  expect(await wide()).toBe(640);
+  await edge('right').focus();
+  await press(page, 'ArrowRight');
+  expect([await wide(), await wide('right')]).toEqual([447, 316]);
+  // The picture keeps what it needs, and so does the other side.
+  await drag('left', 700);
+  expect([await wide(), await wide('right')]).toEqual([604, 316]);
   await page.setViewportSize({ width: 1000, height: 800 });
-  await expect.poll(wide).toBe(360);
+  await expect.poll(() => wide()).toBe(330);
+  expect(await wide('right')).toBe(310);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect.poll(wide).toBe(640);
-  await drag(-900);
+  await expect.poll(() => wide()).toBe(604);
+
+  // To the edge of the window it is hidden, and back from there it is not. A little past the least it is only that.
+  await drag('left', -310);
   expect(await wide()).toBe(330);
-  await divider.dblclick();
-  expect(await wide()).toBe(371);
+  await drag('left', -310);
+  await expect(panels.left).toBeHidden();
+  await expect(page.getByRole('tablist', { name: 'Panels' })).toBeHidden();
+  await again();
+  await expect(panels.left).toBeHidden();
+  await drag('left', 400);
+  expect(await wide()).toBe(400);
+  await drag('right', 250, -240);
+  expect(await wide('right')).toBe(306);
+
+  // By its button it comes back as wide as it was, and by the keyboard as well.
+  await button('left').click();
+  await button('right').click();
+  await expect(panels.left).toBeHidden();
+  await expect(panels.right).toBeHidden();
+  await expect(button('right')).toHaveAttribute('aria-expanded', 'false');
+  expect(Math.round((await page.locator('#view').boundingBox())!.width)).toBe(1280);
+  await button('left').click();
+  await edge('right').focus();
+  await press(page, 'Enter');
+  expect([await wide(), await wide('right')]).toEqual([400, 306]);
+
+  // Whoever is led to something in one that is hidden sees it.
+  await button('left').click();
+  await details(page).getByRole('button', { name: 'Write a script' }).click();
+  await expect(page.locator('#script-panel')).toBeVisible();
+  await button('right').click();
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.locator('#cards').getByRole('button', { name: 'Title', exact: true }).click();
+  // What a card says is typed there.
+  await expect(panels.right).toBeVisible();
+
+  await edge('left').dblclick();
+  await edge('right').dblclick();
+  expect([await wide(), await wide('right')]).toEqual([371, 280]);
   await page.setViewportSize({ width: 1920, height: 1000 });
-  await expect.poll(wide).toBe(540);
+  await expect.poll(() => wide()).toBe(540);
+  // On a phone all of it is there, and nothing of this.
+  await button('left').click();
   await page.setViewportSize({ width: 800, height: 800 });
-  await expect(divider).toBeHidden();
+  await expect(panels.left).toBeVisible();
+  await expect(edge('left')).toBeHidden();
+  await expect(button('left')).toBeHidden();
 });
 
 test('a video is no longer than what is left of it, and a waveform and small pictures are shown', async ({ page }) => {

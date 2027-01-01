@@ -387,26 +387,51 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  /* More of a wide window goes to the left side, where the work is done, until somebody says how much by the divider. */
-  grid-template: minmax(0, 1fr) auto / var(--left, clamp(340px, 29vw, 540px)) minmax(0, 1fr) 280px;
+  /* More of a wide window goes to the left side, where the work is done, until somebody says how much by its edge. */
+  grid-template: minmax(0, 1fr) auto / var(--left, clamp(340px, 29vw, 540px)) minmax(0, 1fr) var(--right, 280px);
 }
-#divider {
+.edge {
   grid-area: 1 / 2;
   z-index: 1;
-  width: 10px;
+  display: grid;
+  align-items: center;
+  width: 14px;
+  border: solid var(--rule);
+  border-width: 0 0 0 1px;
   cursor: col-resize;
   touch-action: none;
 }
-#divider::before {
-  content: '';
-  display: block;
-  width: 1px;
-  height: 100%;
-  background: var(--rule);
+#right-edge {
+  justify-self: end;
+  justify-items: end;
+  border-width: 0 1px 0 0;
 }
-#divider:is(:hover, :active, :focus-visible)::before {
-  width: 2px;
+/* What it is taken hold of by, so that it can be seen that it is. */
+.edge::before {
+  content: '';
+  width: 4px;
+  height: 40px;
+  margin: 0 3px;
+  border-radius: 2px;
   background: var(--edge);
+}
+.edge:is(:hover, :active, :focus-visible) {
+  border-color: var(--edge);
+}
+.edge:is(:hover, :active)::before {
+  background: var(--ink);
+}
+@media (min-width: 900px) {
+  .no-left :is(.tabs, #files-panel, #script-panel, #captions-panel, #transitions-panel, #effects-panel),
+  .no-right #details-panel {
+    display: none;
+  }
+}
+header .side {
+  color: var(--soft);
+}
+.side[aria-expanded='false'] {
+  --fill: var(--item);
 }
 #panels {
   display: contents;
@@ -553,7 +578,6 @@ main {
 }
 #details-panel {
   grid-area: 1 / 3;
-  border-left: 1px solid var(--rule);
   padding-top: 16px;
 }
 #panels:is([data-tab='script'], [data-tab='captions'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
@@ -1568,7 +1592,7 @@ dd {
 }
 
 /* The page of settings, in the place of the timeline and the panels, with the picture beside it. */
-.setting :is(#timeline, #panels, #divider, #every, #onward:not([hidden])) {
+.setting :is(#timeline, #panels, .edge, .side, #every, #onward:not([hidden])) {
   display: none;
 }
 #to-settings[aria-expanded='true'] {
@@ -2611,7 +2635,8 @@ button.head[aria-pressed='true'] {
   .set {
     scroll-margin-top: calc(26vh + 72px);
   }
-  #divider {
+  .edge,
+  .side {
     display: none;
   }
   #panels {
