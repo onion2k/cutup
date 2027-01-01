@@ -32,6 +32,8 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
+**The limit has been 1,000 KB since 1 January 2027,** on the owner's word, so there is room for all six and the sums below, made for 750, hold nothing back any more. What each part may weigh stays as something to aim at.
+
 It stands at 717.7 KB of 750, measured at b4b3d5c. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room.
 
 Zoom and the post came out larger than was guessed, at up to 7 KB and 4.2 KB. With those, and 4 KB for starting from a video, 17.1 KB are left for the other three. They are guessed at 12 KB and have 14 KB at most, which leaves some 3 KB over. So all six fit, as long as nothing else of any size goes to main meanwhile. It is measured again before each part is begun.

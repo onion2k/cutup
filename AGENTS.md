@@ -454,7 +454,7 @@ wrote it, and is never written again.
 | Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`    |
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
-| scripts and styles, gzipped   | 750 KB      | none             | none      | `smoke/page.spec.ts`    |
+| scripts and styles, gzipped   | 1,000 KB    | none             | none      | `smoke/page.spec.ts`    |
 | Heart, gzipped, to read       | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
 | what a voice says             | none: exact | `heart.test.ts`  | none      | `test/heart.test.ts`    |
 
