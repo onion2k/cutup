@@ -24,7 +24,7 @@ import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
 import { lengthAfter } from '../core/outcome';
-import { placesIn, waitingAt } from '../core/backdrop';
+import { placesIn } from '../core/backdrop';
 import { fill, film, firstEmpty, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
@@ -937,7 +937,7 @@ document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
   event.preventDefault();
   const on = event.target as HTMLElement;
-  const place = on.closest('#picture') ? waitingAt(editor.project, frame())?.id : on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
+  const place = waiting.at(event) ?? on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
   bring([...(event.dataTransfer?.files ?? [])], place);
 });
 

@@ -38,7 +38,8 @@ import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { again } from '../src/core/again';
-import { fill, firstEmpty } from '../src/core/shots';
+import * as panes from '../src/core/panes';
+import { fill, firstEmpty, itemsOf } from '../src/core/shots';
 import { woven } from '../src/core/weaving';
 import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
@@ -340,7 +341,7 @@ function shoot(project: Project, random: Random): Done {
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (places.some((at, i) => i && at < places[i - 1]!)) return `the shots are in the order ${places.join()}`;
     // A place for it takes the file, by a check of its own.
-    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one)) : undefined;
+    const waits = films ? itemsOf(project, id).find(isEmpty) : undefined;
     const [was, is] = [all(project).filter((one) => one !== waits), all(next).filter((one) => one.id !== waits?.id)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
@@ -352,6 +353,8 @@ function shoot(project: Project, random: Random): Done {
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
     if (more.filter((one) => one.what.kind !== 'title').length !== (films && !waits ? 1 : 0)) return 'not one more';
     if (more.some((one) => one.what.kind === 'title') && (films ? project.layers.some((one) => one.kind === 'picture' && one.items.length) : !cards)) return 'cards came that nobody asked for'; // prettier-ignore
+    // A file that goes to its place leaves a video that was laid out otherwise as it was.
+    if (waits && lineUp(project, { cards: false }) !== project) return undefined;
     return lineUp(next, { cards: false }) === next ? undefined : 'it is not lined up yet';
   };
   return { name: `${films ? 'film' : 'lineUp'} ${id}`, next, check };
@@ -611,7 +614,53 @@ function filled(project: Project, random: Random): Done {
   return { name: 'fill', next, check };
 }
 
+/** A clip in a layout, or in another or none, by which no file is lost, and nothing of another layout is changed. */
+function laidOut(project: Project, random: Random): Done {
+  const some = all(project).filter((one) => panes.canLayOut(one));
+  const { id, panes: part } = oneOf(random, some);
+  if (part && random() < 0.5) {
+    const side = oneOf(random, ['left', 'right', 'top', 'bottom'] as const);
+    const moves = random() < 0.4;
+    const to = random() * 1.4 - 0.2;
+    const next = moves ? panes.movePane(project, id, to, random()) : panes.setSide(project, id, side, to);
+    const members = new Set(panes.membersOf(project, id).map((one) => one.id));
+    const check = () => {
+      for (const one of all(next)) {
+        const was = all(project).find((other) => other.id === one.id)!;
+        if (!same({ ...one, panes: 0 }, { ...was, panes: 0 })) return `${one.id} was changed`;
+        if (same(one.panes, was.panes)) continue;
+        if (!members.has(one.id) || (moves && one.id !== id)) return `${one.id} is in no layout with it`;
+        for (const shape of ['wide', 'square', 'portrait', 'tall'] as const)
+          if (shape !== next.frame && !same(one.panes![shape], was.panes![shape])) return `it is elsewhere in ${shape}`;
+      }
+      return undefined;
+    };
+    return { name: `pane of ${id} ${moves ? 'moved' : side} ${to}`, next, check };
+  }
+  const layout = oneOf(random, ['beside', 'over', 'corner', 'three', 'four', 'reveal', 'none', 'none'] as const);
+  const before = panes.membersOf(project, id);
+  const next = panes.layOut(project, id, layout);
+  const check = () => {
+    const why = panes.whyNot(project, id, layout);
+    if (why) return next === project ? undefined : 'it cannot be, and yet something changed';
+    const many = { none: 1, beside: 2, over: 2, corner: 2, reveal: 2, three: 3, four: 4 }[layout];
+    const files = before.filter((one) => !isEmpty(one));
+    for (const one of all(project)) {
+      const now = all(next).find((other) => other.id === one.id);
+      if (!now && !(isEmpty(one) && before.includes(one))) return `${one.id} is gone`;
+      if (!now) continue;
+      if (now.at !== one.at || now.lasts !== one.lasts || !same(now.what, one.what)) return `${one.id} was changed`;
+      if (!before.includes(one) && !same({ ...now, transition: 0 }, { ...one, transition: 0 })) return `${one.id} is in no layout with it, and was changed`; // prettier-ignore
+    }
+    const made = all(next).filter((one) => !all(project).some((other) => other.id === one.id));
+    if (files.length > many || made.some((one) => !isEmpty(one)) || made.length > many - 1) return 'not as many as it has places'; // prettier-ignore
+    return layout === 'none' && before.some((one) => all(next).find((other) => other.id === one.id)?.panes) ? 'it is still in a part of the frame' : undefined; // prettier-ignore
+  };
+  return { name: `layout ${layout} of ${id}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.05 && all(project).some((one) => panes.canLayOut(one))) return laidOut(project, random);
   if (random() < 0.01) return postedTo(project, random);
   if (random() < 0.012) return begun(project, random);
   if (random() < 0.15 && firstEmpty(project)) return filled(project, random);
@@ -1017,6 +1066,8 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       ...['beats-found', 'beats-twice', 'beats-half', 'beats-later', 'beats-more', 'beats-fewer'],
       'toMusic',
       'again',
+      'layout',
+      'pane',
       'fill',
       'colour-grade',
       'colour-evened',

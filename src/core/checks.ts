@@ -236,7 +236,7 @@ function allOf(project: Project, has: (media: string) => boolean = () => true): 
   };
   const [gaps, stills] = [gapsIn(project), longStills(project)];
   const places = placesIn(project);
-  const backed = backdropsIn(project).filter((one) => !isWaiting(places, one));
+  const backed = backdropsIn(project).filter((one) => !one.part && !isWaiting(places, one));
   const [over, plain] = [gaps, backed].map((all) => heardOver(project, all)) as [number[], number[]];
   const uneven = unmeasured(project);
   const silent = lengthOf(project) > 0 && isSilent(project);

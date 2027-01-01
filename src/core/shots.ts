@@ -25,6 +25,7 @@ import {
   type What,
 } from './project';
 import { placesIn } from './backdrop';
+import { membersOf } from './panes';
 import { putWords } from './following';
 import { readAgain } from './rereading';
 import { beginning, runs } from './script';
@@ -520,10 +521,13 @@ export function fill(project: Project, id: string, media: string, part?: Span): 
   const changed: Record<string, readonly Item[]> = {
     [layer.id]: [...items.slice(0, i), one, ...items.slice(i + 1).map((its) => (by ? { ...its, at: its.at - by } : its))], // prettier-ignore
   };
+  // What is in the picture together with it is there for no longer, or it would lie over what comes next.
+  const beside = new Set(by ? membersOf(project, id).map((its) => its.id) : []);
   for (const other of project.layers) {
     if (!by || other === layer) continue;
+    const its = other.items.map((its) => (beside.has(its.id) && endOf(its) > next!.at - by ? lasting(its, Math.max(1, its.lasts - by)) : its)); // prettier-ignore
     const goesAlong = (its: Item) => its.at >= next!.at && (isPicture(other) || its.shot !== undefined || fileOf(project, its)?.kind === 'video'); // prettier-ignore
-    changed[other.id] = laid(other.items, new Map(other.items.filter(goesAlong).map((its) => [its, its.at - by])), () => false); // prettier-ignore
+    changed[other.id] = laid(its, new Map(its.filter(goesAlong).map((its) => [its, its.at - by])), () => false);
   }
   const done = put(project, changed);
   return lined && done !== project ? lineUp(done, { cards: false }) : done;
