@@ -15,7 +15,7 @@ import {
   meant,
   toggled,
 } from '../src/page/choosing';
-import { createEditor } from '../src/page/editor';
+import { createEditor, OPEN } from '../src/page/editor';
 import { caught, clock, edgesIn, fitting, marksAlong, spoken, stepFor } from '../src/page/scale';
 import { newProject, type Project } from '../src/core/project';
 import { laid, line } from './scene';
@@ -39,6 +39,30 @@ it('takes in what was found out as no step, and keeps the way back and on', () =
   drag.to(named('hook'));
   editor.amend((project) => ({ ...project, evened: {} }));
   expect([editor.drags, editor.project.evened]).toEqual([true, undefined]);
+});
+
+it('has files that come in together as one step, though typing is over meanwhile, which does end a step of its own', () => {
+  const editor = createEditor(newProject(), () => {});
+  const named = (name: string, doing: string) => editor.edit((project) => ({ ...project, without: [name as 'hook'] }), { doing }); // prettier-ignore
+  named('hook', 'typed');
+  named('close', OPEN);
+  editor.settle();
+  expect(editor.busy).toBe(true);
+  named('title', OPEN);
+  editor.settle(OPEN);
+  expect(editor.busy).toBe(false);
+  editor.undo();
+  expect(editor.project.without).toEqual(['hook']);
+  named('close', 'typed');
+  // What is typed since is not over as the files are in.
+  editor.settle(OPEN);
+  named('title', 'typed');
+  editor.settle();
+  named('credits', 'typed');
+  editor.undo();
+  expect(editor.project.without).toEqual(['title']);
+  editor.undo();
+  expect(editor.project.without).toEqual(['hook']);
 });
 
 it('has what follows a change go along with it, but with one that is to be left alone', () => {

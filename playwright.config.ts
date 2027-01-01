@@ -7,6 +7,9 @@ export default defineConfig({
   testDir: 'smoke',
   outputDir: 'test-results',
   fullyParallel: true,
+  // Only for what is stuck, as each thing a test waits for has a limit of its own. The longest take 22 s on a quiet machine,
+  // where WebGL and the encoder are software, and a busy one is no fault.
+  timeout: 90_000,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

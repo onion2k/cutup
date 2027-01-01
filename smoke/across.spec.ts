@@ -215,9 +215,14 @@ test('files that went with the pack before are there again as it is put back, th
   await page.getByRole('button', { name: 'Copy One' }).click();
   await expect(page.locator('#all li')).toHaveCount(2);
   await page.locator('#kept-close').click();
-  const before = await kept(page);
+  const first = await kept(page);
   await bring(page);
   await page.getByRole('button', { name: 'Undo' }).click();
+  // The pack may have been kept before that, and then it was changed twice since.
+  await flush(page);
+  const before = await kept(page);
+  for (const name of ['One', 'One copy'])
+    expect([before[name]!.project, before[name]!.files]).toEqual([first[name]!.project, first[name]!.files]);
   await page.locator('#wearing').click();
   await page.getByRole('button', { name: 'Delete Old look' }).click();
   await page.getByRole('button', { name: 'Delete Old look for good' }).click();
@@ -283,7 +288,9 @@ test('only those that go by an older copy are chosen, and what was right before 
   expect(now.One!.project.pack!.from!.made).toBe(2);
   expect(now.One!.before!.project).toEqual(older(One!).project);
   // Nothing was done to the others, which are as they lay there.
-  expect([now.Two, now.Three]).toEqual([Two, Three]);
+  expect(now.Two).toEqual(Two);
+  // What the open one looks like may have been drawn meanwhile, in its own time.
+  expect({ ...now.Three, picture: undefined }).toEqual({ ...Three, picture: undefined });
   await press(page, 'Put it back');
   await expect(said(page)).toHaveText('One is as it was before.');
   expect((await kept(page)).One!.project.pack!.from!.made).toBe(1);
