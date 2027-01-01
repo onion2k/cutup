@@ -1,6 +1,6 @@
 # Cutup: a page that makes music and effects
 
-State: building, part 4 of 4.
+State: landed on main at c678374, 2027-01-01.
 
 Asked for 2027-01-01, in the owner's words: "I think that process should be integrated into Cutup, but as a separate page. When music and effects are created and approved they would be added to either the current pack or the library." Facts hold on `965b11d`. How it reaches the model, and what is on the page, was chosen by whoever built it.
 
@@ -27,4 +27,4 @@ _Edge cases:_ under _Sounds that are made_ in `AGENTS.md`.
 - [x] **1. What runs the model.** _Check: `test/takes.test.ts`, `test/maker.test.ts`._
 - [x] **2. The page, and keeping, looked at.** _Check: `smoke/sounding.spec.ts`._
 - [x] **3. Tried with the model itself.** _Check: by hand, on the owner's Mac._
-- [ ] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
+- [x] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._
