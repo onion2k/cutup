@@ -25,9 +25,15 @@ export interface PlanRow {
 }
 
 const APART = 4;
-/** Narrower than these there is no room for a name, or for how long it is beside that, in pixels. */
-const NAMED = 34;
-const TIMED = 104;
+/** About how wide a letter is, and what is round the words of a button, in pixels, by which a name is said whole or not at all. */
+const LETTER = 6;
+const ROUND = 18;
+/** A name with nothing round it may go this far past its end, up to where the next one's begins. */
+const SPARE = 8;
+/** Narrower than this an empty place has no room for what goes in it. */
+const ROOMY = 52;
+/** The least that an empty place can be, with its name on its side. */
+const SIDEWAYS = 14;
 
 const beginning = ({ shots }: Section) => shots.map(({ says, sees }) => says.trim() || sees.trim()).find(Boolean);
 const isThere = ({ spans }: Section) => spans.length > 0;
@@ -51,7 +57,7 @@ export function createPlanRow(rows: HTMLElement): PlanRow {
       kept.set(key, one);
     }
     // One that was empty may be there by now.
-    if (one.className !== kind) one.className = kind;
+    if (one.dataset.look !== kind) one.className = one.dataset.look = kind;
     return one;
   };
   /** The words of a button, without its own being made again for nothing. */
@@ -95,7 +101,11 @@ export function createPlanRow(rows: HTMLElement): PlanRow {
         const width = (due.to - due.from) * scale;
         // By its place, as one that is filled in goes by another id, and whoever is on it stays there.
         const one = put(`name ${i}`, isThere(section) ? 'section' : 'section away', section, due.from, due.to);
-        say(one, width > NAMED ? name : '', width > TIMED ? best : '');
+        const long = name.length * LETTER;
+        const tight = long + ROUND > width;
+        const named = !tight || long <= width + SPARE;
+        one.classList.toggle('tight', tight);
+        say(one, named ? name : '', long + best.length * LETTER + 2 * ROUND <= width ? best : '');
         one.title = `${name}, ${best}: ${hint}`;
         one.setAttribute(
           'aria-label',
@@ -108,9 +118,13 @@ export function createPlanRow(rows: HTMLElement): PlanRow {
         }
         // Where the video is already, its pictures are what there is to see.
         const from = Math.max(due.from, end ? end + APART / scale : 0);
-        if (!isThere(section) && (due.to - from) * scale > NAMED) {
+        if (!isThere(section) && (due.to - from) * scale > SIDEWAYS) {
           const place = put(`place ${i}`, 'place', section, from, due.to);
-          say(place, beginning(section) ?? hint, '');
+          const slim = (due.to - from) * scale <= ROOMY;
+          place.classList.toggle('slim', slim);
+          // There is no room for what goes in it, so it has its name, unless that is over it.
+          say(place, !slim ? (beginning(section) ?? hint) : named ? '' : name, '');
+          place.title = `${name}: ${hint}`;
           // The name over it is there for the keyboard, and for whoever hears it.
           place.tabIndex = -1;
           place.setAttribute('aria-label', `${name}: ${hint}`);

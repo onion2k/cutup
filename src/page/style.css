@@ -1932,7 +1932,19 @@ button.head[aria-pressed='true'] {
   white-space: normal;
   line-height: 1.35;
 }
-#rows .place > span {
+#rows .tight {
+  padding: 0;
+  overflow: visible;
+}
+#rows .slim {
+  justify-content: center;
+  padding: 0;
+}
+#rows .slim > span {
+  writing-mode: vertical-rl;
+  line-height: 1;
+}
+#rows .place:not(.slim) > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
