@@ -1789,6 +1789,42 @@ dialog .top {
   border-radius: 3px;
 }
 
+/* The picture of a labelled card, with a dot for each name to be moved to what it points at. */
+.labelling {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.labelling .held {
+  position: relative;
+  touch-action: pan-y;
+}
+.labelling img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+}
+.labelling .held button {
+  position: absolute;
+  width: 26px;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ground);
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: none;
+}
+@media (max-width: 899px) {
+  .labelling .held button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* The journal: what is due, what was posted, and a page to each video. */
 #journal,
 #journal .video,

@@ -1,5 +1,5 @@
 /** Cards that are drawn from their text: put in by their pictures, typed on, and seen to build up, in the frame that is shown and in every shape. */
-import { expect as is } from '@playwright/test';
+import { expect as is, type Page } from '@playwright/test';
 import { MORE } from '../src/core/figures';
 import { clearOf } from '../src/core/clear';
 import type { Title } from '../src/core/cards';
@@ -77,3 +77,83 @@ for (const shape of Object.keys(FRAMES) as FrameId[])
       }
     }
   });
+
+/** A picture of one colour, so large. */
+const picture = (page: Page, name: string, colour: string) =>
+  page.evaluate(
+    async ([colour]) => {
+      const canvas = new OffscreenCanvas(400, 200);
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = colour!;
+      context.fillRect(0, 0, 400, 200);
+      return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+    },
+    [colour],
+  ).then((bytes) => ({ name, mimeType: 'image/png', buffer: Buffer.from(bytes) })); // prettier-ignore
+
+test('a picture is chosen for its card, and its dots are moved by the mouse and by the arrows', async ({ page }) => {
+  await page.locator('#cards details').getByText('Charts, lists and more').click();
+  await page.getByRole('button', { name: 'Labelled picture' }).click();
+  const details = page.getByRole('region', { name: 'Details' });
+  const its = async () => (await project(page)).layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!; // prettier-ignore
+  const text = async () => ((await its()).what as Title).text.split('\n');
+  const dots = details.locator('.labelling .held button');
+  await expect(dots).toHaveCount(3);
+  await expect(dots.first()).toBeHidden();
+  await details.getByLabel('Choose a picture…').setInputFiles(await picture(page, 'cup.png', '#ff0000'));
+  await expect(details.getByLabel('Another picture…')).toBeAttached();
+  const { media } = await project(page);
+  expect(((await its()).what as Title).picture).toBe(media[0]!.id);
+
+  // It is on the card itself, with a dot where that points.
+  const { at, lasts } = await its();
+  await go(page, at + lasts - 2);
+  const red = async () => {
+    const { width, height, data } = (await page.evaluate(() => window.cutup.pixels())) as unknown as Drawn;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! < 60) count++;
+    return count / (width * height);
+  };
+  // It has 848 by 424 of a frame of 1,920 by 1,080, less the lines and dots on it.
+  await expect.poll(red).toBeGreaterThan(0.155);
+  expect(await red()).toBeLessThan(0.175);
+
+  // By the mouse, to a quarter across and half way down, as one step back.
+  await expect(dots.first()).toBeVisible();
+  await details.locator('.labelling').scrollIntoViewIfNeeded();
+  const held = (await details.locator('.labelling .held').boundingBox())!;
+  const from = (await dots.first().boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(held.x + held.width / 2, held.y + 5, { steps: 3 });
+  await page.mouse.move(held.x + held.width / 4, held.y + held.height / 2, { steps: 3 });
+  await page.mouse.up();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/labelling.png` });
+  expect((await text())[1]).toMatch(/^2[456], (49|50|51): The first part$/);
+  await page.keyboard.press('Control+z');
+  expect(await text()).toEqual(MORE.labels!.text.split('\n'));
+  await dots.nth(1).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowUp');
+  expect((await text())[2]).toBe('71, 30: The second part');
+  await expect(dots.nth(1)).toBeFocused();
+  // A name that is typed has a dot at once.
+  const box = details.getByLabel('What it shows');
+  await box.fill('A cup\nThe handle\nThe rim\nThe foot\nThe tea');
+  await expect(dots).toHaveCount(4);
+});
+
+test('a map says which place it does not know, and no more once that is put right', async ({ page }) => {
+  await page.locator('#cards details').getByText('Charts, lists and more').click();
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Details' });
+  const box = details.getByLabel('What it shows');
+  const lost = details.getByText('The map does not know where');
+  await expect(lost).toBeHidden();
+  await box.fill('Trips\nPariss');
+  await expect(lost).toHaveText(/“Pariss” is\. Look at how it is spelled/);
+  await box.fill('Trips\nParis');
+  await expect(lost).toBeHidden();
+  await box.fill('Trips\n51.5, -0.1: Here');
+  await expect(lost).toBeHidden();
+});

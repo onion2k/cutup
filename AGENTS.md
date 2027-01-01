@@ -109,6 +109,9 @@ pinned to a version whose browser is on this machine.
   - `figures.ts`: cards that are drawn from what is typed on them: charts, a big number, lists, steps, a poll, a quiz, a table, a calendar, a countdown, a conversation, code. Each is worked out there as plain shapes, by `shapesOn`, for the page to
     send along and `draw/card.ts` to draw, so that nothing of it is known in two places. `MORE` is all there are. No pack has them, and each is in the colours and fonts of whichever is on, but one that a pack has under the same id goes before.
     They come by `build`, which no other card can have, and by nothing else: they have no words that come or leave by themselves, which `isDrawn` in `edits.ts` is asked.
+  - `figuring.ts`: what those are put together from. `mapped.ts`: the map, which goes in from the world to the places that are typed. `atlas.ts`: where places are, read out of `atlas.data.ts`, which
+    `build/atlas.mjs` writes and nobody else. An outline of thousands of points is one `path`, the same for each frame, and only where it lies differs. `labelled.ts`: a picture with names that point at its parts. Where each points is in the text
+    of the card, as `30, 20: The handle`, and `labelling.ts` in `src/page/` has the dots that are moved there. What either lacks, a place that is not known or the picture, is said by `checks.ts`.
   - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
     `appears` of a title is its own, and that of a project is for its captions. It begins once the card has wholly come. `seenAt` says `arriving` meanwhile, and nothing after.
     `leaves` is how they go, by the same ways turned about, in `pieceAt`, and a way with `keeps` goes round and round, piece by piece. A pack can have both for a card, in its start.
@@ -381,6 +384,8 @@ wrote it, and is never written again.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id; a table with cells missing; a quiz with no right answer, or two; a month that cannot be told, and days it does not have; a countdown from 900, or from nothing.
+- **The map:** no places; one that is not known, or a town of two countries; a country of two parts, one far away, or too small to be seen; over the date line; all round the world; by a pole; typed as 91, 0; the same place twice; as many as there is room for.
+- **A labelled picture:** none yet, or taken away since; very wide, or high; a dot at its very edge, or dragged past it; a name with no place; an empty line between two; undone as one is dragged.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole;
   coming and leaving at once; leaving, cut in the middle of it or before a transition; numbers with commas, points or 16 digits; the picture of a project.
@@ -486,6 +491,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The fonts of the looks have the letters of western Europe alone. Others, such as those of Polish, are in the device's own beside them. Playbill, Blueprint and Margin have no room for a picture on their cards. A picture on a card is
   always whole and never fills its place, so a wide photo is small on a tall card.
 - The charts have been looked at by whoever built them alone. A number is read as English writes it, so `1.200` is a little over one. The font of code is the device's own, and how wide words are in a conversation is a guess, so a bubble may be wider than its words. Of too many lines all are drawn, too small to be read, which the details say.
+- The borders of the map are as Natural Earth has them for the German government: Ukraine whole, Kosovo and Western Sahara by themselves, and Abkhazia and South Ossetia as part of Georgia. Others see some of them otherwise. It knows 813 towns, in English alone, and no states or counties.
 - A calendar begins its weeks on a Monday, in English alone. A countdown takes a second for each number only for as long as it is as long as it was put in.
 - A pack cannot leave out the cards of `figures.ts`, nor the rolling credits or the running line, as packs from before them say nothing of either.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.

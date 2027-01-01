@@ -750,6 +750,8 @@ function edit(project: Project, random: Random): Done {
         'bars',
         'chat',
         'countdown',
+        'map',
+        'labels',
       ] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {

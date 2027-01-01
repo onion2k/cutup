@@ -13,3 +13,4 @@ src/voices/mesm
 src/ears/whisper
 src/voices/espeak
 models
+src/core/atlas.data.ts

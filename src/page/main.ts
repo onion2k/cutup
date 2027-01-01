@@ -1,7 +1,7 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
 import { setAloud } from '../core/aloud';
 import { setCues } from '../core/cues';
-import { add, addLayer, addMediaAs, findItem, setFrame } from '../core/edits';
+import { add, addLayer, addMediaAs, findItem, setFrame, setTitle } from '../core/edits';
 import {
   endOf,
   FRAMES,
@@ -379,6 +379,9 @@ const inspector = createInspector(editor, {
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
+    fileOf,
+    choose: (id, file) =>
+      void takeFiles([file], (from, media) => (media.kind === 'image' ? setTitle(from, id, { picture: media.id }) : undefined)), // prettier-ignore
     say,
     watch(id, leaves) {
       const { from, whole, throughout } = cardFrom(id);
