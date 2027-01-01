@@ -11,6 +11,11 @@ export default defineConfig({
   // where WebGL and the encoder are software, and a busy one is no fault.
   timeout: 90_000,
   reporter: [['list']],
+  // `smoke/run.mjs` has the second wait until the first is done.
+  projects: [
+    { name: 'page', testIgnore: 'play.spec.ts' },
+    { name: 'timed', testMatch: 'play.spec.ts', fullyParallel: false, workers: 1 },
+  ],
   use: {
     baseURL: `http://localhost:${PORT}`,
     // Small, as WebGL is done here in software, there being no graphics card.
