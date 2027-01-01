@@ -9,7 +9,7 @@ import { BRICKS, expect, LEAVES, open, test } from './app';
 test.use({ viewport: { width: 1280, height: 860 } });
 
 const row = (page: Page) => page.getByRole('group', { name: 'Plan' });
-const names = (page: Page) => row(page).getByRole('button').evaluateAll((all) => all.map((one) => one.firstElementChild!.textContent)); // prettier-ignore
+const names = (page: Page) => row(page).getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!.split(',')[0])); // prettier-ignore
 const part = (page: Page, name: string) => row(page).getByRole('button', { name: new RegExp(`^${name},`) });
 const details = (page: Page) => page.locator('#details-panel');
 const place = (page: Page, id: string) => page.locator(`#rows .place[data-id="${id}"]`);
@@ -50,7 +50,8 @@ test('shows all of a video before there is any, and has the hook written where i
   await expect(part(page, 'The how')).toBeVisible();
   await details(page).getByRole('button', { name: '2. Here is how.' }).click();
   await expect(page.getByLabel('Said in shot 2')).toBeFocused();
-  await expect(page.locator('#shots .its-part:visible')).toHaveText([/^Hook/, /^The how/]);
+  // The same plan is in the script, with what is there and what is not.
+  await expect(page.locator('#shots .its-part')).toHaveText([/^Hook/, /^Title/, /^The how/, /^Chapter 2/, /^Chapter 3/, /^Close/, /^Credits/]); // prettier-ignore
 });
 
 test('leads from one part to the next, and has all of it read aloud with nothing filmed', async ({ page }) => {
@@ -66,13 +67,15 @@ test('leads from one part to the next, and has all of it read aloud with nothing
   await write('Here is how.', 'Add this chapter');
   await next('chapter 2').click();
   await write('And why.', 'Add this chapter');
-  await next('close').click();
+  // There is a third in the plan, which nobody has to have.
+  await expect(next('chapter 3')).toBeVisible();
+  await part(page, 'Close').click();
   await write('Would you?', 'Add the close');
   await expect(details(page).getByRole('button', { name: /^Next/ })).toHaveCount(0);
   // One by itself from its part, which brings the title after it and the credits.
   await part(page, 'Hook').click();
   await details(page).getByRole('button', { name: 'Read it aloud' }).click();
-  await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /^Hook, from/, { timeout: 20_000 });
+  await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /^Hook, there/, { timeout: 20_000 });
   await expect.poll(async () => (await order(page)).join()).toBe('title,credits');
   await page.evaluate(() => window.cutup.editor.choose(undefined));
   await details(page).getByRole('button', { name: 'Read the rest aloud' }).click();
@@ -129,66 +132,101 @@ test('has a hook begun in a ready-made way, by filling in its blanks', async ({ 
   await expect(begin).toHaveCount(0);
 });
 
-test('has what is missing stand before the first frame, and a shot that is taken for it before the title', async ({
-  page,
-}) => {
+test('stays where it is as a video comes, and has what is missing stand after that', async ({ page }) => {
+  const spots = () => row(page).getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!.match(/planned .*/)![0])); // prettier-ignore
+  const before = await spots();
   await filmed(page);
-  expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Credits', 'Close']);
+  expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Chapter 2', 'Chapter 3', 'Close', 'Credits']);
+  expect(await spots()).toEqual(before);
   expect(await order(page)).toEqual(['title', 'First of all.', 'What a surprise.', 'credits']);
-  await expect(place(page, 'close')).toHaveText('A question, before the credits');
-  // Its place is where no time is, over the pictures, and all of it is in sight.
-  const [hook, first, ruler, close] = [await box(place(page, 'hook')), await box(page.locator('#timeline .item').first()), await box(page.locator('#ruler')), await box(part(page, 'Close'))]; // prettier-ignore
-  expect(hook.x + hook.width).toBeLessThanOrEqual(ruler.x);
+  // The video begins where the times do, and no empty place lies over any of it.
+  const items = page.locator('#timeline .item');
+  const [first, last, ruler] = [await box(items.first()), await box(items.nth(3)), await box(page.locator('#ruler'))];
   expect(Math.abs(first.x - ruler.x)).toBeLessThan(2);
-  expect(Math.abs(hook.y - first.y)).toBeLessThan(2);
-  expect(close.x).toBeGreaterThan(first.x);
-  // A press on the times is where it says, with that beside it.
-  const { items } = (await project(page)).layers.find(({ kind }) => kind === 'picture')!;
-  const second = await box(page.locator(`#timeline .item[data-id="${items[2]!.id}"]`));
-  await page.mouse.click(second.x + 1, ruler.y + 10);
-  await expect.poll(() => page.locator('#ruler').getAttribute('aria-valuenow')).not.toBe('0');
-  expect(Math.abs(Number(await page.locator('#ruler').getAttribute('aria-valuenow')) - items[2]!.at)).toBeLessThan(3);
-  // Gone closer to, the line stays where it was, with the place still before the video.
-  const line = async () => (await box(page.locator('#line'))).x;
-  const stood = await line();
+  for (const one of await page.locator('#rows .place').all()) expect((await box(one)).x).toBeGreaterThanOrEqual(last.x + last.width); // prettier-ignore
+  await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /not there yet/);
+  // Gone closer to, the names go along with the times.
+  const wide = (await box(part(page, 'Chapter 1'))).width;
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect.poll(async () => (await box(page.locator('#timeline .item').nth(1))).width).toBeGreaterThan(second.width * 1.1); // prettier-ignore
-  expect(Math.abs((await line()) - stood)).toBeLessThan(2);
+  await expect.poll(async () => (await box(part(page, 'Chapter 1'))).width).toBeGreaterThan(wide * 1.1);
   await page.getByRole('button', { name: 'Fit' }).click();
-  await expect.poll(async () => (await box(place(page, 'hook'))).x).toBe(hook.x);
 
   await part(page, 'Hook').click();
   await details(page).getByLabel('Or take a shot you have').selectOption({ label: '2. What a surprise.' });
   expect(await order(page)).toEqual(['What a surprise.', 'title', 'First of all.', 'credits']);
-  await expect(place(page, 'hook')).toHaveCount(0);
-  expect(Math.abs((await box(page.locator('#ruler'))).x - (await box(page.locator('#timeline .corner'))).width)).toBeLessThan(2); // prettier-ignore
+  await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /^Hook, there/);
   await page.getByRole('button', { name: 'Undo' }).click();
   expect(await order(page)).toEqual(['title', 'First of all.', 'What a surprise.', 'credits']);
   // The title is chosen itself, as there is more to say of it.
   await part(page, 'Title').click();
   await expect(details(page).getByRole('heading', { name: 'Title' })).toBeVisible();
-  await expect(page.locator('#timeline .item').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(items.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('is set in Settings, kept in the pack, and there in the next video with it', async ({ page }) => {
+  await page.getByRole('button', { name: 'No pack' }).click();
+  await page.getByRole('button', { name: 'New pack' }).click();
+  await page.getByLabel('Name of the pack').fill('The series');
+  await page.getByRole('button', { name: 'Keep', exact: true }).click();
+  await page.getByRole('button', { name: 'Use The series' }).click();
+  const settings = page.locator('#settings-plan');
+  const inPlan = (name: string) => settings.getByLabel(name, { exact: true });
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await expect(settings).toContainText('Every video with The series has this plan.');
+  await settings.getByRole('button', { name: 'Add a chapter' }).click();
+  await expect(inPlan('Name of Chapter 4')).toBeFocused();
+  await page.keyboard.type('What it means');
+  await inPlan('What goes in Hook').fill('A number nobody believes');
+  await inPlan('Seconds of Chapter 1').fill('12');
+  await inPlan('Name of Chapter 1').fill('The problem');
+  await settings.getByRole('button', { name: 'Take Credits out of the plan' }).click();
+  await expect(settings.getByRole('button', { name: 'Take Close out of the plan' })).toBeFocused();
+  await settings.getByRole('button', { name: 'Move Chapter 4 earlier' }).click();
+  await expect(inPlan('Name of Chapter 3')).toHaveValue('What it means');
+  await expect(settings.getByRole('button', { name: 'Move Chapter 3 earlier' })).toBeFocused();
+  await expect(settings).toContainText('Only this video has this plan. The series has another.');
+  await settings.getByRole('button', { name: 'Keep this plan in The series' }).click();
+  await expect(settings).toContainText('Every video with The series has this plan.');
+  await expect(page.locator('#update')).toBeHidden();
+  const made = ['Hook', 'Title', 'The problem', 'Chapter 2', 'What it means', 'Chapter 4', 'Close'];
+
+  // The next one begins with the pack of the last, and has its plan everywhere before there is anything in it.
+  await page.getByRole('button', { name: 'Back to editing' }).click();
+  expect(await names(page)).toEqual(made);
+  await page.locator('#shots .its-part').first().click();
+  await page.keyboard.type('One.');
+  await page.evaluate(() => window.cutup.keeping?.flush());
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'New project' }).click();
+  await expect.poll(() => page.evaluate(() => 'cutup' in window && !window.cutup.project().script)).toBe(true);
+  await expect.poll(() => names(page)).toEqual(made);
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await expect(page.locator('#shots .its-part')).toHaveText(['Hook8 sA number nobody believes', /^Title/, /^The problem12 s/, /^Chapter 2/, /^What it means/, /^Chapter 4/, /^Close/]); // prettier-ignore
+  // One is written out of its turn, and a chapter more than there are leaves the plan alone.
+  await page.locator('#shots .its-part').nth(4).click();
+  await page.keyboard.type('So there.');
+  expect((await project(page)).script!.map(({ says }) => says)).toEqual(['', '', 'So there.']);
+  await put(page, addPart(addPart(await project(page), 'chapter', 'Four.'), 'chapter', 'Five.'));
+  expect(await names(page)).toEqual(made);
+  await expect(page.locator('#shots .its-part')).toHaveText([/^Hook/, /^Title/, /^The problem/, /^Chapter 2/, /^What it means/, /^Chapter 4/, /^Chapter 5/, /^Close/]); // prettier-ignore
 });
 
 test('is cut in chapters, and joined again', async ({ page }) => {
   await filmed(page);
   await part(page, 'Chapter 1').click();
   await details(page).getByLabel('Begin another chapter at').selectOption({ label: '2. What a surprise.' });
-  expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Chapter 2', 'Credits', 'Close']);
-  // It begins where its clip does, and so does the line down to that.
-  const { layers, script } = await project(page);
-  const item = layers.find(({ kind }) => kind === 'picture')!.items.find(({ shot }) => shot === script![1]!.id)!;
-  const [name, clip] = [await box(part(page, 'Chapter 2')), await box(page.locator(`#timeline .item[data-id="${item.id}"]`))]; // prettier-ignore
-  expect(Math.abs(name.x - clip.x)).toBeLessThan(2);
+  await expect(part(page, 'Chapter 2')).toHaveAttribute('aria-label', /^Chapter 2, there/);
   await details(page).getByRole('button', { name: 'Join it to the one before' }).click();
-  expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Credits', 'Close']);
+  expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Chapter 2', 'Chapter 3', 'Close', 'Credits']);
+  await expect(part(page, 'Chapter 2')).toHaveAttribute('aria-label', /not there yet/);
 });
 
 test('does without what is not wanted, and goes away altogether', async ({ page }) => {
   await filmed(page);
   await part(page, 'Hook').click();
   await details(page).getByRole('button', { name: 'This video needs no hook' }).click();
-  expect(await names(page)).toEqual(['Title', 'Chapter 1', 'Credits', 'Close']);
+  expect(await names(page)).toEqual(['Title', 'Chapter 1', 'Chapter 2', 'Chapter 3', 'Close', 'Credits']);
   await expect(details(page).getByRole('heading', { name: 'Steps to a video' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   expect(await names(page)).toContain('Hook');
@@ -208,11 +246,10 @@ test('is pressed by a finger on a phone, where the details are under it', async 
   await put(page, addPart(await project(page), 'close', 'What would you do?'));
   for (const one of await row(page).getByRole('button').all())
     expect((await box(one)).height).toBeGreaterThanOrEqual(44);
-  // All of the video is in sight, with the edge of what is to come before it.
-  const [corner, last, hook] = [await box(page.locator('#timeline .corner')), await box(page.locator('#timeline .item').nth(3)), await box(place(page, 'hook'))]; // prettier-ignore
+  // All of the video is in sight there.
+  const last = await box(page.locator('#timeline .item').nth(3));
   expect(last.x + last.width).toBeLessThanOrEqual(375);
-  expect(Math.round(hook.x + hook.width - corner.x - corner.width)).toBeGreaterThan(8);
-  await place(page, 'hook').click();
+  await part(page, 'Hook').click();
   await expect(details(page).getByLabel('What you say in the hook')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

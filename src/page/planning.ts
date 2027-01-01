@@ -73,14 +73,14 @@ export function createPlanning(
   const find = (project: Project, id: string) => planOf(project).find((one) => one.id === id);
   const part = (id: string) => ({ kind: 'part', id }) as const;
   /** How it stands, in a few words. */
-  const stands = ({ kind, seconds, spans, shots }: Section) => {
-    const best = KINDS[kind].best;
-    if (spans.length) return `${Math.round(seconds)} s in the video. Best is ${best}.`;
-    return shots.length ? `About ${Math.round(seconds)} s to say. Best is ${best}.` : `Best is ${best}.`;
+  const stands = ({ best, seconds, spans, shots }: Section) => {
+    const planned = best ? ` The plan has ${best}.` : ' The plan has no such chapter.';
+    if (spans.length) return `${Math.round(seconds)} s in the video.${planned}`;
+    return shots.length ? `About ${Math.round(seconds)} s to say.${planned}` : planned.trim();
   };
   const full = 'There is no room for more shots.';
 
-  const missing = ({ kind }: Section, project: Project, add: (...all: HTMLElement[]) => void) => {
+  const missing = ({ kind, id }: Section, project: Project, add: (...all: HTMLElement[]) => void) => {
     const box = document.createElement('textarea');
     [box.rows, box.maxLength, box.placeholder] = [3, LONGEST_SAID, 'What you say'];
     box.setAttribute('aria-label', `What you say in the ${KINDS[kind].name.toLowerCase()}`);
@@ -90,7 +90,9 @@ export function createPlanning(
       const empty = ready?.empty();
       if (empty || !says) return (empty ?? box).focus();
       const choose = (next: Project) => part(kind === 'chapter' ? idOf(next) : kind);
-      const done = editor.edit((from) => addPart(from, written, says), { choose });
+      const done = editor.edit((from) => addPart(from, written, says, Number(/^chapter (\d+)$/.exec(id)?.[1] ?? 0)), {
+        choose,
+      });
       does.say(done ? `The ${KINDS[kind].name.toLowerCase()} is in the script` : full);
     });
     adds.classList.add('strong');
@@ -138,8 +140,13 @@ export function createPlanning(
       });
       if (section.long)
         add(paragraph(kind === 'chapter' ? 'It is long. Fewer words, or a new chapter partway, would keep it moving.' : 'It is long. Fewer words would keep it moving.')); // prettier-ignore
-      else add(paragraph(KINDS[kind].words));
+      else add(paragraph(section.hint === KINDS[kind].hint ? KINDS[kind].words : section.hint));
 
+      if (section.best) {
+        const leads = button('Change the plan', () => {});
+        leads.dataset.settings = 'plan';
+        add(group(leads));
+      }
       if (kind === 'title' || kind === 'credits') {
         if (lengthOf(project)) add(group(button('Add title and credits', does.cards)));
         else add(paragraph('It comes by itself with your first clip, or once a voice reads your script.'));

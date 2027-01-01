@@ -32,7 +32,9 @@ import {
   type Font,
   type Joins,
   type Packed,
+  type Planned,
 } from './pack';
+import { planFrom } from './outline';
 import { USUAL_ACROSS } from './sitting';
 import {
   cutShort,
@@ -140,6 +142,12 @@ export function setFollows(pack: Packed, id: string): Packed {
 export function setAcross(pack: Packed, across: Across): Packed {
   if (across === (pack.across ?? USUAL_ACROSS)) return pack;
   return across === USUAL_ACROSS ? without(pack, 'across') : but(pack, { across });
+}
+
+/** What a video with it is made of, or what is usual. */
+export function setPlan(pack: Packed, to: readonly Planned[] | undefined): Packed {
+  const plan = planFrom(to);
+  return plan ? but(pack, { plan }) : pack.plan === undefined ? pack : without(pack, 'plan');
 }
 
 /** The look over the pictures of a video that has it on, or none. */

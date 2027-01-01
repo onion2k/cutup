@@ -252,13 +252,13 @@ describe('the script', () => {
     expect([none.project.without, none.said]).toEqual([['close'], 'The video does without a close.']);
     expect(done(none.project, { do: 'spare', part: 'close', is: false }).project).toEqual(bare);
     expect((telling(next) as { plan: string[] }).plan).toEqual([
-      'Hook: written, and not in the video yet, best 5 to 10 seconds',
-      'Title: not there, best about 2 seconds',
-      'The how: written, and not in the video yet, best up to 20 seconds',
-      'Chapter 2: not there, best up to 20 seconds',
-      'Chapter 3: not there, best up to 20 seconds',
-      'Close: written, and not in the video yet, best 5 to 10 seconds',
-      'Credits: not there, best about 3 seconds',
+      'Hook: written, and not in the video yet, best about 8 seconds. The most surprising thing',
+      'Title: not there, best about 2 seconds. What it is called',
+      'The how: written, and not in the video yet, best about 20 seconds. One thing',
+      'Chapter 2: not there, best about 20 seconds. One thing',
+      'Chapter 3: not there, best about 20 seconds. One thing',
+      'Close: written, and not in the video yet, best about 8 seconds. A question, or what to do',
+      'Credits: not there, best about 3 seconds. Who made it',
     ]);
   });
   it('has pictures put on its shots, and is lined up', () => {

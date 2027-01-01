@@ -776,6 +776,9 @@ details[open]::details-content {
   gap: 6px;
   padding: 8px 0 12px;
 }
+#shots .planned {
+  padding: 8px 0;
+}
 #shots li:first-child {
   margin-top: 12px;
 }
@@ -1467,6 +1470,38 @@ dd {
   margin-bottom: 12px;
 }
 
+/* The plan: a line for each part, with what goes in it under its name. */
+.outline {
+  display: grid;
+  gap: 20px;
+  padding: 0;
+  list-style: none;
+}
+.outline li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+.outline :is(.says, .choices) {
+  grid-column: 1 / -1;
+}
+.outline .says {
+  color: var(--soft);
+}
+.outline .time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.outline .time input {
+  width: 72px;
+}
+.outline .choices button {
+  border-color: transparent;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
 /* A wheel of colours, its middle being none of them, and a curve. */
 .graded {
   display: grid;
@@ -1593,7 +1628,7 @@ dd {
   user-select: none;
   position: relative;
   display: grid;
-  grid-template-columns: var(--head) calc(var(--lead, 0px) + var(--long, 100%));
+  grid-template-columns: var(--head) var(--long, 100%);
   grid-auto-rows: auto;
   grid-template-rows: 32px;
   gap: 4px 0;
@@ -1665,7 +1700,6 @@ button.head[aria-pressed='true'] {
 #ruler,
 .lane,
 #rows .plan:not(.head) {
-  margin-left: var(--lead, 0px);
 }
 
 /* The plan: names under the times, a line where each part begins, and a place for what is still to come. */
@@ -1706,7 +1740,7 @@ button.head[aria-pressed='true'] {
   background: none;
 }
 #rows .place {
-  left: calc(var(--head) + var(--lead, 0px) + var(--at));
+  left: calc(var(--head) + var(--at));
   border: 1px dashed var(--edge);
   background: var(--ground);
   color: var(--soft);
@@ -1724,11 +1758,24 @@ button.head[aria-pressed='true'] {
   background: var(--item);
   color: var(--ink);
 }
+/* The plan in the script: what each part is for stays over what was written for it. */
 #shots .its-part {
+  flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 0 8px;
   padding: 0;
   border-color: transparent;
+  text-align: left;
+  white-space: normal;
+}
+#shots .its-part .hint {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+}
+#shots .planned .its-part {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px dashed var(--edge);
 }
 .its-blanks {
   display: grid;
@@ -1755,7 +1802,7 @@ button.head[aria-pressed='true'] {
   position: absolute;
   top: 36px;
   bottom: 8px;
-  left: calc(var(--head) + var(--lead, 0px) + var(--at));
+  left: calc(var(--head) + var(--at));
   width: 1px;
   background: var(--edge);
   opacity: 0.45;
@@ -1974,7 +2021,7 @@ button.head[aria-pressed='true'] {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--head) + var(--lead, 0px));
+  left: var(--head);
   z-index: 5;
   width: 1px;
   background: var(--ink);
@@ -2331,6 +2378,10 @@ button.head[aria-pressed='true'] {
   }
   .setting #picture {
     width: min(100cqw, 26vh * var(--ratio, 1.7778));
+  }
+  /* One that is a few seconds long is as wide as a finger, under the one after it. */
+  #rows :is(.section, .place) {
+    min-width: 44px;
   }
   .setting :is(#sizes, #frame, #only, #every, #guide, #status) {
     display: none;

@@ -17,6 +17,7 @@ import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
 import { newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
+import { outlineOf } from '../src/core/outline';
 import * as plan from '../src/core/plan';
 import * as scripts from '../src/core/script';
 import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
@@ -368,6 +369,9 @@ function planned(project: Project, random: Random): Done {
   const next = ways[what]!();
   const words = (one: Project) => (one.script ?? []).map((shot) => `${shot.id} ${shot.says} ${shot.sees}`).sort();
   const check = () => {
+    // It is a guide, which nothing that is written changes, but for what the video is to do without.
+    const guide = (one: Project) => JSON.stringify(outlineOf(one));
+    if (guide(next) !== guide(project)) return 'the plan of the pack was changed';
     const more = words(next).filter((one) => !words(project).includes(one));
     if (more.length !== (what === 'addPart' && next !== project ? 1 : 0) || words(next).length !== script.length + more.length) return 'words were lost, or came'; // prettier-ignore
     if (all(next).length !== all(project).length) return 'something came to the timeline, or went';

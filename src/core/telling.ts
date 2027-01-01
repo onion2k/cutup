@@ -21,7 +21,7 @@ import {
   type Media,
   type Project,
 } from './project';
-import { KINDS, planOf } from './plan';
+import { planOf } from './plan';
 import { runs } from './script';
 import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
@@ -145,10 +145,10 @@ export function telling(project: Project): Record<string, unknown> {
         }
       : {}),
     ...(script.length ? { read_aloud: { voice: aloud.by, speed: aloud.speed / 100, pause: aloud.pause / 100 } } : {}),
-    plan: planOf(project).map(({ name, kind, shots, spans, seconds: lasts, long }) => {
+    plan: planOf(project).map(({ name, hint, best, shots, spans, seconds: lasts, long }) => {
       const [first] = spans;
       const is = first ? `at ${seconds(first.from)} s, for ${round(lasts)} s` : shots.length ? 'written, and not in the video yet' : 'not there'; // prettier-ignore
-      return `${name}: ${is}${long || !first ? `, best ${KINDS[kind].best}` : ''}`;
+      return `${name}: ${is}${best && (long || !first) ? `, best ${best}` : ''}${first ? '' : `. ${hint}`}`;
     }),
     layers: layers.map((layer) => layerOf(project, layer)),
     files: media.map(({ id, name, kind, lasts, width, height, heard, voice }) => ({

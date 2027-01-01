@@ -13,6 +13,7 @@ import { gradeBy, GRADE_IDS } from '../src/core/grading';
 import { layOut } from '../src/core/lines';
 import { SHAPES } from '../src/core/look';
 import type { Colour, Packed } from '../src/core/pack';
+import * as outline from '../src/core/outline';
 import * as packing from '../src/core/packing';
 import { newProject, USUAL_TRANSITION } from '../src/core/project';
 import { readPack, writePack } from '../src/core/reading';
@@ -27,6 +28,19 @@ const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300),
 const INKS = ['paper', 'ink', 'accent', 'second', 'subject', 'red' as Colour] as const;
 const KNOWN = { transitions: ['Fade', 'WhipPan', 'InkBleed'], effects: ['Grain', 'Blur'] };
 const known = { transitions: [], effects: [], ...Object.fromEntries(Object.entries(KNOWN).map(([kind, all]) => [kind, all.map((id) => ({ id, name: id, settings: '' }))])) }; // prettier-ignore
+
+/** The plan of a pack changed in one way, which mostly has one from the first of these on. */
+function plannedBy({ plan = outline.STANDARD }: Packed, random: Random) {
+  const i = between(random, -1, plan.length);
+  const change = oneOf(random, [{ name: oneOf(random, WORDS) }, { says: oneOf(random, WORDS) }, { seconds: between(random, -5, 200) + random() }, { seconds: NaN }]); // prettier-ignore
+  const next = oneOf(random, [
+    () => outline.addPlanned(plan, oneOf(random, outline.KINDS_IN_ORDER)),
+    () => outline.dropPlanned(plan, i),
+    () => outline.shiftPlanned(plan, i, oneOf(random, [-1, 1] as const)),
+    () => outline.changePlanned(plan, i, change),
+  ])();
+  return random() < 0.1 ? undefined : next;
+}
 
 function edit(pack: Packed, random: Random): readonly [name: string, next: Packed] {
   const cards = Object.keys(packing.cardsOf(pack));
@@ -75,6 +89,7 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
     ['follows', () => packing.setFollows(pack, oneOf(random, ['', 'box', 'arrive', 'nothing']))],
     ['across', () => packing.setAcross(pack, oneOf(random, ['left', 'centre', 'right'] as const))],
     ['grade', () => packing.setGrade(pack, oneOf(random, [undefined, { ...gradeBy(oneOf(random, GRADE_IDS)), strength: random() }, { ...gradeBy('warm'), strength: 2 }]))], // prettier-ignore
+    ['plan', () => packing.setPlan(pack, plannedBy(pack, random))],
     ['addFile', () => packing.addFile(pack, { kind: oneOf(random, ['font', 'image'] as const), name: words, lasts: 0, width: 9, height: 9, heard: false })], // prettier-ignore
     ['renameFile', () => packing.renameFile(pack, file, words)],
     ['dropFile', () => packing.dropFile(pack, file)],

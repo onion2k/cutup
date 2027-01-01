@@ -25,8 +25,10 @@ const PACK: Packed = {
 };
 /** One that says how long shots and cards take as well, which none did before. */
 const TIMED: Packed = { ...PACK, joins: { shots: 15, cards: 0 } };
+/** One that has a plan, which none did before. */
+const PLANNED: Packed = { ...TIMED, plan: [{ kind: 'hook', says: 'A surprise', seconds: 6 }, { kind: 'chapter', name: 'The problem', seconds: 15 }, { kind: 'chapter', seconds: 20 }, { kind: 'close', seconds: 7 }] }; // prettier-ignore
 /** What each that was ever written has in it. None of them is written again, and one of a new shape goes beside them. */
-const EVER: Readonly<Record<string, Packed>> = { '1.cutuppack': PACK, '2.cutuppack': TIMED };
+const EVER: Readonly<Record<string, Packed>> = { '1.cutuppack': PACK, '2.cutuppack': TIMED, '3.cutuppack': PLANNED };
 const LEAF = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><circle cx="8" cy="4" r="4"/></svg>';
 const its = new Map([
   ['n1', new File([readFileSync('smoke/fonts/blocks.ttf')], '', { type: 'font/ttf' })],

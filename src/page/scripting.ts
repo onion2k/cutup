@@ -5,9 +5,11 @@
  */
 import { idOf } from '../core/edits';
 import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Shot } from '../core/project';
-import { planOf, type Section } from '../core/plan';
+import { addPart, KINDS, planOf, type Section } from '../core/plan';
 import * as core from '../core/script';
 import type { Editor } from './editor';
+import { isOpen } from './folds';
+import { HIDDEN } from './planrow';
 import { createFilming } from './filming';
 import { createPrompter } from './prompter';
 import { ownUndo, write } from './rows';
@@ -23,7 +25,7 @@ export interface Scripting {
 interface Row {
   readonly element: HTMLElement;
   readonly says: HTMLTextAreaElement;
-  /** `section` is the part of the plan that begins with it, where one does and there is more than one. */
+  /** `section` is the part of the plan that begins with it, where one does. */
   show(shot: Shot, i: number, section: Section | undefined): void;
 }
 
@@ -32,6 +34,19 @@ const icon = (name: string) => {
   use!.setAttribute('href', `#i-${name}`);
   held!.append(use!);
   return held!;
+};
+
+/** How long a part is to be, in seconds. Nothing for one that is not in the plan. */
+const plannedFor = ({ due }: Section) => due && Math.round((due.to - due.from) / RATE);
+/** The heading of a part: its name, how long it is, and what the plan says goes in it. */
+const sayPart = (button: HTMLElement, { name, hint, due }: Section, lasts: string) => {
+  const key = JSON.stringify([name, lasts, hint, !!due]);
+  if (button.dataset.says === key) return;
+  button.dataset.says = key;
+  const all = [name, lasts, ...(due ? [hint] : [])].map((one) => Object.assign(document.createElement('span'), { textContent: one })); // prettier-ignore
+  all[1]!.className = 'soft';
+  if (all[2]) all[2].className = 'soft hint';
+  button.replaceChildren(...all);
 };
 
 export function createScripting(
@@ -130,6 +145,7 @@ export function createScripting(
     const part = document.createElement('button');
     [part.type, part.className] = ['button', 'its-part'];
     part.addEventListener('click', () => begins && around.part(begins));
+    element.className = 'shot';
     element.append(part, top, says.label, sees.label, voice.element, film.element);
     element.addEventListener('focusin', () => openUp(id));
     element.addEventListener('click', () => openUp(id));
@@ -232,13 +248,8 @@ export function createScripting(
         begins = section?.id;
         part.hidden = !section;
         if (section) {
-          const words = `${section.name}\n${Math.round(section.seconds)} s${section.long ? ', long' : ''}`;
-          if (part.dataset.says !== words) {
-            part.dataset.says = words;
-            const [name, lasts] = words.split('\n').map((one) => Object.assign(document.createElement('span'), { textContent: one })); // prettier-ignore
-            lasts!.className = 'soft';
-            part.replaceChildren(name!, lasts!);
-          }
+          const [is, planned] = [Math.round(section.seconds), plannedFor(section)];
+          sayPart(part, section, `${is} s${planned ? ` of ${planned} s` : ''}${section.long ? ', long' : ''}`);
         }
         const name = `Shot ${i + 1}`;
         if (title.textContent !== name) {
@@ -274,6 +285,35 @@ export function createScripting(
     }
   };
 
+  /** The parts of the plan that no shot is of yet, by their ids, each where it belongs among the shots. */
+  const empties = new Map<string, HTMLElement>();
+  const emptyFor = (section: Section): HTMLElement => {
+    const { id, kind, spans, seconds } = section;
+    let one = empties.get(id);
+    if (!one) {
+      one = document.createElement('li');
+      one.className = 'planned';
+      const press = document.createElement('button');
+      [press.type, press.className] = ['button', 'its-part'];
+      press.addEventListener('click', () => {
+        // The cards come by themselves, and clips of no shot are a chapter with nothing to write.
+        if (kind === 'title' || kind === 'credits' || one!.dataset.there) return around.part(id);
+        const nth = Number(/^chapter (\d+)$/.exec(id)?.[1] ?? 0);
+        if (edit((from) => addPart(from, kind, '', nth), full)) rows.get(idOf(editor.project))?.says.focus();
+      });
+      one.append(press);
+      empties.set(id, one);
+    }
+    if (spans.length) one.dataset.there = 'yes';
+    else delete one.dataset.there;
+    const planned = plannedFor(section);
+    const writes = !spans.length && kind !== 'title' && kind !== 'credits';
+    const press = one.firstElementChild as HTMLElement;
+    press.title = writes ? `Write the ${KINDS[kind].name.toLowerCase()}` : '';
+    sayPart(press, section, spans.length ? `${Math.round(seconds)} s${planned ? ` of ${planned} s` : ''}` : `${planned} s`); // prettier-ignore
+    return one;
+  };
+
   ownUndo(find('script-panel'), editor);
   adds.addEventListener('click', () => begin());
   reads.addEventListener('click', () => prompter.open(script()));
@@ -289,12 +329,26 @@ export function createScripting(
       filming.show();
       const all = script();
       voicing.show();
-      // Without a word of any of it there is nothing to tell apart.
-      const parts = all.some(({ part, chapter }) => part || chapter !== undefined) ? planOf(editor.project) : [];
+      // Whoever wants no plan on the timeline wants none here either, but is still told apart what the script itself says.
+      const planned = !isOpen(HIDDEN);
+      const parts = planned || all.some(({ part, chapter }) => part || chapter !== undefined) ? planOf(editor.project) : []; // prettier-ignore
+      /** The rows with the parts that have none among them. */
+      const inPlan = (): HTMLElement[] => {
+        const missing = planned ? parts.filter(({ shots }) => !shots.length) : [];
+        for (const [id, one] of empties)
+          if (!missing.some((its) => its.id === id)) {
+            one.remove();
+            empties.delete(id);
+          }
+        const held = (shots: readonly Shot[]) => shots.flatMap(({ id }) => rows.get(id)?.element ?? []);
+        if (!parts.length) return held(all);
+        return parts.flatMap((one) => (one.shots.length ? held(one.shots) : planned ? [emptyFor(one)] : []));
+      };
       const partOf = ({ id }: Shot) => parts.find(({ shots }) => shots[0]?.id === id);
       if (all === shown || (shown && !all.length && !shown.length)) {
         // What is heard for them may have changed all the same.
         all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i, partOf(shot)));
+        arrange(inPlan());
         return;
       }
       const had = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
@@ -313,7 +367,7 @@ export function createScripting(
       for (const [id, row] of inOrder) rows.set(id, row);
       if (!rows.has(on)) on = all[0]?.id ?? '';
       showOn();
-      arrange(inOrder.map(([, { element }]) => element));
+      arrange(inPlan());
       // Whoever was typing in one that is gone goes on in that which took its place.
       if (had >= 0 && !list.contains(document.activeElement)) (inOrder[Math.min(had, all.length - 1)]?.[1].says ?? adds).focus(); // prettier-ignore
 
