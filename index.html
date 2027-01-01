@@ -59,6 +59,7 @@
           </button>
           <button id="wearing" type="button" aria-haspopup="dialog"></button>
           <button id="to-settings" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
+          <button id="to-sounds" type="button" data-sounds aria-haspopup="dialog">Create sounds</button>
         </div>
         <span class="space"></span>
         <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo" disabled>
@@ -321,6 +322,10 @@
                 They stay on your device.
               </p>
               <div id="sorts" class="choices" role="group" aria-label="Kind of file" hidden></div>
+              <div id="more-sound">
+                <p id="no-sound" hidden>There is no music or effect in this video yet. Add a file, or create one.</p>
+                <button type="button" data-sounds aria-haspopup="dialog">Create sounds</button>
+              </div>
               <ul id="bin" aria-label="Files of this video"></ul>
               <div id="cards"><h2>Cards</h2></div>
               <details id="from-pack" data-fold="clips" hidden>
