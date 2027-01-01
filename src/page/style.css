@@ -719,6 +719,13 @@ details[open]::details-content {
   gap: 12px var(--gap);
   margin: 8px 0 12px;
 }
+.grid > :not(button) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.grid > h3:not(:first-of-type) {
+  margin-top: 8px;
+}
 .grid button {
   align-self: start;
   display: block;

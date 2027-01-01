@@ -5,6 +5,7 @@
  *
  *     // Name: Whip pan
  *     // Author: gre
+ *     // Group: Fast          under which of `GROUPS` it is found
  *     // Alpha: straight       where it works on colours not yet multiplied by how solid they are
  *     // Passes: 2             for an effect that is run again on what it made, with `pass` 0 and then 1
  *     // Levels: on            for one that asks `getSoft` for the average of what lies about a place
@@ -40,12 +41,19 @@ export interface Shader {
   readonly id: string;
   readonly name: string;
   readonly by: string;
+  readonly group: string;
   readonly straight: boolean;
   readonly passes: number;
   readonly levels: boolean;
   readonly settings: readonly Setting[];
   readonly source: string;
 }
+
+/** What they are found under, in this order. */
+export const GROUPS: Readonly<Record<Shader['kind'], readonly string[]>> = {
+  transition: ['Simple', 'Shapes', 'Fast', 'Light', 'Water, fire and air', 'In 3D', 'Space and illusions', 'Glitch and print'], // prettier-ignore
+  effect: ['Colour', 'Show, hide and sharpen', 'Light', 'Glass and water', 'Drawn and made', 'Camera and screen'],
+};
 
 const PARTS: Partial<Record<Kind, readonly string[]>> = {
   direction: ['x', 'y'],
@@ -88,7 +96,7 @@ export function shaderFrom(id: string, source: string, kind: Shader['kind'] = 't
   if (uniforms !== settings.length) throw new Error(`${id} has a uniform that says nothing of what it can be.`);
   const passes = Number(said('Passes') ?? 1);
   if (!new RegExp(`vec4 ${kind}\\s*\\(`).test(source)) throw new Error(`${id} is no ${kind}.`);
-  return { kind, id, name, by, straight: said('Alpha') === 'straight', passes, levels: said('Levels') === 'on', settings, source }; // prettier-ignore
+  return { kind, id, name, by, group: said('Group') ?? '', straight: said('Alpha') === 'straight', passes, levels: said('Levels') === 'on', settings, source }; // prettier-ignore
 }
 
 /** What a shader is given for one of its settings, whatever a project says: within its limits, and never no direction. */

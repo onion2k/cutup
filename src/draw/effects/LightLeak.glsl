@@ -1,5 +1,6 @@
 // Name: Light leak
 // Author: Cutup
+// Group: Light
 // Alpha: straight
 // @range(0, 1) How bright it is
 uniform float amount; // = 0.7

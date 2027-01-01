@@ -1,5 +1,6 @@
 // Name: Ink
 // Author: gre
+// Group: Water, fire and air
 // License: MIT
 // Description: The incoming image spreads over the outgoing one like drops of ink in water, blooming from a few points with curling, wispy edges and a darker rim, until it fills the frame
 // Tags: ink, organic, fluid, noise

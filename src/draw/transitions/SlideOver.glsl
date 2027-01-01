@@ -1,5 +1,6 @@
 // Name: Slide over
 // Author: Cutup
+// Group: Simple
 
 // @direction(4) Which way the new shot slides
 uniform vec2 direction; // = vec2(-1.0, 0.0)

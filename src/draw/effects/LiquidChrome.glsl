@@ -1,5 +1,6 @@
 // Name: Liquid chrome
 // Author: Cutup
+// Group: Glass and water
 // Levels: on
 // @range(0, 1) How deep the metal is pressed
 uniform float depth; // = 0.5

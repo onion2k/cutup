@@ -1,5 +1,6 @@
 // Name: Duotone
 // Author: Cutup
+// Group: Colour
 // Alpha: straight
 // @color What is dark
 uniform vec3 shadows; // = vec3(0.11, 0.07, 0.36)

@@ -1,5 +1,6 @@
 // Name: Green screen
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Alpha: straight
 // @color The colour that is taken away
 uniform vec3 color; // = vec3(0.0, 0.7, 0.25)

@@ -1,5 +1,6 @@
 // Name: Grain
 // Author: Cutup
+// Group: Camera and screen
 // Alpha: straight
 // @range(0, 1) How much of it there is
 uniform float amount; // = 0.4

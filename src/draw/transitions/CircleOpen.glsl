@@ -1,5 +1,6 @@
 // Name: Circle
 // Author: gre
+// Group: Simple
 // License: MIT
 // Description: A soft-edged circle opens from the center to reveal the incoming image
 // Tags: circle, iris, wipe

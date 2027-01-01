@@ -1,6 +1,7 @@
 // Name: Lens push
 // Alpha: straight
 // Author: gre
+// Group: Fast
 // License: MIT
 // Description: The incoming image pushes the outgoing one out of frame as if seen through a wide-angle lens: the frame bulges and bends the seam while the images speed past, with motion blur, color fringes toward the edges and a light vignette, then flattens back as the push lands
 // Tags: slide, push, lens, distort, motion-blur, chromatic-aberration, directional

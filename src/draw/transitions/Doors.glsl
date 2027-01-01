@@ -1,5 +1,6 @@
 // Name: Doors
 // Author: Cutup
+// Group: Shapes
 
 // @switch Whether the halves go left and right, and not up and down
 uniform bool sideways; // = true

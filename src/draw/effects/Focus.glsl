@@ -1,5 +1,6 @@
 // Name: Focus
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Passes: 2
 // Levels: on
 // @spot Where the middle of the clear part is

@@ -1,5 +1,6 @@
 // Name: Pixel sort
 // Author: Cutup
+// Group: Glitch and print
 
 // @direction Which way the strands run
 uniform vec2 direction; // = vec2(0.0, 1.0)

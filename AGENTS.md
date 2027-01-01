@@ -108,8 +108,8 @@ pinned to a version whose browser is on this machine.
     are, and one that is not known does nothing. They work on the item's own picture before it is laid, so one that is turned has its effect turned too.
     One at no strength is not run at all. What needs chance makes it from `seconds` and the place, so that a frame is always the same.
     `Grade.glsl` is the one that grades. Its curve is worked out again in `curve.ts`, to be drawn on the page, and a test holds the two to each other.
-  - The page hands the shaders over, in `ready`, and the workers have none of their own, or each would be downloaded twice. The build takes the
-    comments out of them, in `vite.config.ts`, but for those that `shader.ts` reads.
+  - The page hands the shaders over, in `ready`, and the workers have none of their own, or each would be downloaded twice. The build writes them
+    as short as they can be, by `build/squeeze.ts`, which keeps what `shader.ts` reads of them and the names that are not their own.
   - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
   - `card.ts`: draws a card to a picture as large as the frame, and again only when what it says or how it looks has changed. The page hands over
@@ -164,7 +164,7 @@ pinned to a version whose browser is on this machine.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
-    grid from `previews.ts`, drawn by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
+    grid from `previews.ts`, in groups, by `GROUPS` in `shader.ts`, with a box that finds one by its name or its group's. Each is drawn once it is in sight, by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, and on a phone the next of them
     along the bottom. `folds.ts`: what is folded away, remembered by the browser. The tests in `smoke/` have all of it unfolded, but for one.
   - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
@@ -221,7 +221,7 @@ pinned to a version whose browser is on this machine.
   breaks a rule. Then an action in `edit()` in `test/fuzz.test.ts`, with what ought to be true of it alone, and its name in the list there.
 - **Something more to say of an item:** `opacity`: `Item`, `itemOf` in `reading.ts` with its default, `varied` in `edits.ts` if it
   varies, and `shown` in `at.ts`. A file written before it goes on being read: `test/shapes/`.
-- **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Alpha: straight` if it works on colours not
+- **A transition:** `InkBleed.glsl` in `src/draw/transitions/`. `// Name:`, `// Author:`, `// Group:`, which is one of `GROUPS` in `shader.ts`, `// Alpha: straight` if it works on colours not
   multiplied, and `// @range(least, most) Words` or `@switch`, `@direction`, `@spot`, `@color` over each `uniform type name; // = usual`.
   Every test takes it up by itself, as do the picker and the details, which say its settings by their names, or by `WORDS` in `settings.ts`. Its author goes in `public/licences.txt`, by name alone, but for our own, by `Cutup`. An id given out is kept.
 - **A card:** `credits` in `cards.ts`, with a place for each thing in each shape. `test/lines.test.ts` and `smoke/card.spec.ts` take it up by themselves. Its id is

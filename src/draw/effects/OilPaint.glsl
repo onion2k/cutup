@@ -1,5 +1,6 @@
 // Name: Oil paint
 // Author: Cutup
+// Group: Drawn and made
 // Passes: 4
 // Levels: on
 // @range(0.006, 0.04) How wide the brush is, as a part of the height

@@ -1,6 +1,7 @@
 // Name: Bar of light
 // Alpha: straight
 // Author: gre
+// Group: Light
 // License: MIT
 // Description: A band of intense light sweeps across the frame like a glint on glass, blooming the highlights of both images, and leaves the incoming image behind it
 // Tags: wipe, light, glow, glint

@@ -1,5 +1,6 @@
 // Name: Frost
 // Author: Cutup
+// Group: Water, fire and air
 
 // @range(3, 14) How many crystals begin to grow
 uniform float crystals; // = 9.0

@@ -1,6 +1,6 @@
 /** Every transition there is, as it is written, and what is made of its settings whatever a project says. */
 import { expect, it } from 'vitest';
-import { shaderFrom, valuesOf } from '../src/draw/shader';
+import { GROUPS, shaderFrom, valuesOf } from '../src/draw/shader';
 import { EFFECTS, unknownEffects } from '../src/draw/effects';
 import { TRANSITIONS, transitionBy, unknownTransitions } from '../src/draw/transitions';
 import type { Project } from '../src/core/project';
@@ -12,7 +12,8 @@ const setting = (line: string, uniform: string) => shaderFrom('One', file(line, 
 it('has all that were chosen, each with a name of its own, an author and settings that are within their own limits', () => {
   expect([TRANSITIONS.size, EFFECTS.size]).toEqual([56, 31]);
   for (const all of [TRANSITIONS, EFFECTS]) expect(new Set([...all.values()].map(({ name }) => name)).size).toBe(all.size); // prettier-ignore
-  for (const [id, { name, by, source, settings }] of [...TRANSITIONS, ...EFFECTS]) {
+  for (const [id, { kind, name, by, group, source, settings }] of [...TRANSITIONS, ...EFFECTS]) {
+    expect(GROUPS[kind], id).toContain(group);
     expect(name && by, id).toBeTruthy();
     // An address in what is served would be sent to everyone.
     expect(source, id).not.toContain('@gmail');

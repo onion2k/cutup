@@ -1,5 +1,6 @@
 // Name: Ribbed glass
 // Author: Cutup
+// Group: Glass and water
 // Levels: on
 // @range(0.015, 0.2) How wide each rib is, as a part of the height
 uniform float ribs; // = 0.048

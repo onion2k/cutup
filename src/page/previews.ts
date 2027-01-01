@@ -4,7 +4,7 @@
  */
 import { RATE, USUAL_TRANSITION, type Item } from '../core/project';
 import type { Sample, ToPicker, Wanted } from '../draw/picks';
-import type { Shader } from '../draw/shader';
+import { GROUPS, type Shader } from '../draw/shader';
 import { transitionBy } from '../draw/transitions';
 import type { Thumbs } from './thumbs';
 
@@ -72,7 +72,7 @@ export const thumbOf = (thumbs: Thumbs, item: Item | undefined, into: number): I
 export interface Grid {
   /** Whether there is anything to press them for, which are chosen, and which are on offer, where not all are. */
   show(able: boolean, chosen: ReadonlySet<string>, offered?: ReadonlySet<string>): void;
-  /** Draws all of them again but one that moves. False while they are out of sight, where nothing is drawn. */
+  /** Draws all of them again but one that moves, each once it is in sight. Nothing is drawn while none is. */
   draw(): void;
   readonly inSight: boolean;
   run(id: string): void;
@@ -86,7 +86,7 @@ export function createGrid({
   draw,
 }: {
   box: HTMLElement;
-  /** In the order they are shown in. */
+  /** In the order they are shown in, each in its group. */
   shaders: readonly Shader[];
   previews: Previews;
   plays: () => boolean;
@@ -96,7 +96,46 @@ export function createGrid({
 }): Grid {
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   const buttons = new Map<string, HTMLButtonElement>();
-  for (const { id, name } of shaders) {
+  const groups = GROUPS[shaders[0]!.kind].map((name) => ({ name, its: shaders.filter(({ group }) => group === name) }));
+  const seek = document.createElement('input');
+  const none = document.createElement('p');
+  [seek.type, seek.placeholder, none.textContent] = ['text', `Find ${shaders[0]!.kind === 'effect' ? 'an effect' : 'a transition'}`, 'None is called that.']; // prettier-ignore
+  seek.setAttribute('aria-label', seek.placeholder);
+  none.setAttribute('role', 'status');
+  box.append(seek, none);
+  const heads = new Map<string, HTMLElement>();
+  /** Which there are to pick from, whatever is sought, and after that only those that it finds. */
+  let there: ReadonlySet<string> | undefined;
+  const sift = () => {
+    const words = seek.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let any = false;
+    for (const { name: group, its } of groups) {
+      let some = false;
+      for (const { id, name } of its) {
+        const found =
+          (!there || there.has(id)) && words.every((word) => `${name} ${group}`.toLowerCase().includes(word));
+        buttons.get(id)!.hidden = !found;
+        some ||= found;
+      }
+      heads.get(group)!.hidden = !some;
+      any ||= some;
+    }
+    none.hidden = any;
+  };
+  seek.addEventListener('input', sift);
+  seek.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !seek.value) return;
+    event.stopPropagation();
+    seek.value = '';
+    sift();
+  });
+  for (const { id, name, group } of groups.flatMap(({ its }) => its)) {
+    if (!heads.has(group)) {
+      const head = document.createElement('h3');
+      head.textContent = group;
+      heads.set(group, head);
+      box.append(head);
+    }
     // prettier-ignore
     const [button, canvas, label] = [document.createElement('button'), document.createElement('canvas'), document.createElement('span')]; // prettier-ignore
     [button.type, label.textContent, canvas.width, canvas.height] = ['button', name, SIZE.width, SIZE.height];
@@ -110,6 +149,22 @@ export function createGrid({
     buttons.set(id, button);
   }
   let begun = false;
+  /** Those in sight, or nearly, and those to be drawn once they are: some shaders take long to be made ready. */
+  const seen = new Set<string>();
+  const stale = new Set<string>();
+  const fresh = (id: string) => {
+    if (begun && seen.has(id) && running?.id !== id && stale.delete(id)) draw(id);
+  };
+  const ids = new Map<Element, string>([...buttons].map(([id, button]) => [button, id]));
+  const sight = new IntersectionObserver((all) => {
+    for (const { target, isIntersecting } of all) {
+      const id = ids.get(target)!;
+      if (isIntersecting) seen.add(id);
+      else seen.delete(id);
+      fresh(id);
+    }
+  }, { rootMargin: '100px' }); // prettier-ignore
+  for (const button of buttons.values()) sight.observe(button);
   let running: { readonly id: string; readonly from: number } | undefined;
   const rest = (id: string) => {
     if (running?.id !== id) return;
@@ -134,8 +189,9 @@ export function createGrid({
   };
   return {
     show(able, chosen, offered) {
+      there = offered;
+      sift();
       for (const [id, button] of buttons) {
-        button.hidden = !!offered && !offered.has(id);
         button.disabled = !able;
         button.setAttribute('aria-pressed', String(able && chosen.has(id)));
       }
@@ -144,9 +200,12 @@ export function createGrid({
       return !!box.offsetParent;
     },
     draw() {
-      if (!begun) previews.add(shaders, [...buttons.values()].map((button) => button.querySelector('canvas')!)); // prettier-ignore
+      if (!begun) previews.add(shaders, shaders.map(({ id }) => buttons.get(id)!.querySelector('canvas')!)); // prettier-ignore
       begun = true;
-      for (const id of buttons.keys()) if (running?.id !== id) draw(id);
+      for (const id of buttons.keys()) {
+        stale.add(id);
+        fresh(id);
+      }
     },
     run,
   };

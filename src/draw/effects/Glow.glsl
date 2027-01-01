@@ -1,5 +1,6 @@
 // Name: Glow
 // Author: Cutup
+// Group: Light
 // Passes: 4
 // Levels: on
 // @range(0, 1) How strongly it glows

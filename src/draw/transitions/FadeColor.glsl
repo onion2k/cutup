@@ -1,5 +1,6 @@
 // Name: Fade through colour
 // Author: gre
+// Group: Simple
 // License: MIT
 // Description: A fade through a solid color, black by default
 // Tags: fade, color

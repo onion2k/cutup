@@ -1,5 +1,6 @@
 // Name: Vignette
 // Author: Cutup
+// Group: Colour
 // Alpha: straight
 // @range(0, 1) How much of the colour there is in the corners
 uniform float amount; // = 0.65

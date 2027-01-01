@@ -193,6 +193,25 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await join(page, 0).click();
   await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
   await expect(page.locator('#picks').getByRole('button')).toHaveCount(56);
+  // They are in groups, and one is found by its name, or by that of its group.
+  const seen = page.locator('#picks').locator('button, h3, p').filter({ visible: true });
+  await page.getByRole('textbox', { name: 'Find a transition' }).focus();
+  await page.keyboard.type('Illusions tu');
+  await expect(seen).toHaveText(['Space and illusions', 'Tunnel']);
+  await page.keyboard.type('x');
+  await expect(seen).toHaveText(['None is called that.']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(56);
+  await expect(page.locator('#picks h3').filter({ visible: true })).toHaveCount(8);
+  // Each has the picture of its own, whatever the order.
+  const drawn = (name: string) =>
+    page.getByRole('button', { name, exact: true }).locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const copy = new OffscreenCanvas(9, 9).getContext('2d')!;
+      copy.drawImage(canvas, 0, 0, 9, 9);
+      return [...copy.getImageData(0, 0, 9, 9).data];
+    }); // prettier-ignore
+  await expect.poll(async () => Math.max(...(await drawn('Fade through colour')).filter((_, i) => i % 4 < 3))).toBeLessThan(40); // prettier-ignore
+  await expect.poll(async () => Math.max(...(await drawn('Push')).filter((_, i) => i % 4 < 3))).toBeGreaterThan(90);
   await page.getByRole('button', { name: 'Soft wipe', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Soft wipe', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');

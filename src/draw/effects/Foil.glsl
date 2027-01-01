@@ -1,5 +1,6 @@
 // Name: Holographic foil
 // Author: Cutup
+// Group: Light
 // Levels: on
 // @range(0, 1) How strongly its colours show
 uniform float sheen; // = 0.48

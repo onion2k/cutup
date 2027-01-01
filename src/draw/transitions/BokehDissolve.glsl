@@ -1,6 +1,7 @@
 // Name: Bokeh
 // Alpha: straight
 // Author: gre
+// Group: Light
 // License: MIT
 // Description: The image falls out of focus like a camera lens, its highlights swelling into large bright bokeh discs, and the incoming image sharpens back out of its own bokeh
 // Tags: blur, bokeh, lens, dissolve, light

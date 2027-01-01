@@ -1,5 +1,6 @@
 // Name: Burn
 // Author: liubailin2020
+// Group: Water, fire and air
 // License: MIT
 // Description: The outgoing image burns away in noisy, glowing patches
 // Tags: burn, fire, noise

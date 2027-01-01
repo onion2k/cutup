@@ -1,6 +1,7 @@
 // Name: Whip spin
 // Alpha: straight
 // Author: gre
+// Group: Fast
 // License: MIT
 // Description: The camera rolls faster and faster around the center of the frame, streaking the outgoing image in a spin blur, then the incoming one takes over mid-spin and slows to a stop
 // Tags: rotate, motion-blur, spin

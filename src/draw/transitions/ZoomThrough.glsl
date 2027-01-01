@@ -1,5 +1,6 @@
 // Name: Zoom through
 // Author: Cutup
+// Group: Simple
 
 // @range(0.2, 1) How far in it goes
 uniform float amount; // = 0.6
