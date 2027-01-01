@@ -9,8 +9,8 @@ export default defineConfig(smoke, {
   retries: 2,
   globalSetup: './speed/clips.ts',
   use: {
-    // Large enough for the frame to be drawn whole, at 1920 by 1080.
-    viewport: { width: 2600, height: 1700 },
+    // Large enough for the frame to be drawn whole, at 1920 by 1080, beside two sides that are wider in a wider window.
+    viewport: { width: 3000, height: 1900 },
     channel: 'chromium',
     launchOptions: {
       args: ['--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'],

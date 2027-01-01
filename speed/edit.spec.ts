@@ -1,11 +1,12 @@
 /** The page is never held up for over 50 ms by what is done on it, with large videos open and their pictures being made. */
 import { expect, test } from '../smoke/app';
+import { opened } from './bring';
 
 test('dragging, trimming, zooming and picking hold nothing up', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByLabel('Add files').setInputFiles(['hd1', 'hd2', 'hd3', 'uhd', 'long'].map((name) => `speed/clips/${name}.mp4`)); // prettier-ignore
   await expect(page.locator('.item')).toHaveCount(5, { timeout: 20_000 });
-  await expect(page.locator('#status')).toBeEmpty();
+  await opened(page);
   // Closer, with the most there is to draw of each.
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await page.getByRole('button', { name: 'Zoom in' }).click();
