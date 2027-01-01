@@ -1,16 +1,16 @@
 /** The Save button, what it asks before it begins, and the line that says how far it is and can call it off. */
 import { setFrame } from '../core/edits';
 import { lengthOf, type FrameId, type Project } from '../core/project';
-import { checksOf, type Check } from '../core/checks';
 import { seenAt } from '../core/at';
 import { FRAMES } from '../core/project';
 import { bytesOf, coverOf, hasCaptions, hasTitle, leastFor, makingFor, subtitlesOf, UNDER, USUAL_WISHES, wishesFrom, withoutCaptions, type Wishes } from '../core/saving'; // prettier-ignore
 import { draw } from './face';
-import { checksDrawn } from './checking';
+import { checksDrawn, drawnOf, sameDrawn } from './checking';
 import { button, numberRow, selectRow, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
+import type { Worth } from './worth';
 
 export interface Saver {
   /** Shows whether there is anything to save. */
@@ -34,8 +34,6 @@ const FOR: Readonly<Record<FrameId, string>> = {
   portrait: 'Feeds, and larger there on a phone',
   tall: 'Reels, Shorts, TikTok and Stories',
 };
-/** What the button says that leads there. */
-const LEADS = { script: 'Go to the script', hook: 'Add a hook', captions: 'Add captions' } as const satisfies Record<NonNullable<Check['to']>, string>; // prettier-ignore
 /** How long it goes on before it is said how long is left, in milliseconds, as the first frames say little of the rest. */
 const TELLS = 2000;
 
@@ -70,8 +68,7 @@ export function createSaver({
   fileOf,
   sound,
   say,
-  go,
-  lead,
+  worth,
   posted,
 }: {
   readonly project: () => Project;
@@ -82,9 +79,8 @@ export function createSaver({
   readonly fileOf: (media: string) => Blob | undefined;
   readonly sound: Sound;
   readonly say: (words: string) => void;
-  readonly go: (frame: number) => void;
-  /** Goes to where something is put right that is not on the timeline. */
-  readonly lead: (to: NonNullable<Check['to']>) => void;
+  /** What the checks say, as the details have it too. */
+  readonly worth: Worth;
   /** Has it put in the journal, which is offered once it is saved. */
   readonly posted: () => void;
 }): Saver {
@@ -256,29 +252,33 @@ export function createSaver({
     find('which').append(row.element);
     return [frame, row] as const;
   });
+  const list = worth.list({
+    leaves: () => dialog.close(),
+    changed(was) {
+      if (was.layers === project().layers && was.script === project().script) sameDrawn(was, project());
+      check();
+      // It may be shorter than it was.
+      choose();
+    },
+  });
+  checks.append(list.element);
+  let off: AbortController | undefined;
+  dialog.addEventListener('close', () => off?.abort());
+  /** Says what is worth a look. What takes drawing comes after, as nobody is to wait for it to save. */
+  const check = () => {
+    off?.abort();
+    const { signal } = (off = new AbortController());
+    const its = project();
+    list.show(its, drawnOf(its));
+    checksDrawn(its, fileOf, signal).then((more) => {
+      if (!signal.aborted && dialog.open && project() === its) list.show(its, more);
+    }, console.warn); // prettier-ignore
+  };
   save.addEventListener('click', () => {
     wanted = new Set([project().frame, ...last]);
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
-    const its = project();
-    const line = ({ words, at, to }: Check) => {
-      const line = document.createElement('p');
-      line.textContent = words;
-      if (at !== undefined) line.append(' ', button('Show me', () => { dialog.close(); go(at); })); // prettier-ignore
-      if (to) line.append(' ', button(LEADS[to], () => { dialog.close(); lead(to); })); // prettier-ignore
-      return line;
-    };
-    const found = checksOf(its);
-    checks.hidden = !found.length;
-    checks.replaceChildren(...found.map(line));
-    // What takes drawing comes after, as nobody is to wait for it to save.
-    const off = new AbortController();
-    dialog.addEventListener('close', () => off.abort(), { once: true });
-    checksDrawn(its, fileOf, off.signal).then((more) => {
-      if (!more.length || !dialog.open || project() !== its) return;
-      checks.append(...more.map(line));
-      checks.hidden = false;
-    }, console.warn); // prettier-ignore
+    check();
     dialog.showModal();
     all.focus();
   });

@@ -9,6 +9,17 @@ const WIDE = 160;
 
 /** What was found of each project, as Save is opened more than once on the same one. */
 const known = new WeakMap<Project, Promise<readonly Check[]>>();
+/** The same, once it is there. */
+const done = new WeakMap<Project, readonly Check[]>();
+/** What was found of a project, where it was drawn. */
+export const drawnOf = (project: Project): readonly Check[] | undefined => done.get(project);
+/** What was found of one is so of another that looks the same, as after something was let be. */
+export function sameDrawn(was: Project, is: Project): void {
+  const found = done.get(was);
+  if (!found) return;
+  done.set(is, found);
+  known.set(is, Promise.resolve(found));
+}
 
 /**
  * Nothing is found where nothing can be drawn, as a check that cannot be done is not one that failed. It is given up by
@@ -45,7 +56,10 @@ export function checksDrawn(
         return drawnChecks(drawn);
       }); // prettier-ignore
   known.set(project, work);
-  // What went wrong once may not again.
-  work.catch(() => known.delete(project));
+  // What went wrong once may not again, and what was given up is not known.
+  work.then(
+    (found) => known.get(project) === work && done.set(project, found),
+    () => known.delete(project),
+  );
   return work;
 }

@@ -190,7 +190,7 @@ test('the row waits while the video plays, comes back with the graphics card, an
   await go(page, 5);
   await every(page).click();
   await expect.poll(() => inRow(one(page, 'Wide'), 0.02, 0.02)).toBe(false);
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.locator('#time')).toHaveText(/^0:0[1-9]/);
   expect(await redAt(page, 0.5, 0.5)).toEqual([false, false, false, false]);
   await page.getByRole('button', { name: 'Pause' }).click();

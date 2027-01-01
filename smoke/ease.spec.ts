@@ -10,7 +10,7 @@ const picture = (name: string, text: string) => ({ name, mimeType: 'image/svg+xm
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
 const undo = (page: Page) => press(page, 'Undo');
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
-const step = (page: Page, name: string) => details(page).getByRole('listitem').filter({ hasText: name });
+const step = (page: Page, name: string) => details(page).locator('ol').getByRole('listitem').filter({ hasText: name });
 const start = (page: Page) => page.getByRole('group', { name: /Make a video|Now add your clips/ });
 const says = (page: Page, nth: number) => page.getByRole('textbox', { name: `Narration of shot ${nth}` });
 /** What is in sight, in order, by the names of the files or what kind of card it is. */
@@ -220,7 +220,7 @@ test('what may be wrong is said before it is saved, and is gone to', async ({ pa
   await lay(page, [at('n101', 0), at('n102', 90)]);
   const dialog = page.getByRole('dialog', { name: 'Export your video' });
   await press(page, 'Export video').click();
-  await expect(dialog.locator('#checks p')).toHaveText([/^The picture is black for 2\.0 s\./, 'There is no sound in it.']); // prettier-ignore
+  await expect(dialog.locator('#checks p')).toHaveText(['The picture is black for 2.0 s.', 'There is no sound in it.']); // prettier-ignore
   await dialog.getByRole('button', { name: 'Show me' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => frame(page)).toBe(30);
@@ -228,7 +228,7 @@ test('what may be wrong is said before it is saved, and is gone to', async ({ pa
   await page.getByRole('tab', { name: 'Files' }).click();
   await press(page, 'Export video').click();
   await expect(dialog.locator('#checks')).toContainText('Shot 1 of the script is not in it.');
-  await dialog.getByRole('button', { name: 'Go to the script' }).click();
+  await dialog.getByRole('button', { name: 'Go to the script: Shot 1' }).click();
   await expect(says(page, 1)).toBeVisible();
 });
 
@@ -242,9 +242,9 @@ test('what may have people swipe on is said before it is saved, and leads to whe
   await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, script: [{ id: 'n90', says: 'One.', sees: '' }], made: 900 }))); // prettier-ignore
   const dialog = page.getByRole('dialog', { name: 'Export your video' });
   const checks = dialog.locator('#checks');
-  const lines = [/^It has no hook, which says the most surprising thing first\./, /^A card stands still for 6\.7 s\./, /^A picture stands still for 10\.0 s\./, /^There are no captions, for whoever watches with no sound\./]; // prettier-ignore
+  const lines = [/^No shot is marked as the hook\./, /^A card stands still for 6\.7 s\./, /^A picture stands still for 10\.0 s\./, /^There are no captions, for whoever watches with no sound\./]; // prettier-ignore
   await press(page, 'Export video').click();
-  for (const line of lines) await expect(checks.locator('p').filter({ hasText: line })).toHaveCount(1);
+  for (const line of lines) await expect(checks.locator('li').filter({ hasText: line })).toHaveCount(1);
   // None of it is in the way of saving.
   await expect(dialog.getByRole('button', { name: 'Export 1 video' })).toBeEnabled();
   for (const width of [1280, 375, 320]) {
@@ -254,14 +254,14 @@ test('what may have people swipe on is said before it is saved, and leads to whe
     if (process.env.LOOKS) await page.screenshot({ path: `${process.env.LOOKS}/${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 800 });
-  const picture = checks.locator('p').filter({ hasText: lines[2] });
+  const picture = checks.locator('li').filter({ hasText: lines[2] });
   await picture.getByRole('button', { name: 'Show me' }).click();
   await expect.poll(() => frame(page)).toBe(230);
   await press(page, 'Export video').click();
   await checks.getByRole('button', { name: 'Add captions' }).click();
   await expect(page.getByRole('tab', { name: 'Captions' })).toHaveAttribute('aria-selected', 'true');
   await press(page, 'Export video').click();
-  await checks.getByRole('button', { name: 'Add a hook' }).click();
+  await checks.getByRole('button', { name: 'Choose another' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'This video needs no hook' }).click();
   await press(page, 'Export video').click();
