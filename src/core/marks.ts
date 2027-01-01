@@ -211,6 +211,8 @@ export function marking(marks: readonly Mark[] | undefined): number | readonly P
     else apart.push(one);
   }
   const all = new Map<number, Point>();
+  // Before the first there is none, which one that is there all at once would not tell by itself.
+  if (apart[0]) all.set(apart[0].from - 1, { at: apart[0].from - 1, value: 0, ease: 'hold' });
   apart.forEach(({ from, to }, i) => {
     all.set(from, { at: from, value: i + 0.5, ease: 'straight' });
     all.set(to, { at: to, value: i + 1, ease: 'hold' });

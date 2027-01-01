@@ -58,6 +58,14 @@ describe('what is drawn', () => {
     [384, 1152, 540, 540].forEach((one, i) => expect(Math.abs(line[i]! - one)).toBeLessThan(14));
     expect(tipFrom(marked(project, id, ARROW), 30, [960, 540])).toBeLessThan(4);
   });
+  it('has both lines of an arrow end right where it points, whoever drew it', () => {
+    const { project, id } = clip();
+    for (let i = 0, on = project; i < 12; i++) {
+      on = marked(on, id, ARROW);
+      const all = (shownAt(on, 30).marks ?? []).slice(-1).flatMap((one) => ('strokes' in one ? one.strokes : []));
+      for (const one of all.slice(0, 2)) one.at(-1)!.forEach((at, k) => expect(at).toBeCloseTo([960, 540][k]!, 5));
+    }
+  });
   it('is drawn twice, as a hand does, and never the same way twice', () => {
     const many = ALL.map((one) => strokes(marked(project, id, one), 30).length);
     // An arrow is a curve and two lines, a box four sides.
@@ -119,6 +127,12 @@ describe('how it comes and goes', () => {
     expect(at(1, 0)).toBeCloseTo(1, 9);
     expect(at(8, 3)).toBeCloseTo(1, 9);
     expect(at(8, 1)).toBeLessThan(0.9);
+  });
+  it('makes a still move where no more than its first frame is there before a cut', () => {
+    const { project, ids } = laid([0, 300]);
+    const id = ids[0]!;
+    const cut = split(marked(project, id, ARROW, 99), id, 100);
+    expect(stillsIn(cut)[0]).toMatchObject({ from: 0, to: 99 });
   });
   it('makes a still move for as long, and no longer', () => {
     const { project: still, ids } = laid([0, 300]);

@@ -7,7 +7,7 @@ import { LONGEST, MOST_MARKS, RATE, type Item, type Mark, type Project } from '.
 import type { Ends, Spot } from '../core/spots';
 import type { Editor } from './editor';
 import { createRows, headOf, lit, type OnClip } from './onclip';
-import { button, choiceRow, group, heading, numberRow } from './rows';
+import { button, choiceRow, group, numberRow } from './rows';
 import { spoken } from './scale';
 
 /** What each is called, and what is said as it is to be drawn. */
@@ -126,11 +126,11 @@ export function createMarking(
       const held = document.createElement('div');
       held.className = 'zooms';
       const begins = MARKS.map((kind) => [kind, button(CALLED[kind][0], () => draw(id, kind))] as const);
-      const title = heading('Point at something');
-      const buttons = group(...begins.map(([, one]) => one));
-      buttons.setAttribute('role', 'group');
-      buttons.setAttribute('aria-label', 'Point at something');
-      add(title, buttons, held);
+      const [all, legend] = [document.createElement('fieldset'), document.createElement('legend')];
+      all.className = 'points';
+      legend.textContent = 'Point at something';
+      all.append(legend, group(...begins.map(([, one]) => one)));
+      add(all, held);
       const show = createRows(held, (mark) => {
         const edit = (doing: string, to: MarkChange) => editor.edit((from) => setMark(from, id, mark, to), { doing: `${mark} ${doing}` }); // prettier-ignore
         const { element, box, all } = headOf({

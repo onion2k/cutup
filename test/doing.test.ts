@@ -220,6 +220,8 @@ describe('how it looks', () => {
       'next to no size',
     );
     expect(refused(next, { do: 'remove_mark', id: a, mark: 'n99' })).toMatch(`There is no mark on ${a} by the id "n99".`); // prettier-ignore
+    const full = Array.from({ length: 12 }).reduce<typeof project>((to) => done(to, { do: 'mark', id: a, kind: 'box', at: 0, ...ends }).project, project); // prettier-ignore
+    expect(refused(full, { do: 'mark', id: a, kind: 'box', at: 0, ...ends })).toMatch('can have no more than 12');
     const { project: card } = done(project, { do: 'card', card: 'title', text: 'Hello' });
     expect(refused(card, { do: 'mark', id: card.layers[1]!.items[0]!.id, kind: 'box', at: 0, ...ends })).toMatch('is a card'); // prettier-ignore
   });
