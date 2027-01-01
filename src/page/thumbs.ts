@@ -16,6 +16,8 @@ export interface Thumbs {
   want(media: Media): void;
   /** The nearest there is so far to so many seconds into it. */
   at(media: string, seconds: number): ImageBitmap | undefined;
+  /** The first so many that are made of it, from all over it, or all there are. Nothing until they are there. */
+  first(media: string, many: number): readonly ImageBitmap[] | undefined;
 }
 
 /** `made` is told as each comes. Of one video there are no more than `most`. */
@@ -26,6 +28,7 @@ export function createThumbs(
   most = MOST,
 ): Thumbs {
   const all = new Map<string, { readonly at: number; readonly picture: ImageBitmap }[]>();
+  const done = new Set<string>();
   let before: Promise<void> = Promise.resolve();
 
   const small = async (from: ImageBitmap | HTMLVideoElement, width: number, height: number) =>
@@ -74,13 +77,20 @@ export function createThumbs(
       if (!file || media.kind === 'sound' || media.kind === 'font' || all.has(media.id)) return;
       all.set(media.id, []);
       // One that has none is shown plain.
-      before = before.then(() => make(media, file)).catch((error: unknown) => console.warn(error));
+      before = before.then(() => make(media, file)).catch((error: unknown) => console.warn(error)).then(() => {
+        done.add(media.id);
+        made();
+      }); // prettier-ignore
     },
     at(media, seconds) {
       let best: { readonly at: number; readonly picture: ImageBitmap } | undefined;
       for (const one of all.get(media) ?? [])
         if (!best || Math.abs(one.at - seconds) < Math.abs(best.at - seconds)) best = one;
       return best?.picture;
+    },
+    first(media, many) {
+      const its = all.get(media) ?? [];
+      return its.length >= many || done.has(media) ? its.slice(0, many).map(({ picture }) => picture) : undefined;
     },
   };
 }

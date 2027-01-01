@@ -214,6 +214,8 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
       ...looks('transitions'),
       ...looks('effects'),
       joins,
+      // An answer says nothing of it, so it stays as it is.
+      grade: pack.grade,
     },
     from: { ...pack.from, name },
   });

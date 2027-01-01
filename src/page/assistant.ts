@@ -65,6 +65,8 @@ export interface Around {
   readonly projects: Projects;
   readonly keeping: Keeping;
   readonly saver: Saver;
+  /** Waits until all clips are measured that are to be evened out, which changes the project. */
+  readonly evened: () => Promise<void>;
 }
 interface Tool {
   readonly does: string;
@@ -92,6 +94,7 @@ export function createAssistant({
   projects,
   keeping,
   saver,
+  evened,
 }: Around): Assistant {
   // prettier-ignore
   const reads = createReads();
@@ -129,7 +132,9 @@ export function createAssistant({
     await undragged();
     const before = project();
     try {
-      return await work();
+      const its = await work();
+      await evened();
+      return its;
     } finally {
       if (project() !== before) parts.push({ before, after: project() });
     }

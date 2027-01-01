@@ -1,11 +1,22 @@
 /** The rows of what can be set of a transition or an effect, by what its shader says of itself, for a video and for a pack. */
 import type { Look } from '../core/project';
 import { valuesOf, type Setting } from '../draw/shader';
+import { curveRow, wheelRow } from './wheels';
 import { choiceRow, colourRow, numberRow, switchRow, type Row } from './rows';
 
 /** How the library says some words, and how they are said here. */
 const WORDS: Record<string, string> = { center: 'Centre', color: 'Colour', chroma: 'Colour split', card: 'Card', wave: 'Wave size', often: 'Changes a second', share: 'Slipping', coloured: 'In colour', Seed: 'Pattern', seed: 'Pattern', smoothness: 'Softness' }; // prettier-ignore
 const wordFor = (name: string) => WORDS[name] ?? name[0]!.toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1').toLowerCase(); // prettier-ignore
+
+/** Has wheels that come after each other lie side by side, as they are set by looking from one to the next. */
+function beside(wheel: HTMLElement) {
+  const before = wheel.previousElementSibling;
+  if (before?.classList.contains('wheels')) return before.append(wheel);
+  const wheels = document.createElement('div');
+  wheels.className = 'wheels';
+  wheel.replaceWith(wheels);
+  wheels.append(wheel);
+}
 
 /** Which ways there are, as a shader has them: up is up. */
 const WAYS = { left: ['Left', -1, 0], right: ['Right', 1, 0], up: ['Up', 0, 1], down: ['Down', 0, -1], upleft: ['Up left', -1, 1], upright: ['Up right', 1, 1], downleft: ['Down left', -1, -1], downright: ['Down right', 1, -1] } as const; // prettier-ignore
@@ -37,6 +48,15 @@ export function settingRows(
       return;
     case 'colour':
       row(colourRow(word, set, settle, words), now);
+      return;
+    case 'wheel': {
+      const wheel = wheelRow(word, { words, set, settle });
+      row(wheel, now);
+      beside(wheel.element);
+      return;
+    }
+    case 'curve':
+      row(curveRow(word, { words, set, settle, least, most }), now);
       return;
     case 'spot':
       // Its second number goes up from the bottom, and everything else here down from the top.

@@ -257,7 +257,7 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   await expect(details(page).locator('.part')).toHaveCount(2);
   await details(page).getByRole('button', { name: 'Settings of Duotone' }).click();
   await expect(apart(page).getByRole('group', { name: 'Duotone' })).toBeInViewport();
-  await apart(page).getByLabel('Highlights').fill('#00ff00');
+  await apart(page).getByRole('group', { name: 'Duotone' }).getByLabel('Highlights').fill('#00ff00');
   await page.getByRole('button', { name: 'Back to editing' }).click();
   const { settings } = (await project(page)).layers[1]!.items[0]!.effects[1]!;
   expect(settings).toEqual({ highlights_r: 0, highlights_g: 1, highlights_b: 0 });

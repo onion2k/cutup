@@ -47,7 +47,7 @@ export function soundApart(project: Project, id: string): Project {
     const from = project.layers.some((layer) => layer.id === to) ? project : more;
     const next = { ...from, made: from.made + 1 };
     const sound: Item = {
-      ...without(item, 'fades', 'transition', 'fit', 'shapes'),
+      ...without(item, 'fades', 'transition', 'fit', 'shapes', 'ungraded'),
       ...{ id: idOf(next), what: { ...found.item.what, kind: 'sound' }, effects: [] },
       ...fading({ in: comes, out: goes, gone, left }),
     };

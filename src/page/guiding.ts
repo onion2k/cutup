@@ -3,6 +3,7 @@
  * yet, the steps in the details while nothing is chosen, and on a phone, where those are out of sight, the next of them by itself.
  * All it knows is what `stepsOf` says, and a press only does what the button for that would.
  */
+import { evenable } from '../core/grading';
 import { spokenIn } from '../core/silences';
 import { lengthOf, type Project } from '../core/project';
 import { isMusic, missing } from '../core/tools';
@@ -20,6 +21,7 @@ export interface Does {
   readonly silences: () => void;
   readonly cards: () => void;
   readonly music: () => void;
+  readonly even: () => void;
   readonly prompter: () => void;
 }
 
@@ -91,11 +93,13 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
       silences.title = 'Finds where nobody speaks in all your clips, and shows it before anything is cut';
       const music = button('Add music', does.music);
       music.title = 'It ends with your video, and goes quieter wherever somebody speaks';
+      const even = button('Even out the clips', does.even);
+      even.title = 'Makes the light and the colours of your clips more alike';
       const cards = button('', does.cards);
       cards.title = 'Puts them before and after all there is, as your pack has them';
       const better = document.createElement('div');
       better.className = 'part';
-      better.append(heading('Make it better'), group(cards, silences, music));
+      better.append(heading('Make it better'), group(cards, silences, music, even));
       element.append(better);
       const rows = new Map<string, { readonly row: HTMLElement; readonly state: HTMLElement; readonly press: HTMLButtonElement }>(); // prettier-ignore
       const make = (id: Step['id']) => {
@@ -124,13 +128,14 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
           rows.get('save')!.press.disabled = !lengthOf(now);
           silences.hidden = !spokenIn(now).length;
           music.hidden = now.layers.some(({ items }) => items.some((one) => isMusic(now, one)));
+          even.hidden = !!now.evened || evenable(now).length < 2;
           const none = missing(now);
           cards.hidden = !none.length;
           write(
             cards,
             none.length > 1 ? 'Add title and credits' : `Add ${none[0] === 'title' ? 'a title' : 'credits'}`,
           );
-          better.hidden = !lengthOf(now) || (silences.hidden && music.hidden && cards.hidden);
+          better.hidden = !lengthOf(now) || (silences.hidden && music.hidden && even.hidden && cards.hidden);
         },
       };
     },

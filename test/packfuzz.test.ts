@@ -9,6 +9,7 @@ import { cardOf, saidBy, type Card, type Title } from '../src/core/cards';
 import { wear } from '../src/core/dress';
 import { addCard, idOf } from '../src/core/edits';
 import { did, historyOf, undone } from '../src/core/history';
+import { gradeBy, GRADE_IDS } from '../src/core/grading';
 import { layOut } from '../src/core/lines';
 import { SHAPES } from '../src/core/look';
 import type { Colour, Packed } from '../src/core/pack';
@@ -72,6 +73,7 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
     ['joins', () => packing.setJoins(pack, { [oneOf(random, ['shots', 'cards'] as const)]: oneOf(random, [undefined, 0, 12, 150, 151, -1, 0.5]) })], // prettier-ignore
     ['follows', () => packing.setFollows(pack, oneOf(random, ['', 'box', 'arrive', 'nothing']))],
     ['across', () => packing.setAcross(pack, oneOf(random, ['left', 'centre', 'right'] as const))],
+    ['grade', () => packing.setGrade(pack, oneOf(random, [undefined, { ...gradeBy(oneOf(random, GRADE_IDS)), strength: random() }, { ...gradeBy('warm'), strength: 2 }]))], // prettier-ignore
     ['addFile', () => packing.addFile(pack, { kind: oneOf(random, ['font', 'image'] as const), name: words, lasts: 0, width: 9, height: 9, heard: false })], // prettier-ignore
     ['renameFile', () => packing.renameFile(pack, file, words)],
     ['dropFile', () => packing.dropFile(pack, file)],

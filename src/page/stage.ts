@@ -14,6 +14,7 @@ import { FRAMES, lengthOf, RATE, SPEEDS, USUAL_TRANSITION, type Look, type Proje
 import type { FromDraw, Given, ToDraw } from '../draw/messages';
 import { sourceOf, type Size } from '../draw/passes';
 import type { Film } from '../draw/reels';
+import { gradersIn } from '../core/grading';
 import { EFFECTS } from '../draw/effects';
 import type { Shader } from '../draw/shader';
 import { transitionBy } from '../draw/transitions';
@@ -418,7 +419,7 @@ export function createStage(
       project = next;
       await handOver(next);
       const items = next.layers.flatMap(({ items }) => items);
-      await ready(items.flatMap(({ transition }) => transition ?? []), items.flatMap(({ effects }) => effects)); // prettier-ignore
+      await ready(items.flatMap(({ transition }) => transition ?? []), [...items.flatMap(({ effects }) => effects), ...gradersIn(next)]); // prettier-ignore
     },
     still(frame) {
       playing = false;

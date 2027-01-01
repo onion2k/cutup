@@ -128,6 +128,31 @@ describe('a voice that says the same again', () => {
     const next = good(read(said, shot, 10));
     expect(voiceOf(next, shot)!.media.captions!.map(({ from, to }) => [from, to])).toEqual([[0, 800], [800, 900], [900, 1000]]); // prettier-ignore
   });
+  it('goes along where two that become each other are over at once, just before a third', () => {
+    const all = files();
+    let project = addShot(all.project, { says: SAYS });
+    const shot = idOf(project);
+    for (const [at, till] of [
+      [0, 34],
+      [500, 514],
+      [1000, 1060],
+    ] as const) {
+      // prettier-ignore
+      project = add(project, PICTURES, { media: all.image }, at);
+      project = trimEnd(project, last(project), till);
+    }
+    const [, second, third] = items(project).map(({ id }) => id);
+    project = setJoin(move(project, second!, 20), second!, 14);
+    project = read(move(project, third!, 35), shot, 100);
+    expect(line(project)).toBe('0-34 20-34 35-95');
+    const voice = voiceOf(project, shot)!;
+    project = putCaptions(project, voice.media.id, [{ says: 'One two', from: 0, to: 9900 }]);
+    for (let frames = 50; frames <= 200; frames++) {
+      const next = good(read(project, shot, frames));
+      expect(captionsIn(next), `${frames}`).toHaveLength(1);
+      expect(items(next)[2]!.at, `${frames}`).toBe(Math.round((35 * frames) / 100));
+    }
+  });
   it('has the captions it had, by the words they were at, whatever was put right in them', () => {
     const { project, shot } = finished();
     const its = voiceOf(project, shot)!.media.id;

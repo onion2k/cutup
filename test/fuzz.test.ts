@@ -10,6 +10,7 @@ import { captionAt } from '../src/core/captions';
 import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
+import { evenable, eveningOf, GRADE, gradeBy, GRADE_IDS, gradeOf, putTones, setEvened, setGrade, setUngraded, unmeasured } from '../src/core/grading'; // prettier-ignore
 import { cardOf, type Card } from '../src/core/cards';
 import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
@@ -76,7 +77,11 @@ const packed = (id: string, made: number, transitions: string[]): Packed => ({
   ...(made > 1 ? {} : { effects: [{ id: 'Grain', settings: {} }] }),
   media: (['font', 'image', 'image'] as const).map((kind, i) => ({ id: `n${i + 1}`, kind, name: kind, lasts: 0, width: 9, height: 9, heard: false })), // prettier-ignore
 });
-const PACKS = [packed('one', 1, ['WhipPan']), packed('one', 2, []), packed('two', 1, ['Fade', 'InkBleed'])];
+const PACKS = [
+  packed('one', 1, ['WhipPan']),
+  { ...packed('one', 2, []), grade: gradeBy('faded', 0.5) },
+  packed('two', 1, ['Fade', 'InkBleed']),
+];
 
 /** They say how long it takes as well, between nothing and more than there is room for. */
 const CUT: Packed[] = [{ shots: 0, cards: 12 }, { shots: 45 }, { cards: 0 }, { shots: 8, cards: 90 }].map((joins, i) => ({ ...packed('two', i + 2, i % 2 ? ['InkBleed', 'WhipPan'] : ['Fade']), joins })); // prettier-ignore
@@ -372,7 +377,42 @@ function planned(project: Project, random: Random): Done {
   return { name: `${what} ${id} ${kind}`, next, check };
 }
 
+/** The colours of all of it, and what is measured for that, by which no item is changed but in whether it keeps its own. */
+function coloured(project: Project, random: Random): Done {
+  const { media } = project;
+  const kind = oneOf(random, ['grade', 'evened', 'measured', 'ungraded', 'ungraded']);
+  const [file, item] = [media.length ? oneOf(random, media).id : 'n9999', oneOf(random, [...all(project).filter(({ ungraded }) => !ungraded || random() < 0.5), undefined])]; // prettier-ignore
+  const look = oneOf(random, [undefined, project.pack?.grade, { ...gradeBy(oneOf(random, GRADE_IDS)), strength: random() }]); // prettier-ignore
+  const ways: Record<string, () => Project> = {
+    grade: () => setGrade(project, look),
+    evened: () => setEvened(project, oneOf(random, [undefined, {}, {}, { to: file }])),
+    measured: () => putTones(project, new Map(media.map(({ id }) => [id, { light: between(random, -400, 400), ...(random() < 0.7 ? { warmth: between(random, -90, 90), tint: between(random, -60, 60) } : {}) }]))), // prettier-ignore
+    ungraded: () => (item ? setUngraded(project, item.id, random() < 0.8) : project),
+  };
+  const next = ways[kind]!();
+  const check = () => {
+    const bare = (one: Project) => all(one).map((item) => ({ ...item, ungraded: undefined }));
+    if (!same(bare(next), bare(project))) return 'an item was changed';
+    if (kind === 'grade' && !same(gradeOf(next), look)) return 'it has another look';
+    if (kind === 'measured' && unmeasured(next).length) return 'one is still to be measured';
+    // Those that are evened out are nearer to each other for it, or as near.
+    const clips = evenable(next).flatMap(({ id, tone }) => {
+      const its = eveningOf(next, id);
+      return !tone || its === 'other' ? [] : [[tone.light, tone.light + (its?.settings.exposure ?? 0) * 100] as const];
+    });
+    const spread = (i: 0 | 1) => Math.max(...clips.map((one) => one[i])) - Math.min(...clips.map((one) => one[i]));
+    if (next.evened && !next.evened.to && clips.length > 1 && spread(1) > spread(0) + 3) return 'they are farther from each other'; // prettier-ignore
+    for (const { ungraded, what, at } of all(next).slice(0, 5)) {
+      const seen = layersAt(next, at).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
+      if (seen.some((one) => (ungraded || what.kind === 'title') && one.what === what && one.effects.some(({ id }) => id === GRADE))) return 'one that keeps its colours has others'; // prettier-ignore
+    }
+    return undefined;
+  };
+  return { name: `colour-${kind} ${file}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
   if (random() < 0.025) return together(project, random);
   if (random() < 0.12) return write(project, random);
@@ -738,6 +778,10 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'film',
       'shotOf',
       'lineUp',
+      'colour-grade',
+      'colour-evened',
+      'colour-measured',
+      'colour-ungraded',
     ])
       // prettier-ignore
       expect(made.get(kind) ?? 0, kind).toBeGreaterThan(5);

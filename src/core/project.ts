@@ -80,6 +80,19 @@ export interface Media {
   readonly captions?: readonly Caption[];
   /** When each word in it is said, in order and none over another, where that is known. */
   readonly words?: readonly Caption[];
+  /** Of a video, how light it is and which way its colours lean, once that was measured. See `grading.ts`. */
+  readonly tone?: Tone;
+}
+/** Hundredths of a stop: how many there are to one, and the most that any of these is from the middle. */
+export const STOP = 100;
+export const MOST_TONE = 1500;
+/** In hundredths of a stop, from what is half as light as can be, and from grey. What has nothing grey in it says how light it is alone. */
+export interface Tone {
+  readonly light: number;
+  /** Towards orange, or below nought towards blue. */
+  readonly warmth?: number;
+  /** Towards magenta, or below nought towards green. */
+  readonly tint?: number;
 }
 /** From where in its file it is seen, and up to where, in hundredths of a frame. */
 export interface Caption {
@@ -154,6 +167,10 @@ export interface Look {
   readonly id: string;
   readonly settings: Readonly<Record<string, number>>;
 }
+/** A look over all of a video, and how strong it is. */
+export interface Graded extends Look {
+  readonly strength: number;
+}
 /** One of these on an item, where all that is chosen can go from point to point. */
 export interface Effect {
   readonly id: string;
@@ -203,6 +220,8 @@ export interface Item {
   readonly transition?: Look;
   /** Which shot of the script it was filmed for. That can be gone since. */
   readonly shot?: string;
+  /** That what is said of the colours of all the video is not for this one. */
+  readonly ungraded?: true;
 }
 
 export interface Layer {
@@ -247,6 +266,10 @@ export interface Project {
   readonly follows?: string;
   /** Where its captions are, where it is not for its pack to say. */
   readonly sits?: Sits;
+  /** The look over all its pictures, where it is not for its pack to say. See `gradeOf`. */
+  readonly grade?: Graded;
+  /** That its clips are evened out, with each other or to look like the one that is named. */
+  readonly evened?: { readonly to?: string };
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

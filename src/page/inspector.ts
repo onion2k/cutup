@@ -4,6 +4,7 @@
  * or drags in it is left to it.
  */
 import { cardOf } from '../core/cards';
+import { setUngraded, takesGrade } from '../core/grading';
 import { usualIn } from '../core/pack';
 import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import { inOrder, setShot } from '../core/shots';
@@ -244,6 +245,9 @@ export function createInspector(
         part('Down', 'y', -0.5, 1.5, parts);
         part('Turn', 'turn', -180, 180, { step: 1, unit: '°', shown: 1 });
       });
+    if (takesGrade(now(project)))
+      away('Colours of the video', () =>
+        row(switchRow('Keep its own colours', (is) => editor.edit((from) => setUngraded(from, id, is)), 'The look of the whole video and evening out are not for this one'), (from) => !!now(from).ungraded)); // prettier-ignore
     add(further('More settings'));
     const look = button('Paste the look', () => clipboard.pasteLook());
     look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';

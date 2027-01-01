@@ -126,7 +126,10 @@ function wentOn(what: What, by: number, over: number, lasts: number): readonly [
   return [coming(what, first), coming(what, second)];
 }
 /** An item that no longer says these things of itself. */
-export function without(item: Item, ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes')[]): Item {
+export function without(
+  item: Item,
+  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded')[]
+): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];
   return next;
@@ -238,6 +241,7 @@ export function removeMedia(project: Project, id: string): Project {
   return {
     ...rest,
     media: project.media.filter((one) => one.id !== id),
+    ...(project.evened?.to === id ? { evened: {} } : {}),
     layers: rest.layers.map((layer) => ({ ...layer, items: layer.items.map(without) })),
     ...(pack ? { pack: withoutFile(pack, id) } : {}),
   };

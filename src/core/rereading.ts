@@ -151,10 +151,9 @@ function inTurn(was: readonly Item[], is: readonly Item[]): readonly Item[] {
 /** What is on a layer, each at the word it was at. Two that were beside each other are so still, and become each other in as long. */
 function drawn(project: Project, { items }: Layer, moments: readonly Knot[], ends: number): readonly Item[] {
   const at = items.map((one) => Math.round(along(moments, one.at)));
-  const last = items.at(-1);
-  const end = last ? Math.max(at.at(-1)! + 1, Math.round(along(moments, endOf(last)))) : 0;
-  // Never more than there is of the one, or three would be there at once.
-  const over = items.map((_, i) => Math.min(overlapAt(items, i), (at[i + 1] ?? end) - at[i]!));
+  const end = items.map((one, i) => Math.max(at[i]! + 1, Math.round(along(moments, endOf(one)))));
+  // Never more than there is of the one, or three would be there at once, or the one before it there after it.
+  const over = items.map((_, i) => Math.min(overlapAt(items, i), (at[i + 1] ?? end[i]!) - at[i]!, end[i]! - at[i]!));
   const all: Item[] = [];
   items.forEach((one, i) => {
     const next = items[i + 1];

@@ -5,6 +5,7 @@
  */
 import { ALWAYS, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
 import { followBy } from './following';
+import { isGrade } from './grading';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES } from './look';
 import {
   isColour,
@@ -28,6 +29,7 @@ import {
   USUAL_TRANSITION,
   type Across,
   type FrameId,
+  type Graded,
   type Look,
   type Media,
 } from './project';
@@ -125,6 +127,12 @@ export function setFollows(pack: Packed, id: string): Packed {
 export function setAcross(pack: Packed, across: Across): Packed {
   if (across === (pack.across ?? USUAL_ACROSS)) return pack;
   return across === USUAL_ACROSS ? without(pack, 'across') : but(pack, { across });
+}
+
+/** The look over the pictures of a video that has it on, or none. */
+export function setGrade(pack: Packed, to: Graded | undefined): Packed {
+  if (!to) return pack.grade === undefined ? pack : without(pack, 'grade');
+  return isGrade(to) ? but(pack, { grade: to }) : pack;
 }
 
 /** Adds a file by the id that `nextId` gives, so that whoever asked has it at hand by then. */

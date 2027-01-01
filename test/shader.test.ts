@@ -10,7 +10,7 @@ const file = (line: string, uniform: string) =>
 const setting = (line: string, uniform: string) => shaderFrom('One', file(line, uniform)).settings[0]!;
 
 it('has all that were chosen, each with a name of its own, an author and settings that are within their own limits', () => {
-  expect([TRANSITIONS.size, EFFECTS.size]).toEqual([56, 30]);
+  expect([TRANSITIONS.size, EFFECTS.size]).toEqual([56, 31]);
   for (const all of [TRANSITIONS, EFFECTS]) expect(new Set([...all.values()].map(({ name }) => name)).size).toBe(all.size); // prettier-ignore
   for (const [id, { name, by, source, settings }] of [...TRANSITIONS, ...EFFECTS]) {
     expect(name && by, id).toBeTruthy();
@@ -52,6 +52,12 @@ it('takes a direction to the nearest there is, and never none at all', () => {
   const any = setting('@direction Which way', 'vec2 way; // = vec2(1.0, 0.0)');
   expect(valuesOf(any, { way_x: 0.6, way_y: 0.3 })).toEqual([0.6, 0.3]);
   expect(valuesOf(any, { way_x: 0, way_y: 0 })).toEqual([1, 0]);
+  // A place on a wheel can be its middle, and a curve is held to what it says.
+  const wheel = setting('@wheel Which colour', 'vec2 hue; // = vec2(0.5, 0.0)');
+  expect([wheel.keys, valuesOf(wheel, { hue_x: 0 }), valuesOf(wheel, { hue_x: -7 })]).toEqual([['hue_x', 'hue_y'], [0, 0], [-1, 0]]); // prettier-ignore
+  const curve = setting('@curve(-0.3, 0.3) How', 'vec4 line; // = vec4(0.0, 0.1, 0.0, 0.0)');
+  expect(curve.keys).toEqual(['line_black', 'line_dark', 'line_light', 'line_white']);
+  expect(valuesOf(curve, { line_black: 1, line_white: -1 })).toEqual([0.3, 0.1, 0, -0.3]);
 });
 
 it('refuses a file that does not say all there is to know', () => {

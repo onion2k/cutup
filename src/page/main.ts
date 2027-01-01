@@ -15,6 +15,7 @@ import {
   type Project,
 } from '../core/project';
 import { comingOf, wayOf, isThroughout } from '../core/appearing';
+import { setEvened } from '../core/grading';
 import { captionsIn } from '../core/captions';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { keptInLine, planOf } from '../core/plan';
@@ -63,6 +64,7 @@ import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
 import { createTimeline } from './timeline';
+import { createTones } from './tones';
 import { createTools } from './tools';
 import { createWearing } from './wearing';
 
@@ -135,6 +137,7 @@ const cardFrom = (id: string) => {
   return { from, whole: Math.min(from + (its && wayOf(its.id) ? its.lasts - (its.gone ?? 0) : 0), endOf(item) - 1) };
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
+const tones = createTones(editor, thumbs);
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
@@ -203,6 +206,10 @@ const guiding = createGuiding(() => editor.project, {
   silences: () => hushing.all(),
   cards: () => addThem(),
   music: () => find('music').click(),
+  even() {
+    editor.edit((from) => setEvened(from, {}));
+    tell('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
+  },
   prompter: () => {
     tabs.go('script');
     void written?.then(() => find('read').click());
@@ -460,6 +467,7 @@ const settings = createSettings(editor, {
 function show(): void {
   const { project } = editor;
   for (const media of project.media) thumbs.want(media);
+  tones.show();
   const { width, height } = FRAMES[project.frame];
   find('picture').style.setProperty('--ratio', String(width / height));
   canvas.style.aspectRatio = `${width} / ${height}`;
@@ -823,6 +831,7 @@ async function start(): Promise<void> {
           .then(({ createAssistant }) =>
             createAssistant({
               ...{ editor, fileOf, heard, saver, take: takeFiles, packs: withPacks, library: withLibrary },
+              evened: () => tones.ready(),
               projects: projects!,
               keeping: keeping!,
             }),

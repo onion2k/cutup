@@ -7,6 +7,7 @@ import { arrivingAt, comingOf, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
 import { followingAt, type Following } from './following';
+import { gradingOf } from './grading';
 import { fadeAt } from './fades';
 import {
   endOf,
@@ -69,7 +70,8 @@ function secondsInto(what: What, into: number, media: readonly Media[]): number 
 }
 
 /** `comes` is for how many frames it becomes what is seen, before which its words are not to be missed. */
-function shown(item: Item, frame: number, { media, frame: shape }: Project, comes: number): Shown {
+function shown(item: Item, frame: number, project: Project, comes: number): Shown {
+  const { media, frame: shape } = project;
   const into = frame - item.at;
   const now = (varying: Varying) => valueAt(varying, into);
   const { place, fit } = placeIn(item, shape);
@@ -84,11 +86,14 @@ function shown(item: Item, frame: number, { media, frame: shape }: Project, come
     ...(fit ? { fit } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
-    effects: item.effects.map(({ id, settings, strength }) => ({
-      id,
-      settings: settingsAt(settings, into),
-      strength: now(strength),
-    })),
+    effects: [
+      ...item.effects.map(({ id, settings, strength }) => ({
+        id,
+        settings: settingsAt(settings, into),
+        strength: now(strength),
+      })),
+      ...gradingOf(project, item),
+    ],
   };
 }
 

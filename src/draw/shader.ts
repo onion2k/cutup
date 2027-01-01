@@ -11,12 +11,13 @@
  *     // @range(0, 1) Length of the motion blur at full speed
  *     uniform float blur; // = 0.4
  *
- * Each number of a setting is one of its own in a project: `blur`, or `direction_x` and `direction_y`.
+ * A `@wheel` is a place on a wheel of colours, no colour being in its middle, and a `@curve(least, most)` how far four points
+ * of one are moved. Each number of a setting is one of its own in a project: `blur`, or `direction_x` and `direction_y`.
  */
 import type { Look } from '../core/project';
 
 /** What a setting is, for whoever shows it, and for keeping what is read of a project to what the shader can take. */
-export type Kind = 'number' | 'whole' | 'switch' | 'direction' | 'spot' | 'colour';
+export type Kind = 'number' | 'whole' | 'switch' | 'direction' | 'spot' | 'colour' | 'wheel' | 'curve';
 const TYPES = { float: 1, int: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4 } as const;
 type Type = keyof typeof TYPES;
 
@@ -50,8 +51,17 @@ const PARTS: Partial<Record<Kind, readonly string[]>> = {
   direction: ['x', 'y'],
   spot: ['x', 'y'],
   colour: ['r', 'g', 'b', 'a'],
+  wheel: ['x', 'y'],
+  curve: ['black', 'dark', 'light', 'white'],
 };
-const MARKS: Record<string, Kind> = { switch: 'switch', direction: 'direction', spot: 'spot', color: 'colour' };
+const MARKS: Record<string, Kind> = {
+  switch: 'switch',
+  direction: 'direction',
+  spot: 'spot',
+  color: 'colour',
+  wheel: 'wheel',
+  curve: 'curve',
+};
 
 const UNIFORM = /^\/\/ @(\w+)(?:\(([^)]*)\))? (.+)\nuniform (\w+) (\w+); *\/\/ *= *(.+)$/gm;
 
@@ -68,7 +78,8 @@ export function shaderFrom(id: string, source: string, kind: Shader['kind'] = 't
     if (!kind) throw new Error(`${id}: ${mark} is no kind of setting.`);
     const values = usual.trim().replace(/^vec\d|[()]/g, '').replace('true', '1').replace('false', '0').split(',').map(Number); // prettier-ignore
     if (values.length !== TYPES[its] || !values.every(Number.isFinite)) throw new Error(`${id}: ${name} = ${usual}`);
-    const [least = 0, most = 1] = mark === 'range' ? numbers : kind === 'direction' ? [-1, 1] : [];
+    const [least = 0, most = 1] =
+      mark === 'range' || mark === 'curve' ? numbers : kind === 'direction' || kind === 'wheel' ? [-1, 1] : [];
     const keys = PARTS[kind]?.slice(0, values.length).map((part) => `${name}_${part}`) ?? [name];
     const step = mark === 'range' ? numbers[2] : kind === 'direction' ? numbers[0] : undefined;
     return { name, type: its, kind, words, least, most, step, keys, usual: values };

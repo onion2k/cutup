@@ -4,6 +4,7 @@
  * asks has made ready, as they are to be known elsewhere before a project has them.
  */
 import { MOST_MEDIA, type Media, type Project } from './project';
+import { gradeOf } from './grading';
 import { hadFrom, isReady, mapped, nextId, packOf, type Pack, type Packed, type Ready } from './pack';
 
 /** The files of a pack that its cards are made of, which a project is to have from the first. */
@@ -54,7 +55,7 @@ export function wear(project: Project, packed: Packed, ready: Ready): Project {
   }; // prettier-ignore
   const used = usedIn(project);
   const before = again ? [] : Object.values(project.pack?.from?.files ?? {}).filter((id) => !used.has(id));
-  const next = { ...project, ...withAll, media: withAll.media.filter(({ id }) => !before.includes(id)), pack };
+  const next = { ...project, ...withAll, media: withAll.media.filter(({ id }) => !before.includes(id)), pack, ...(before.includes(project.evened?.to ?? '') ? { evened: {} } : {}) }; // prettier-ignore
   return written([next.media, next.pack]) === written([project.media, project.pack]) ? project : next;
 }
 
@@ -75,11 +76,14 @@ export function takeFile(project: Project, packed: Packed, id: string, as: strin
 }
 
 /**
- * The pack with the colours, fonts and words that a project has now, and which of the project's files are new to it, by the
+ * The pack with the colours, fonts, words and look over its pictures that a project has now, and which of the project's files are new to it, by the
  * ids they have in the pack. The project is then to wear it, or it would be told that the pack has changed.
  */
 export function kept(project: Project, packed: Packed): { readonly pack: Packed; readonly files: Ready } {
   const { colours, fonts, always } = packOf(project);
+  const rest = { ...packed };
+  delete rest.grade;
+  const grade = gradeOf(project);
   const there = new Map(Object.entries(hadFrom(project, packed.from.id)).map(([id, its]) => [its, id]));
   const files: Record<string, string> = {};
   const media = [...packed.media];
@@ -93,7 +97,7 @@ export function kept(project: Project, packed: Packed): { readonly pack: Packed;
     return id;
   };
   return {
-    pack: { ...packed, colours, fonts: mapped(fonts, idOf), always, media, from: { ...packed.from, made: packed.from.made + 1 } }, // prettier-ignore
+    pack: { ...rest, colours, fonts: mapped(fonts, idOf), always, ...(grade ? { grade } : {}), media, from: { ...packed.from, made: packed.from.made + 1 } }, // prettier-ignore
     files,
   };
 }

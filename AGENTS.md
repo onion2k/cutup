@@ -48,6 +48,9 @@ pinned to a version whose browser is on this machine.
     What goes all through an item, whatever that comes to last, says so by `ends` at its last point, and `lasting` in `edits.ts` stretches it.
   - `motion.ts`: how an item moves and its effects change: what is ready-made, points of one's own, and `placedAt` and `effectAt`, by which the page sets
     all of it for the moment the line is at. **All that varies in a track, its place with how solid it is or one effect, has its points at the same moments.**
+  - `grading.ts`: the colours of a whole video: one look over all of it, which a pack can say, and clips evened out. No item says any of it: `gradingOf` works it out, after the item's own
+    effects, as settings of the one shader `Grade`. Cards have none of it, nor has an item that is `ungraded`. A look is kept as its settings and not by a name, so those that are ready-made can be changed.
+    `toneOf` measures how light a clip is and which way its colours lean, by the same sums as the shader, and that is kept as `tone` of the file. `baked` puts all of it on the items, for the picture of a project.
   - `at.ts`: `seenAt` and `heardIn`: what there is to see at a frame, and to hear in all of it. The preview, the file and the tests go
     by these alone. `layersAt` is what is seen without the caption.
   - `backdrop.ts`: the background there is wherever a voice is heard with nothing to see, by `backdropsIn`: the title card of the pack with only its bars and its series, which `cardOf` makes. It is
@@ -103,6 +106,7 @@ pinned to a version whose browser is on this machine.
     over so many dots, for one that says `Levels: on`), `strength`, `seconds` into the video, `ratio`, `dots` and `pass`. `effects.ts` is all there
     are, and one that is not known does nothing. They work on the item's own picture before it is laid, so one that is turned has its effect turned too.
     One at no strength is not run at all. What needs chance makes it from `seconds` and the place, so that a frame is always the same.
+    `Grade.glsl` is the one that grades. Its curve is worked out again in `curve.ts`, to be drawn on the page, and a test holds the two to each other.
   - The page hands the shaders over, in `ready`, and the workers have none of their own, or each would be downloaded twice. The build takes the
     comments out of them, in `vite.config.ts`, but for those that `shader.ts` reads.
   - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
@@ -153,6 +157,8 @@ pinned to a version whose browser is on this machine.
   - `pointing.ts`: the rows for how something moves, and for how an effect comes and goes, with the way from point to point.
   - `planrow.ts`: the plan in the timeline: its row of names, the line down all layers where each part begins, and the empty places. Those take no time, and what is to come before the video is left of 0:00, by
     `lead` in `timeline.ts`. `planning.ts`: what the details have for a part of it.
+  - `colouring.ts`: the rows for the colours of the whole video, on the page of settings. `wheels.ts`: a wheel of colours and a curve, as rows. `tones.ts`: has clips measured from the pictures of `thumbs.ts`
+    once they are to be evened out. That goes in by `amend` of the editor, which is no step back, or undoing would only have it measured again.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
@@ -228,6 +234,7 @@ pinned to a version whose browser is on this machine.
 - **An effect:** `Bend.glsl` in `src/draw/effects/`, with its settings said as a transition's are, and `// Passes: 2` or `// Levels: on` where it needs them. Its
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
+- **A look for a whole video:** `faded` in `GRADES` in `grading.ts`. The rows, the packs, the assistant and the tests take it up by themselves.
 - **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, says `full` in `voices.ts`, and has a small one in `openers.ts` to time its words by.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows. It goes in an `away` unless nearly every video needs it.
 - **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
@@ -270,6 +277,8 @@ wrote it, and is never written again.
 - **Green screen:** shaded; a grey chosen for it, which takes nothing away; green light on what stays.
 - **Effects:** strength of 0 and nearly 0; every setting at its limits and past them; clear edges, which must not darken; one item turned, small, or half out of
   the frame; the same at any size it is drawn; several, in either order; in a transition; eight, the most there can be; one unknown; as the graphics card is lost.
+- **The colours of a whole video:** a card, which keeps its own; an item with effects of its own, or that keeps its colours; no strength; a look that is not known here; `none` over a pack that has one; a pack taken off, or changed; the project's picture.
+- **Evening out:** one clip alone; two kinds of picture; one of a screen among filmed ones, which is left alone; black all through; no grey in it; bars at its sides; one that comes later, or is taken away, also the one the others go by; measured in the middle of a drag; undone, and done again; a file only a player can read.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
   player can read; one that ends early; the graphics card lost, held or playing; the page resized; something else using the card.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
@@ -391,6 +400,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - How far a ready-made movement goes at first is a guess. One of a thing that is ten times as large as the frame cannot get larger, and is points from then on. Something turned past half way round between two points turns back the
   other way. Points of volume have no control, and marks on the timeline are not dragged by a finger.
 - The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
+- The ready-made looks and the evening out have been tried on made clips and still photos alone, and on nothing filmed. How far a clip is put right, and at what distance it is another kind of picture (3 stops), are guesses. Evening goes by the middle of
+  each clip, as one number for all of it: one whose light changes partway is not followed. What a look costs on a graphics card has not been measured, with one more pass for each item in sight, or two with evening.
 - How the 48 looks by `Cutup` do on a graphics card has not been measured, nor on anything filmed. The heaviest are Oil paint, Shatter, Blocks in 3D, Relief and Neon edges. What finds its
   strokes or lines in the picture may flicker over grain.
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
