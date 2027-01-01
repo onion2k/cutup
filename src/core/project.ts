@@ -322,6 +322,10 @@ export interface LetBe {
   readonly much: number;
 }
 
+/** Where the words of a post can be set out for, and how many letters each can have. An id is kept once given out. */
+export type PostPlace = 'linkedin' | 'youtube';
+export const LONGEST_POST = 5000;
+
 export interface Project {
   readonly version: typeof VERSION;
   readonly frame: FrameId;
@@ -352,6 +356,8 @@ export interface Project {
   readonly evened?: { readonly to?: string };
   /** That something is heard as shots become others and titles come, and how loud all of it is, 1 being as usual. */
   readonly cues?: { readonly volume: number };
+  /** The words that go with it where it is posted, once somebody has changed them. Until then `post.ts` has them by the script. */
+  readonly post?: { readonly [place in PostPlace]?: string };
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

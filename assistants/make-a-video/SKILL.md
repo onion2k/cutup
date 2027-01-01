@@ -75,6 +75,7 @@ Captions are only of what is heard. Here the words are on cards.
 4. **Colours.** If clips were filmed on different days or by different cameras, `even_out`. One look over all of it is `grade`, and a pack may have one already. A clip of a screen is better with `own_colours`.
 5. **Look.** `look`, then `take_screenshot` of the picture “What the assistant looked at” by its uid. Really look: is anything covered, cut off, too small, black, or not what the words say? `worth_a_look` in the answer names some of what can be found without eyes, and not all: that a picture lies on the words of a card is for you to see. Put it right, and look again, until you would post it yourself. Look at the first half second and at one of the transitions too.
 6. `save`, once nothing is to be changed. Ask `state` until `saving` says what the file is called. It goes where that Chrome puts its downloads. The file is what you looked at last, so change nothing after it. If somebody has a limit, say `under` in megabytes. `cover` puts a picture beside the video, and `captions` a file of subtitles.
+7. **The post.** The script is set out as one for LinkedIn and one for YouTube, which the person copies from “Write the post”. `post` in `state` says what there is of it, and when the chapters are. Where you can write a better one, do so with the edit `post`, from what is said in the video alone.
 
 ## What often goes wrong
 
