@@ -35,8 +35,8 @@ test('each video keeps to its place through cuts and transitions, at any speed, 
   const seen: { frame: number; numbers: number[] }[] = [];
   while ((seen.at(-1)?.frame ?? 0) < 130) seen.push(await numbers(page, ...HALVES));
   expect(await page.evaluate(() => window.cutup.stage.state.made)).toBe(made);
-  // One to place things, and one for each transition. That which is not known is a fade.
-  expect(made).toBe(4);
+  // One to place things, one for those whose edges go on round them, and one for each transition. That which is not known is a fade.
+  expect(made).toBe(5);
 
   const off = seen.map(({ frame, numbers: [left, right] }) => [
     frame,

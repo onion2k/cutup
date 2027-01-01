@@ -188,7 +188,7 @@ test('a plain picture is made, once for each colour, and goes behind all of it',
   expect((await call(page, 'files', { plain: 'paper;' })).refused).toContain('no colour');
   const file = made.done!.split(' ')[0];
   expect((await call(page, 'edit', { edits: [{ do: 'background', file }] })).refused).toBeUndefined();
-  expect((await project(page)).layers[0]!.items).toMatchObject([{ at: 0, what: { media: file }, fit: 'fill' }]);
+  expect((await project(page)).layers[0]!.items).toMatchObject([{ at: 0, what: { media: file }, fit: 'cover' }]);
 });
 
 test('a new project leaves the one that was open where it is kept', async ({ page }) => {

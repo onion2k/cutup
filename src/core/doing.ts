@@ -45,7 +45,7 @@ import {
 } from './project';
 import { spare } from './plan';
 import { asChapter, asPart } from './script';
-import { placeIn } from './shapes';
+import { fitOf, placeIn } from './shapes';
 import { film, inOrder, lineUp, roomFor, setShot } from './shots';
 import { ACROSS, apartFrom, DOWN, gather, setCaptionSits, setHeight, setSits, sitsOf } from './sitting';
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair } from './silences';
@@ -399,7 +399,7 @@ export const DOINGS = {
     {
       id: ID,
       ...PLACE,
-      fit: { is: 'choice', of: ['whole', 'fill'], words: 'Whether at a size of 1 all of it is seen, or it covers the frame' }, // prettier-ignore
+      fit: { is: 'choice', of: ['whole', 'fill', 'cover'], words: 'At a size of 1: whole has all of it, cover cuts off what is beyond the frame, and fill has a video cover only a shape near its own, and be whole in any other with its edges carried on round it' }, // prettier-ignore
       only_this_shape: { is: 'flag', words: 'Whether it stays as it is in the other shapes' },
       at: at('For one that moves: when'),
     },
@@ -412,7 +412,7 @@ export const DOINGS = {
       if (JSON.stringify(now) === JSON.stringify(item)) return already(project, `${id} is there`);
       const { place, fit } = placeIn(now, next.frame);
       const [x, y, size, turn] = [place.x, place.y, place.size, place.turn].map((one) => Math.round(valueAt(one, line - now.at) * 1000) / 1000); // prettier-ignore
-      return { project: next, said: `${id} is at ${x}, ${y}, ${size} large, turned by ${turn}, ${fit === 'fill' ? 'filling the frame' : 'whole'}${only_this_shape ? `, in ${next.frame} alone` : ''}.` }; // prettier-ignore
+      return { project: next, said: `${id} is at ${x}, ${y}, ${size} large, turned by ${turn}, ${{ whole: 'whole', fill: 'filling the frame', cover: 'covering the frame' }[fitOf(now.what, fit)]}${only_this_shape ? `, in ${next.frame} alone` : ''}.` }; // prettier-ignore
     },
   ),
   opacity: doing(
@@ -778,7 +778,7 @@ export const DOINGS = {
       const layer = edits.idOf(layered);
       const added = edits.add(edits.moveLayer(layered, layer, 0), layer, { media: id }, begins);
       const item = edits.idOf(added);
-      const next = edits.change(edits.setLength(added, item, ends - begins), item, { fit: 'fill' });
+      const next = edits.change(edits.setLength(added, item, ends - begins), item, { fit: 'cover' });
       const now = its(next, item);
       return { project: next, said: `${item} is behind all of it, on ${layer}, ${spanOf(now)}.` };
     },

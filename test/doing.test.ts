@@ -108,7 +108,7 @@ describe('the timeline', () => {
     const { project: next, said } = done(project, { do: 'background', file: image });
     const back = next.layers[0]!;
     expect(line(next).length).toBeGreaterThan(0);
-    expect(back.items).toMatchObject([{ at: 0, lasts: 150, what: { kind: 'image', media: image }, fit: 'fill' }]);
+    expect(back.items).toMatchObject([{ at: 0, lasts: 150, what: { kind: 'image', media: image }, fit: 'cover' }]);
     expect(said).toBe(`${back.items[0]!.id} is behind all of it, on ${back.id}, from 0 to 5 s.`);
     const part = done(project, { do: 'background', file: image, from: 1, to: 3 }).project;
     expect(part.layers[0]!.items).toMatchObject([{ at: 30, lasts: 60 }]);
@@ -130,7 +130,7 @@ describe('how it looks', () => {
     const { project, a } = two();
     const { project: next, said } = done(project, { do: 'place', id: a, x: 0.25, size: 2, fit: 'fill' });
     expect(item(next, a)).toMatchObject({ place: { x: 0.25, y: 0.5, size: 2, turn: 0 }, fit: 'fill' });
-    expect(said).toBe(`${a} is at 0.25, 0.5, 2 large, turned by 0, filling the frame.`);
+    expect(said).toBe(`${a} is at 0.25, 0.5, 2 large, turned by 0, covering the frame.`);
     expect(item(done(project, { do: 'opacity', id: a, opacity: 0.5 }).project, a).opacity).toBe(0.5);
     const alone = done(project, { do: 'place', id: a, x: 0, only_this_shape: true }).project;
     expect([item(alone, a).place.x, item(alone, a).shapes?.wide?.place.x]).toEqual([0.5, 0]);

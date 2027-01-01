@@ -203,6 +203,14 @@ export interface Place {
   readonly turn: Varying;
 }
 
+/**
+ * How it lies in the frame at a size of 1, where that is not simply whole. One that is to `cover` is as small as does, whatever
+ * is cut off. A video that is to `fill` covers it too, but only in a shape near enough to its own: in any other it is whole, and
+ * its edges go on to those of the frame, as `liesIn` has it. Of an image both are the same.
+ */
+export type Fit = 'fill' | 'cover';
+export const isFit = (value: unknown): value is Fit => value === 'fill' || value === 'cover';
+
 /** Where an item is in one shape of frame alone, and how it lies there. All of it is said, so that it stays put there. */
 export type Own = Pick<Item, 'place' | 'fit'>;
 
@@ -223,8 +231,7 @@ export interface Item {
   readonly lasts: number;
   readonly what: What;
   readonly place: Place;
-  /** That at a size of 1 it is as small as covers the frame, whatever its shape. One that says nothing goes in it whole. */
-  readonly fit?: 'fill';
+  readonly fit?: Fit;
   /** Those shapes in which it lies otherwise. See `placeIn`, by which alone it is asked where it is. */
   readonly shapes?: { readonly [key in FrameId]?: Own };
   readonly opacity: Varying;

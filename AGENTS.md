@@ -41,7 +41,7 @@ pinned to a version whose browser is on this machine.
   - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture and goes on doing so
     by `withMusic`, which the editor runs after every edit. `silences.ts`: finds what is quiet in an item
     and cuts it out, or out of all that is spoken by `cutAll`, which takes along what lies over it. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
-  - `shapes.ts`: where an item is in each shape. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
+  - `shapes.ts`: where an item is in each shape, and by `liesIn` how: a video that is to `fill` covers a shape near its own, and is whole in any other with its edges going on round it, which `draw/compositor.ts` draws. One that is to `cover` always does. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
   - `history.ts`: undo and redo, 200 steps, with a drag as one.
   - `varying.ts`: a number, or points between which it goes. Points are by the frames of their item, and may lie outside it after a trim.
@@ -319,6 +319,7 @@ wrote it, and is never written again.
 - **The files by kind:** none; one kind alone, which offers no choice; the last of a kind taken away, and undone; several kinds in one lot; a voice that comes as one reads, which changes nothing on show; a font of the pack.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
+- **A video in a shape unlike its own:** tall in wide, and the other way; a tenth cut off, or a little more; made smaller, until it lies over others; moved or turned; in a transition; with effects; half clear; clear edges; told to cover the frame all the same; an image, which covers it.
 - **By itself in one shape:** moved in all while it is by itself in one; back to where the others are, which leaves it by itself; whole in one and filling the
   others; with points, then cut, trimmed or sped up; its look pasted on a card; a sound, which is in no place; the row closed as it draws, or the graphics card lost.
 - **Reading a file:** cut short anywhere; damaged; in fragments; begun partway by its own account; uneven frame lengths; HEVC; an index of
@@ -468,6 +469,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
+- What goes on round a video in a shape unlike its own is as good as its edges are plain: of anything filmed it is a glow. That a tenth of one can be cut off is by the usual margin for words, and a guess. A clip made for tall is small in wide, where only one made for that is large. What it costs on a graphics card has not been measured.
 - The background of a shot with nothing filmed stands still and is cut to and from. It is the same for all of them, and is changed in the title card of the pack alone.
 - Where a clip is shorter than the voice of its shot the background is seen for the rest, or black for less than half a second.
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's

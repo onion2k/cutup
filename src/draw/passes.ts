@@ -5,6 +5,7 @@
  */
 import type { Seen, Shown } from '../core/at';
 import type { Look } from '../core/project';
+import { liesIn } from '../core/shapes';
 
 export interface Size {
   readonly width: number;
@@ -25,6 +26,8 @@ export type Pass =
       /** Clockwise, in radians. */
       readonly turn: number;
       readonly opacity: number;
+      /** That its edges go on from it to those of the frame, and how solid they are there. */
+      readonly around?: number;
     }
   /** A picture made the shot, upright and by itself, as large as it is laid, in pixels of the whole frame. */
   | { readonly kind: 'take'; readonly source: string; readonly width: number; readonly height: number }
@@ -38,14 +41,21 @@ export type Pass =
 export const sourceOf = ({ item, what }: Pick<Shown, 'item' | 'what'>): string | undefined =>
   what.kind === 'image' ? what.media : what.kind === 'sound' ? undefined : item;
 
+/** At this size and under, a picture that would have its edges go on round it is one laid over others, and has none. */
+const INSET = 0.8;
+
 function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return [];
   const { place, opacity } = shown;
   // At 1 it is as large as goes in the frame whole, or as small as covers it.
-  const scale = Math[shown.fit ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
+  const lies = liesIn(shown.what.kind, shown.fit, size, frame);
+  const scale =
+    Math[lies === 'cover' ? 'max' : 'min'](frame.width / size.width, frame.height / size.height) * place.size;
   const [width, height] = [size.width * scale, size.height * scale];
+  // They go little by little as it is made smaller, and not all at once.
+  const around = lies === 'around' ? Math.min(1, Math.max(0, (place.size - INSET) / (1 - INSET))) : 0;
   // At no strength at all it is not run, and what is left is the picture itself to the last dot.
   const effects = shown.effects.filter(({ strength }) => strength > 0);
   return [
@@ -59,6 +69,7 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
       half: [width / 2, height / 2],
       turn: (place.turn * Math.PI) / 180,
       opacity,
+      ...(around ? { around } : {}),
     },
   ];
 }

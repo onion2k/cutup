@@ -79,6 +79,7 @@ Captions are only of what is heard. Here the words are on cards.
 
 - **Pictures with clear edges** (cut-outs) are on black. Once all the times are final: `files` with `plain`, then the edit `background` with that file.
 - **Captions lie over the picture.** They are low in the frame, from 0.56 of its height in `tall` and 0.82 in the others. Have a picture that does not fill the frame end above that: in `tall`, `place` with `size: 0.75` and `y: 0.35`.
+- **A clip in a shape unlike its own** is whole, and small, with its edges carried on round it. Look at each shape that is to be saved. Of somebody who is filmed, `place` with `fit: cover` may be better: it fills the frame, and cuts the rest off.
 - **A picture that stays for long** is dull. Have it move, with the edit `movement`, or use two.
 
 ## What you do not do

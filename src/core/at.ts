@@ -17,6 +17,7 @@ import {
   RATE,
   SPEEDS,
   USUAL_PLACE,
+  type Fit,
   type Item,
   type Look,
   type Media,
@@ -37,7 +38,7 @@ export interface Shown {
   /** How far into the video it is, in seconds, by which an effect moves. It goes on through a cut. */
   readonly clock: number;
   readonly place: { readonly [key in keyof Place]: number };
-  readonly fit?: 'fill';
+  readonly fit?: Fit;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
