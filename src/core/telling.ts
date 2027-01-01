@@ -30,6 +30,7 @@ import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
 import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
+import { layoutOf, membersOf, sidesOf } from './panes';
 import { zoomsOf } from './zoom';
 import { aloudOf, isReadSo } from './aloud';
 import { speaksItself, voiceOf } from './voice';
@@ -114,6 +115,8 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...(project.cues ? { sound_as_it_comes: item.cue ?? usualCue(items, i) } : {}),
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
+    ...(layoutOf(project, item.id) === 'none' ? {} : { layout: layoutOf(project, item.id), shares_the_frame_with: membersOf(project, item.id).map(({ id }) => id).filter((id) => id !== item.id) }), // prettier-ignore
+    ...(item.panes ? { pane: Object.fromEntries(Object.entries(sidesOf(item.panes[project.frame])).map(([side, at]) => [side, round(at, 1000)])) } : {}), // prettier-ignore
     ...(zoomsOf(item).length
       ? { zooms: zoomsOf(item).map(({ id, at, lasts, box }) => ({ id, from: seconds(item.at + at), to: seconds(item.at + at + lasts), box })) } // prettier-ignore
       : {}),

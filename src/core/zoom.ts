@@ -180,7 +180,8 @@ export function unzoomed(project: Project, id: string): Project {
   return pictured(project, id)?.item.zooms ? withZooms(project, id, []) : project;
 }
 /** At how many times its own dots a file is shown, where a zoom is wholly there. */
-export function dotsAt(item: Item, zoom: Zoom, stands: Stands, file: Sides, frame: Sides): number {
-  const larger = zoomedAt(item.zooms, stands, file, frame, thereFrom(zoom))?.larger ?? 1;
-  return (larger * 2 * laidIn(stands, file, frame).half[0]) / file.width;
+export function dotsAt(item: Item, zoom: Zoom, stands: Stands, file: Sides, frame: Sides, pane?: Pane): number {
+  // prettier-ignore
+  const larger = zoomedAt(item.zooms, stands, file, frame, thereFrom(zoom), pane)?.larger ?? 1;
+  return (larger * 2 * laidIn(stands, file, frame, pane).half[0]) / file.width;
 }

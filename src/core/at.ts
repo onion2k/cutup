@@ -22,6 +22,7 @@ import {
   type Item,
   type Look,
   type Media,
+  type Pane,
   type Place,
   type Project,
   type What,
@@ -43,6 +44,8 @@ export interface Shown {
   /** How many times as large that is as it would be, where a part of it is gone in to. */
   readonly larger?: number;
   readonly fit?: Fit;
+  /** The part of the frame that it lies in, where that is not all of it. */
+  readonly pane?: Pane;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
@@ -88,6 +91,7 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
       : undefined;
   const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
   const { what, zooms } = item;
+  const pane = item.panes?.[shape];
   const file = zooms && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
   return {
     item: item.id,
@@ -95,8 +99,9 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
     place: stands.place,
-    ...zoomedAt(zooms, stands, file, FRAMES[shape], into),
+    ...zoomedAt(zooms, stands, file, FRAMES[shape], into, pane),
     ...(fit ? { fit } : {}),
+    ...(pane ? { pane } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
     effects: [

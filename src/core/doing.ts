@@ -57,6 +57,7 @@ import { unheard } from './onbeat';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
 import { valueAt } from './varying';
 import { momentAt } from './moments';
+import { LAYOUT_NAMES, layOut, membersOf, setSide, sidesOf, whyNot, type LayoutId, type Side } from './panes';
 import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
 
 /** A transition or an effect, as far as what can be set of it goes. A shader is one of these. */
@@ -691,6 +692,47 @@ export const DOINGS = {
       if (next === project) return already(project, `${its_} is so`);
       const { at: from, lasts: long, box: on } = now(next);
       return { project: next, said: `${id} is gone in to from ${seconds(item.at + from)} to ${seconds(item.at + from + long)} s, by the zoom ${its_}: ${on.join(', ')}.` }; // prettier-ignore
+    },
+  ),
+  layout: doing(
+    'Has a clip or a picture share the frame with others for as long as it is there. It is the first, and there is an empty place for each of the others, which fill puts a file in. Those are silent until volume says otherwise',
+    {
+      id: ID,
+      layout: { is: 'choice', of: ['none', ...Object.keys(LAYOUT_NAMES)], words: `${Object.entries(LAYOUT_NAMES).map(([id, name]) => `${id}: ${name}`).join('. ')}. none has the one that is left fill the frame`, needed: true }, // prettier-ignore
+    },
+    (project, { id, layout }) => {
+      itemIn(project, id);
+      const to = layout as LayoutId | 'none';
+      const why = whyNot(project, id, to);
+      if (why) return refuse(why);
+      const next = layOut(project, id, to);
+      if (next === project) return already(project, `${id} lies so`);
+      if (to === 'none') return { project: next, said: `There is one clip in the picture there.` };
+      const all = membersOf(next, edits.findItem(next, id) ? id : membersOf(project, id)[0]!.id);
+      const empty = all.filter(({ what }) => what.kind === 'empty').map((one) => one.id);
+      return { project: next, said: `${listed(all.map((one) => one.id))} are in the picture together, as ${to}.${empty.length ? ` Still empty: ${listed(empty)}.` : ''}` }; // prettier-ignore
+    },
+  ),
+  pane: doing(
+    'Where the sides are of the part of the frame that an item of a layout lies in, in the shape on show alone. Another that meets it there goes along',
+    {
+      id: ID,
+      left: { is: 'number', least: 0, most: 1, words: 'From 0 at the left edge of the frame to 1 at the right' },
+      right: { is: 'number', least: 0, most: 1, words: 'The same' },
+      top: { is: 'number', least: 0, most: 1, words: 'From 0 at the top to 1 at the bottom' },
+      bottom: { is: 'number', least: 0, most: 1, words: 'The same' },
+    },
+    (project, { id, ...sides }) => {
+      if (!itemIn(project, id).item.panes) refuse(`${id} is in no layout with parts. Ask for one by layout first.`);
+      const given = (['left', 'right', 'top', 'bottom'] as const).filter((side) => sides[side] !== undefined);
+      if (!given.length) refuse('Say where a side is to be: left, right, top or bottom.');
+      const put = (from: Project, all: typeof given) => all.reduce((so, side) => setSide(so, id, side, sides[side]!), from); // prettier-ignore
+      // Each goes no farther than the one across from it, so the other order is for one that is to go past where that was.
+      const far = (one: Project) => given.reduce((sum, side) => sum + Math.abs(sidesOf(its(one, id).panes![one.frame])[side] - sides[side]!), 0); // prettier-ignore
+      const [next] = [put(project, given), put(project, given.toReversed())].sort((a, b) => far(a) - far(b)) as [Project, Project]; // prettier-ignore
+      const now = Object.fromEntries(Object.entries(sidesOf(its(next, id).panes![next.frame])).map(([side, at]) => [side, Math.round(at * 1000) / 1000])) as Record<Side, number>; // prettier-ignore
+      const at = `${id} goes from ${now.left} to ${now.right} across and from ${now.top} to ${now.bottom} down in ${next.frame}`; // prettier-ignore
+      return next === project ? already(project, at) : { project: next, said: `${at}.` };
     },
   ),
   remove_zoom: doing(

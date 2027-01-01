@@ -3,19 +3,13 @@
  * and down, which goes on being the same thing in it in every shape of frame and however it is moved, turned or cut off.
  * All that is drawn, pressed and zoomed in to goes by the one sum that is here.
  */
-import type { Box, Fit, Place, What } from './project';
+import type { Box, Fit, Pane, Place, What } from './project';
+export type { Pane } from './project';
 import { liesIn } from './shapes';
 
 export interface Sides {
   readonly width: number;
   readonly height: number;
-}
-/** The part of a frame that an item lies in as if it were all of it, in parts of the frame. */
-export interface Pane {
-  readonly x: number;
-  readonly y: number;
-  readonly wide: number;
-  readonly high: number;
 }
 export const ALL: Pane = { x: 0, y: 0, wide: 1, high: 1 };
 export type Spot = readonly [across: number, down: number];

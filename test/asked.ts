@@ -125,6 +125,10 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
     const { id, at, lasts } = oneOf(random, into);
     return { id, zoom: undefined, at: (at + random() * (lasts - 1)) / 30, left: random(), top: random(), wide: 0.3, high: 0.4 }; // prettier-ignore
   }
+  const parts = items.filter(({ panes }) => panes);
+  if (does === 'pane' && parts.length) return { id: oneOf(random, parts).id };
+  const lies = items.filter(({ what }) => ['video', 'image', 'empty'].includes(what.kind));
+  if (does === 'layout' && lies.length) return { id: oneOf(random, lies).id };
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
     const one = oneOf(random, captions);
