@@ -409,7 +409,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
 - The ready-made looks and the evening out have been tried on made clips and still photos alone, and on nothing filmed. How far a clip is put right, and at what distance it is another kind of picture (3 stops), are guesses. Evening goes by the middle of
   each clip, as one number for all of it: one whose light changes partway is not followed. What a look costs on a graphics card has not been measured, with one more pass for each item in sight, or two with evening.
-- How the 48 looks by `Cutup` do on a graphics card has not been measured, nor on anything filmed. The heaviest are Oil paint, Shatter, Blocks in 3D, Relief and Neon edges. What finds its
+- How the 72 looks by `Cutup` do on a graphics card has not been measured, nor on anything filmed. The heaviest are Oil paint, Shatter, Blocks in 3D, Relief, Neon edges, Smoke, Point cloud, Stained glass, Northern lights and Pencil sketch. What finds its
   strokes or lines in the picture may flicker over grain.
 - How good a pack is that an assistant makes from the text of `brief.ts`: three were tried, by one assistant. Words that lie on other words on a card are not named. A pack that was changed in
   another tab is not known of in this one until it is loaded again.

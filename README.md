@@ -5,7 +5,7 @@ Takes images and videos and moves between them with shaders, in the browser. Not
 A new project says what to do next, step by step: write a script, add the clips, cut the silences, add captions, save. The timeline shows where a hook, the title, chapters, a close and the credits go, with an empty place for each that is still to come.
 
 It is being built. So far images, videos and sounds can be put together on a timeline: moved, trimmed, split, copied, sped up,
-placed and layered, one or several at a time, with 56 transitions between them and 31 effects on them, by mouse or by keyboard. One look goes over the colours of the whole video, and clips from different days or cameras are evened out. Silences are found and cut out, sound fades
+placed and layered, one or several at a time, with 68 transitions between them and 43 effects on them, by mouse or by keyboard. One look goes over the colours of the whole video, and clips from different days or cameras are evened out. Silences are found and cut out, sound fades
 and is taken off its picture, and music goes quieter under speech. A title card, credits, rolling or still, a name strip and a running line are made from what you type, with fonts of your own, and their words can fly in, type themselves or slide across the screen. A pack has
 all of that in one file, with clips and the transitions and effects to use, and with one on only what is in it is on show. It is made and changed on a page of its own, by hand or from an assistant's
 answer. All of it plays,
