@@ -29,6 +29,14 @@ test.use({
   launchOptions: { args: [...PLAYS, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
 });
 
+/** When the title is over. */
+const titled = async (page: Page) => {
+  const { layers } = await project(page);
+  const [title] = layers.find(({ kind }) => kind === 'picture')!.items;
+  expect(title!.what).toMatchObject({ style: 'title' });
+  return title!.at + title!.lasts;
+};
+
 test('each shot is recorded, heard on the timeline, recorded again, undone and kept', async ({ page }) => {
   await write(page, 'One.', 'Two.', 'Three.');
   await to(page, 1);
@@ -48,7 +56,8 @@ test('each shot is recorded, heard on the timeline, recorded again, undone and k
 
   const [sounds] = await heard(page);
   const [one, two] = sounds!;
-  expect([one!.at, two!.at]).toEqual([0, one!.lasts + 12]);
+  // The first brought the title, which is over before anybody speaks.
+  expect([one!.at, two!.at]).toEqual([await titled(page), one!.at + one!.lasts + 12]);
   expect(one!.lasts).toBeGreaterThan(25);
   expect(one!.file).toMatchObject({ kind: 'sound', name: 'Shot 1, recorded.wav', heard: true, voice: { by: 'me', parts: [{ says: 'One.', ends: one!.file!.lasts }] } }); // prettier-ignore
   // What is heard is what was said into it, and it stands at the beginning of the last.
@@ -169,7 +178,8 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   // Between half a second and a second and a half for each.
   expect(parts[0]!.ends).toBeGreaterThan(1500);
   expect(parts[0]!.ends).toBeLessThan(4500);
-  expect(three!.at).toBe(one!.lasts + 12);
+  expect(one!.at).toBe(await titled(page));
+  expect(three!.at).toBe(one!.at + one!.lasts + 12);
   await expect(press(page, 'Read aloud what is left')).toBeDisabled();
   await page.waitForFunction(() => window.cutup.playing.heard);
   const loud = await page.evaluate(() => Math.sqrt(window.cutup.playing.mix!.left.subarray(0, 48000).reduce((sum, one) => sum + one * one, 0) / 48000)); // prettier-ignore
@@ -384,6 +394,13 @@ test('a video that is laid out stays together as its voice is read again slower'
   await press(page, 'Read aloud what is left').click();
   await expect(press(page, 'Read aloud what is left')).toBeDisabled({ timeout: 20_000 });
   await expect(press(page, 'Record again, shot 2')).toBeEnabled({ timeout: 20_000 });
+  // Without the title and the credits that came with the first voice, as what is laid out here is laid by hand.
+  await page.evaluate(() => {
+    const now = window.cutup.project();
+    const first = now.layers.find(({ kind }) => kind === 'sound')!.items[0]!.at;
+    const sooner = now.layers.map((layer) => ({ ...layer, items: layer.kind === 'picture' ? [] : layer.items.map((one) => ({ ...one, at: one.at - first })) })); // prettier-ignore
+    void window.cutup.load({ ...now, layers: sooner });
+  });
   await page.getByRole('tab', { name: 'Captions' }).click();
   await press(page, 'Begin from the script').click();
   await page.getByLabel('Add files').setInputFiles([

@@ -68,7 +68,7 @@ test('a card is put in and changed by its controls, and all of it can be undone'
   expect(typed).not.toBe(before);
 
   await every.click();
-  await page.getByRole('combobox', { name: 'Title font' }).selectOption('blocks.ttf');
+  await page.getByRole('combobox', { name: 'Title font' }).selectOption('blocks');
   await page.getByRole('button', { name: 'Back to editing' }).click();
   expect(await drawn()).not.toBe(typed);
   // What was typed in one go is one step.

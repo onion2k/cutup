@@ -22,11 +22,11 @@ import {
 import { putWords } from './following';
 import { readAgain } from './rereading';
 import { beginning, runs } from './script';
-import { canBeHeard } from './tools';
+import { addCards, canBeHeard, missing } from './tools';
 import { ME, QUIET, speaksItself, voiced } from './voice';
 
 /** A title that is longer than this would be a paragraph. */
-const LONGEST_TITLE = 80;
+export const LONGEST_TITLE = 80;
 /** The least that a title is there, in frames. */
 const LEAST_TITLE = 75;
 /** How long a card and a clip that is heard take to become each other, in frames: over before most people have begun to speak. */
@@ -317,17 +317,39 @@ function lined(project: Project, main: Layer, items: readonly Item[]): Project {
 }
 
 /**
+ * Whether all there is to see is the cards a video begins and ends with, as where the script was only read aloud. Anything
+ * else on that layer was put where it is by hand, over the words it belongs to, and would be taken away from them.
+ */
+const isOnlyHeard = (project: Project, { items }: Layer): boolean =>
+  items.every((one) => one.shot === undefined && ['title', ...CLOSING].some((style) => isTitleOf(one.what, style))) &&
+  voicesOf(project, items).size > 0;
+
+/**
  * Puts everything that is of a shot in the order of the script, one after another, with a title card before it and credits
  * after it where there are none, unless `cards` is false. With nothing of any shot there is nothing to line up.
  */
 export function lineUp(project: Project, { cards = true } = {}): Project {
   const shots = numbers(project);
   const main = mainOf(project);
-  if (!main || !main.items.some((one) => shots.has(one.shot ?? ''))) return project;
+  if (!main || !(main.items.some((one) => shots.has(one.shot ?? '')) || isOnlyHeard(project, main))) return project;
   const [from, items] = cards ? withCards(project, main.items) : [project, main.items];
   const next = lined(from, main, items);
   return next === from ? project : sameAs(project, next);
 }
+
+/**
+ * With the title and the credits it does not have yet, or as it was where there is no room for them. They go where lining it
+ * up would have them, with the title saying what the video is about, but where somebody has laid it out otherwise.
+ */
+export function withTitles(project: Project): Project {
+  const main = mainOf(project);
+  const heard = !!main && isOnlyHeard(project, main);
+  const lined = heard || lineUp(project, { cards: false }) === project ? lineUp(project) : project;
+  return missing(lined).length < missing(project).length ? lined : addCards(project);
+}
+/** The first voice in a video with nothing in it brings its title and its credits, as the first clip does. */
+export const opened = (before: Project, next: Project): Project =>
+  next !== before && before.layers.every(({ items }) => !items.length) ? withTitles(next) : next;
 
 /**
  * Has a file be what is heard for a shot, as `voiced` does. A video that was lined up is so after it too, and what comes
@@ -359,7 +381,7 @@ export function film(project: Project, shot: string, media: string): Project {
   const file = project.media.find(({ id }) => id === media);
   if (file?.kind === 'sound') {
     const next = voiced(project, shot, media, { by: ME, parts: [{ says: its.says, ends: file.lasts }] });
-    return next === project ? project : lineUp(next, { cards: false });
+    return next === project ? project : opened(project, lineUp(next, { cards: false }));
   }
   const there = mainOf(project) ? project : addLayer(project, 'picture');
   const main = mainOf(there)!;

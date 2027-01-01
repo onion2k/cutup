@@ -112,7 +112,7 @@ A clip is dropped on the shot it was filmed for, and stands in the order of the 
   - A voice begins with the first picture of its shot, unless it was put further into it, and the next shot waits until it has ended. A still is held for as long. Where there is only a clip that is shorter, nothing is seen for the rest, which is what is true.
   - What lies over a picture on another layer goes where that goes, as does a sound taken off a clip. Music and all else stays.
   - Done twice it is as once.
-- **A title card and credits** come with the first clip where no picture layer has anything on it yet, and by the button, where there are none. The title says how the script begins. Somebody who takes them out does not get them back with the next clip.
+- **A title card and credits** come with the first clip, or since 2027-01-01 the first voice, where no picture layer has anything on it yet, and by the button, where there are none. The title says how the script begins. Somebody who takes them out does not get them back with the next clip.
 - `filming.ts` (new, page): for each shot, what was filmed for it, and ways to put more there: files dropped on it, picked from the device, or picked from those that the project has. Under the script is _Line up the video_, which can be pressed only where that would change something, and what is said there when the two are in another order. Moving a shot in the script does not move the video by itself.
 - The details of an item say its shot.
 - Out of scope: trimming a clip to what is said in it; dragging from the timeline or the files onto a shot, which are never in sight at once on a phone.

@@ -5,8 +5,8 @@
  */
 import { cardsIn, isTitleOf, CLOSING } from './cards';
 import { endOf, lengthOf, MOST_SHOTS, RATE, type Item, type Project, type Shot, type Spared } from './project';
-import { asChapter, asPart, lifted, placedIn, runs, withScript } from './script';
-import { lineUp, mainOf } from './shots';
+import { asChapter, asPart, beginning, lifted, placedIn, runs, withScript } from './script';
+import { lineUp, LONGEST_TITLE, mainOf } from './shots';
 
 export type Kind = 'hook' | 'title' | 'chapter' | 'close' | 'credits';
 /** What each is for, and how long it is best, in seconds. The lengths are a judgement, and nothing that was measured. */
@@ -150,7 +150,22 @@ export function setPart(project: Project, id: string, kind: 'hook' | 'chapter' |
   if (i < 0 || isPart(all[i]!, kind)) return project;
   const [one, left] = lifted(all, i);
   const at = kind === 'chapter' && one.part === 'hook' ? endOfPart(left, 'hook') : endOfPart(left, kind);
-  return keptInLine(project, having(withScript(project, placedIn(left, at, asPart(one, partFor(kind)))), kind));
+  const next = having(withScript(project, placedIn(left, at, asPart(one, partFor(kind)))), kind);
+  return keptInLine(project, titledAfter(project, next));
+}
+/**
+ * With a title that says how the script went on after its hook do so still, where the hook is another by now. Its own words
+ * would be read again right after they were said. One that somebody has written says something else, and is left alone.
+ */
+function titledAfter(before: Project, next: Project): Project {
+  const says = ({ script }: Project) => beginning(script?.filter(({ part }) => part !== 'hook'));
+  const [was, now] = [says(before), says(next)];
+  if (!was || !now || was === now || now.length > LONGEST_TITLE) return next;
+  const retitled = (item: Item): Item =>
+    isTitleOf(item.what, 'title') && item.what.kind === 'title' && item.what.text === was
+      ? { ...item, what: { ...item.what, text: now } }
+      : item;
+  return { ...next, layers: next.layers.map((layer) => ({ ...layer, items: layer.items.map(retitled) })) };
 }
 
 const change = (project: Project, id: string, by: (shot: Shot) => Shot): Project => {
