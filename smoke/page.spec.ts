@@ -90,7 +90,7 @@ test('all there is to download is small, but for a voice and what hears words, w
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
   expect(
     size(
-      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|ears)-)/,
+      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|british|guess|ears)-)/,
     ).reduce((sum, one) => sum + one, 0),
   ).toBeLessThan(750);
   // There is one of it, and not another for the page.
@@ -102,6 +102,11 @@ test('all there is to download is small, but for a voice and what hears words, w
   const others = size(/^(wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh)-(?!full-)/);
   expect(others).toHaveLength(9);
   expect(Math.max(...others)).toBeLessThan(6500);
+  // How Britons say words is fetched with a voice of theirs, and what works out the rest only for a word of no list.
+  const [british, guess] = [size(/^british-/), size(/^guess-/)];
+  expect([british.length, guess.length]).toEqual([1, 1]);
+  expect(british[0]).toBeLessThan(1000);
+  expect(guess[0]).toBeLessThan(300);
   // The full ones share a script of code and 17 of their model. How each sounds is small, and nothing
   // is there that is never asked for, such as Phonon's own engine.
   const full = readdirSync('dist/assets').filter((name) => name.startsWith('full-'));
