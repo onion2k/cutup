@@ -25,7 +25,7 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click(
 const box = (page: Page, nth: number) => page.getByRole('textbox', { name: `Caption ${nth}`, exact: true });
 const press = (page: Page, name: string) =>
   page
-    .locator('#captions-panel')
+    .locator('#script-panel')
     .getByRole('button', { name, exact: name === 'Delete' })
     .click();
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
@@ -49,13 +49,13 @@ async function begin(page: Page, script = 'This is the first of them. And this o
   await tab(page, 'Script');
   await page.getByRole('button', { name: 'Add a shot' }).click();
   await page.getByRole('textbox', { name: 'Narration of shot 1' }).fill(script);
-  await tab(page, 'Captions');
+  await tab(page, 'Script');
   await press(page, 'Begin from the script');
   await expect(box(page, 1)).toBeVisible();
 }
 
 test('they begin as the words of the script, and are on the picture while they are said', async ({ page }) => {
-  await tab(page, 'Captions');
+  await tab(page, 'Script');
   await expect(page.getByRole('button', { name: 'Begin from the script' })).toBeDisabled();
   await begin(page);
   expect(await says(page)).toEqual(['This is the first of them.', 'And this one comes after it.']);
@@ -67,7 +67,7 @@ test('they begin as the words of the script, and are on the picture while they a
   await page.getByRole('button', { name: 'Go to caption 2' }).click();
   expect(await page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30))).toBeGreaterThanOrEqual(frame);
   await expect.poll(async () => near(await block(page), YELLOW)).toBe(true);
-  await expect(page.locator('#captions li').nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#shots .caption').nth(1)).toHaveAttribute('aria-current', 'true');
   // One press is one step back, and then nothing is on the picture.
   await undo(page).click();
   expect(await captions(page)).toEqual([]);
@@ -80,8 +80,8 @@ test('one asked for before its code has come is put in once it has', async ({ pa
   const come = await late(page, 'captioning');
   await page.getByLabel('Add files').setInputFiles([file('heard.mp4')]);
   await expect(page.locator('.item')).toHaveCount(1);
-  await tab(page, 'Captions');
-  await press(page, 'Add one at the line');
+  await tab(page, 'Script');
+  await press(page, 'Add a caption at the line');
   expect(await captions(page)).toEqual([]);
   come();
   await expect(box(page, 1)).toBeFocused();
@@ -141,10 +141,10 @@ test('they are timed by the line, and stay on their words as the clip is cut and
   await press(page, 'Ends here');
   await expect(page.locator('#captions-said')).toContainText('It cannot end there');
   // One is put in at the line, once that is where none is.
-  await press(page, 'Add one at the line');
+  await press(page, 'Add a caption at the line');
   await expect(page.locator('#captions-said')).toContainText('Put the line where a clip or a voice is heard');
   await go(page, 85);
-  await press(page, 'Add one at the line');
+  await press(page, 'Add a caption at the line');
   await expect(box(page, 3)).toBeFocused();
   await page.keyboard.type('Bye');
   expect((await captions(page))[2]).toEqual({ says: 'Bye', from: 8500, to: 9000 });
@@ -159,9 +159,9 @@ test('they are timed by the line, and stay on their words as the clip is cut and
   await page.locator('#delete').click();
   const starts = (await project(page)).layers[1]!.items[0]!.at;
   await go(page, starts + 19);
-  await expect(page.locator('#captions li').nth(1)).not.toHaveAttribute('aria-current');
+  await expect(page.locator('#shots .caption').nth(1)).not.toHaveAttribute('aria-current');
   await go(page, starts + 20);
-  await expect(page.locator('#captions [aria-current] textarea')).toHaveValue('And this one comes after it.');
+  await expect(page.locator('#shots .caption[aria-current] textarea')).toHaveValue('And this one comes after it.');
 });
 
 test('they are kept, and in the file as the preview shows them', async ({ page }) => {
@@ -235,7 +235,7 @@ for (const [width, height, scheme] of [
     await go(page, 40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const wrong = await page.evaluate((least) =>
-      [...document.querySelectorAll<HTMLElement>('#captions-panel button, #captions-panel textarea, [role="tab"]')]
+      [...document.querySelectorAll<HTMLElement>('#script-panel button, #script-panel textarea, [role="tab"]')]
         .filter((one) => one.checkVisibility() && (one.offsetHeight < least || one.offsetWidth < least || one.scrollWidth > one.clientWidth + 1 || one.getBoundingClientRect().right > innerWidth))
         .map((one) => `${one.outerHTML.slice(0, 90)} ${one.offsetWidth} by ${one.offsetHeight}`), width < 900 ? 44 : 24); // prettier-ignore
     expect(wrong).toEqual([]);
@@ -252,7 +252,7 @@ test.describe('with no script', () => {
     test.setTimeout(150_000);
     const asked: string[] = [];
     page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
-    await tab(page, 'Captions');
+    await tab(page, 'Script');
     await expect(hears(page)).toBeDisabled();
     await add(page, 'said.mp4');
     expect(asked.some((one) => one.includes('/ears-'))).toBe(false);
@@ -312,8 +312,8 @@ test.describe('with no script', () => {
   test('it says that no words were heard, and leaves what was typed', async ({ page }) => {
     test.setTimeout(120_000);
     await add(page, 'heard.mp4');
-    await tab(page, 'Captions');
-    await press(page, 'Add one at the line');
+    await tab(page, 'Script');
+    await press(page, 'Add a caption at the line');
     await page.keyboard.type('Mine');
     await hears(page).click();
     await expect(page.locator('#captions-said')).toContainText('No words were heard', { timeout: 90_000 });

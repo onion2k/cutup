@@ -76,8 +76,8 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
     const { sits, media } = await project(page);
     return [sits, ...media.find(({ captions }) => captions)!.captions!.map(({ sits }) => sits)];
   };
-  await page.getByRole('tab', { name: 'Captions' }).click();
-  const panel = page.locator('#captions-panel');
+  await page.getByRole('tab', { name: 'Script' }).click();
+  const panel = page.locator('#script-panel');
   const all = panel.getByLabel('Place of all captions');
   const place = (where: string) => all.selectOption(where);
   await expect(all).toHaveValue('bottom centre');
@@ -96,7 +96,7 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
   await expect(one.locator('option').first()).toHaveText('As all the others: top, on the left');
   await one.selectOption('Middle, on the right');
   await expect.poll(its).toEqual([{ across: 'left', down: 'top' }, undefined, { across: 'right', down: 'middle' }]);
-  await expect(panel.locator('li[aria-current] textarea')).toHaveValue('three four');
+  await expect(panel.locator('.caption[aria-current] textarea')).toHaveValue('three four');
   const [first, second] = [await at(5), await at(20)];
   expect(first.left).toBeLessThan(0.07);
   expect(second.right).toBeGreaterThan(0.93);
@@ -141,8 +141,8 @@ test('all captions are at one height, by the slider beside the picture, until on
       return { data: [...data], width, height };
     })); // prettier-ignore
   };
-  await page.getByRole('tab', { name: 'Captions' }).click();
-  const panel = page.locator('#captions-panel');
+  await page.getByRole('tab', { name: 'Script' }).click();
+  const panel = page.locator('#script-panel');
   const slider = panel.getByRole('slider', { name: 'How far down' });
   const note = panel.getByText('apps lay their own');
   await expect(slider).toHaveValue('62');

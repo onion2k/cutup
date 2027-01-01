@@ -1,10 +1,14 @@
 /**
  * The script: a box for what is said in each shot and one for what is seen, in the order they come. It is typed as any text
- * is, where Enter begins the next shot and Backspace at the start of one joins it to the last. All of this is fetched once
- * its panel is opened.
+ * is, where Enter begins the next shot and Backspace at the start of one joins it to the last. The captions are woven in, each
+ * under the sentence that it says, by `core/weaving.ts`: the script hangs off a timeline at the left, and they off one at the
+ * right. Either can be seen alone. All of this is fetched once its panel is opened.
  */
+import type { Captioned } from '../core/captions';
 import { idOf } from '../core/edits';
-import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Shot } from '../core/project';
+import { itemsOf } from '../core/shots';
+import { woven, type Woven } from '../core/weaving';
+import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Item, type Project, type Shot } from '../core/project';
 import { addPart, KINDS, planOf, type Section } from '../core/plan';
 import * as core from '../core/script';
 import type { Editor } from './editor';
@@ -14,21 +18,62 @@ import { createFilming } from './filming';
 import { createFitter } from './fitter';
 import { createPrompter } from './prompter';
 import { ownUndo, write } from './rows';
-import { spoken } from './scale';
+import { brief, spoken } from './scale';
 import { createVoicing, type Around } from './voicing';
 
 /** How long nothing is typed before what comes next is another step back, in milliseconds. */
 const REST = 1000;
 
+/** What is on show: what is said, the captions, or both. */
+type View = 'script' | 'captions' | 'both';
+const VIEWS = ['script', 'captions', 'both'] as const;
+/** What this browser remembers of it. */
+const [VIEW, STAYS] = ['cutup script view', 'cutup script stays'] as const;
+
 export interface Scripting {
   show(): void;
+  /** Has this be on show, whatever else is. */
+  see(what: 'script' | 'captions'): void;
+  /** Whether it goes along with what is played. */
+  readonly follows: boolean;
+  /** Told with each frame that is shown, and whether it plays. */
+  at(frame: number, playing: boolean): void;
+  /** Has a shot be in sight, as something of it was chosen, or nothing. */
+  choose(shot: string | undefined): void;
 }
+type OfShot = Extract<Woven, { readonly shot: Shot }>;
 interface Row {
   readonly element: HTMLElement;
-  readonly says: HTMLTextAreaElement;
+  /** Goes on typing in what is said, at a place in all of it. */
+  type(at: number): void;
+  /** Whether what is said in it is being typed in. */
+  readonly typed: boolean;
   /** `section` is the part of the plan that begins with it, where one does. */
-  show(shot: Shot, i: number, section: Section | undefined): void;
+  show(its: OfShot, i: number, section: Section | undefined): void;
+  /** Marks what is said at a frame, and gives it. */
+  at(frame: number | undefined): HTMLElement | undefined;
 }
+/** A part of what is said, in a box of its own. What is between it and the next is `gap`. */
+interface Line {
+  readonly element: HTMLElement;
+  readonly when: HTMLButtonElement;
+  readonly box: HTMLTextAreaElement;
+  gap: string;
+  at: number | undefined;
+}
+
+/** Puts these in it in this order, and nothing else of them. Whatever has the keyboard goes on having it. */
+const place = (parent: HTMLElement, all: readonly HTMLElement[]) => {
+  const had = document.activeElement;
+  const typed = had instanceof HTMLTextAreaElement ? ([had.selectionStart, had.selectionEnd] as const) : undefined;
+  for (const one of [...parent.children]) if (!all.includes(one as HTMLElement)) one.remove();
+  all.forEach((one, i) => {
+    if (parent.children[i] !== one) parent.insertBefore(one, parent.children[i] ?? null);
+  });
+  if (!typed || document.activeElement === had || !all.some((one) => one.contains(had))) return;
+  (had as HTMLTextAreaElement).focus({ preventScroll: true });
+  (had as HTMLTextAreaElement).setSelectionRange(...typed);
+};
 
 const icon = (name: string) => {
   const [held, use] = ['svg', 'use'].map((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
@@ -53,7 +98,16 @@ const sayPart = (button: HTMLElement, { name, hint, due }: Section, lasts: strin
 export function createScripting(
   editor: Editor,
   say: (words: string) => void,
-  around: Around & { /** Goes to a part of the plan. */ readonly part: (id: string) => void },
+  around: Around & {
+    /** Goes to a part of the plan. */
+    readonly part: (id: string) => void;
+    /** All captions, and the row of each. */
+    readonly captions: () => { readonly all: readonly Captioned[]; readonly rows: readonly HTMLElement[] };
+    /** A small picture of something on the timeline, once there is one. */
+    readonly picture: (item: Item) => ImageBitmap | undefined;
+    /** Told which shot is worked on. */
+    readonly on: (shot: string) => void;
+  },
 ): Scripting {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [list, about, said] = [find('shots'), find('script-about'), find('script-said')];
@@ -81,19 +135,24 @@ export function createScripting(
   };
   let resting: ReturnType<typeof setTimeout> | undefined;
   /** Goes on typing in what is said in a shot, at a place in it. */
-  const goTo = (i: number, at = 0) => {
-    const box = rows.get(script()[i]?.id ?? '')?.says;
-    box?.focus();
-    box?.setSelectionRange(at, at);
-  };
+  const goTo = (i: number, at = 0) => rows.get(script()[i]?.id ?? '')?.type(at);
   const begin = (after?: string) => {
-    if (edit((from) => core.addShot(from, {}, after), full)) rows.get(idOf(editor.project))?.says.focus();
+    if (edit((from) => core.addShot(from, {}, after), full)) rows.get(idOf(editor.project))?.type(0);
   };
 
   /** The one that all there is to do with it is on show for. The others have only their words and their clips, for all to be in sight. */
   let on = '';
   let [held, wanted] = [false, ''];
-  const showOn = () => rows.forEach(({ element }, id) => element.classList.toggle('on', id === on));
+  const showOn = () => {
+    around.on(on);
+    rows.forEach(({ element }, id) => {
+      const is = id === on;
+      element.classList.toggle('on', is);
+      const more = element.querySelector<HTMLElement>('.opens')!;
+      more.textContent = is ? 'Less' : 'More';
+      more.setAttribute('aria-expanded', String(is));
+    });
+  };
   const openUp = (id: string) => {
     // The press may have been the one that took it out.
     if (!rows.has(id)) return;
@@ -115,8 +174,16 @@ export function createScripting(
 
   const make = (id: string): Row => {
     const element = document.createElement('li');
-    const [top, title, lasts, space] = ['div', 'h3', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
-    const [handle, away] = [document.createElement('button'), document.createElement('button')];
+    const [top, title, lasts, there, space] = ['div', 'h3', 'span', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
+    const [handle, away, opens, face] = [document.createElement('button'), document.createElement('button'), document.createElement('button'), document.createElement('canvas')]; // prettier-ignore
+    [there.className, opens.type, opens.className, face.hidden] = ['there', 'button', 'opens', true];
+    opens.addEventListener('click', (event) => {
+      if (on !== id) return;
+      // The press is on the shot as well, which would only open it again.
+      event.stopPropagation();
+      [on, wanted] = ['', ''];
+      showOn();
+    });
     [top.className, lasts.className, space.className] = ['top', 'soft', 'space'];
     [handle.type, handle.className, handle.title] = [
       'button',
@@ -126,23 +193,46 @@ export function createScripting(
     [away.type, away.className, away.title] = ['button', 'icon', 'Delete this shot'];
     handle.append(icon('grip'));
     away.append(icon('delete'));
-    top.append(handle, title, lasts, space, away);
-    const field = (key: 'says' | 'sees') => {
-      const [label, words, box] = [document.createElement('label'), document.createElement('span'), document.createElement('textarea')]; // prettier-ignore
-      label.className = key;
-      box.placeholder = key === 'says' ? 'What you say' : 'What is seen, if you like';
-      words.textContent = key === 'says' ? 'Narration' : 'Visuals';
-      [box.maxLength, box.rows] = [LONGEST_SAID, key === 'says' ? 2 : 1];
+    top.append(handle, face, title, lasts, there, space, opens, away);
+    const typing = (box: HTMLTextAreaElement, key: 'says' | 'sees', value: () => string) => {
+      [box.maxLength, box.rows] = [LONGEST_SAID, 1];
       box.addEventListener('input', () => {
-        edit((from) => core.changeShot(from, id, { [key]: box.value }), '', `${id} ${key}`);
+        edit((from) => core.changeShot(from, id, { [key]: value() }), '', `${id} ${key}`);
         clearTimeout(resting);
         resting = setTimeout(settle, REST);
       });
       box.addEventListener('blur', settle);
-      label.append(words, box);
-      return { label, box };
     };
-    const [says, sees] = [field('says'), field('sees')];
+    const sees = { label: document.createElement('label'), box: document.createElement('textarea') };
+    const seen = document.createElement('span');
+    [sees.label.className, sees.box.placeholder, seen.textContent] = ['sees', 'What is seen, if you like', 'Visuals'];
+    typing(sees.box, 'sees', () => sees.box.value);
+    sees.label.append(seen, sees.box);
+
+    // What is said, in as many boxes as there are parts of it with captions between them.
+    const weave = document.createElement('div');
+    weave.className = 'weave';
+    const lines: Line[] = [];
+    const said = () => lines.map(({ box, gap }) => (box.value ? box.value + gap : '')).join('');
+    /** Where the words of one begin in all that is said. */
+    const startOf = (k: number) => lines.slice(0, k).reduce((sum, { box, gap }) => sum + (box.value ? box.value.length + gap.length : 0), 0); // prettier-ignore
+    const typeAt = (at: number) => {
+      const k = Math.max(0, lines.findLastIndex((_, i) => startOf(i) <= at)); // prettier-ignore
+      const box = lines[k]?.box;
+      const to = Math.min(at - startOf(k), box?.value.length ?? 0);
+      box?.focus();
+      box?.setSelectionRange(to, to);
+    };
+    const isTyped = () => lines.some(({ box }) => box === document.activeElement);
+    // One that is typed in stays the box it was, or it would be cut in two under whoever types. That is made good after.
+    weave.addEventListener('focusout', ({ relatedTarget }) => {
+      if (lines.length && lines.some(({ box }) => box === relatedTarget)) return;
+      setTimeout(() => {
+        if (!element.isConnected || isTyped()) return;
+        shown = undefined;
+        show();
+      });
+    });
     const [voice, film] = [voicing.row(id), filming.row(id, element)];
     const part = document.createElement('button');
     [part.type, part.className] = ['button', 'its-part'];
@@ -151,50 +241,80 @@ export function createScripting(
     // All that is one shot has one edge round it, and the name of the part that it begins is over that.
     const card = document.createElement('div');
     card.className = 'card';
-    card.append(top, says.label, sees.label, voice.element, film.element);
+    const rest = document.createElement('div');
+    rest.className = 'rest';
+    rest.append(sees.label, voice.element, film.element);
+    card.append(top, weave, rest);
     element.append(part, card);
     element.addEventListener('focusin', () => openUp(id));
     element.addEventListener('click', () => openUp(id));
     const where = () => script().findIndex((one) => one.id === id);
 
-    says.box.addEventListener('keydown', (event) => {
-      // An Enter that ends a word being composed, as in Japanese, is part of the typing.
-      if (event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-      const { selectionStart: at, selectionEnd: to } = says.box;
-      const i = where();
-      if (event.key === 'Enter') {
+    const makeLine = (): Line => {
+      const [held, when, box] = [document.createElement('div'), document.createElement('button'), document.createElement('textarea')]; // prettier-ignore
+      [held.className, when.type, when.className, box.placeholder] = ['en says', 'button', 'when', 'What you say'];
+      held.append(when, box);
+      const line: Line = { element: held, when, box, gap: '', at: undefined };
+      const k = () => lines.indexOf(line);
+      const goes = () => line.at !== undefined && around.go(line.at);
+      when.addEventListener('click', goes);
+      // A press on one goes to where it is said, but not one to put the caret elsewhere in it.
+      let fresh = false;
+      box.addEventListener('pointerdown', () => (fresh = document.activeElement !== box));
+      box.addEventListener('click', () => {
+        if (fresh) goes();
+        fresh = false;
+      });
+      typing(box, 'says', said);
+      box.addEventListener('keydown', (event) => {
+        // An Enter that ends a word being composed, as in Japanese, is part of the typing.
+        if (event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+        const before = startOf(k());
+        const [at, to] = [before + box.selectionStart, before + box.selectionEnd];
+        const i = where();
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          settle();
+          if (edit((from) => core.splitShot(from, id, at, to), full)) goTo(i + 1);
+        } else if (event.key === 'Backspace' && !box.selectionEnd && k() > 0) {
+          event.preventDefault();
+          const last = lines[k() - 1]!.box;
+          last.focus();
+          last.setSelectionRange(last.value.length, last.value.length);
+        } else if (event.key === 'Backspace' && !at && !to && i > 0) {
+          event.preventDefault();
+          settle();
+          const [before, own] = [script()[i - 1]!.says, script()[i]!.says];
+          const place = before.length + (before && own ? 1 : 0);
+          if (edit((from) => core.joinShot(from, id), 'The two together are longer than a shot can be.')) goTo(i - 1, place); // prettier-ignore
+        }
+      });
+      box.addEventListener('paste', (event) => {
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        const before = startOf(k());
+        const [from, to, value] = [before + box.selectionStart, before + box.selectionEnd, said()];
+        const parts = core.partsOf(text).length;
+        // What stays in one shot the browser puts in itself.
+        if (!parts || (parts < 2 && value.length - (to - from) + text.length <= LONGEST_SAID)) return;
         event.preventDefault();
         settle();
-        if (edit((from) => core.splitShot(from, id, at, to), full)) goTo(i + 1);
-      } else if (event.key === 'Backspace' && !at && !to && i > 0) {
-        event.preventDefault();
-        settle();
-        const [before, own] = [script()[i - 1]!.says, script()[i]!.says];
-        const place = before.length + (before && own ? 1 : 0);
-        if (edit((from) => core.joinShot(from, id), 'The two together are longer than a shot can be.')) goTo(i - 1, place); // prettier-ignore
-      }
-    });
+        const [i, many] = [where(), script().length];
+        if (
+          !edit((project) => core.pasteShots(project, id, from, to, text), `There is no room for all of that. ${full}`)
+        )
+          return;
+        const more = script().length - many;
+        goTo(i + more, script()[i + more]!.says.length - value.slice(to).trimEnd().length);
+        say(`It is ${more + 1} shots`);
+      });
+      return line;
+    };
     sees.box.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return;
       event.preventDefault();
       settle();
       if (script()[where() + 1]) goTo(where() + 1);
       else begin(id);
-    });
-    says.box.addEventListener('paste', (event) => {
-      const text = event.clipboardData?.getData('text/plain') ?? '';
-      const { selectionStart: from, selectionEnd: to, value } = says.box;
-      const parts = core.partsOf(text).length;
-      // What stays in one shot the browser puts in itself.
-      if (!parts || (parts < 2 && value.length - (to - from) + text.length <= LONGEST_SAID)) return;
-      event.preventDefault();
-      settle();
-      const [i, many] = [where(), script().length];
-      if (!edit((project) => core.pasteShots(project, id, from, to, text), `There is no room for all of that. ${full}`))
-        return;
-      const more = script().length - many;
-      goTo(i + more, script()[i + more]!.says.length - value.slice(to).trimEnd().length);
-      say(`It is ${more + 1} shots`);
     });
 
     const move = (to: number) => {
@@ -229,7 +349,7 @@ export function createScripting(
       };
       window.addEventListener('pointermove', mine(({ clientY }) => {
         const above = script().filter((one) => {
-          const box = one.id !== id && rows.get(one.id)?.element.getBoundingClientRect();
+          const box = one.id !== id && rows.get(one.id)?.element.querySelector('.card')!.getBoundingClientRect();
           return box && box.top + box.height / 2 < clientY;
         });
         drag.to((from) => core.moveShot(from, id, above.length));
@@ -245,12 +365,69 @@ export function createScripting(
       say(`Shot ${i + 1} is gone. Undo brings it back.`);
     });
 
-    let shown: Shot | undefined;
+    /** Cuts what is said into its boxes, or leaves those it has where they say just that and one is typed in. */
+    const cut = ({ shot, strands }: OfShot, i: number) => {
+      if (!lines.length || !isTyped() || said() !== shot.says) {
+        while (lines.length > strands.length) lines.pop()!.element.remove();
+        while (lines.length < strands.length) lines.push(makeLine());
+        strands.forEach(({ from, to }, k) => {
+          const line = lines[k]!;
+          line.gap = shot.says.slice(to, strands[k + 1]?.from ?? to);
+          write(line.box, shot.says.slice(from, to));
+        });
+      }
+      const captions = around.captions().rows;
+      const starts = lines.map((_, k) => startOf(k));
+      const held: HTMLElement[][] = lines.map(({ element }) => [element]);
+      for (const line of lines) line.at = undefined;
+      for (const strand of strands) {
+        const k = Math.max(0, starts.findLastIndex((from) => from <= strand.from)); // prettier-ignore
+        lines[k]!.at ??= strand.at;
+        held[k]!.push(...strand.captions.flatMap((one) => captions[one] ?? []));
+      }
+      lines.forEach((line, k) => {
+        const part = k ? `, part ${k + 1}` : '';
+        line.box.setAttribute('aria-label', `Narration of shot ${i + 1}${part}`);
+        line.box.maxLength = LONGEST_SAID - (shot.says.length - line.box.value.length);
+        line.when.hidden = line.at === undefined;
+        if (line.at === undefined) return;
+        line.when.textContent = brief(line.at);
+        line.when.setAttribute('aria-label', `Go to shot ${i + 1}${part}, at ${spoken(line.at)}`);
+      });
+      place(weave, held.flat());
+    };
+    /** What there is of it, in a few words, for whoever does not open it. */
+    const sum = (its: OfShot) => {
+      const pictures = itemsOf(editor.project, id).filter(({ what }) => what.kind !== 'sound');
+      const words = [voicing.sign(its.shot), pictures.length ? 'Clip' : '', its.strands.some(({ captions }) => captions.length) ? 'Captions' : ''].filter(Boolean); // prettier-ignore
+      const key = words.join();
+      if (there.dataset.says !== key) {
+        there.dataset.says = key;
+        there.replaceChildren(...words.map((one) => {
+          const held = document.createElement('span');
+          held.append(icon('check'), one);
+          return held;
+        })); // prettier-ignore
+      }
+      const picture = pictures[0] && around.picture(pictures[0]);
+      face.hidden = !picture;
+      if (!picture || picture === drawn) return;
+      drawn = picture;
+      [face.width, face.height] = [picture.width, picture.height];
+      face.getContext('2d')!.drawImage(picture, 0, 0);
+    };
+
+    let drawn: ImageBitmap | undefined;
+    let shown: OfShot | undefined;
     let begins: string | undefined;
     return {
       element,
-      says: says.box,
-      show(shot, i, section) {
+      type: typeAt,
+      get typed() {
+        return isTyped();
+      },
+      show(its, i, section) {
+        const { shot } = its;
         begins = section?.id;
         part.hidden = !section;
         if (section) {
@@ -262,18 +439,28 @@ export function createScripting(
           title.textContent = name;
           handle.setAttribute('aria-label', `Move shot ${i + 1}`);
           away.setAttribute('aria-label', `Delete shot ${i + 1}`);
-          says.box.setAttribute('aria-label', `Narration of shot ${i + 1}`);
+          opens.setAttribute('aria-label', `All there is to do with shot ${i + 1}`);
+          face.setAttribute('aria-hidden', 'true');
           sees.box.setAttribute('aria-label', `Visuals of shot ${i + 1}`);
+          shown = undefined;
         }
         voice.show(shot, i);
         film.show(shot, i);
-        if (shot === shown) return;
-        shown = shot;
-        write(says.box, shot.says);
+        sum(its);
+        if (its === shown) return;
+        const same = shown?.shot === shot;
+        shown = its;
+        cut(its, i);
+        if (same) return;
         write(sees.box, shot.sees);
         element.classList.toggle('seen', !!shot.sees.trim());
         const seconds = Math.ceil(core.runs([shot]));
-        lasts.textContent = seconds ? `about ${spoken(seconds * RATE)}` : '';
+        lasts.textContent = seconds ? `about ${seconds} s` : '';
+      },
+      at(frame) {
+        const k = frame === undefined ? -1 : Math.max(0, lines.findLastIndex(({ at }) => at !== undefined && at <= frame)); // prettier-ignore
+        lines.forEach(({ element }, i) => element.classList.toggle('now', i === k));
+        return lines[k]?.element;
       },
     };
   };
@@ -305,7 +492,7 @@ export function createScripting(
         // The cards come by themselves, and clips of no shot are a chapter with nothing to write.
         if (kind === 'title' || kind === 'credits' || one!.dataset.there) return around.part(id);
         const nth = Number(/^chapter (\d+)$/.exec(id)?.[1] ?? 0);
-        if (edit((from) => addPart(from, kind, '', nth), full)) rows.get(idOf(editor.project))?.says.focus();
+        if (edit((from) => addPart(from, kind, '', nth), full)) rows.get(idOf(editor.project))?.type(0);
       });
       one.append(press);
       empties.set(id, one);
@@ -324,79 +511,195 @@ export function createScripting(
   adds.addEventListener('click', () => begin());
   reads.addEventListener('click', () => prompter.open(script()));
 
+  // What is on show of the two, as it was the last time.
+  const panel = find('script-panel');
+  const remembered = (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  const remember = (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Then it is only so until the page is closed.
+    }
+  };
+  let view: View = VIEWS.find((one) => one === remembered(VIEW)) ?? 'both';
+  const turns = [...panel.querySelectorAll<HTMLButtonElement>('[data-view]')];
+  const showView = () => {
+    panel.dataset.on = view;
+    for (const one of turns) one.setAttribute('aria-pressed', String(one.dataset.view === view));
+  };
+  const turn = (to: View) => {
+    if (to === view) return;
+    view = to;
+    remember(VIEW, to);
+    showView();
+    show();
+  };
+  for (const one of turns) one.addEventListener('click', () => turn(one.dataset.view as View));
+  showView();
+  const follow = find('follow');
+  let follows = remembered(STAYS) !== 'yes';
+  const showFollow = () => follow.setAttribute('aria-pressed', String(follows));
+  showFollow();
+  follow.addEventListener('click', () => {
+    follows = !follows;
+    remember(STAYS, follows ? 'no' : 'yes');
+    showFollow();
+  });
+
+  /** The captions that are in no shot, a row for each lot of them. */
+  const loose: HTMLElement[] = [];
+  let all: readonly Woven[] = [];
+  let madeOf: { readonly project: Project; readonly view: View; readonly captions: readonly Captioned[] } | undefined;
+  /** All of it, worked out again only where something changed. What is as it was stays the very same, for its row to be left alone. */
+  const weaveAll = () => {
+    const { project } = editor;
+    const captions = view === 'script' ? [] : around.captions().all;
+    if (madeOf?.project === project && madeOf.view === view && madeOf.captions === captions) return;
+    madeOf = { project, view, captions };
+    const was = new Map(all.flatMap((one) => (one.shot ? [[one.shot.id, one] as const] : [])));
+    all = woven(project, captions).map((one) => {
+      const before = one.shot && was.get(one.shot.id);
+      return before && before.shot === one.shot && JSON.stringify(before) === JSON.stringify(one) ? before : one;
+    });
+  };
+  /** Puts in those of no shot, each lot before the shot that comes after it. */
+  const withLoose = (shots: readonly HTMLElement[]): HTMLElement[] => {
+    const held = [...shots];
+    const captions = around.captions().rows;
+    let many = 0;
+    all.forEach((one, i) => {
+      if (one.shot) return;
+      const row = (loose[many] ??= document.createElement('li'));
+      many++;
+      row.className = 'loose';
+      place(row, one.captions.flatMap((k) => captions[k] ?? [])); // prettier-ignore
+      const next = all.slice(i + 1).find(({ shot }) => shot)?.shot;
+      const at = next ? held.indexOf(rows.get(next.id)!.element) : -1;
+      held.splice(at < 0 ? held.length : at, 0, row);
+    });
+    for (const one of loose.splice(many)) one.remove();
+    return held;
+  };
+
+  let now: HTMLElement | undefined;
+  let last = 0;
+  const mark = (frame: number, goes: boolean) => {
+    last = frame;
+    const its = all.findLast((one): one is OfShot => !!one.shot && one.at !== undefined && one.at <= frame && frame < one.ends!); // prettier-ignore
+    let line: HTMLElement | undefined;
+    for (const [id, row] of rows) {
+      const is = id === its?.shot.id;
+      if (is) row.element.setAttribute('aria-current', 'true');
+      else row.element.removeAttribute('aria-current');
+      line = row.at(is ? frame : undefined) ?? line;
+    }
+    if (line === now) return;
+    now = line;
+    if (goes && follows && view !== 'captions' && !list.contains(document.activeElement)) line?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
+  };
+
   // It waits for whoever types to be done.
   let [pressed, waits] = [false, false];
   const calm = () => !pressed && !list.contains(document.activeElement);
-  list.addEventListener('focusout', () => requestAnimationFrame(() => waits && calm() && scripting.show()));
+  const rests = () => waits && calm() && show();
+  list.addEventListener('focusout', () => requestAnimationFrame(rests));
   // What is pressed to leave it is not to move away from under the pointer before that is let go of.
   window.addEventListener('pointerdown', () => (pressed = true), { capture: true });
   for (const up of ['pointerup', 'pointercancel'])
-    window.addEventListener(up, () => setTimeout(() => { pressed = false; if (waits && calm()) scripting.show(); })); // prettier-ignore
+    window.addEventListener(up, () => setTimeout(() => { pressed = false; rests(); })); // prettier-ignore
 
   let shown: readonly Shot[] | undefined;
-  const scripting: Scripting = {
-    show() {
-      if (!list.parentElement!.checkVisibility()) {
-        // How it is read aloud is on another page, which is seen without this.
-        if (find('settings').checkVisibility()) voicing.show();
-        return;
-      }
-      filming.show();
-      const all = script();
-      voicing.show();
-      // Whoever wants no plan on the timeline wants none here either, but is still told apart what the script itself says.
-      const planned = !isOpen(HIDDEN);
-      const parts = planned || all.some(({ part, chapter }) => part || chapter !== undefined) ? planOf(editor.project) : []; // prettier-ignore
-      /** The rows with the parts that have none among them. */
-      const inPlan = (): HTMLElement[] => {
-        const missing = planned ? parts.filter(({ shots }) => !shots.length) : [];
-        for (const [id, one] of empties)
-          if (!missing.some((its) => its.id === id)) {
-            one.remove();
-            empties.delete(id);
-          }
-        const held = (shots: readonly Shot[]) => shots.flatMap(({ id }) => rows.get(id)?.element ?? []);
-        if (!parts.length) return held(all);
-        return parts.flatMap((one) => (one.shots.length ? held(one.shots) : planned ? [emptyFor(one)] : []));
-      };
-      const partOf = ({ id }: Shot) => parts.find(({ shots }) => shots[0]?.id === id);
-      // What is typed is not to jump away from whoever types it, but a whole script that comes at once is there to be looked at.
-      const came = all.length - (shown?.length ?? 0) > 1;
-      waits = !calm();
-      if (fitter.show(editor.project, planned, came || calm()) && came && shown) requestAnimationFrame(() => find('fitting').scrollIntoView({ block: 'nearest' })); // prettier-ignore
-      if (all === shown || (shown && !all.length && !shown.length)) {
-        // What is heard for them may have changed all the same.
-        all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i, partOf(shot)));
-        arrange(inPlan());
-        return;
-      }
-      const had = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
-      shown = all;
-      for (const [id, { element }] of rows)
-        if (!all.some((one) => one.id === id)) {
-          element.remove();
-          rows.delete(id);
+  const show = () => {
+    if (!list.parentElement!.checkVisibility()) {
+      // How it is read aloud is on another page, which is seen without this.
+      if (find('settings').checkVisibility()) voicing.show();
+      return;
+    }
+    weaveAll();
+    filming.show();
+    const script = editor.project.script ?? [];
+    voicing.show();
+    // Whoever wants no plan on the timeline wants none here either, but is still told apart what the script itself says.
+    const planned = !isOpen(HIDDEN);
+    const parts = planned || script.some(({ part, chapter }) => part || chapter !== undefined) ? planOf(editor.project) : []; // prettier-ignore
+    /** The rows with the parts that have none among them. */
+    const inPlan = (): HTMLElement[] => {
+      const missing = planned ? parts.filter(({ shots }) => !shots.length) : [];
+      for (const [id, one] of empties)
+        if (!missing.some((its) => its.id === id)) {
+          one.remove();
+          empties.delete(id);
         }
-      const inOrder = all.map((shot, i): [string, Row] => {
-        const row = rows.get(shot.id) ?? make(shot.id);
-        row.show(shot, i, partOf(shot));
-        return [shot.id, row];
+      const held = (shots: readonly Shot[]) => shots.flatMap(({ id }) => rows.get(id)?.element ?? []);
+      if (!parts.length) return held(script);
+      return parts.flatMap((one) => (one.shots.length ? held(one.shots) : planned ? [emptyFor(one)] : []));
+    };
+    const partOf = ({ id }: Shot) => parts.find(({ shots }) => shots[0]?.id === id);
+    // What is typed is not to jump away from whoever types it, but a whole script that comes at once is there to be looked at.
+    const came = script.length - (shown?.length ?? 0) > 1;
+    waits = !calm();
+    if (fitter.show(editor.project, planned, came || calm()) && came && shown) requestAnimationFrame(() => find('fitting').scrollIntoView({ block: 'nearest' })); // prettier-ignore
+    const had = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
+    for (const [id, { element }] of rows)
+      if (!script.some((one) => one.id === id)) {
+        element.remove();
+        rows.delete(id);
+      }
+    const inOrder = all
+      .filter((one): one is OfShot => !!one.shot)
+      .map((its, i): [string, Row] => {
+        const row = rows.get(its.shot.id) ?? make(its.shot.id);
+        row.show(its, i, partOf(its.shot));
+        return [its.shot.id, row];
       });
-      rows.clear();
-      for (const [id, row] of inOrder) rows.set(id, row);
-      if (!rows.has(on)) on = all[0]?.id ?? '';
-      showOn();
-      arrange(inPlan());
-      // Whoever was typing in one that is gone goes on in that which took its place.
-      if (had >= 0 && !list.contains(document.activeElement)) (inOrder[Math.min(had, all.length - 1)]?.[1].says ?? adds).focus(); // prettier-ignore
-
-      const seconds = Math.round(core.runs(all));
-      const long = seconds > LONGEST / RATE ? ` A video can be ${LONGEST / RATE / 60} minutes at most.` : '';
-      about.textContent = seconds
-        ? `About ${spoken(seconds * RATE)} to say. That is a guess, by ${core.WORDS_A_MINUTE} words a minute.${long}`
-        : 'Write the narration and what is to be seen, shot by shot. Enter begins the next shot. A script that is pasted in becomes a shot at each empty line.'; // prettier-ignore
-      reads.disabled = !all.some(({ says, sees }) => says.trim() || sees.trim());
+    rows.clear();
+    for (const [id, row] of inOrder) rows.set(id, row);
+    // One that is gone is not worked on any more. The first there is begins open, for it to be seen what can be done.
+    if (on && !rows.has(on)) on = script[0]?.id ?? '';
+    if (!shown?.length && script.length && !on) on = script[0]!.id;
+    showOn();
+    arrange(withLoose(inPlan()));
+    mark(last, false);
+    panel.classList.toggle('none', !script.length && !around.captions().all.length);
+    if (script === shown || (shown && !script.length && !shown.length)) return;
+    shown = script;
+    // Whoever was typing in one that is gone goes on in that which took its place.
+    if (had >= 0 && !list.contains(document.activeElement)) {
+      const next = inOrder[Math.min(had, script.length - 1)]?.[1];
+      if (next) next.type(0);
+      else adds.focus();
+    }
+    const seconds = Math.round(core.runs(script));
+    const long = seconds > LONGEST / RATE ? ` A video can be ${LONGEST / RATE / 60} minutes at most.` : '';
+    about.textContent = seconds
+      ? `About ${spoken(seconds * RATE)} to say. That is a guess, by ${core.WORDS_A_MINUTE} words a minute.${long}`
+      : 'Write the narration and what is to be seen, shot by shot. Enter begins the next shot. A script that is pasted in becomes a shot at each empty line.'; // prettier-ignore
+    reads.disabled = !script.some(({ says, sees }) => says.trim() || sees.trim());
+  };
+  let chosen: string | undefined;
+  return {
+    show,
+    see(what) {
+      if (view !== what && view !== 'both') turn('both');
+    },
+    get follows() {
+      return follows;
+    },
+    at(frame, playing) {
+      if (list.checkVisibility()) mark(frame, playing);
+      else last = frame;
+    },
+    choose(shot) {
+      if (shot === chosen) return;
+      chosen = shot;
+      rows.forEach(({ element }, id) => element.classList.toggle('chosen', id === shot));
+      if (shot && !list.contains(document.activeElement)) rows.get(shot)?.element.scrollIntoView({ block: 'nearest' });
     },
   };
-  return scripting;
 }
