@@ -4,8 +4,7 @@ import { expect, go, item, lay, mediaOf, numbers, open, test, video, WHOLE } fro
 
 const PLAYS = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }; // prettier-ignore
 test.use({ launchOptions: PLAYS });
-// Each measures time, so none is to have another's work beside it.
-test.describe.configure({ mode: 'serial' });
+// Each measures time, so none is to have another's work beside it: they are run by themselves, by `run.mjs`.
 
 /** What the videos on the left and right show, again and again as it plays for so long. */
 const HALVES = [0.25, 0.75].map((x) => ({ x: x - 0.9375 / 4, y: 0.25, width: 0.9375 / 2, height: 0.5 }));

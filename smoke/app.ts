@@ -125,6 +125,17 @@ export async function see(page: Page, ...all: (readonly Seen[])[]): Promise<Draw
   }, all as Seen[][]);
   return got.map(({ width, height, text }) => ({ width, height, data: Buffer.from(text, 'base64') }));
 }
+/** What the preview shows at a frame of the project. */
+export async function preview(page: Page, frame: number): Promise<Drawn> {
+  const { width, height, text } = await page.evaluate(async (frame) => {
+    await window.cutup.go(frame);
+    const { data, width, height } = await window.cutup.pixels();
+    let text = '';
+    for (let i = 0; i < data.length; i += 30_000) text += String.fromCharCode(...data.subarray(i, i + 30_000));
+    return { width, height, text: btoa(text) };
+  }, frame);
+  return { width, height, data: Buffer.from(text, 'base64') };
+}
 export const colourAt = ({ width, height, data }: Drawn, x: number, y: number) =>
   [...data.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4)].slice(0, 3);
 /** The most that any part of any pixel differs by, and how much they differ by on the whole. */

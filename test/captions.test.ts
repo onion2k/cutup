@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { layersAt, seenAt } from '../src/core/at';
 import * as core from '../src/core/captions';
 import { CARDS, cardsIn, filesOfCards } from '../src/core/cards';
+import { MORE } from '../src/core/figures';
 import * as edits from '../src/core/edits';
 import { begun, filesToHear, piecesOf } from '../src/core/fromscript';
 import { faceOf } from '../src/core/face';
@@ -69,7 +70,7 @@ describe('the caption at a frame', () => {
     expect(seenAt(start, 20)).toEqual(layersAt(start, 20));
     const face = faceOf(edits.trimStart(start, id, 40))!;
     expect(layersAt(face.project, face.frame)).toHaveLength(1);
-    expect(cardsIn(start)).toEqual(['title', 'credits', 'strip', 'list', 'ticker']);
+    expect(cardsIn(start)).toEqual(['title', 'credits', 'strip', 'list', 'ticker', ...Object.keys(MORE)]);
     expect(Object.keys(CARDS)).toContain('captions');
   });
   it('has the fonts of the pack handed over for it', () => {

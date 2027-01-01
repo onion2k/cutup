@@ -6,6 +6,7 @@
 import type { SoundTrack } from '../clipkit/mp4';
 import { backdropShown } from '../core/backdrop';
 import { captionShown, seenAt, type Seen, type Shown } from '../core/at';
+import { shapesOn } from '../core/figures';
 import { cardOf, filesOfCards } from '../core/cards';
 import { sat } from '../core/sitting';
 import { packOf, USUAL_PACK } from '../core/pack';
@@ -147,10 +148,20 @@ export function createStage(
       return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
-    shown.flatMap(
-      ({ item, what, arriving, following, sits }) =>
-      what.kind === 'title' ? [{ key: item, title: what, card: sits ? sat(cardOf(what, project?.pack), sits) : cardOf(what, project?.pack), ...(arriving ? { arriving } : {}), ...(following ? { following } : {}) }] : [], // prettier-ignore
-    );
+    shown.flatMap(({ item, what, arriving, following, sits }) => {
+      if (what.kind !== 'title') return [];
+      const its = cardOf(what, project?.pack);
+      const shapes = shapesOn(what, its, project?.frame ?? 'wide', arriving);
+      return [
+        {
+          ...{ key: item, title: what, card: sits ? sat(its, sits) : its },
+          // One that builds up is drawn again for as long as it does, and not for as long as it is there.
+          ...(arriving && arriving.id !== 'build' ? { arriving } : {}),
+          ...(following ? { following } : {}),
+          ...(shapes ? { shapes } : {}),
+        },
+      ];
+    });
   /**
    * What is seen as it is now, and only then what soon will be, each once. A caption has one name for as long as it is there,
    * so that what it says in a moment would be seen already, were it to go before what it says now.

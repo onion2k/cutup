@@ -194,6 +194,9 @@ describe('cards', () => {
     expect(item(done(project, { do: 'words_come', id, way: 'rise', seconds: 1 }).project, id).what).toMatchObject({ appears: { id: 'rise', by: 'word', lasts: 30 } }); // prettier-ignore
     expect(done(project, { do: 'on_every_card', link: 'a.example' }).project.pack?.always).toEqual({ link: 'a.example' }); // prettier-ignore
     expect(refused(project, { do: 'words_come', id: 'captions', way: 'roll' })).toMatch('no caption is there long enough'); // prettier-ignore
+    expect(refused(project, { do: 'words_come', id, way: 'build' })).toMatch('drawn from its text');
+    const { project: drawn } = done(project, { do: 'card', card: 'bars', at: 0, text: 'Sales\nMay: 10\nJune: 90' });
+    expect(drawn.layers.flatMap(({ items }) => items.map(({ what }) => what))).toContainEqual({ kind: 'title', style: 'bars', text: 'Sales\nMay: 10\nJune: 90', appears: { id: 'build', by: 'word', lasts: 30 } }); // prettier-ignore
   });
 });
 

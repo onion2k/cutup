@@ -1108,13 +1108,13 @@ dialog .top {
 }
 
 /* The looks that come with it, each as its title card. */
-#looks {
+.pictured {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(max(120px, 30%), 1fr));
   gap: 8px;
   margin-top: 8px;
 }
-#looks button {
+.pictured button {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -1123,7 +1123,7 @@ dialog .top {
   text-align: left;
   white-space: normal;
 }
-#looks canvas {
+.pictured canvas {
   width: 100%;
   margin-bottom: 4px;
   border-radius: 3px;

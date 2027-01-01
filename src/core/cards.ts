@@ -4,6 +4,7 @@
  * pack can have a look of its own for any of them, and cards that are not here at all.
  * Places are in pixels of the whole frame, from the left and the top: how far, how wide and how high.
  */
+import { MORE, moreOf, type Figure } from './figures';
 import { offered, packOf, type CardStart, type Colour, type Font, type Pack } from './pack';
 import { FRAMES, type Across, type FrameId, type Project, type What } from './project';
 
@@ -43,6 +44,8 @@ export interface Card {
   readonly marks: readonly Mark[];
   readonly picture?: Boxes;
   readonly lines: readonly Line[];
+  /** What is drawn of its own text, by `figures.ts`. No card of a pack has any. */
+  readonly figure?: Figure;
   /** What is typed for each video beside its text, by name, and how that is asked for. */
   readonly asks: Readonly<Record<string, string>>;
 }
@@ -179,7 +182,7 @@ function backdropOf(pack: Pack | undefined): Card {
 export function cardOf({ style }: Pick<Title, 'style'>, pack: Pack | undefined): Card {
   if (style === BACKDROP) return backdropOf(pack);
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]!.look : undefined;
-  return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : CARDS.title);
+  return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : (moreOf(style) ?? CARDS.title));
 }
 /** A title without the picture on it. */
 export function unpictured(title: Title): Title {
@@ -188,10 +191,11 @@ export function unpictured(title: Title): Title {
   return next;
 }
 /** What a card is to say as it is put in, and with which picture. */
-export const startOf = (style: string, pack: Pack | undefined): Pick<CardStart, 'text' | 'picture'> => {
+export const startOf = (style: string, pack: Pack | undefined): Omit<CardStart, 'look'> => {
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]! : undefined;
-  if (!its) return { text: Object.hasOwn(CARDS, style) ? CARDS[style as CardId].text : '' };
-  return { text: its.text, ...(its.picture ? { picture: its.picture } : {}) };
+  if (!its) return { text: Object.hasOwn(CARDS, style) ? CARDS[style as CardId].text : (moreOf(style)?.text ?? '') };
+  const { text, picture, appears, leaves } = its;
+  return { text, ...(picture ? { picture } : {}), ...(appears ? { appears } : {}), ...(leaves ? { leaves } : {}) };
 };
 /** The card that every caption is on, which nobody puts in by hand. */
 export const CAPTIONS: CardId = 'captions';
@@ -200,12 +204,16 @@ export const captionCard = (text: string, pack: Pack | undefined): Title => {
   const { picture } = startOf(CAPTIONS, pack);
   return { kind: 'title', text, style: CAPTIONS, ...(picture ? { picture } : {}) };
 };
-/** Every card that can be put in: those that are here, but for what the pack leaves out, and those that only it has. */
+/**
+ * Every card that can be put in: those that are here, but for what the pack leaves out, those that are drawn in the style of any
+ * pack, and those that only it has.
+ */
 export function cardsIn(project: Project): readonly string[] {
   const { cards } = offered(project);
   const own = Object.entries(project.pack?.cards ?? {}).flatMap(([id, { look }]) => (look && !Object.hasOwn(CARDS, id) ? [id] : [])); // prettier-ignore
   return [
     ...CARD_IDS.filter((id) => id !== CAPTIONS && (!cards || cards.has(id) || LATER.some((one) => one === id))),
+    ...Object.keys(MORE).filter((id) => !own.includes(id)),
     ...own,
   ];
 }
@@ -219,7 +227,8 @@ export function saidBy({ name, says, font }: Line, title: Title, pack: Pack): st
 }
 /** The words by which a title is known among others. */
 export const nameOfTitle = (title: Title, pack: Pack | undefined): string =>
-  title.text.replace(/\s+/g, ' ').trim() || cardOf(title, pack).name;
+  (cardOf(title, pack).figure ? title.text.trim().split('\n')[0]! : title.text).replace(/\s+/g, ' ').trim() ||
+  cardOf(title, pack).name;
 /** What a card says that is the same on every card, by name, and how that is asked for. */
 export const ALWAYS: Readonly<Record<string, string>> = { series: 'Series', name: 'Your name', role: 'What you do', link: 'Link' }; // prettier-ignore
 

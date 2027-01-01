@@ -3,7 +3,19 @@
  * the very pack it was given. A card is only ever made one that `look.ts` would read again, so that nothing is made here that
  * could not be opened. No project is changed by any of it: one that has the pack on goes by a copy, until it is updated.
  */
-import { ALWAYS, CARDS, cardOf, startOf, type Box, type Boxes, type Card, type Line, type Mark } from './cards';
+import { canLeave, comes, USUAL_COMING } from './appearing';
+import {
+  ALWAYS,
+  CAPTIONS,
+  CARDS,
+  cardOf,
+  startOf,
+  type Box,
+  type Boxes,
+  type Card,
+  type Line,
+  type Mark,
+} from './cards';
 import { followBy } from './following';
 import { isGrade } from './grading';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES } from './look';
@@ -28,6 +40,7 @@ import {
   MOST_MEDIA,
   USUAL_TRANSITION,
   type Across,
+  type Appearing,
   type FrameId,
   type Graded,
   type Look,
@@ -178,7 +191,13 @@ export function dropCard(pack: Packed, id: string): Packed {
 export function setStart(
   pack: Packed,
   id: string,
-  changes: { readonly text?: string; readonly picture?: string },
+  changes: {
+    readonly text?: string;
+    readonly picture?: string;
+    /** `none` has them there at once, or to the end. */
+    readonly appears?: Partial<Appearing> | 'none';
+    readonly leaves?: Partial<Appearing> | 'none';
+  },
 ): Packed {
   // prettier-ignore
   const all = cardsOf(pack);
@@ -188,7 +207,24 @@ export function setStart(
   // What is there stays in its order, or one that was changed to what it was would be taken for another.
   const said = { ...was, text: cutShort(changes.text ?? was.text), ...(picture ? { picture } : {}) };
   const next = picture === '' ? without(said, 'picture') : said;
-  return but(pack, { cards: { ...all, [id]: next } });
+  return but(pack, {
+    cards: {
+      ...all,
+      [id]: id === CAPTIONS ? next : animated(animated(next, 'appears', changes.appears), 'leaves', changes.leaves),
+    },
+  });
+}
+/** With its words coming on so, or leaving so. What cannot be is left as it was. */
+function animated(
+  start: CardStart,
+  key: 'appears' | 'leaves',
+  changes: Partial<Appearing> | 'none' | undefined,
+): CardStart {
+  // prettier-ignore
+  if (!changes) return start;
+  if (changes === 'none') return without(start, key);
+  const its = comes(start[key], changes, USUAL_COMING[key === 'appears' ? 'card' : 'leaves']);
+  return its && (key === 'appears' || canLeave(its.id)) ? { ...start, [key]: its } : start;
 }
 /** The look of a card as it is, as one of its own. */
 export function setCard(pack: Packed, id: string, change: (card: Card) => Card): Packed {

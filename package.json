@@ -15,7 +15,7 @@
     "test:slow": "SLOW=1 vitest run .slow.",
     "fuzz": "node test/fuzz.mjs",
     "check:quick": "prettier --check . --log-level warn && npm run --silent typecheck && eslint . && vitest run --reporter dot",
-    "smoke": "vite build --logLevel warn && playwright test",
+    "smoke": "vite build --logLevel warn && node smoke/run.mjs",
     "speed": "vite build --logLevel warn && playwright test -c playwright.speed.config.ts",
     "check": "npm run --silent check:quick && npm run --silent test:browser && npm run --silent test:slow && npm run --silent smoke && npm run --silent fuzz && npm run --silent speed",
     "prepare": "git config core.hooksPath .githooks || true"

@@ -4,6 +4,7 @@
  */
 import type { Arriving } from './appearing';
 import type { Card, Title } from './cards';
+import { readIn } from './figures';
 import { listOut, partsOf } from './listing';
 import { FRAMES, LONGEST, RATE, type FrameId } from './project';
 
@@ -70,6 +71,9 @@ export function turnTo({ lasts, into }: Arriving, many: number): { readonly nth:
   return { nth, opacity: Math.min(1, on / fades, nth === many - 1 ? 1 : left / fades) };
 }
 
+/** So many frames into a card that moves throughout is when it is best seen: in the middle, or once all of it is there. */
+export const bestOf = (id: string, lasts: number): number => Math.floor(lasts * (id === 'build' ? 0.9 : 0.5));
+
 /** How many letters go by in a second, how long a frame's height takes to roll by, and how long a part is read. */
 const [LETTERS, HEIGHT, PART, WORD] = [12, 4, 1.2, 0.35];
 /** Letters are about this wide, as nothing here can measure them. */
@@ -78,13 +82,14 @@ const LETTER = 0.52;
 export function enoughFor(
   id: string,
   title: Title,
-  { lines, marks, picture, ground }: Card,
+  { lines, marks, picture, ground, figure }: Card,
   shape: FrameId,
 ): number | undefined {
   const { width, height } = FRAMES[shape];
   const text = lines.find(({ name }) => name === 'text');
   const frames = (seconds: number) => Math.min(LONGEST, Math.ceil(seconds * RATE));
   if (id === 'across') return frames(3);
+  if (id === 'build') return figure && frames(readIn(title));
   if (id === 'roll') {
     const boxes = [...lines, ...marks].filter((one) => !('list' in one)).map(({ at }) => at[shape]);
     if (picture && title.picture) boxes.push(picture[shape]);

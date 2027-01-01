@@ -521,7 +521,7 @@ function edit(project: Project, random: Random): Done {
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
           if (frame % 5) continue;
           // How long a picture or a card has been there begins again, and that alone.
-          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"appears":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
+          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"(?:appears|leaves)":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
           if (plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`;
           const words = (one: Project) => seenAt(one, frame).flatMap((seen) => ('one' in seen ? [seen.one] : [seen.from, seen.to])).map(({ arriving }) => arriving ?? 0); // prettier-ignore
           if (!same(words(project), words(next))) return `its words come otherwise at ${frame}`;
@@ -614,7 +614,7 @@ function edit(project: Project, random: Random): Done {
     }
     const title = items.find(({ what }) => what.kind === 'title');
     if (!title || random() < 0.1) {
-      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter', 'list', 'ticker'] as const);
+      const style = oneOf(random, ['title', 'credits', 'strip', 'chapter', 'list', 'ticker', 'bars', 'chat'] as const);
       const next = edits.addCard(project, style, Math.max(0, near()), layer?.id);
       const check = () => {
         const made = all(next).find((one) => one.id === edits.idOf(next));
@@ -635,8 +635,8 @@ function edit(project: Project, random: Random): Done {
   }
   if (kind < 0.98 && project.media.length)
     return { name: 'removeMedia', next: edits.removeMedia(project, oneOf(random, project.media).id) };
-  if (kind < 0.99 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
-  if (random() < 0.7) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
+  if (kind < 0.988 || !layer) return { name: 'addLayer', next: edits.addLayer(project, oneOf(random, ['picture', 'sound'] as const)) }; // prettier-ignore
+  if (random() < 0.6) return { name: 'moveLayer', next: edits.moveLayer(project, layer.id, between(random, -1, 6)) };
   return { name: 'removeLayer', next: edits.removeLayer(project, layer.id) };
 }
 

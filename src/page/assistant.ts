@@ -6,6 +6,7 @@
  */
 import { given, isObject, listed, refuse, Refused, shown, type Given, type Takes } from '../core/asking';
 import { setAloud, toReadAgain } from '../core/aloud';
+import { moreOf } from '../core/figures';
 import { BACKDROP, cardOf, cardsIn, LATER } from '../core/cards';
 import { checksOf } from '../core/checks';
 import { setFrame } from '../core/edits';
@@ -253,7 +254,8 @@ export function createAssistant({
           cards: () => cardsIn(project()).map((id) => {
             const { name, asks } = cardOf({ style: id }, project().pack);
             const own = id === 'title' ? 'before all there is' : id === 'credits' || id === LATER[0] ? 'after all there is' : 'at a time, by at';
-            return { id, name, goes: own, ...(Object.keys(asks).length ? { words: asks } : {}) };
+            const how = cardOf({ style: id }, project().pack).figure && moreOf(id)?.how;
+            return { id, name, goes: own, ...(how ? { text: how } : {}), ...(Object.keys(asks).length ? { words: asks } : {}) };
           }), // prettier-ignore
           transitions: () => looks(TRANSITIONS, only.transitions, find),
           effects: () => looks(EFFECTS, only.effects, find),

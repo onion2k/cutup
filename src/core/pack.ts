@@ -12,6 +12,7 @@ import {
   type Look,
   type Media,
   type Project,
+  type Appearing,
 } from './project';
 
 export const COLOURS = ['paper', 'ink', 'accent', 'second', 'subject'] as const;
@@ -32,6 +33,9 @@ export interface From {
 export interface CardStart {
   readonly text: string;
   readonly picture?: string;
+  /** How its words come on and leave, where they do. */
+  readonly appears?: Appearing;
+  readonly leaves?: Appearing;
   /** What it looks like, where that is not as the card of its name here does. One of a name of its own always says. */
   readonly look?: Card;
 }
