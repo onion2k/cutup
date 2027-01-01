@@ -146,7 +146,11 @@ export function createScripting(
     [part.type, part.className] = ['button', 'its-part'];
     part.addEventListener('click', () => begins && around.part(begins));
     element.className = 'shot';
-    element.append(part, top, says.label, sees.label, voice.element, film.element);
+    // All that is one shot has one edge round it, and the name of the part that it begins is over that.
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.append(top, says.label, sees.label, voice.element, film.element);
+    element.append(part, card);
     element.addEventListener('focusin', () => openUp(id));
     element.addEventListener('click', () => openUp(id));
     const where = () => script().findIndex((one) => one.id === id);

@@ -46,6 +46,22 @@ export function cover(context: CanvasRenderingContext2D, picture: ImageBitmap): 
   context.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h);
 }
 
+/** Draws how loud a sound is from its beginning to its end. */
+function wave(context: CanvasRenderingContext2D, loud: Float32Array | undefined): void {
+  const { width, height } = context.canvas;
+  context.clearRect(0, 0, width, height);
+  if (!loud) return;
+  context.fillStyle = getComputedStyle(context.canvas).color;
+  context.globalAlpha = 0.6;
+  for (let x = 8; x < width - 8; x += 4) {
+    const [from, to] = [x, x + 4].map((x) => Math.floor(((x - 8) / (width - 16)) * loud.length));
+    const most = loud.subarray(from, Math.max(from! + 1, to!)).reduce((a, b) => Math.max(a, b), 0);
+    const high = Math.max(2, most * (height - 24));
+    context.fillRect(x, (height - high) / 2, 2, high);
+  }
+  context.globalAlpha = 1;
+}
+
 export function createBin(
   editor: Editor,
   timeline: Timeline,
@@ -54,6 +70,8 @@ export function createBin(
   elsewhere: (media: string) => boolean,
   /** Keeps a file in the library. */
   keep: (media: Media) => void,
+  /** How loud a file is at each of its frames, from 0 to 1, as far as is known. */
+  loud: (media: string) => Float32Array | undefined,
 ): Bin {
   const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
   const choice = document.getElementById('sorts')!;
@@ -77,7 +95,7 @@ export function createBin(
     [name.className, length.className] = ['name', 'soft'];
     name.textContent = name.title = media.name;
     const font = media.kind === 'font';
-    length.textContent = font ? 'Font, for the words of cards' : media.kind === 'image' ? 'Image' : lasting(media.lasts / PARTS); // prettier-ignore
+    length.textContent = font ? 'For cards' : media.kind === 'image' ? '' : lasting(media.lasts / PARTS);
     const put = button('Add', () => {
       const layer = layerFor(editor, media);
       const done = editor.edit((from) => add(from, layer, { media: media.id }), { choose: lastOf });
@@ -164,6 +182,7 @@ export function createBin(
         context.fillText('Aa', 96, 76);
       }
       if (picture) cover(context, picture);
+      if (one.kind === 'sound' && !row.hidden) wave(context, loud(one.id));
     });
   };
   return {

@@ -35,6 +35,7 @@ import { createCardButtons } from './carding';
 import { createCueing } from './cueing';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
+import { createDivider } from './divider';
 import { createEditor, OPEN } from './editor';
 import { look, Unreadable } from './files';
 import { createFaces } from './face';
@@ -60,6 +61,7 @@ import type { Scripting } from './scripting';
 import { createSaver } from './saver';
 import { createSettings } from './settingspage';
 import { createShaping } from './shaping';
+import { stepsOf } from '../core/steps';
 import { createSound } from './sound';
 import { createStage } from './stage';
 import { beginsAs, remember } from './starting';
@@ -179,6 +181,7 @@ const timeline = createTimeline({
     return frames ? sound.loud(media, frames) : undefined;
   },
 });
+createDivider();
 const tabs = createTabs(() => {
   picker.show();
   dresser.show();
@@ -221,8 +224,11 @@ const guiding = createGuiding(() => editor.project, {
   },
   step(id) {
     if (id === 'pack') find('packs').click();
-    else if (id === 'clips') input.click();
-    else if (id === 'save') find('save').click();
+    else if (id === 'clips') {
+      // Once all are there it only leads to them, and nobody is asked for more.
+      tabs.go('files');
+      if (!stepsOf(editor.project).find((one) => one.id === id)?.done) return input.click();
+    } else if (id === 'save') find('save').click();
     else if (id === 'script') {
       tabs.go('script');
       // Where there is nothing yet, whoever comes can type at once.
@@ -242,7 +248,7 @@ const guiding = createGuiding(() => editor.project, {
         else if (!captioning?.listening) hears.click();
       });
     }
-    if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
+    if (id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
 });
 /** Its row in the script, where the parts of the plan that have no shot yet lie among those that do. */
@@ -323,7 +329,7 @@ const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(m
   withLibrary()
     .then((library) => library.keep(media))
     .then(tell, noLibrary);
-}); // prettier-ignore
+}, (media) => sound.loud(media, framesOf(media))); // prettier-ignore
 const faces = createFaces({
   ...{ project: () => editor.project, fileOf },
   busy: () => plays() || saver.on || editor.busy,
