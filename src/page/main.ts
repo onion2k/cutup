@@ -270,8 +270,13 @@ const inspector = createInspector(editor, {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
     say,
-    watch(id) {
+    watch(id, leaves) {
       const { from, whole, throughout } = cardFrom(id);
+      if (leaves && !throughout) {
+        const { item } = findItem(editor.project, id)!;
+        const takes = item.what.kind === 'title' ? (item.what.leaves?.lasts ?? 0) : 0;
+        return watch(Math.max(item.at, endOf(item) - takes - RATE), Math.min(endOf(item), lengthOf(editor.project)) - 1); // prettier-ignore
+      }
       // A little more, for it to be seen at rest.
       watch(
         from,

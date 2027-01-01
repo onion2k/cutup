@@ -7,7 +7,7 @@
  * another is laid beside it, so the words are always of what is there after.
  */
 import { FOLLOWS, NONE, setFollows, type FollowId } from './following';
-import { BYS, isThroughout, WAYS } from './appearing';
+import { BYS, canLeave, isThroughout, wayOf, WAYS } from './appearing';
 import { given, listed, refuse, Refused, shown, isObject, type Field, type Given, type Takes } from './asking';
 import { addCaption, captionOf, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
 import { ALWAYS, cardOf, cardsIn, LATER } from './cards';
@@ -640,6 +640,23 @@ export const DOINGS = {
       if (itemIn(project, id).item.what.kind !== 'title') refuse(`${id} is no card, and has no words.`);
       const next = edits.setAppears(project, id, to);
       return next === project ? already(project, `Its words come so`) : { project: next, said: `The words of ${id} come by ${way}.` }; // prettier-ignore
+    },
+  ),
+  words_leave: doing(
+    'How the words of a card leave before it ends',
+    {
+      id: { ...ID, words: 'The id of a card on the timeline' },
+      way: { is: 'choice', of: ['none', ...Object.keys(WAYS).filter(canLeave)], words: Object.entries(WAYS).flatMap(([id]) => (canLeave(id) ? [`${id}: ${wayOf(id)!.goes}`] : [])).join('. '), needed: true }, // prettier-ignore
+      by: { is: 'choice', of: BYS, words: 'What of them leaves one after another' },
+      seconds: { is: 'number', least: 0.1, most: 5, words: 'For how long' },
+    },
+    (project, { id, way, by, seconds: lasts }) => {
+      const { what } = itemIn(project, id).item;
+      if (what.kind !== 'title') return refuse(`${id} is no card, and has no words.`);
+      if (way !== 'none' && isThroughout(what.appears?.id ?? '')) refuse(`The words of ${id} move by ${what.appears!.id} for as long as it is there, and do not leave by themselves.`); // prettier-ignore
+      const to = way === 'none' ? 'none' : { id: way, ...(by ? { by } : {}), ...(lasts === undefined ? {} : { lasts: framesOf(lasts) }) }; // prettier-ignore
+      const next = edits.setLeaves(project, id, to);
+      return next === project ? already(project, 'Its words leave so') : { project: next, said: way === 'none' ? `The words of ${id} stay to its end.` : `The words of ${id} leave by ${way}.` }; // prettier-ignore
     },
   ),
   captions_follow: doing(

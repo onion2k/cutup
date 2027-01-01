@@ -1,6 +1,6 @@
 # How words come
 
-State: landed on main at 01365e6, 2026-12-31.
+State: building, part 10 of 11.
 
 Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captions, can come on in one of several ways, by the letter, by the word or all at once. Without one they are there at once, as they were.
 
@@ -28,9 +28,18 @@ Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captio
 - Both come long enough to be read. One that is too brief says so, with a button that gives it the time.
 - Rolling credits go last, before still ones, and what is added later goes before both.
 
+## Leaving, more ways, loops and packs
+
+- `leaves` of a title is as `appears`, by the same ways. `leavingAt` says of `into` how much is still to come, so a way out is its way in, run backwards, and `pieceAt` turns what it does about: it goes on in the way it was going, the first to come going first. What was typed is taken back from its end. A way with no `goes` is none to leave by, as a bounce.
+- It is over before the card becomes what is next. Where words are coming and leaving at once they come. What goes on throughout does not leave. What lies over a video goes with the last of its words.
+- On a cut the first of the two has as `gone` how much of the leaving is after it.
+- Eight more ways in: numbers that count up, letters found out one by one, out of a blur, flipped up, stretched, gathered from all over, a glitch, out of a bar of colour. What looks like chance is worked out from which piece it is, so a frame is always the same. `says` of a way is what a piece says meanwhile.
+- Four that loop, `keeps` of a way: a wave, a pulse, a sway and a wobble. They go by frames and not by how long the card is, piece by piece.
+- The start of a card in a pack has `appears` and `leaves`, which a card has from then on as if they had been chosen for it. An assistant can say them, as the text for one tells.
+
 ## Out of scope
 
-How words leave. Words timed to speech. A way of coming that a pack has for each of its cards.
+How captions leave. What plays as a way is chosen in the pack editor, which draws its cards still.
 
 ## Parts
 
@@ -41,6 +50,10 @@ How words leave. Words timed to speech. A way of coming that a pack has for each
 - [x] 5. The ways that go on throughout, and credits as a list. Check: `test/going.test.ts`.
 - [x] 6. Drawing them, the two cards and the controls. Check: `smoke/words.spec.ts`.
 - [x] 7. The pass, and landing.
+- [x] 8. Leaving, the new ways in and the loops, in the core and drawn. Check: `test/appearing.test.ts`, `smoke/words.spec.ts`.
+- [x] 9. The controls, packs and assistants. Check: `smoke/words.spec.ts`, `smoke/packmaker.spec.ts`, `test/brief.test.ts`.
+- [ ] 10. The pass.
+- [ ] 11. Landing.
 
 ## As measured
 

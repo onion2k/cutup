@@ -3,6 +3,7 @@
  * go by way of the clipboard. An answer is read as if anyone had written it. It can be in the middle of other words, and
  * have only what is to change.
  */
+import { canLeave, COMING, wayOf, WAYS } from './appearing';
 import { ALWAYS, cardOf, type Card } from './cards';
 import { LEAST_BOX, lookFrom, MOST_PARTS, SHAPES, SIZES } from './look';
 import { listOf, loose, nameOf, type Loose } from './loose';
@@ -29,9 +30,18 @@ const PARTS = ['name', 'colours', 'fonts', 'always', 'cards', 'transitions', 'ef
 /** The pack as an answer would have it: files by their names, and every card as it looks. */
 function written(pack: Packed): unknown {
   const called = (id: string | undefined) => pack.media.find((one) => one.id === id)?.name;
-  const cards = Object.entries(cardsOf(pack)).map(([style, { text, picture }]) => {
+  const cards = Object.entries(cardsOf(pack)).map(([style, { text, picture, appears, leaves }]) => {
     const look: Card = cardOf({ style }, pack);
-    return [style, { text, ...(picture ? { picture: called(picture) } : {}), look: { ...look, text: undefined } }];
+    return [
+      style,
+      {
+        text,
+        ...(picture ? { picture: called(picture) } : {}),
+        ...(appears ? { appears } : {}),
+        ...(leaves ? { leaves } : {}),
+        look: { ...look, text: undefined },
+      },
+    ];
   });
   return {
     name: pack.from.name,
@@ -61,7 +71,7 @@ Answer with one JSON object and nothing else. Its keys are those of the pack bel
 - "colours": each of ${COLOURS.join(', ')} as "#rrggbb". "paper" is behind most words and "ink" is most words, so those two have to be far apart in lightness. "accent", "second" and "subject" are for marks and blocks.
 - "fonts": which file is used for each of ${FONTS.join(', ')}. The font files at hand are: ${files('font')}. Leave a font out where no file fits. The device's own is used for it.
 - "always": words that every card can use, by name: ${Object.keys(ALWAYS).join(', ')}.
-- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, "captions" is what every caption is on as it is said, with no ground and "text" alone, and "list" is credits that roll by after it, "ticker" is a line that runs along over it, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "look" is how it looks:
+- "cards": each by its id, ${MOST_CARDS} at most. "title" is put before the video, "credits" after it, "captions" is what every caption is on as it is said, with no ground and "text" alone, and "list" is credits that roll by after it, "ticker" is a line that runs along over it, and any other id is put over the video. An id has letters and digits alone. "text" is what the card says until somebody types, and "picture" is a file: ${files('image')}. "appears" is how its words come on, and "leaves" how they go, each as {"id": ..., "by": "letter", "word" or "all", "lasts": frames, ${COMING.least} to ${COMING.most}}, and neither where they are just there. The ids are ${Object.keys(WAYS).join(', ')}. "look" is how it looks:
   - "name" is what its button says. "ground" is the colour that fills the frame. Without one, the video is seen behind the card.
   - "marks" are filled boxes, ${MOST_PARTS} at most, each with "colour", "at", and "edge" for the colour of a line round it. A later one lies over an earlier one.
   - "picture" says where the picture goes. It is shown whole, and stands on the bottom of its box.
@@ -174,7 +184,16 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
     const picture = its.picture === undefined ? was?.picture : file(its.picture, 'image');
     if (its.picture && !picture) say(`The picture of the card ${style} is not in the pack.`);
     const words = typeof its.text === 'string' ? its.text : (was?.text ?? '');
-    cards[style] = { text: words, ...(picture ? { picture } : {}), look };
+    /** How its words move. One that is said to be none is there at once, or to the end. */
+    const moves = (key: 'appears' | 'leaves') => {
+      if (its[key] === null) return {};
+      const id = loose(its[key])?.id;
+      const can = typeof id === 'string' && (key === 'leaves' ? canLeave(id) : !!wayOf(id));
+      if (its[key] !== undefined && !can) say(`How the words of the card ${style} ${key === 'leaves' ? 'leave' : 'come on'} could not be read.`); // prettier-ignore
+      const one = can ? its[key] : was?.[key];
+      return one ? { [key]: one } : {};
+    };
+    cards[style] = { text: words, ...(picture ? { picture } : {}), ...moves('appears'), ...moves('leaves'), look };
   }
   const always: Record<string, unknown> = { ...pack.always };
   for (const [name, value] of Object.entries(part('always'))) {

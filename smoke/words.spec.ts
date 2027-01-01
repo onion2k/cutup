@@ -1,5 +1,5 @@
 /** How words come on: each way begins from less than the whole card and ends at just that, and is set by its controls. */
-import { isThroughout, WAYS } from '../src/core/appearing';
+import { canLeave, isThroughout, WAYS } from '../src/core/appearing';
 import type { Title } from '../src/core/cards';
 import type { Appearing } from '../src/core/project';
 import { apart, expect, go, item, lay, open, project, save, see, settings, shown, test, type Drawn } from './app';
@@ -26,7 +26,8 @@ for (const style of ['title', 'captions'])
     expect(apart(word, letter).most).toBeGreaterThan(20);
     for (const id of Object.keys(WAYS).filter((id) => !isThroughout(id)))
       for (const by of ['letter', 'word', 'all'] as const) {
-        if (id === 'type' && by === 'all') continue;
+        // No number is in these words to be counted, and that has a test of its own.
+        if ((id === 'type' && by === 'all') || id === 'count') continue;
         const [first, middle, last, again] = (await see(page, ...[0, 10, LASTS - 1, 10].map((into) => at(id, by, into)))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
         const name = `${id} by ${by}`;
         expect(unlike(first, still), name).toBeGreaterThan(words * 0.1);
@@ -37,6 +38,48 @@ for (const style of ['title', 'captions'])
         expect(apart(middle, again).most, name).toBe(0);
       }
   });
+
+test('words leave by every way from just where they stay, to nothing', async ({ page }) => {
+  await open(page, 'blocks.ttf');
+  const plain = (what: Title) => [{ layer: 'n1', one: shown('n50', what) }];
+  const [still, none] = (await see(page, plain(title()), plain(title({ text: '', words: {} })))) as [Drawn, Drawn];
+  const words = unlike(still, none);
+  for (const id of Object.keys(WAYS).filter(canLeave))
+    for (const by of ['letter', 'word', 'all'] as const) {
+      if (id === 'type' && by === 'all') continue;
+      const at = (into: number) => [{ layer: 'n1', one: shown('n50', title(), { arriving: { id, by, lasts: LASTS, into, leaves: true } }) }]; // prettier-ignore
+      const [before, middle, last, gone] = (await see(page, ...[LASTS - 1, 13, 0, -1].map(at))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
+      const name = `${id} by ${by}`;
+      expect(unlike(before, still), name).toBeLessThan(words * 0.25);
+      expect(unlike(middle, still), name).toBeGreaterThan(0);
+      expect(unlike(last, still), name).toBeGreaterThan(words * 0.4);
+      expect(unlike(gone, none), name).toBe(0);
+    }
+  // A strip over a video takes all of itself along, and not its words alone.
+  const strip = title({ style: 'strip', text: '', words: { name: 'Ada' } });
+  const at = (into: number) => [{ layer: 'n1', one: shown('n50', strip, { arriving: { id: 'fade', by: 'word', lasts: LASTS, into, leaves: true } }) }]; // prettier-ignore
+  const [there, over] = (await see(page, at(20), at(-1))) as [Drawn, Drawn];
+  const lit = ({ data }: Drawn) => data.filter((one, i) => i % 4 === 0 && one > 120).length;
+  expect(lit(there)).toBeGreaterThan(200);
+  expect(lit(over)).toBe(0);
+});
+
+test('numbers count up, and what loops goes on by the letter', async ({ page }) => {
+  await open(page, 'blocks.ttf');
+  const what = title({ text: '1,200 users', words: {} });
+  const at = (id: string, into: number, by: Appearing['by'] = 'word') => [{ layer: 'n1', one: shown('n50', what, { arriving: { id, by, lasts: LASTS, into } }) }]; // prettier-ignore
+  const [still, ...counts] = (await see(page, [{ layer: 'n1', one: shown('n50', what) }], ...[6, 12, LASTS - 1].map((into) => at('count', into)))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
+  expect(unlike(counts[0], still)).toBeGreaterThan(50);
+  expect(unlike(counts[0], counts[1])).toBeGreaterThan(10);
+  for (const id of ['wave', 'pulse', 'sway', 'drawn'])
+    for (const by of ['letter', 'word', 'all'] as const) {
+      const [a, b, again, long] = (await see(page, at(id, 8, by), at(id, 30, by), at(id, 8, by), at(id, 500, by))) as [Drawn, Drawn, Drawn, Drawn]; // prettier-ignore
+      expect(apart(a, b).most, `${id} by ${by}`).toBeGreaterThan(20);
+      expect(apart(a, again).most, id).toBe(0);
+      // Nothing of it goes far, however long it has gone on.
+      expect(unlike(long, still), id).toBeLessThan(unlike(still, counts[0]) * 20);
+    }
+});
 
 test('what moves for as long as the card is there goes where it says', async ({ page }) => {
   await open(page, 'blocks.ttf');
@@ -151,7 +194,21 @@ test('how the words of a card come is chosen, watched, given to every card and u
   expect((await all())[0]).toEqual({ id: 'drop', by: 'letter', lasts: 45 });
   await way.selectOption('Typewriter');
   await expect(more.getByRole('button', { name: 'All the text' })).toBeDisabled();
+  // They leave as they come, until it is said otherwise, and that is watched too.
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await more.getByLabel('As it leaves').selectOption('Slide out');
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const end = await page.evaluate(() => Math.round(window.cutup.playing.seconds * 30));
+  expect(end).toBeGreaterThan(60);
+  await more.getByLabel('Leave by').selectOption('Word');
+  await more.getByRole('spinbutton', { name: 'Leaving takes' }).fill('0.5');
+  await more.getByRole('spinbutton', { name: 'Leaving takes' }).blur();
+  const goes = async () => (await project(page)).layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what.leaves] : []))); // prettier-ignore
+  expect(await goes()).toEqual([{ id: 'slide', by: 'word', lasts: 15 }, undefined]);
   await more.getByRole('button', { name: 'Same on every card' }).click();
+  expect(await goes()).toEqual([{ id: 'slide', by: 'word', lasts: 15 }, { id: 'slide', by: 'word', lasts: 15 }]); // prettier-ignore
   expect(await all()).toEqual([
     { id: 'type', by: 'letter', lasts: 45 },
     { id: 'type', by: 'letter', lasts: 45 },
@@ -167,6 +224,10 @@ test('how the words of a card come is chosen, watched, given to every card and u
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Undo' }).click();
   expect((await all())[1]).toBeUndefined();
   await page.getByRole('button', { name: 'More settings' }).click();
+  // What goes on throughout does not leave, and a loop is by the letter or the word.
+  await way.selectOption('Go in a wave');
+  await expect(more.getByLabel('As it leaves')).toBeHidden();
+  await expect(more.getByRole('group', { name: 'Animate by' })).toBeVisible();
   await way.selectOption('None');
   expect(await all()).toEqual([undefined, undefined]);
 });
