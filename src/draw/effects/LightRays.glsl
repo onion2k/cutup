@@ -1,5 +1,6 @@
 // Name: Light rays
 // Author: Cutup
+// Group: Light
 // Passes: 4
 // Levels: on
 // @spot Where the light comes from

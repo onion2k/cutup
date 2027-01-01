@@ -1,5 +1,6 @@
 // Name: Blocks
 // Author: Cutup
+// Group: Shapes
 
 // @range(0.04, 0.4) How large the blocks get, as a part of the height
 uniform float size; // = 0.16

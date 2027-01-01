@@ -1,6 +1,7 @@
 // Name: Whip pan
 // Alpha: straight
 // Author: gre
+// Group: Fast
 // License: MIT
 // Description: A fast camera pan that streaks both images with motion blur, the incoming one arriving from the opposite side
 // Tags: slide, motion-blur, directional

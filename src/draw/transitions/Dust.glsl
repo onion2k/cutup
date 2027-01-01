@@ -1,5 +1,6 @@
 // Name: Dust
 // Author: Cutup
+// Group: Water, fire and air
 
 // @direction Which way the wind blows
 uniform vec2 wind; // = vec2(1.0, 0.25)

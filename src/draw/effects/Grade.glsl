@@ -1,5 +1,6 @@
 // Name: Colour grading
 // Author: Cutup
+// Group: Colour
 // Alpha: straight
 // @range(-2, 2) Lighter or darker, in stops as a camera has them. Black stays black, and white white
 uniform float exposure; // = 0.0

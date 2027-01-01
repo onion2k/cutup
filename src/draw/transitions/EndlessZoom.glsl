@@ -1,5 +1,6 @@
 // Name: Endless zoom
 // Author: Cutup
+// Group: Space and illusions
 
 // @range(0, 3, 1) How many more times it falls through both shots
 uniform float falls; // = 1.0

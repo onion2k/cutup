@@ -1,5 +1,6 @@
 // Name: Pixel stretch
 // Author: gre
+// Group: Fast
 // License: MIT
 // Description: A line sweeps across the frame and drags the outgoing image's pixels behind it as long streaks, which shorten as it goes and reveal the incoming image
 // Tags: smear, streaks, directional, chromatic

@@ -1,5 +1,6 @@
 // Name: Film look
 // Author: Cutup
+// Group: Colour
 // Alpha: straight
 // @range(0, 1) How far black is lifted and white held back, as in an old print
 uniform float fade; // = 0.35

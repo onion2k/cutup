@@ -1,5 +1,6 @@
 // Name: Under water
 // Author: Cutup
+// Group: Water, fire and air
 
 // @color The colour of the water
 uniform vec3 water; // = vec3(0.02, 0.42, 0.55)

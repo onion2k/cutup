@@ -1,5 +1,6 @@
 // Name: Flash
 // Author: Cutup
+// Group: Light
 
 // @range(0, 1) How bright it gets
 uniform float strength; // = 1.0

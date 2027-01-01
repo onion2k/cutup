@@ -1,5 +1,6 @@
 // Name: Cube
 // Author: Cutup
+// Group: In 3D
 
 // @direction(4) Which way the cube turns
 uniform vec2 direction; // = vec2(-1.0, 0.0)

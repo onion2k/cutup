@@ -1,6 +1,7 @@
 // Name: Light streaks
 // Alpha: straight
 // Author: gre
+// Group: Light
 // License: MIT
 // Description: The highlights of the outgoing image flare into long horizontal (or vertical) lens streaks while it smears with motion blur; at the peak the incoming image takes over and its streaks shrink back into its highlights as it sharpens
 // Tags: light, flare, motion-blur, glow

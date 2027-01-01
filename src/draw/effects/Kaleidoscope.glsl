@@ -1,5 +1,6 @@
 // Name: Kaleidoscope
 // Author: Cutup
+// Group: Glass and water
 // @spot Where the mirrors meet
 uniform vec2 spot; // = vec2(0.5, 0.5)
 // @range(3, 12, 1) How many times the picture goes round

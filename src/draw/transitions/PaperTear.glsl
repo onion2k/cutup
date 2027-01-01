@@ -1,6 +1,7 @@
 // Name: Paper tear
 // Alpha: straight
 // Author: gre
+// Group: Glitch and print
 // License: MIT
 // Description: The outgoing image tears in two along a ragged line, and the halves are pulled apart to reveal the incoming one
 // Tags: split, horizontal, shadow

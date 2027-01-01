@@ -1,5 +1,6 @@
 // Name: Tunnel
 // Author: Cutup
+// Group: Space and illusions
 // The middle of the shot is pulled away from the eye until the shot is the wall of a tunnel. Every direction keeps its own line of the
 // picture, from the middle out and back again, so that nowhere is there a seam. At the far end is the next shot.
 // @range(0, 1) How far the tunnel twists

@@ -1,6 +1,7 @@
 // Name: Current
 // Alpha: straight
 // Author: gre
+// Group: Water, fire and air
 // License: MIT
 // Description: Both images ride one current full of eddies: a sharp front sweeps across it and is wound into curls by every eddy it crosses, the outgoing image carried downstream ahead of it while the incoming one pours in behind, until the incoming image settles sharp
 // Tags: flow, fluid, organic, swirl, curl, wipe

@@ -1,5 +1,6 @@
 // Name: Cards
 // Author: Cutup
+// Group: Shapes
 
 // @direction(4) Which way the cards slide
 uniform vec2 direction; // = vec2(-1.0, 0.0)

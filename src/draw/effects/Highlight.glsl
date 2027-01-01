@@ -1,5 +1,6 @@
 // Name: Highlight
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Alpha: straight
 // @spot Where the middle of it is
 uniform vec2 spot; // = vec2(0.5, 0.5)

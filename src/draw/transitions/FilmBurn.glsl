@@ -1,5 +1,6 @@
 // Name: Film burn
 // Author: Anastasia Dunbar
+// Group: Light
 // License: MIT
 // Description: Glowing film-burn light leaks wash over the image and reveal the incoming one
 // Tags: burn, film, light-leak

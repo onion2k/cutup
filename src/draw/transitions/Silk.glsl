@@ -1,5 +1,6 @@
 // Name: Silk
 // Author: Cutup
+// Group: In 3D
 // The shot is printed on silk, which the wind gets under and draws away. How high the cloth stands is a sum of slow folds; its slope
 // is what bends the print and what the light goes by, and the hem behind turns over and shows the lining.
 // @direction Where the wind takes it

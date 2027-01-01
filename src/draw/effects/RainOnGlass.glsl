@@ -1,5 +1,6 @@
 // Name: Rain on glass
 // Author: Cutup
+// Group: Glass and water
 // Levels: on
 // @range(0, 1) How much it rains
 uniform float rain; // = 0.6

@@ -1,5 +1,6 @@
 // Name: Glass drops
 // Author: Cutup
+// Group: Glass and water
 // Levels: on
 // @range(1, 5, 1) How many drops there are
 uniform int drops; // = 3

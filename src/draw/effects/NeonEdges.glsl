@@ -1,5 +1,6 @@
 // Name: Neon edges
 // Author: Cutup
+// Group: Light
 // Passes: 4
 // Levels: on
 // @color One colour of the light

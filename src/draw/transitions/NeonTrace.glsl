@@ -1,5 +1,6 @@
 // Name: Neon trace
 // Author: Cutup
+// Group: Light
 
 // @color One colour of the light
 uniform vec3 neon; // = vec3(0.1, 0.85, 1.0)
