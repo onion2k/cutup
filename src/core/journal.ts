@@ -4,7 +4,7 @@
  * `join` makes one of two. Without that, whichever was written last would undo the other.
  */
 import { listOf, loose, type Loose } from './loose';
-import { cutShort } from './project';
+import { cutShort, LONGEST_POST } from './project';
 
 /** Of the shape that is saved. It goes up only where a default will not do. */
 export const JOURNAL_VERSION = 1;
@@ -41,6 +41,8 @@ export interface Post extends Marked {
   readonly place: string;
   readonly link: string;
   readonly at: number;
+  /** The words that were posted, where they are known. */
+  readonly says?: string;
   readonly looks: readonly (Look | Gone)[];
 }
 /** A video that was posted. Its name is its own, whatever becomes of its project. */
@@ -92,7 +94,7 @@ const anyOf = (counts: Counts) => COUNTS.some((one) => counts[one] !== undefined
 
 /** Each of these has its keys in one order, so that two that are the same are the same as text. */
 const lookOf = ({ id, changed }: Marked, at: number, counts: Loose | Counts): Look => ({ id, changed, at, ...countsOf(counts) }); // prettier-ignore
-const postOf = ({ id, changed }: Marked, at: number, its: { place?: unknown; link?: unknown }, looks: Post['looks']): Post => ({ id, changed, place: typeof its.place === 'string' && /^[a-z]{1,20}$/.test(its.place) ? its.place : 'other', link: linkOf(its.link), at, looks }); // prettier-ignore
+const postOf = ({ id, changed }: Marked, at: number, its: { place?: unknown; link?: unknown; says?: unknown }, looks: Post['looks']): Post => ({ id, changed, place: typeof its.place === 'string' && /^[a-z]{1,20}$/.test(its.place) ? its.place : 'other', link: linkOf(its.link), at, ...(several(its.says, LONGEST_POST) ? { says: several(its.says, LONGEST_POST) } : {}), looks }); // prettier-ignore
 const entryOf = ({ id, changed }: Marked, its: { name?: unknown; topic?: unknown; note?: unknown; project?: unknown }, posts: Entry['posts']): Entry => ({ id, changed, name: line(its.name, LONGEST_NAME_HERE), topic: line(its.topic, LONGEST_TOPIC), note: several(its.note, LONGEST_NOTE), ...(isId(its.project) ? { project: its.project } : {}), posts }); // prettier-ignore
 
 /** What was read, and how many things in it could not be. */
@@ -212,10 +214,10 @@ export function setEntry(entry: Entry, said: Said, now: number): Entry {
   const same = (['name', 'topic', 'note', 'project'] as const).every((key) => next[key] === entry[key]);
   return same ? entry : { ...next, changed: stamp(entry, now) };
 }
-export type Posted = Partial<Pick<Post, 'place' | 'link' | 'at'>>;
-export function addPost(entry: Entry, id: string, { place, link, at = NaN }: Posted, now: number): Entry {
+export type Posted = Partial<Pick<Post, 'place' | 'link' | 'at' | 'says'>>;
+export function addPost(entry: Entry, id: string, { place, link, says, at = NaN }: Posted, now: number): Entry {
   if (!isMoment(at) || live(entry.posts).length >= MOST_POSTS || entry.posts.some((one) => one.id === id)) return entry;
-  return { ...entry, posts: byId([...entry.posts, postOf({ id, changed: now }, at, { place, link }, [])]) };
+  return { ...entry, posts: byId([...entry.posts, postOf({ id, changed: now }, at, { place, link, says }, [])]) };
 }
 /** Puts another in its place where `by` gives one, or leaves all of them as they are. */
 function swap<T extends Marked>(all: readonly (T | Gone)[], id: string, by: (one: T) => T | Gone) {
@@ -238,7 +240,7 @@ export const setPost = (entry: Entry, id: string, posted: Posted, now: number): 
     const at = posted.at ?? post.at;
     if (!isMoment(at)) return post;
     const next = postOf(post, at, { ...post, ...posted }, post.looks);
-    const same = next.place === post.place && next.link === post.link && next.at === post.at;
+    const same = next.place === post.place && next.link === post.link && next.at === post.at && next.says === post.says; // prettier-ignore
     return same ? post : { ...next, changed: stamp(post, now) };
   });
 export const addLook = (entry: Entry, post: string, id: string, at: number, counts: Counts, now: number): Entry =>
@@ -370,10 +372,10 @@ export function tableOf(journal: Journal, when: (at: number) => string): string 
       return (looks.length ? looks : [undefined]).map((look) => [
         ...[entry.name, entry.topic, post && placeName(post.place), post && when(post.at), post?.link],
         ...[look && when(look.at), look && Math.round((look.at - post!.at) / DAY)],
-        ...[look?.views, look?.reactions, look?.comments, entry.note],
+        ...[look?.views, look?.reactions, look?.comments, entry.note, post?.says],
       ]);
     });
   });
-  const head = ['Video', 'Topic', 'Place', 'Posted', 'Link', 'Numbers from', 'Days after', 'Views', 'Reactions', 'Comments', 'Note']; // prettier-ignore
+  const head = ['Video', 'Topic', 'Place', 'Posted', 'Link', 'Numbers from', 'Days after', 'Views', 'Reactions', 'Comments', 'Note', 'Words of the post']; // prettier-ignore
   return [head, ...rows].map((row) => `${row.map(cell).join(',')}\r\n`).join('');
 }

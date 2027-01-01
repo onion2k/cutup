@@ -67,6 +67,7 @@ import { beatsFrom } from '../core/onbeat';
 import { turnsFrom } from '../core/onturn';
 import { createToMusic } from './tomusic';
 import { timeOf } from './times';
+import type { Posting } from './posting';
 import type { Scripting } from './scripting';
 import type { Sounding } from './sounding';
 import { createSaved } from './saved';
@@ -407,6 +408,7 @@ const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
   ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
+  written: () => writePost(),
   muted: () => muting.names(editor.project),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape, ending = 'mp4') =>
@@ -419,6 +421,22 @@ function shelve(media: Media, part?: Span): void {
   withLibrary()
     .then((library) => library.keep(media, part))
     .then(tell, noLibrary);
+}
+/** The words that go with the video where it is posted, once somebody wants them. */
+let posting: Posting | undefined;
+let writing: Promise<Posting> | undefined;
+function writePost(): void {
+  writing ??= import('./posting').then(({ createPosting }) =>
+    createPosting(editor, { journal: (words) => projects?.posted(words) }),
+  );
+  writing.then(
+    (its) => (posting = its).open(),
+    (error: unknown) => {
+      console.warn(error);
+      writing = undefined;
+      tell('The post could not be opened. Reload the page to try again.');
+    },
+  );
 }
 const faces = createFaces({
   ...{ project: () => editor.project, fileOf },
@@ -651,6 +669,7 @@ function show(): void {
   only.hidden = only.getAttribute('aria-pressed') !== 'true' && !idsOf(editor.chosen).some((id) => findItem(project, id)?.layer.kind === 'picture'); // prettier-ignore
   clipboard.show();
   if (keeping) projects?.show();
+  posting?.show();
   worn.show(project);
   saver.show();
   guide.show();
@@ -1009,6 +1028,7 @@ async function start(): Promise<void> {
   });
   projects = createProjects({
     ...{ store, say, fileOf, takeUp, project: () => editor.project, pictured: () => faces.now() },
+    write: () => writePost(),
     saving: () => saver.on,
     blank: () => isBlank(editor.project),
     trouble: (words) => (find('trouble').textContent = words),

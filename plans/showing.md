@@ -32,6 +32,8 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
+**The limit has been 1,000 KB since 1 January 2027,** on the owner's word, so there is room for all six and the sums below, made for 750, hold nothing back any more. What each part may weigh stays as something to aim at.
+
 It stands at 717.7 KB of 750, measured at b4b3d5c. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room.
 
 Zoom and the post came out larger than was guessed, at up to 7 KB and 4.2 KB. With those, and 4 KB for starting from a video, 17.1 KB are left for the other three. They are guessed at 12 KB and have 14 KB at most, which leaves some 3 KB over. So all six fit, as long as nothing else of any size goes to main meanwhile. It is measured again before each part is begun.
@@ -62,7 +64,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 - [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
 - [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
-- [ ] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
+- [x] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
 - [ ] **8. The pass.** The full check on a machine with a graphics card, with a scene in `speed/` of two panes, a frame, a zoom under way and two marks. A short video about a screen recording is made with all six, by the page alone, and what was in the way is put right.
 
 ## Design

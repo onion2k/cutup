@@ -43,15 +43,21 @@ import {
   type Look,
   type Post,
 } from '../core/journal';
+import { LONGEST_POST } from '../core/project';
 import { writeCopy, type Wrote } from './journalcopy';
 import { openJournalStore, type Copy, type Handle, type JournalStore } from './journalstore';
 import { button, group } from './rows';
 
+/** What somebody has to post, and where. */
+export interface Written {
+  readonly place: string;
+  readonly says: string;
+}
 export interface Journal {
   /** Shows what there is now, unless something is being written in it. */
   show(): Promise<void>;
-  /** Has the video that is open added, or goes to it where it is there already. */
-  posted(): Promise<void>;
+  /** Has the video that is open added, or goes to it where it is there already, with the words of the post where they are given. */
+  posted(words?: Written): Promise<void>;
 }
 
 /** How many videos are listed at a time, and how many topics are there to be pressed. */
@@ -166,6 +172,14 @@ function chips(name: string, all: readonly (readonly [id: string, name: string])
   return { element, show };
 } // prettier-ignore
 
+/** The project that is open, unless there is nothing in it. It has no name where it would only be an untitled one. */
+interface Suggested {
+  readonly project: string;
+  readonly name: string;
+  /** What somebody wrote to be posted with it, by place. What only comes of its script may not be what was posted. */
+  readonly says: Readonly<Record<string, string>>;
+}
+
 export async function createJournal(
   panel: HTMLElement,
   {
@@ -175,8 +189,7 @@ export async function createJournal(
   }: {
     readonly download: (file: Blob, name: string) => void;
     readonly say: (words: string) => void;
-    /** The project that is open, unless there is nothing in it. It has no name where it would only be an untitled one. */
-    readonly suggested: () => { readonly project: string; readonly name: string } | undefined;
+    readonly suggested: () => Suggested | undefined;
   },
 ): Promise<Journal> {
   const pickers = window as unknown as Pickers;
@@ -413,8 +426,19 @@ export async function createJournal(
   // A page to one video.
 
   /** Where, when and by what link, with what the link says filled in. */
-  const whereabouts = (its: { place: string; link: string; at: number }, changed: () => void) => {
+  const whereabouts = (
+    its: { place: string; link: string; at: number; says?: string },
+    changed: () => void,
+    written: Suggested['says'] = {},
+  ) => {
     let place = its.place;
+    const says = make('textarea', { rows: 4, dir: 'auto', maxLength: LONGEST_POST, value: its.says ?? written[place] ?? '' }); // prettier-ignore
+    /** Has it be what was written for another place, unless somebody has typed there. */
+    let own = false;
+    says.addEventListener('input', () => (own = true));
+    const moved = () => {
+      if (!own && its.says === undefined) says.value = written[place] ?? '';
+    };
     const link = make('input', { type: 'text', inputMode: 'url', autocomplete: 'off', maxLength: LONGEST_LINK, value: its.link }); // prettier-ignore
     const when = make('input', { type: 'datetime-local', value: typed(its.at) });
     const hint = make('span', { className: 'soft' });
@@ -422,20 +446,22 @@ export async function createJournal(
     const known = Object.entries(PLACES);
     const places = chips('Where', Object.hasOwn(PLACES, place) ? known : [...known, [place, place]], place, (id) => {
       place = id;
+      moved();
       changed();
     });
     link.addEventListener('input', () => {
       const read = readLink(link.value, Date.now());
       if (read) places.show((place = read.place));
+      moved();
       if (read?.at !== undefined) when.value = typed(read.at);
       const wrong = link.value.trim() !== '' && !/^\s*https?:\/\/[^\s/]/i.test(link.value);
       hint.textContent = wrong ? 'That is not a link to a page, so it will not be kept.' : read?.at !== undefined ? `The link says ${placeName(read.place)}, ${momentOf(read.at)}. Change it if that is wrong.` : read ? `The link says ${placeName(read.place)}, but not when.` : ''; // prettier-ignore
     });
-    for (const one of [link, when]) one.addEventListener('change', changed);
+    for (const one of [link, when, says]) one.addEventListener('change', changed);
     return {
-      elements: [named('Link to the post', link), hint, make('div', { className: 'field' }, 'Where', places.element), named('When', when)], // prettier-ignore
+      elements: [named('Link to the post', link), hint, make('div', { className: 'field' }, 'Where', places.element), named('When', when), named('Words of the post', says)], // prettier-ignore
       /** The moment as it was, to the second, where the box still says it. */
-      read: (at: number) => ({ place, link: link.value, at: when.value === typed(at) || !when.value ? at : new Date(when.value).getTime() }), // prettier-ignore
+      read: (at: number) => ({ place, link: link.value, says: says.value, at: when.value === typed(at) || !when.value ? at : new Date(when.value).getTime() }), // prettier-ignore
       when,
       link,
     };
@@ -485,14 +511,14 @@ export async function createJournal(
   };
 
   /** `ours` is whether it is known to be the video that is open, and is so under any name. */
-  const add = (ours = false) => {
+  const add = (ours = false, words?: Written) => {
     if (videosOf(all).length >= MOST_VIDEOS) return say(`The journal is full, at ${MOST_VIDEOS.toLocaleString()} videos.`); // prettier-ignore
     const from = suggested();
     let touched = false;
     const its = about({ name: from?.name ?? '', topic: '' }, () => (touched = true));
     const at = Date.now();
-    const place = postsOf(videosOf(all)[0] ?? newEntry('', {}, 0)).at(-1)?.place ?? 'linkedin';
-    const where = whereabouts({ place, link: '', at }, () => (touched = true));
+    const place = words?.place ?? postsOf(videosOf(all)[0] ?? newEntry('', {}, 0)).at(-1)?.place ?? 'linkedin';
+    const where = whereabouts({ place, link: '', at }, () => (touched = true), { ...from?.says, ...(words ? { [words.place]: words.says } : {}) }); // prettier-ignore
     const boxes = numbers();
     // There is nothing to say of one that was only just posted.
     const so = make('div', { className: 'field' }, 'Its numbers now, if you have them', make('div', { className: 'counts' }, ...boxes.elements)); // prettier-ignore
@@ -642,7 +668,7 @@ export async function createJournal(
       await reread();
       list();
     },
-    async posted() {
+    async posted(words) {
       // One that is half written is not to be lost for it.
       if (page?.draft?.()) return say('This one is not in the journal yet. Add it, or go back to the journal.');
       const leaves = page;
@@ -653,10 +679,15 @@ export async function createJournal(
       const had = from && savedFrom(all, from.project);
       if (!had) {
         list();
-        return add(true);
+        return add(true, words);
       }
+      const name = had.name || 'Untitled';
+      const its = words?.says && postsOf(had).find(({ place }) => place === words.place);
+      // What it says there already may be what was posted, and is left alone.
+      const next = !words?.says || (its && its.says) ? had : its ? setPost(had, its.id, { says: words.says }, Date.now()) : addPost(had, crypto.randomUUID(), { ...words, at: Date.now() }, Date.now()); // prettier-ignore
+      if (next !== had && !(await keep(next, true))) return;
       open(had.id);
-      say(`${had.name || 'Untitled'} is in the journal already.`);
+      say(next === had ? `${name} is in the journal already.` : `${name} is in the journal already, and has these words for ${placeName(words!.place)} now.`); // prettier-ignore
     },
   };
 }
