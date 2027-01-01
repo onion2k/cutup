@@ -3142,6 +3142,66 @@ button.head[aria-pressed='true'] {
 #sounding audio {
   width: 100%;
 }
+#sounding .pacing {
+  display: grid;
+  gap: 8px;
+}
+#sounding .wave {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
+  cursor: pointer;
+}
+#sounding .wave[hidden] {
+  display: none;
+}
+#sounding .wave svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#sounding .wave path {
+  fill: none;
+  stroke: currentcolor;
+  vector-effect: non-scaling-stroke;
+}
+#sounding .wave .bands,
+#sounding .wave .now {
+  fill: currentcolor;
+  stroke: none;
+  opacity: 0.1;
+}
+#sounding .wave .now {
+  opacity: 0.2;
+}
+#sounding .wave .loud {
+  opacity: 0.6;
+}
+#sounding .wave .beats {
+  opacity: 0.35;
+}
+#sounding .wave .turns {
+  stroke-width: 2;
+}
+#sounding .flags i {
+  position: absolute;
+  top: 0;
+  border: 6px solid transparent;
+  border-top: 8px solid;
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+#sounding .line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: currentcolor;
+  pointer-events: none;
+}
 @media (min-width: 900px) {
   #sounding .both {
     grid-template-columns: minmax(300px, 420px) minmax(0, 720px);
