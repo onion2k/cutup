@@ -86,7 +86,7 @@ describe('what is worth a look before it is saved', () => {
     expect(words(written)).not.toContain(none);
     const hooked = (ends: number) => { const { project, ids } = laid([0, ends], [ends, 500]); const hook = addPart(project, 'hook', 'Guess what.'); const more = addPart(hook, 'chapter', 'It is so.'); return setShot(setShot(more, ids[0]!, idOf(hook)), ids[1]!, idOf(more)); }; // prettier-ignore
     expect(words(hooked(314)).join()).not.toMatch(/hook/);
-    expect(checksOf(hooked(315))[0]).toEqual({ words: 'The hook takes 11 s. Best is 5 to 10 seconds.', at: 0 });
+    expect(checksOf(hooked(315))[0]).toEqual({ words: 'The hook takes 11 s. Best is about 8 seconds.', at: 0 });
   });
 
   describe('is what stands still for long', () => {

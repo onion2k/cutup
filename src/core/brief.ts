@@ -233,8 +233,9 @@ export function readAnswer(text: string, pack: Packed, known: AllKnown): Answer 
       ...looks('transitions'),
       ...looks('effects'),
       joins,
-      // An answer says nothing of it, so it stays as it is.
+      // An answer says nothing of these, so they stay as they are.
       grade: pack.grade,
+      plan: pack.plan,
     },
     from: { ...pack.from, name },
   });

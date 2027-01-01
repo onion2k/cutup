@@ -9,6 +9,7 @@ import { FONTS, packOf, type Font } from '../core/pack';
 import type { Project } from '../core/project';
 import { createColouring } from './colouring';
 import type { Editor } from './editor';
+import { createOutlining } from './outlining';
 import { ownUndo, selectRow, textRow, type Row } from './rows';
 
 const FACES: Readonly<Record<Font, string>> = { heading: 'Title font', body: 'Text font', label: 'Label font' };
@@ -65,7 +66,10 @@ export function createSettings(
     keys.append(dt, dd);
   }
   find('settings-keys').append(keys);
-  refresh.push(createColouring(editor));
+  refresh.push(
+    createColouring(editor),
+    createOutlining(editor, (words) => (find('settings-said').textContent = words)),
+  );
   ownUndo(page, editor);
 
   let shown: Project | undefined;

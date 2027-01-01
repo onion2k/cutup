@@ -45,6 +45,16 @@ export interface Joins {
   /** A card, and whatever is beside it. */
   readonly cards?: number;
 }
+export type PlannedKind = 'hook' | 'title' | 'chapter' | 'close' | 'credits';
+/** One part of what every video with a pack is to be made of. */
+export interface Planned {
+  readonly kind: PlannedKind;
+  readonly name?: string;
+  /** What goes in it. */
+  readonly says?: string;
+  /** About how long it is. */
+  readonly seconds: number;
+}
 export interface Pack {
   /** Each as `#rrggbb`. */
   readonly colours: Readonly<Record<Colour, string>>;
@@ -68,6 +78,8 @@ export interface Pack {
   readonly across?: Across;
   /** The look over all the pictures of a video that says nothing of it itself. */
   readonly grade?: Graded;
+  /** What a video with it is made of, in order. It is as usual where nothing is said, by `outline.ts`. */
+  readonly plan?: readonly Planned[];
 }
 /** A pack by itself, with files of its own. Those are known by ids of its own, and any of them that is no font is a clip. */
 export interface Packed extends Pack {

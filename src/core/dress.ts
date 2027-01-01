@@ -47,6 +47,8 @@ export function wear(project: Project, packed: Packed, ready: Ready): Project {
     fonts: mapped(fonts, (id) => its(id)),
     // What was typed in the project and the pack says nothing of is still typed.
     always: { ...(again || !project.pack?.from || isReady(project.pack.from) ? project.pack?.always : {}), ...always },
+    // A plan that was made with no pack on is still gone by where the pack has none.
+    ...(!look.plan && !project.pack?.from && project.pack?.plan ? { plan: project.pack.plan } : {}),
     from: { ...from, files },
     ...(cards ? { cards: mapped(cards, ({ picture, ...rest }) => {
       const here = picture === undefined ? undefined : its(picture);
@@ -76,13 +78,14 @@ export function takeFile(project: Project, packed: Packed, id: string, as: strin
 }
 
 /**
- * The pack with the colours, fonts, words and look over its pictures that a project has now, and which of the project's files are new to it, by the
+ * The pack with the colours, fonts, words, plan and look over its pictures that a project has now, and which of the project's files are new to it, by the
  * ids they have in the pack. The project is then to wear it, or it would be told that the pack has changed.
  */
 export function kept(project: Project, packed: Packed): { readonly pack: Packed; readonly files: Ready } {
-  const { colours, fonts, always } = packOf(project);
+  const { colours, fonts, always, plan } = packOf(project);
   const rest = { ...packed };
   delete rest.grade;
+  delete rest.plan;
   const grade = gradeOf(project);
   const there = new Map(Object.entries(hadFrom(project, packed.from.id)).map(([id, its]) => [its, id]));
   const files: Record<string, string> = {};
@@ -97,7 +100,7 @@ export function kept(project: Project, packed: Packed): { readonly pack: Packed;
     return id;
   };
   return {
-    pack: { ...rest, colours, fonts: mapped(fonts, idOf), always, ...(grade ? { grade } : {}), media, from: { ...packed.from, made: packed.from.made + 1 } }, // prettier-ignore
+    pack: { ...rest, colours, fonts: mapped(fonts, idOf), always, ...(grade ? { grade } : {}), ...(plan ? { plan } : {}), media, from: { ...packed.from, made: packed.from.made + 1 } }, // prettier-ignore
     files,
   };
 }

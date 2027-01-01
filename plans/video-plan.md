@@ -46,3 +46,5 @@ _Edge cases:_ under _The plan_ in `AGENTS.md`.
 The lengths, 5 to 10 seconds for a hook and a close and up to 20 for a chapter, are a judgement. Nothing was measured on a graphics card. Nobody but whoever built it has used it. In the pass 453 of 455 browser tests passed. The other two, the sound of a saved file and a WebM as it is saved, fail on the machine it was built on without any of this too.
 
 Ready-made hooks came after it, the same day, in `hooks.ts`: five ways to begin, with blanks that are filled in where a hook is missing. Which five is a judgement. Nothing is kept but the words, so they can be taken out again by that file and `beginnings` in `planning.ts`. An assistant is not offered them.
+
+Since 2027-01-01 the plan is a part of the pack, and is not worked out from the script any more: `pack-plan.md`.

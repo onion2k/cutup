@@ -30,20 +30,20 @@ function planned() {
 describe('a plan', () => {
   it('shows all of a video before there is any', () => {
     expect(plan(newProject())).toBe('Hook, Title, Chapter 1, Chapter 2, Chapter 3, Close, Credits');
-    // What was written is one of them, and with two chapters nobody has to be shown that there can be more.
+    // What was written is one of them, and the rest of the plan is as it was.
     const one = written(newProject(), 'a');
     expect(planOf(one).map(({ id }) => id)).toEqual(['hook', 'title', 'n3', 'chapter 2', 'chapter 3', 'close', 'credits']); // prettier-ignore
-    expect(plan(planned())).toBe('Hook, Title, Chapter 1, Two, Close, Credits');
+    expect(plan(planned())).toBe('Hook, Title, Chapter 1, Two, Chapter 3, Close, Credits');
   });
   it('has the clips of no shot be the first chapter', () => {
     const { project, image } = files();
     const one = add(project, PICTURES, { media: image });
-    expect(plan(one)).toBe('Hook, Title, Chapter 1 0-120, Close, Credits');
+    expect(plan(one)).toBe('Hook, Title, Chapter 1 0-120, Chapter 2, Chapter 3, Close, Credits');
   });
   it('says how long each is, and which is long', () => {
-    // 60 words are 24 s by 150 a minute, and 26 are 10.4 s.
-    const long = addPart(written(newProject(), 'word '.repeat(60)), 'hook', 'word '.repeat(26));
-    expect(planOf(long).slice(0, 3).map(({ seconds, long }) => [Math.round(seconds * 10) / 10, long])).toEqual([[10.4, false], [0, false], [24, true]]); // prettier-ignore
+    // 65 words are 26 s by 150 a minute, of 20, and 24 are 9.6 s, of 8. It is long by more than a quarter.
+    const long = addPart(written(newProject(), 'word '.repeat(65)), 'hook', 'word '.repeat(24));
+    expect(planOf(long).slice(0, 3).map(({ seconds, long }) => [Math.round(seconds * 10) / 10, long])).toEqual([[9.6, false], [0, false], [26, true]]); // prettier-ignore
   });
   it('is asked for no hook where it is to do without one, until there is one', () => {
     const none = spare(newProject(), 'hook', true);
@@ -132,13 +132,13 @@ describe('a plan on the timeline', () => {
   }
   it('is where its clips are, each up to where the next begins', () => {
     const { project } = filmed();
-    expect(plan(project)).toBe('Hook, Title 0-45, Chapter 1 45-105, Close, Credits 105-225');
-    expect(plan(setChapter(project, idAt(project, 1), 'Two'))).toBe('Hook, Title 0-45, Chapter 1 45-75, Two 75-105, Close, Credits 105-225'); // prettier-ignore
+    expect(plan(project)).toBe('Hook, Title 0-45, Chapter 1 45-105, Chapter 2, Chapter 3, Close, Credits 105-225');
+    expect(plan(setChapter(project, idAt(project, 1), 'Two'))).toBe('Hook, Title 0-45, Chapter 1 45-75, Two 75-105, Chapter 3, Close, Credits 105-225'); // prettier-ignore
   });
   it('has the title after the hook, and before it again once it is none', () => {
     const { project, image } = filmed();
     const next = setPart(project, idAt(project, 1), 'hook');
-    expect(plan(next)).toBe('Hook 0-30, Title 30-75, Chapter 1 75-105, Close, Credits 105-225');
+    expect(plan(next)).toBe('Hook 0-30, Title 30-75, Chapter 1 75-105, Chapter 2, Chapter 3, Close, Credits 105-225');
     expect(line(next)).toBe('0-60 30-105 75-135 105-225');
     expect(lineUp(next)).toBe(next);
     // Another hook goes before the title too.

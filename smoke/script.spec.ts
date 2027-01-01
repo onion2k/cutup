@@ -42,7 +42,7 @@ test('it is typed from the first shot to the last without the mouse', async ({ p
   expect(await sees(page)).toEqual(['Me at a desk', '', '']);
   // Eight words, and two stops of 0.4 s.
   await expect(page.locator('#script-about')).toContainText('About 4 seconds to say. That is a guess');
-  await expect(page.locator('#shots li').first()).toContainText('about 3 seconds');
+  await expect(page.locator('#shots .shot').first()).toContainText('about 3 seconds');
 
   // Cut in the middle and joined again, with the keyboard where it was.
   await box(page, 'Said', 2).focus();

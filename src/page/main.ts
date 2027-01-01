@@ -245,13 +245,14 @@ const guiding = createGuiding(() => editor.project, {
     if (id !== 'clips' && id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
 });
+/** Its row in the script, where the parts of the plan that have no shot yet lie among those that do. */
+const rowOf = (id: string) => find('shots').querySelectorAll('.shot')[(editor.project.script ?? []).findIndex((one) => one.id === id)]; // prettier-ignore
 /** Goes on with a shot where the script is written. */
 const toShot = (id: string) => {
   tabs.go('script');
   void written?.then(() => {
-    const i = (editor.project.script ?? []).findIndex((one) => one.id === id);
-    find('shots').children[i]?.querySelector('textarea')?.focus();
-    find('shots').children[i]?.scrollIntoView({ block: 'nearest' });
+    rowOf(id)?.querySelector('textarea')?.focus();
+    rowOf(id)?.scrollIntoView({ block: 'nearest' });
   });
 };
 /** Goes to a part of the plan. A card that is there is chosen itself, as all there is to say of it is said of that. */
@@ -271,8 +272,9 @@ const toPart = (id: string) => {
 const make = (id: string, by: 'film' | 'voice') => {
   toShot(id);
   void written?.then(() => {
-    const row = find('shots').children[(editor.project.script ?? []).findIndex((one) => one.id === id)];
-    row?.querySelector<HTMLElement>(by === 'film' ? '.film input' : '.voice [data-does="read"]')?.click();
+    rowOf(id)
+      ?.querySelector<HTMLElement>(by === 'film' ? '.film input' : '.voice [data-does="read"]')
+      ?.click();
   });
 };
 const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem() });
@@ -748,6 +750,7 @@ press('plan', () => {
   if (editor.chosen?.kind === 'part') editor.choose(undefined);
   showPlan();
   timeline.show();
+  scripting?.show();
 });
 showPlan();
 press('several', () => {

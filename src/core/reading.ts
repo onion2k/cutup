@@ -11,6 +11,7 @@ import { CAPTIONS } from './cards';
 import { NO_CUE } from './cues';
 import { fading } from './fades';
 import { lookFrom } from './look';
+import { planFrom } from './outline';
 import { asPart } from './script';
 import { ACROSS, DOWN } from './sitting';
 import { listOf, loose, nameOf, textOf } from './loose';
@@ -340,6 +341,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
   });
   const from = fromOf(given.from, media);
   const joins = joinsFrom(loose(given.joins) ?? {});
+  const plan = planFrom(given.plan);
   const across = ACROSS.find((one) => one === given.across);
   const looks = (of: 'transitions' | 'effects') => Array.isArray(given[of]) ? { [of]: given[of].slice(0, MOST_LOOKS).flatMap((one) => lookOf(one) ?? []) } : {}; // prettier-ignore
   return {
@@ -354,6 +356,7 @@ function packOf(value: unknown, media: readonly Media[], problems: string[]): Pa
     ...followsOf(given.follows),
     ...(across ? { across } : {}),
     ...gradeOf(given.grade),
+    ...(plan ? { plan } : {}),
   };
 }
 

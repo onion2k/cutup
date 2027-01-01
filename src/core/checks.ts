@@ -9,7 +9,7 @@ import { backdropsIn, emptyIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { filesToHear } from './fromscript';
 import { unmeasured } from './grading';
-import { KINDS, planOf } from './plan';
+import { planOf } from './plan';
 import { endOf, lengthOf, overlapAt, RATE, type Project } from './project';
 import { longStills } from './stills';
 import { speaks, voiceOf } from './voice';
@@ -47,7 +47,7 @@ function heardOver(project: Project, all: readonly { readonly from: number; read
 function hookChecks(project: Project): readonly Check[] {
   const hook = planOf(project).find(({ kind }) => kind === 'hook');
   if (!hook || lengthOf(project) < BRIEF) return [];
-  const { best } = KINDS.hook;
+  const { best } = hook;
   if (hook.spans[0]) return hook.long ? [{ words: `The hook takes ${Math.round(hook.seconds)} s. Best is ${best}.`, at: hook.spans[0].from }] : []; // prettier-ignore
   if (hook.shots.some(speaks)) return [];
   return [{ words: 'It has no hook, which says the most surprising thing first.', to: 'hook' }];
