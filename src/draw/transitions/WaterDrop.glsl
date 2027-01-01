@@ -1,6 +1,7 @@
 // Name: Water drop
 // Alpha: straight
 // Author: Paweł Płóciennik
+// Group: Water, fire and air
 // License: MIT
 // Description: A drop falls into the image like into still water: round ripples spread out from where it hits, bending the image with glints on their slopes, the incoming image shows up inside the leading ripple, and the water calms down
 // Tags: ripple, water, refraction, circle

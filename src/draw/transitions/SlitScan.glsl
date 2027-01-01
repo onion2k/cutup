@@ -1,5 +1,6 @@
 // Name: Slit scan
 // Author: gre
+// Group: Fast
 // License: MIT
 // Description: A bright vertical slit sweeps across the frame like classic slit-scan photography, freezing stretched time-ribbons of the outgoing image behind it while unrolling the incoming image
 // Tags: slitscan, optical, streak, photography, wipe

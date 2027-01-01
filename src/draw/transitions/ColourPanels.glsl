@@ -1,5 +1,6 @@
 // Name: Colour panels
 // Author: Cutup
+// Group: Shapes
 
 // @direction(8) Which way the panels sweep
 uniform vec2 direction; // = vec2(1.0, 0.0)

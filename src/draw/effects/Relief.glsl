@@ -1,5 +1,6 @@
 // Name: Relief
 // Author: Cutup
+// Group: Drawn and made
 // Passes: 2
 // Levels: on
 // @range(0, 1) How far what is light stands out

@@ -1,5 +1,6 @@
 // Name: Sharpen
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Alpha: straight
 // Levels: on
 // @range(0, 1) How crisp it is made

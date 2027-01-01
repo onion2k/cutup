@@ -1,5 +1,6 @@
 // Name: Page turn
 // Author: hong
+// Group: In 3D
 // License: MIT
 // Description: The right half of the outgoing image is a book page that turns over from right to left on the spine at the middle of the frame, curling near its free edge, its back bringing the left half of the incoming image
 // Tags: page, flip, 3d

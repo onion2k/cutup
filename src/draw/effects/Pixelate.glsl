@@ -1,5 +1,6 @@
 // Name: Pixelate
 // Author: Cutup
+// Group: Show, hide and sharpen
 // Levels: on
 // @range(0.01, 0.2) How large each block is, as a part of the height
 uniform float size; // = 0.05

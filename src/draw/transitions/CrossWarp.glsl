@@ -1,5 +1,6 @@
 // Name: Warp
 // Author: Eke Péter
+// Group: Water, fire and air
 // License: MIT
 // Description: The outgoing image zooms in while the incoming one zooms out into place, sweeping from right to left
 // Tags: warp, zoom, horizontal

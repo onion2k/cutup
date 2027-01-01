@@ -1,5 +1,6 @@
 // Name: Push
 // Author: Gaëtan Renaudeau
+// Group: Simple
 // License: MIT
 // Description: The incoming image pushes the outgoing one out in a given direction
 // Tags: slide, push, directional

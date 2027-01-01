@@ -1,5 +1,6 @@
 // Name: Black hole
 // Author: Cutup
+// Group: Space and illusions
 // Light is bent on its way past a great weight. Near the hole each ray is followed in small steps, by which the disc behind it is
 // seen over the top and under it; the picture farther off is moved by the plain rule of a lens.
 // @spot Where the hole opens

@@ -1,6 +1,7 @@
 // Name: Lens flare
 // Alpha: straight
 // Author: gre
+// Group: Light
 // License: MIT
 // Description: A bright light sweeps across the frame and flares the lens: a long thin horizontal streak, a glowing core and a trail of colored ghost reflections; at its peak the incoming image spreads out from the light under its glare
 // Tags: light, flare, glow, streak

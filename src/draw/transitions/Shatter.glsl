@@ -1,5 +1,6 @@
 // Name: Shatter
 // Author: Cutup
+// Group: In 3D
 // The shot is a sheet of glass. Each of its pieces is all that lies nearest to one of a scatter of points, and flies as a plane of
 // its own, which a ray from the eye meets and turns back into a place on the sheet.
 // @spot Where it is hit

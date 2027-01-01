@@ -1,6 +1,7 @@
 // Name: Swirl
 // License: MIT
 // Author: Sergey Kosarevsky
+// Group: Fast
 // Description: The image twists into a round swirl around the center that peaks mid-way, where the outgoing image dissolves into the incoming one, then untwists
 // Tags: swirl, rotate, blend
 // ( http://www.linderdaum.com )

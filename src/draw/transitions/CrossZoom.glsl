@@ -1,6 +1,7 @@
 // Name: Cross zoom
 // License: MIT
 // Author: rectalogic
+// Group: Fast
 // Description: A crossfade through a strong zoom blur
 // Tags: zoom, blur, blend
 // Preview: 0.5

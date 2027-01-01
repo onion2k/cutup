@@ -1,5 +1,6 @@
 // Name: Liquid metal
 // Author: Cutup
+// Group: In 3D
 // Drops of mercury well up, run together until they cover the frame, and part again. They are one field of rounded shapes that melt
 // into each other; how far inside of it a place is says how the metal curves there, and so what it mirrors.
 // @range(2, 5, 1) How many drops there are from the bottom to the top

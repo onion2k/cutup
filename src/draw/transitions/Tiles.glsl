@@ -1,5 +1,6 @@
 // Name: Tiles
 // Author: Cutup
+// Group: Shapes
 
 // @direction(8) Which way the tiles come, one after another
 uniform vec2 direction; // = vec2(1.0, -1.0)

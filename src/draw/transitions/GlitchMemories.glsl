@@ -1,5 +1,6 @@
 // Name: Colour jitter
 // Author: Gunnar Roth
+// Group: Glitch and print
 // based on work from natewave
 // License: MIT
 // Description: A crossfade with glitchy, color-shifted blocks

@@ -1,6 +1,7 @@
 // Name: Instant photo
 // Alpha: straight
 // Author: gre
+// Group: Glitch and print
 // License: MIT
 // Description: The outgoing image washes out to a blank cream card, then the incoming image develops on it like an instant photo: shadows first, faint and tinted, then its contrast and colors come up and it settles
 // Tags: fade, color, photo, retro

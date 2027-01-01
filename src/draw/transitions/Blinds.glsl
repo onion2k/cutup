@@ -1,5 +1,6 @@
 // Name: Blinds
 // Author: Cutup
+// Group: Shapes
 
 // @direction(4) Which way the strips open, one after another
 uniform vec2 direction; // = vec2(1.0, 0.0)

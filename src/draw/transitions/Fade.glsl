@@ -1,5 +1,6 @@
 // Name: Fade
 // Author: gre
+// Group: Simple
 // License: MIT
 // Description: A linear crossfade between the two images
 // Tags: fade, blend
