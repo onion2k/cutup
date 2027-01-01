@@ -222,7 +222,13 @@ export default defineConfig({
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
-  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 8000 }, // A voice is one, fetched as it is wanted.
+  // It makes 13 KB less of the scripts, squeezed, than what Vite has for it. A model is one long text, of which nothing is saved.
+  build: {
+    minify: 'terser',
+    terserOptions: { compress: { passes: 2 } },
+    modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 8000,
+  }, // A voice is one, fetched as it is wanted.
   worker: { format: 'es', plugins: () => [bytes, noFiles, models, voices, handed] },
   preview: { headers: liveHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
