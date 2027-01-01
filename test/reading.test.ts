@@ -39,14 +39,14 @@ it('is the same once it is written and read', () => {
 it('says of an item whether it fills the frame, and only where it does', () => {
   const given = loose(full());
   const items = given.layers[1]!.items;
-  const fits = ['fill', 'whole', 'stretch'];
+  const fits = ['fill', 'stretch', 'cover'];
   fits.forEach((fit, i) => (items[i]!.fit = fit));
   given.frame = 'portrait';
   const { project, problems } = read(given);
   expect(problems).toEqual([]);
   expect(project.frame).toBe('portrait');
-  expect(project.layers[1]!.items.map((one) => one.fit)).toEqual(['fill', undefined, undefined]);
-  expect(writeProject(project).match(/"fit"/g)).toHaveLength(1);
+  expect(project.layers[1]!.items.map((one) => one.fit)).toEqual(['fill', undefined, 'cover']);
+  expect(writeProject(project).match(/"fit"/g)).toHaveLength(2);
 });
 
 it('says where an item lies in a shape by itself, for the shapes there are and what can be read of them', () => {

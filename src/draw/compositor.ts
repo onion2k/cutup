@@ -43,10 +43,10 @@ const START = '#version 300 es\nprecision highp float;\nprecision highp int;\npr
 /** A rectangle, turned about its middle and a pixel larger all round, for its edges to be smooth when they lie aslant. */
 const PLACE_VERTEX = `${START}
 uniform vec2 frame, middle, half_, turn;
-uniform float dot_;
+uniform float dot_, beyond;
 out vec2 at;
 void main() {
-  at = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (half_ + dot_);
+  at = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (half_ + dot_ + beyond);
   vec2 p = middle + vec2(turn.x * at.x - turn.y * at.y, turn.y * at.x + turn.x * at.y);
   gl_Position = vec4(p.x / frame.x * 2.0 - 1.0, 1.0 - p.y / frame.y * 2.0, 0.0, 1.0);
 }`;
@@ -65,6 +65,49 @@ void main() {
   else if (quarter == 4) uv.y = 1.0 - uv.y;
   vec2 inside = half_ - abs(at);
   colour = texture(source, uv) * opacity * clamp(min(inside.x, inside.y) / dot_ + 0.5, 0.0, 1.0);
+}`;
+/**
+ * The same with its edges going on to those of the frame: right beside it just what is at the edge, and farther out more and
+ * more of what is along there, run together. So a plain ground goes on as it is, and of anything else a soft glow is left.
+ */
+const AROUND_FRAGMENT = `${START}
+uniform sampler2D source;
+uniform vec2 half_;
+uniform float opacity, around, grain;
+uniform int quarter;
+uniform bool small;
+in vec2 at;
+out vec4 colour;
+vec2 turned(vec2 uv) {
+  if (quarter == 1) return vec2(uv.y, 1.0 - uv.x);
+  if (quarter == 2) return 1.0 - uv;
+  if (quarter == 3) return vec2(1.0 - uv.y, uv.x);
+  if (quarter == 4) return vec2(uv.x, 1.0 - uv.y);
+  return uv;
+}
+void main() {
+  vec2 uv = turned(at / half_ * 0.5 + 0.5);
+  vec4 within = small ? texture(source, uv) : textureLod(source, uv, 0.0);
+  vec2 past = max(abs(at) - half_, 0.0);
+  float far = length(past);
+  if (far == 0.0) {
+    colour = within * opacity;
+    return;
+  }
+  vec2 edge = clamp(at, -half_, half_);
+  // Along the edge, over as much of it as it is away, up to a third of the picture.
+  vec2 along = past.yx / far;
+  float apart = min(far, min(half_.x, half_.y) * 0.67) / 8.0;
+  float level = log2(max(1.0, apart * grain));
+  vec4 sum = vec4(0.0);
+  float all = 0.0;
+  for (int i = -8; i <= 8; i++) {
+    float weight = exp(-float(i * i) / 24.0);
+    vec2 there = clamp(edge + along * apart * float(i), -half_, half_);
+    sum += textureLod(source, turned(there / half_ * 0.5 + 0.5), level) * weight;
+    all += weight;
+  }
+  colour = sum / all * opacity * around;
 }`;
 const JOIN_VERTEX = `${START}
 out vec2 cut_uv;
@@ -166,6 +209,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   };
 
   const place = programOf(PLACE_VERTEX, PLACE_FRAGMENT);
+  const rounded = programOf(PLACE_VERTEX, AROUND_FRAGMENT);
   const looks = new Map<string, { readonly shader: Shader; readonly program: Program }>();
   /**
    * What effects are drawn in, three for each size: one to read, one to write, and what there was before the first pass. They
@@ -202,7 +246,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   };
 
-  function lay({ source, to, middle, half, turn, opacity }: Pass & { kind: 'place' }): void {
+  function lay({ source, to, middle, half, turn, opacity, around }: Pass & { kind: 'place' }): void {
     const made = source === SHOT ? shot : undefined;
     const picture = made ? undefined : pictures.get(source)!;
     onto(to);
@@ -210,11 +254,14 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     // One far larger than it is seen is averaged down, or it would shimmer as it moves. A shot is as large as it is laid.
     const dot = frame.width / canvas.width;
     const small = !!picture && (half[0] * 4) / dot < picture.width;
-    if (small && !picture.levels) {
+    if (made && around) gl.generateMipmap(gl.TEXTURE_2D);
+    else if (picture && (small || around) && !picture.levels) {
       gl.generateMipmap(gl.TEXTURE_2D);
       picture.levels = true;
     }
-    rectangle({ small, dot, frame, middle, half, turn, opacity, quarter: picture ? picture.turn / 90 : 4 });
+    const grain = (made ?? picture!).width / (half[0] * 2);
+    const quarter = picture ? picture.turn / 90 : 4;
+    rectangle({ small, dot, frame, middle, half, turn, opacity, quarter, ...(around ? { around, grain } : {}) });
   }
   /** What is bound, as a rectangle in a frame. */
   function rectangle(its: {
@@ -226,19 +273,31 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     turn: number;
     opacity: number;
     quarter: number;
+    /** Of one whose edges go on: how solid those are, and how many dots of the picture there are to one of the frame. */
+    around?: number;
+    grain?: number;
   }): void {
     // prettier-ignore
-    const { small, dot, frame, middle, half, turn, opacity, quarter } = its;
-    gl.useProgram(place.program);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-    gl.uniform1i(place.at('source'), 0);
-    gl.uniform1f(place.at('dot_'), dot);
-    gl.uniform2f(place.at('frame'), frame.width, frame.height);
-    gl.uniform2f(place.at('middle'), ...middle);
-    gl.uniform2f(place.at('half_'), ...half);
-    gl.uniform2f(place.at('turn'), Math.cos(turn), Math.sin(turn));
-    gl.uniform1f(place.at('opacity'), opacity);
-    gl.uniform1i(place.at('quarter'), quarter);
+    const { small, dot, frame, middle, half, turn, opacity, quarter, around, grain = 1 } = its;
+    const program = around ? rounded : place;
+    gl.useProgram(program.program);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small || around ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.uniform1i(program.at('source'), 0);
+    gl.uniform1f(program.at('dot_'), dot);
+    gl.uniform2f(program.at('frame'), frame.width, frame.height);
+    gl.uniform2f(program.at('middle'), ...middle);
+    gl.uniform2f(program.at('half_'), ...half);
+    gl.uniform2f(program.at('turn'), Math.cos(turn), Math.sin(turn));
+    gl.uniform1f(program.at('opacity'), opacity);
+    gl.uniform1i(program.at('quarter'), quarter);
+    // Far enough to be past every edge of the frame, wherever it lies and however it is turned.
+    const beyond = around ? 2 * (frame.width + frame.height) + Math.hypot(...middle) : 0;
+    gl.uniform1f(program.at('beyond'), beyond);
+    if (around) {
+      gl.uniform1f(program.at('around'), around);
+      gl.uniform1f(program.at('grain'), grain);
+      gl.uniform1i(program.at('small'), Number(small));
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   /** One of its own to draw in, all of it, with nothing under it. */

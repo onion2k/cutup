@@ -280,7 +280,7 @@ function shape(project: Project, any: Item, random: Random): Done {
     };
     return { name: `asOthers ${id}`, next, check };
   }
-  const changes = oneOf(random, [{ x: varying(random, 0, 1), size: 1 + random() }, { turn: 10 * random() }, { fit: 'fill' }, { fit: 'whole', x: 0.5, y: 0.5 }] as const); // prettier-ignore
+  const changes = oneOf(random, [{ x: varying(random, 0, 1), size: 1 + random() }, { turn: 10 * random() }, { fit: 'fill' }, { fit: 'cover' }, { fit: 'whole', x: 0.5, y: 0.5 }] as const); // prettier-ignore
   const alone = random() < 0.7;
   const next = placed(project, id, changes, alone);
   const check = () => {
@@ -605,7 +605,7 @@ function edit(project: Project, random: Random): Done {
     return { name: `speed of ${id} ${speed}`, next, check };
   }
   if (kind < 0.908) {
-    const fit = oneOf(random, ['whole', 'fill'] as const);
+    const fit = oneOf(random, ['whole', 'fill', 'cover'] as const);
     const next = edits.change(project, id, { fit });
     return {
       name: `fit of ${id} ${fit}`,

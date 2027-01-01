@@ -9,6 +9,26 @@ import type { Timeline } from './timeline';
 
 export interface Bin {
   show(): void;
+  /** Goes to where the files of a lot that somebody has just added are, or to the first of them that is not on show. */
+  came(ids: readonly string[]): void;
+}
+/**
+ * What the files are listed by, one kind at a time, in this order. What is read or recorded for a shot is not among the
+ * sounds, as there is one for each shot, and music would be lost among them.
+ */
+const SORTS = [
+  { id: 'video', name: 'Video' },
+  { id: 'image', name: 'Pictures' },
+  { id: 'sound', name: 'Sound' },
+  { id: 'voice', name: 'Voices' },
+  { id: 'font', name: 'Fonts' },
+] as const;
+export type Sort = (typeof SORTS)[number]['id'];
+export const sortOf = ({ kind, voice }: Media): Sort => (voice ? 'voice' : kind);
+/** Which kinds there are of these files, and which is on show: the one asked for, or the first where there is none of it. */
+export function sorted(media: readonly Media[], asked?: Sort) {
+  const sorts = SORTS.map(({ id }) => id).filter((id) => media.some((one) => sortOf(one) === id));
+  return { sorts, on: sorts.find((id) => id === asked) ?? sorts[0] };
 }
 /** The layer a file goes to by itself: the one chosen, or that something chosen is on, or the first of its kind. */
 export function layerFor({ project, chosen }: Pick<Editor, 'project' | 'chosen'>, media: Media): string {
@@ -36,7 +56,18 @@ export function createBin(
   keep: (media: Media) => void,
 ): Bin {
   const [list, none] = [document.getElementById('bin')!, document.getElementById('no-files')!];
+  const choice = document.getElementById('sorts')!;
   const rows = new Map<string, HTMLElement>();
+  let asked: Sort | undefined;
+  // All of them are made once, so that the one that has the keyboard is never another.
+  const buttons = SORTS.map(({ id, name }) => {
+    const one = button(name, () => {
+      asked = id;
+      show();
+    });
+    return { id, one };
+  });
+  choice.append(...buttons.map(({ one }) => one));
   const lastOf = (next: Project) => ({ kind: 'item', id: `n${next.made}` }) as const;
 
   const make = (media: Media): HTMLElement => {
@@ -56,7 +87,7 @@ export function createBin(
     const away = button('Remove', () => {
       editor.edit((from) => removeMedia(from, media.id));
       say(`${media.name} ${font ? 'is gone' : 'and all that showed it is gone'}. Undo brings it back.`);
-      (list.querySelector('button') ?? document.getElementById('files')!).focus();
+      (list.querySelector<HTMLElement>('li:not([hidden]) button') ?? document.getElementById('files')!).focus();
     });
     away.setAttribute('aria-label', `Remove ${media.name}`);
     const library = button('Keep', () => keep(media));
@@ -95,35 +126,56 @@ export function createBin(
     return row;
   };
 
+  /** What is on show as a clip of the pack is not listed twice, nor are its fonts. */
+  const listed = () => {
+    const theirs = Object.values(editor.project.pack?.from?.files ?? {});
+    return editor.project.media.filter(
+      // Nor what came by itself to be heard with a transition or a title, which is chosen on the page of settings.
+      ({ id, kind, cue }) => !cue && !(theirs.includes(id) && kind === 'font') && !elsewhere(id),
+    );
+  };
+  const show = () => {
+    const media = listed();
+    const { sorts, on } = sorted(media, asked);
+    // With one kind alone there is nothing to choose.
+    choice.hidden = sorts.length < 2;
+    for (const { id, one } of buttons) {
+      one.hidden = !sorts.includes(id);
+      one.setAttribute('aria-pressed', String(id === on));
+    }
+    none.hidden = media.length > 0;
+    for (const [id, row] of rows)
+      if (!media.some((one) => one.id === id)) {
+        row.remove();
+        rows.delete(id);
+      }
+    media.forEach((one, i) => {
+      let row = rows.get(one.id);
+      if (!row) rows.set(one.id, (row = make(one)));
+      if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+      row.hidden = sortOf(one) !== on;
+      const picture = thumbs.at(one.id, one.lasts / PARTS / 60);
+      const context = row.querySelector('canvas')!.getContext('2d')!;
+      if (one.kind === 'font') {
+        context.clearRect(0, 0, 192, 108);
+        context.font = 'bold 60px system-ui';
+        context.textAlign = 'center';
+        context.fillStyle = getComputedStyle(context.canvas).color;
+        context.fillText('Aa', 96, 76);
+      }
+      if (picture) cover(context, picture);
+    });
+  };
   return {
-    show() {
-      // What is on show as a clip of the pack is not listed twice, nor are its fonts.
-      const theirs = Object.values(editor.project.pack?.from?.files ?? {});
-      const media = editor.project.media.filter(
-        // Nor what came by itself to be heard with a transition or a title, which is chosen on the page of settings.
-        ({ id, kind, cue }) => !cue && !(theirs.includes(id) && kind === 'font') && !elsewhere(id),
-      );
-      none.hidden = media.length > 0;
-      for (const [id, row] of rows)
-        if (!media.some((one) => one.id === id)) {
-          row.remove();
-          rows.delete(id);
-        }
-      media.forEach((one, i) => {
-        let row = rows.get(one.id);
-        if (!row) rows.set(one.id, (row = make(one)));
-        if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
-        const picture = thumbs.at(one.id, one.lasts / PARTS / 60);
-        const context = row.querySelector('canvas')!.getContext('2d')!;
-        if (one.kind === 'font') {
-          context.clearRect(0, 0, 192, 108);
-          context.font = 'bold 60px system-ui';
-          context.textAlign = 'center';
-          context.fillStyle = getComputedStyle(context.canvas).color;
-          context.fillText('Aa', 96, 76);
-        }
-        if (picture) cover(context, picture);
-      });
+    show,
+    came(ids) {
+      const media = listed();
+      // A voice comes by reading or recording a shot, and nobody who does that is looking for it here.
+      const theirs = media.filter((one) => ids.includes(one.id) && sortOf(one) !== 'voice');
+      const mine = sorted(theirs, sorted(media, asked).on);
+      if (!mine.on) return;
+      asked = mine.on;
+      show();
     },
   };
 }

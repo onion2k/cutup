@@ -5,7 +5,7 @@
  * the same moments, so that a point is one thing to add, to move and to take out.
  */
 import { findItem, limited, put, setEffects, type Change } from './edits';
-import type { Effect, FrameId, Item, Own, Place, Project } from './project';
+import type { Effect, Fit, FrameId, Item, Own, Place, Project } from './project';
 import { placed, placeIn } from './shapes';
 import { through, valueAt, type Point, type Varying } from './varying';
 
@@ -352,7 +352,7 @@ export function placedAt(project: Project, id: string, changes: Change, alone: b
   return placed(project, id, next, alone);
 }
 /** Has it lie in the middle of the frame, whole or filling it. What moves ready-made goes on doing so from there. */
-export function laid(project: Project, id: string, fit: 'whole' | 'fill', alone: boolean, line: number): Project {
+export function laid(project: Project, id: string, fit: 'whole' | Fit, alone: boolean, line: number): Project {
   const item = pictureOf(project, id)?.item;
   if (!item) return project;
   const { kind, by } = movementOf(item, project.frame);

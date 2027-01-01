@@ -1,7 +1,21 @@
 /** Everything there is to do on the page, by the mouse and by the keyboard, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BRICKS, colourAt, expect, go, item, lay, LEAVES, open, project, settings as apart, test, video } from './app';
+import {
+  BRICKS,
+  colourAt,
+  expect,
+  go,
+  item,
+  lay,
+  LEAVES,
+  open,
+  project,
+  settings as apart,
+  talk,
+  test,
+  video,
+} from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -497,6 +511,49 @@ test('files are dropped anywhere, and all of a lot is one step back', async ({ p
   await undo(page).click();
   expect((await project(page)).media).toEqual([]);
   await expect(page.getByRole('heading', { name: 'Make a video' })).toBeVisible();
+});
+
+test('the files of a video are listed one kind at a time', async ({ page }) => {
+  const kinds = page.getByRole('group', { name: 'Kind of file' });
+  const names = () => page.locator('#bin li:visible .name').allTextContents();
+  const on = kinds.locator('[aria-pressed="true"]');
+  const add = page.getByLabel('Add files');
+  await add.setInputFiles([picture('Leaves.svg', LEAVES), picture('Bricks.svg', BRICKS)]);
+  await expect.poll(names).toEqual(['Leaves.svg', 'Bricks.svg']);
+  await expect(kinds).toBeHidden();
+
+  // What was just added is what is on show, and of several kinds in one lot that which is on show already.
+  await add.setInputFiles(['smoke/clips/thirty.mp4', 'smoke/fonts/blocks.ttf']);
+  await expect(kinds.getByRole('button')).toHaveText(['Video', 'Pictures', 'Fonts']);
+  await expect(on).toHaveText('Video');
+  expect(await names()).toEqual(['thirty.mp4']);
+  await add.setInputFiles([{ ...talk('88'), name: 'Song.wav' }, picture('Ferns.svg', LEAVES)]);
+  await expect(on).toHaveText('Pictures');
+  await expect.poll(names).toEqual(['Leaves.svg', 'Bricks.svg', 'Ferns.svg']);
+  await add.setInputFiles([{ ...talk('88'), name: 'Hum.wav' }, picture('Moss.svg', LEAVES)]);
+  await expect.poll(names).toEqual(['Leaves.svg', 'Bricks.svg', 'Ferns.svg', 'Moss.svg']);
+
+  await kinds.getByRole('button', { name: 'Sound' }).focus();
+  await press(page, 'Enter');
+  // One of a lot may be read after the others.
+  await expect.poll(names).toEqual(['Song.wav', 'Hum.wav']);
+  await expect(kinds.getByRole('button', { name: 'Sound' })).toBeFocused();
+  await add.setInputFiles([picture('Reeds.svg', LEAVES), { ...talk('88'), name: 'Bell.wav' }]);
+  await expect.poll(names).toEqual(['Song.wav', 'Hum.wav', 'Bell.wav']);
+  await page.getByRole('button', { name: 'Remove Bell.wav' }).click();
+  // A change elsewhere leaves it where it is.
+  await page.getByRole('button', { name: 'Add Hum.wav to the timeline' }).click();
+  await expect(on).toHaveText('Sound');
+
+  // As the last of a kind goes another is on show, and undoing brings back the kind that was.
+  await page.getByRole('button', { name: 'Remove Song.wav' }).click();
+  await page.getByRole('button', { name: 'Remove Hum.wav' }).click();
+  await expect(on).toHaveText('Video');
+  expect(await names()).toEqual(['thirty.mp4']);
+  await expect(page.getByRole('button', { name: 'Add thirty.mp4 to the timeline' })).toBeFocused();
+  await undo(page).click();
+  await expect(on).toHaveText('Sound');
+  expect(await names()).toEqual(['Hum.wav']);
 });
 
 test('a video is no longer than what is left of it, and a waveform and small pictures are shown', async ({ page }) => {

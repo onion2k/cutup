@@ -34,6 +34,8 @@ import {
   type Appearing,
   type Effect,
   type FrameId,
+  isFit,
+  type Fit,
   type Item,
   type Layer,
   type Limited,
@@ -302,13 +304,13 @@ function whatOf(project: Project, given: Given, kind: Layer['kind']): What | und
 }
 
 /**
- * How something new lies in the frame. A video covers it, or each other shape would have bars beside it, but one goes in whole
+ * How something new lies in the frame. A video fills it, or each other shape would have bars beside it, but one goes in whole
  * where all the others of the project do, as a video is not to be half the one and half the other.
  */
 export function fitFor({ layers }: Project, what: What): Pick<Item, 'fit'> {
   if (what.kind !== 'video') return {};
   const others = layers.flatMap(({ items }) => items.filter((one) => one.what.kind === 'video'));
-  return others.length && others.every(({ fit }) => fit !== 'fill') ? {} : { fit: 'fill' };
+  return others.length && others.every(({ fit }) => !fit) ? {} : { fit: 'fill' };
 }
 
 /**
@@ -595,7 +597,7 @@ function held(varying: Varying, [least, most]: readonly [number, number]): Varyi
 export type Change = Partial<Place> & {
   readonly opacity?: Varying;
   readonly volume?: Varying;
-  readonly fit?: 'whole' | 'fill';
+  readonly fit?: 'whole' | Fit;
 };
 /** Where it is, how it lies in the frame, how solid and how loud. What is not said stays, and what is not a number changes nothing at all. */
 export function change(project: Project, id: string, changes: Change): Project {
@@ -613,8 +615,8 @@ export function change(project: Project, id: string, changes: Change): Project {
   }
   // What it says stays in the order it was in, or one with nothing changed would be told from what it was.
   const next = { ...found.item, place, opacity, volume };
-  const fills = (changes.fit ?? next.fit) === 'fill';
-  return replaced(project, found, fills ? { ...next, fit: 'fill' } : without(next, 'fit'));
+  const fit = changes.fit ?? next.fit;
+  return replaced(project, found, isFit(fit) ? { ...next, fit } : without(next, 'fit'));
 }
 
 /** All its effects, from the first that is put on it to the last. */
