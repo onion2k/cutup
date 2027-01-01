@@ -16,7 +16,7 @@ export interface Engine {
   /** How many moments of sound there are to each that `lasts` counts. */
   readonly step: number;
   /** At 1 it is as fast as the voice is by itself. */
-  speak(ids: Int32Array, speed: number): Spoken;
+  speak(ids: Int32Array, speed: number): Spoken | Promise<Spoken>;
 }
 /** At 24,000 moments to a second. */
 const STEP = 600;

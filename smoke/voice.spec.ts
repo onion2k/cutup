@@ -421,6 +421,29 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
   for (const one of asked) expect(one).toMatch(new RegExp(`^(blob:)?${own}/`));
 });
 
+test('a voice of Kokoro is fetched with an engine of its own, and says when each word is said', async ({ page }) => {
+  test.setTimeout(240_000);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await write(page, 'The tomato. A Zorblax test.');
+  await press(page, 'Voice: Heart').click();
+  await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Emma, even' });
+  await expect(page.getByText('some 97 MB is fetched for it')).toBeVisible();
+  await press(page, 'Back to editing').click();
+  await press(page, 'Read aloud what is left').click();
+  await expect(state(page, 1)).toContainText(/Fetching the voice, \d+%…/, { timeout: 20_000 });
+  await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 120_000 });
+  const { name, voice, words } = (await heard(page))[0]![0]!.file!;
+  expect([name, voice!.by]).toEqual(['Shot 1, Emma.wav', 'emma']);
+  expect(words!.map(({ says }) => says)).toEqual(['The', 'tomato.', 'A', 'Zorblax', 'test.']);
+  expect(words![2]!.from).toBeGreaterThanOrEqual(voice!.parts[0]!.ends);
+  expect(asked.filter((one) => /\/kokoro-\d+-/.test(one))).toHaveLength(24);
+  // Nothing of the other large model, and nothing from anywhere else, as what runs it would ask for by itself.
+  expect(asked.filter((one) => one.includes('/full-'))).toEqual([]);
+  const own = new URL(page.url()).origin;
+  for (const one of asked) expect(one).toMatch(new RegExp(`^(blob:)?${own}/`));
+});
+
 test('a video that is laid out stays together as its voice is read again slower', async ({ page }) => {
   await write(page, 'Hello there. This is a test.', 'Goodbye to all of you.');
   await press(page, 'Read aloud what is left').click();

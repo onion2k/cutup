@@ -1,6 +1,6 @@
 /** Speech made faster or slower: as long as was asked, as high as it was, and with nothing left out. */
 import { describe, expect, it } from 'vitest';
-import { stretched } from '../src/voices/stretch';
+import { atSpeed, stretched } from '../src/voices/stretch';
 
 const RATE = 24_000;
 const tone = (seconds: number, high: number) =>
@@ -39,4 +39,11 @@ it('is the very same at its own speed, and does nothing with nothing', () => {
   // Shorter than one piece.
   expect(stretched(tone(0.01, 300), 0.7, RATE)).toHaveLength(343);
   expect(stretched(new Float32Array(RATE), 1.3, RATE).every((one) => one === 0)).toBe(true);
+});
+
+it('words go along with what was said', () => {
+  const said = { sound: tone(1, 220), words: [{ says: 'one', from: 1200, to: 12_000 }] };
+  expect(atSpeed(said, 1.2, RATE).words).toEqual([{ says: 'one', from: 1000, to: 10_000 }]);
+  expect(atSpeed(said, 1, RATE)).toEqual(said);
+  expect(atSpeed({ sound: said.sound, words: [] }, 1.2, RATE)).not.toHaveProperty('words');
 });

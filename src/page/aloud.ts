@@ -94,7 +94,6 @@ export function createSpeaker(
   both.append(hears, again);
   const large = document.createElement('p');
   large.className = 'soft';
-  large.textContent = 'The first time, some 75 MB is fetched for it. It takes longer over a script than the others do.';
   element.append(by.element, large, speed.element, pause.element, both);
 
   return {
@@ -112,6 +111,8 @@ export function createSpeaker(
       // One that is offered no more is there for as long as it is the one that reads.
       by.show({ now: now.by, all: !its ? [...all, [now.by, `${now.by}, not known here`]] : its.past ? [...all, row(its)] : all }); // prettier-ignore
       large.hidden = !its?.full;
+      if (its?.full)
+        put(large, `The first time, some ${its.full} MB is fetched for it. It takes a while over a script.`);
       speed.show(now.speed);
       pause.show(now.pause);
       const some = toReadAgain(project).length > unread(project).length;

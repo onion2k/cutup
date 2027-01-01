@@ -149,6 +149,8 @@ pinned to a version whose browser is on this machine.
   `full.ts`: the full voices, which are Phonon itself, the model that taught those nine, run by the package `phonon-tts` of its makers. One model of 65 MB says them all, and comes in parts as that of `ears.ts` does,
   each voice being a quarter of a megabyte more, by `FULLS` in `vite.config.ts`. It reads words as they are written, without `english.ts`, says nothing of when each is said, and has one speed. `stretch.ts` makes what it said faster or slower.
   `align.ts`: when each word was, by a small voice that says the same and does tell: the two are laid beside each other by how they sound. What hears words was tried for it, and had one in thirty wrong by up to 0.6 s.
+  `kokoro.ts`: Emma, Lily, Lewis and Fable, which are Kokoro itself, run by ONNX Runtime, by the package `onnxruntime-web`. Its model, 92 MB, comes in parts too, by `SECOND` in `vite.config.ts`, and says how long each sound lasts, so its
+  words need no other voice. It can speak faster by itself, but swallowed the first word at 140%, so that is done to its sound as well. It knows the sounds of British dictionaries and wants them as they are, with `ɒ` and `ɜː`: `received.ts` has those, by `british/received.txt`, which `british/build.mjs` writes as well.
 - `src/ears/` hears the words in sound, in the worker alone, or the build would have it twice. `whisper/` is whisper.cpp made by its `build.sh`, from versions
   that are named there, and is held to its checksums. Its model, 57 MB, is not kept here: `models` in `vite.config.ts` fetches it into `models/` once, holds it to its
   checksum, and hands it out in parts. `words.ts`: which of what it gives was said, as words, and where in the sound each is. `ears.ts`: `open`, and `hear` for up to 30 s.
@@ -252,7 +254,7 @@ pinned to a version whose browser is on this machine.
   usual settings are to be worth seeing at full strength, and it comes on evenly from 0. How far it reaches is a part of the height and not a count of
   dots, or the file would not look as the preview does. The tests, the grid and the details take it up by themselves; one that moves, or that cuts some of the picture away, is named in `smoke/draw.spec.ts`.
 - **A look for a whole video:** `faded` in `GRADES` in `grading.ts`. The rows, the packs, the assistant and the tests take it up by themselves.
-- **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, says `full` in `voices.ts`, and has a small one in `openers.ts` to time its words by.
+- **A voice:** `miles` in `voices.ts`, in `openers.ts`, with how loud it is to be, and in `SPEAK` in `vite.config.ts`. `test/voices.slow.test.ts` takes it up by itself. Its licence and whoever made it go in `public/licences.txt`, and its size in `smoke/page.spec.ts`. A full one is as `hadley-full`, in `FULLS` instead, says in `voices.ts` how much is fetched, by `full`, and has a small one in `openers.ts` to time its words by. One of Kokoro is as `emma`, in `FULLS` too. `test/large.ts` has what they are held to.
 - **Something else to set of an item:** `opacity` in `showItem` in `inspector.ts`: a row, with how it changes and what it shows. It goes in an `away` unless nearly every video needs it.
 - **An edit an assistant can ask for:** `opacity` in `DOINGS` in `doing.ts`, saying what it did or refusing with why, with a test in `test/doing.test.ts`. The fuzzer asks for it by itself.
 - **A tool:** `punch` in `core/tools.ts`, its key and what it says in `page/tools.ts`, a button in `showItem`, a case in `test/tools.ts`, by which the fuzzer uses it, and a step
@@ -406,7 +408,7 @@ anything else that uses the graphics card slows it. Work is the worker's own tim
 
 - **Audit threshold:** high and critical fail; moderate is reported; an exception is written with why, and looked at again within
   90 days.
-- **Allowed licences:** MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD, Unlicense, and Unicode-3.0 and Zlib, which parts of `phonon-tts` are under; anything else asked about by name.
+- **Allowed licences:** MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD, Unlicense, and Unicode-3.0 and Zlib, which parts of `phonon-tts` are under; anything else asked about by name. MPL-2.0 was, and is allowed for Eigen alone, which is in ONNX Runtime: its source has a link in `public/licences.txt`.
   As Cutup itself is under the GPL 3.0, GPL-3.0-only and GPL-3.0-or-later may be taken in too. GPL-2.0-only may not, as the two cannot be given out together.
   Whatever of the GPL is given out with the page has a link to the source of that very version in `public/licences.txt`.
 - **Surviving mutants:** no mutation tool yet.
@@ -480,6 +482,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
+- How long a voice of Kokoro takes over a script on a Mac or a phone is not known: on the machine it was built on it took 1.4 times as long as it is said.
 - How a voice says names and rare words, which it guesses. Nobody but the owner has listened to them, to a few lines of each British one, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full ones read for themselves, and say tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.
 - Nobody has listened to a full voice slowed down or sped up, only what hears words, which understood five from 70% to 140%. How long one takes over a script on a Mac or a phone is not known: on the machine it was built on it read 1.5 times as fast
   as it is said. When its words are said was off by 0.04 s at the middle, 0.08 s for one in ten and 0.17 s at most, going by small voices timed by each other, at 189 words. It says A.I. wrong, and AI right.

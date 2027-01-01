@@ -4,29 +4,15 @@
  * what the British voices were taught with. They have the accent themselves, and only need telling where a word is another.
  */
 import list from './british/words.txt?bytes';
+import { asked } from './british/sounds';
+import { twinOf, unlisted } from './british/unlisted';
 import { bytesOf } from './bytes';
 import type { Guess, Lexicon } from './english';
 
-/** Letters that it can guess at. What else there is, such as a face, is not said by any voice. */
-const LATIN = /\p{Script=Latin}/u;
-
-let guessing: Promise<(word: string) => string> | undefined;
-/** A word that is in no list. What guesses at it is kept, unless it could not be had. */
+/** A word that is in no list, in the letters that the small voices know. */
 const guess: Guess = async (word) => {
-  if (!LATIN.test(word)) return word;
-  guessing ??= import('./guess').then(({ open }) => open());
-  try {
-    return (await guessing)(word);
-  } catch (error) {
-    guessing = undefined;
-    throw error;
-  }
-};
-
-/** A name has a capital where the list has none, and the other way about. */
-const twinOf = (word: string) => {
-  const [low, high] = [word.toLowerCase(), word.slice(0, 1).toUpperCase() + word.slice(1).toLowerCase()];
-  return word === low ? high : word === high ? low : undefined;
+  const said = await unlisted(word);
+  return said === undefined ? word : asked(said, word);
 };
 
 /** The list, over that of American English. */

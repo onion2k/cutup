@@ -75,6 +75,16 @@ const FULL = {
   size: 64_512_352,
   sha256: 'a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae',
 };
+/** What says the voices of Kokoro, 92 MB, and how long each sound lasts. */
+const KOKORO = 'onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29';
+const SECOND = {
+  name: 'kokoro',
+  does: 'says the voices of Kokoro',
+  path: 'models/kokoro-82m.q8.onnx',
+  url: `https://huggingface.co/${KOKORO}/onnx/model_quantized.onnx`,
+  size: 92_361_055,
+  sha256: 'c0c02b3299fd97c34ea92a98e6d41eaa1a739c8f77bf685aac34bd7b34c1132c',
+};
 /** The voices beside Heart, some 6 MB each. */
 const SPEAK: Readonly<Record<string, readonly [sha256: string, size: number]>> = {
   wren: ['9a48ecf23b295d7d1c6f5f59d87bcf88fa0b8d43b88d2f04bc77530e4b6b6340', 5753308],
@@ -87,7 +97,7 @@ const SPEAK: Readonly<Record<string, readonly [sha256: string, size: number]>> =
   edwin: ['504402db4acb29f69e73247a8782b13d9ef22a881de94f53c2f6802c51f5d38c', 6914412],
   hugh: ['4d6e7ec992c973ef097fbc08b838367160708f6f1a1ce0ddc31eef086f94e328', 5753308],
 };
-/** What the full voices go by beside that: how each sounds, a quarter of a megabyte, and what is the same for all. */
+/** What the full voices go by beside that: how each sounds, a quarter of a megabyte or half of one, and what is the same for all. */
 const [ALL, EACH] = [
   'gradium/phonon-31m-en/resolve/a924866d9e6e2ad91fc3c797d3ef28587f021026',
   'gradium/phonon-voices/resolve/48cc4f312168a83651a71485b58640f09ad4bc36/voices',
@@ -116,6 +126,10 @@ const FULLS: Readonly<Record<string, readonly [from: string, sha256: string, siz
   'hugh-full': [`${EACH}/YyKcxPG7iIgS3jsK.safetensors`, '3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a', 256_136], // prettier-ignore
   'edwin-full': [`${EACH}/zUCxzrOrugTSis03.safetensors`, 'ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e', 256_136], // prettier-ignore
   'teddy-full': [`${EACH}/Zn7g6NxLqXlJb7Qi.safetensors`, 'baea0ea9506f3237a5ebfc61afb7c72dbd189c5603b199ef42fbb00dbda379e0', 256_136], // prettier-ignore
+  emma: [`${KOKORO}/voices/bf_emma.bin`, '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73', 522_240],
+  lily: [`${KOKORO}/voices/bf_lily.bin`, '5e0ee32ebe64a467124976b14e69590746f1c4ce41a12b587a50c862edfea335', 522_240],
+  lewis: [`${KOKORO}/voices/bm_lewis.bin`, 'b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97', 522_240],
+  fable: [`${KOKORO}/voices/bm_fable.bin`, 'f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1', 522_240],
 };
 function voiceModel(name: string): Model | undefined {
   const [does, one, full] = [`has the voice ${name}`, SPEAK[name], FULLS[name]];
@@ -170,10 +184,10 @@ const models: Plugin = {
   name: 'models',
   enforce: 'pre',
   // The last of its name is what the build calls the script.
-  resolveId: (id) => (/^virtual:model\/(ears|full)(\/\1-\d+)?$/.test(id) ? `\0${id}` : undefined),
+  resolveId: (id) => (/^virtual:model\/(ears|full|kokoro)(\/\1-\d+)?$/.test(id) ? `\0${id}` : undefined),
   async load(id) {
     if (!id.startsWith('\0virtual:model/')) return undefined;
-    const its = [MODEL, FULL].find(({ name }) => name === id.split('/')[1])!;
+    const its = [MODEL, FULL, SECOND].find(({ name }) => name === id.split('/')[1])!;
     await modelHere(its);
     const which = /\d+$/.exec(id);
     if (!which) {
@@ -203,15 +217,20 @@ const voices: Plugin = {
   },
 };
 
-/** Phonon's own way to its engine, which the build would follow, and have 5 MB that nothing asks for: `full.ts` hands it over. */
+/** The ways that Phonon and ONNX Runtime have to their own engines, which the build would follow, and have 20 MB that nothing asks for: they are handed over. */
+const WAYS: Readonly<Record<string, string>> = {
+  '/phonon-tts/wasm/phonon_tts.js': "new URL('phonon_tts_bg.wasm', import.meta.url)",
+  '/ort.wasm.bundle.min.mjs': 'new URL("ort-wasm-simd-threaded.wasm",import.meta.url).href',
+};
 const handed: Plugin = {
   name: 'handed',
   apply: 'build',
   enforce: 'pre',
   transform(code, id) {
-    if (!id.includes('/phonon-tts/wasm/phonon_tts.js')) return undefined;
-    const less = code.replace("new URL('phonon_tts_bg.wasm', import.meta.url)", 'undefined');
-    if (less === code) throw new Error('Phonon asks for its engine in another way than it did.');
+    const way = Object.entries(WAYS).find(([path]) => id.includes(path))?.[1];
+    if (!way) return undefined;
+    const less = code.replaceAll(way, 'undefined');
+    if (less === code) throw new Error(`${id} asks for its engine in another way than it did.`);
     return { code: less, map: null };
   },
 };
@@ -238,8 +257,8 @@ export default defineConfig({
       // Those that take a minute are for the full check alone.
       ...(process.env.SLOW ? [] : ['test/**/*.slow.test.ts']),
     ],
-    // Its engine is a file that `bytes` makes a script of, which it does of no package that is left to node.
-    server: { deps: { inline: ['phonon-tts'] } },
+    // Their engines are files that `bytes` makes scripts of, which it does of no package that is left to node.
+    server: { deps: { inline: ['phonon-tts', 'onnxruntime-web'] } },
     testTimeout: 60_000,
   },
 });

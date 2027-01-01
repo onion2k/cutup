@@ -12,7 +12,7 @@ import letters from 'virtual:voice/full-letters';
 import { wordsBeside } from './align';
 import { bytesOf, gathered } from './bytes';
 import type { Reader } from './openers';
-import { stretched } from './stretch';
+import { atSpeed } from './stretch';
 
 /** How much is left to chance, as its makers have it, and where chance begins, so that it says the same each time. */
 const [CHANCE, SEED] = [0.3, 4242n];
@@ -67,12 +67,7 @@ export async function open(
         at += some.length;
       }
       if (!at) return { sound };
-      const words = wordsBeside(await small.read(sentence), sound, rate);
-      const later = (when: number) => Math.round(when / speed);
-      return {
-        sound: stretched(sound, speed, rate),
-        ...(words.length ? { words: words.map((one) => ({ ...one, from: later(one.from), to: later(one.to) })) } : {}),
-      };
+      return atSpeed({ sound, words: wordsBeside(await small.read(sentence), sound, rate) }, speed, rate);
     },
   };
 }

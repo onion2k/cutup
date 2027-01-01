@@ -96,3 +96,16 @@ export const fromEspeak = (said: string): string =>
   WRITTEN.reduce((all, [from, to]) => all.replaceAll(from, to), said.replace(/\([^)]*\)/g, ''))
     .replace(/[\^_\p{M}-]/gu, '')
     .trim();
+
+/** What is guessed at goes through what makes it American, which these two of its sounds are hidden from. */
+const HIDDEN: readonly (readonly [string, string])[] = [
+  ['ː', '\uE000'],
+  ['ɪə', 'ɪ\uE001ə'],
+];
+export const hidden = (said: string): string => HIDDEN.reduce((all, [one, as]) => all.replaceAll(one, as), said);
+/**
+ * What goes by a list of words, as a British dictionary has it: no `t` is said as Americans do in "city", and the vowel before
+ * an ending is one that is there.
+ */
+export const asReceived = (said: string): string =>
+  HIDDEN.reduce((all, [one, as]) => all.replaceAll(as, one), said.replaceAll('T', 't').replaceAll('ᵻ', 'ɪ'));

@@ -2,8 +2,9 @@
  * What all the voices share: English as the sounds it is said with, by a list of how words are said that guesses those it does
  * not have, and what a voice is asked for, a sentence at a time. All of it runs here, and asks nothing of anyone.
  */
+import { asReceived } from './british/sounds';
 import { bytesOf } from './bytes';
-import type { Engine } from './engine';
+import type { Engine, Spoken } from './engine';
 import { lettered } from './lettered';
 import { setEspeak } from './mesm/frontend/espeak_chain.mjs';
 import { g2p, useFullLexicon } from './mesm/frontend/misaki_lite.mjs';
@@ -127,6 +128,14 @@ export const british = once(async () => {
   return soundsBy(lexicon, guess);
 });
 
+/** And how they do in the sounds of their own dictionaries. */
+export const received = once(async () => {
+  const [, its] = await Promise.all([openList(), import('./received')]);
+  const { lexicon, guess } = await its.received();
+  const sounds = soundsBy(lexicon, guess);
+  return async (text: string) => asReceived(await sounds(text));
+});
+
 /** A voice, of an engine that is opened meanwhile, that is to be so many times as loud. */
 export async function readerOf(opening: Promise<Engine>, gain: number, sounds = american): Promise<Reader> {
   const [engine, soundsOf] = await Promise.all([opening, sounds()]);
@@ -135,7 +144,8 @@ export async function readerOf(opening: Promise<Engine>, gain: number, sounds = 
     gain,
     async read(sentence, speed = 1) {
       const pieces = piecesOf(await soundsOf(sentence), engine.most - 12);
-      const said = pieces.map((one) => engine.speak(tokenize(one), speed));
+      const said: Spoken[] = [];
+      for (const one of pieces) said.push(await engine.speak(tokenize(one), speed));
       const whole = new Float32Array(said.reduce((sum, { sound }) => sum + sound.length, 0));
       let at = 0;
       const times = said.map(({ sound, lasts }, i) => {

@@ -347,7 +347,7 @@ export function createAssistant({
     read_aloud: tool(
       'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English. In a video with nothing in it yet it brings a title and credits, as a film does. How it reads is kept for the whole project',
       {
-        voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${OFFERED.map((one) => `${one.id} is ${one.like}, of the ${one.who}`).join('; ')}. Those that end in -full sound the most like somebody, and take several times as long` }, // prettier-ignore
+        voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${OFFERED.map((one) => `${one.id} is ${one.like}, of the ${one.who}`).join('; ')}. Those that end in -full sound the most like somebody, as do emma, lily, lewis and fable, and take several times as long` }, // prettier-ignore
         speed: { is: 'number', least: TEMPO.least / 100, most: TEMPO.most / 100, words: 'How fast, 1 being as the voice is by itself' }, // prettier-ignore
         pause: { is: 'number', least: PAUSES.least / 100, most: PAUSES.most / 100, words: 'How long it stops between two sentences, in seconds. 0.3 is usual' }, // prettier-ignore
         again: { is: 'flag', words: 'Whether those that a voice read otherwise are read again as well. What somebody recorded never is' }, // prettier-ignore

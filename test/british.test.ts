@@ -65,7 +65,7 @@ describe('a word that is in no list', () => {
     expect(await here!('a Zorblax, with Kubernetes')).toBe('ɐ zˈɔɹblæks, wɪð kˌubənˈɛtiz');
     expect(await here!('naïve façade')).toBe('nIˈiv fəsˈɑɹd');
     // All of it, where it is more than one sentence to eSpeak NG.
-    expect((await open())('Zorb. Klax.')).toBe('zˈɔɹb klˈæks');
+    expect((await open())('Zorb. Klax.')).toBe('zˈɔːb klˈaks');
     // What it is asked first and last is no matter, nor how often.
     expect(await here!('Zorblax')).toBe(await here!('Zorblax'));
   });

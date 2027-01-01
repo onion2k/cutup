@@ -2,6 +2,7 @@
  * Speech made faster or slower, as high as it was. It is taken apart into short pieces, which are laid over each other closer or
  * farther apart than they were, each from a little before or after its place, where it goes on best from the one before.
  */
+import type { Said } from './openers';
 
 /** How long a piece is, and how far from its place one may be taken, in seconds. The lowest voices swing 80 times in one. */
 const [PIECE, ABOUT] = [0.03, 0.008];
@@ -47,4 +48,13 @@ export function stretched(sound: Float32Array<ArrayBuffer>, speed: number, rate:
     }
   }
   return made;
+}
+
+/** What was said, with its words, at another speed than it was said at. */
+export function atSpeed({ sound, words }: Said, speed: number, rate: number): Said {
+  const later = (when: number) => Math.round(when / speed);
+  return {
+    sound: stretched(sound, speed, rate),
+    ...(words?.length ? { words: words.map((one) => ({ ...one, from: later(one.from), to: later(one.to) })) } : {}),
+  };
 }

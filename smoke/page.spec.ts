@@ -90,7 +90,7 @@ test('all there is to download is small, but for a voice and what hears words, w
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
   expect(
     size(
-      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|british|guess|ears)-)/,
+      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|emma|lily|lewis|fable|kokoro|british|received|unlisted|guess|ears)-)/,
     ).reduce((sum, one) => sum + one, 0),
   ).toBeLessThan(750);
   // There is one of it, and not another for the page.
@@ -117,6 +117,13 @@ test('all there is to download is small, but for a voice and what hears words, w
   expect(each).toHaveLength(17);
   expect(Math.max(...each)).toBeLessThan(300);
   expect(readdirSync('dist/assets').filter((name) => /wasm|phonon_tts/.test(name))).toEqual([]);
+  // So do those of Kokoro, which are 24 parts of a model, what runs it, and a list of how words are said.
+  expect(readdirSync('dist/assets').filter((name) => name.startsWith('kokoro-'))).toHaveLength(25);
+  expect(Math.max(...size(/^kokoro-(?!\d)/))).toBeLessThan(5500);
+  expect(Math.max(...size(/^(emma|lily|lewis|fable)-/))).toBeLessThan(600);
+  const words = size(/^received-/);
+  expect(words).toHaveLength(1);
+  expect(words[0]).toBeLessThan(1500);
   // What hears words is a script of code and 15 of its model, and there is one of each.
   const ears = readdirSync('dist/assets').filter((name) => name.startsWith('ears-'));
   expect(ears).toHaveLength(16);
