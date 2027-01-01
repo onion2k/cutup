@@ -16,7 +16,7 @@ import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
-import { lengthOf, newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
+import { lengthOf, newProject, overlapAt, type Effect, type Item, type Project, type Shot } from '../src/core/project';
 import { outlineOf } from '../src/core/outline';
 import * as posts from '../src/core/post';
 import * as plan from '../src/core/plan';
@@ -236,7 +236,10 @@ function speak(project: Project, random: Random): Done {
       if (there.items.length !== old.items.length) return 'it is not in as many pieces';
       // One that is over another waits, or it would be over before that is.
       const { items, i, item: first } = edits.findItem(next, there.items[0]!.id)!;
-      const waits = i > 0 && first.at > old.items[0]!.at && endOf(items[i - 1]!) === endOf(first);
+      // So does one that came over a sound which is longer now, by which it is over that for just as long as it was.
+      const was = edits.findItem(file, old.items[0]!.id)!;
+      const over = i > 0 && overlapAt(items, i) === overlapAt(was.items, was.i);
+      const waits = i > 0 && first.at > old.items[0]!.at && (endOf(items[i - 1]!) === endOf(first) || (over && overlapAt(items, i) > 0)); // prettier-ignore
       if (first.at !== old.items[0]!.at && !lined && !waits) return 'it begins at another time';
       if ((there.media.captions?.length ?? 0) !== (old.media.captions?.length ?? 0)) return 'captions are gone';
       if (!same(all(next).map(({ id }) => id).sort(), all(file).map(({ id }) => id).sort())) return 'something is gone, or new'; // prettier-ignore
@@ -334,7 +337,8 @@ function shoot(project: Project, random: Random): Done {
     const place = (one: Item) => script.findIndex((shot) => shot.id === one.shot);
     // Where any were on more than one layer, it is the first of those that is put in order.
     const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
-    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one)) : undefined;
+    // Of several of its shot any may take it.
+    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one) && !all(next).some((its) => its.id === one.id && isEmpty(its))) : undefined; // prettier-ignore
     // One that goes in a place leaves a video as somebody laid it out.
     const isLaid = waits && lineUp(project, { cards: false }) !== project;
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
