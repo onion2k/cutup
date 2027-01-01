@@ -1,6 +1,6 @@
 /** Playing: the picture, its videos and the sound, all kept in step. */
 import type { Page } from '@playwright/test';
-import { expect, go, item, lay, mediaOf, numbers, open, test, video, WHOLE } from './app';
+import { expect, go, item, lay, mediaOf, numbers, open, shown, test, video, WHOLE } from './app';
 
 const PLAYS = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }; // prettier-ignore
 test.use({ launchOptions: PLAYS });
@@ -215,4 +215,29 @@ test('it goes on playing once a lost graphics card is given back', async ({ page
   const { frame, numbers: seen } = await numbers(page, WHOLE);
   expect(frame).toBeGreaterThan(15);
   expect(seen).toEqual([frame]);
+});
+
+test('what goes on round a clip in a shape unlike its own takes little longer to draw than the clip', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const [tall] = (await open(page, 'tall.mp4')) as [string];
+  await lay(page, [item('n1', 0, 30, video(tall))]);
+  const drawn = (fit: 'fill' | 'cover') => [{ layer: 'a', one: shown('n1', video(tall), { seconds: 0.35, fit }) }];
+  // In turns, so that whatever else the machine does is in both. The first of each makes things ready.
+  const [round, alone] = await page.evaluate(
+    async (both) => {
+      const took: number[][] = both.map(() => []);
+      for (let i = 0; i < 12; i++)
+        for (const [which, seen] of both.entries()) {
+          const began = performance.now();
+          await window.cutup.stage.see(seen);
+          if (i) took[which]!.push(performance.now() - began);
+        }
+      return took.map((all) => all.sort((a, b) => a - b)[5]!);
+    },
+    [drawn('fill'), drawn('cover')],
+  );
+  // It was 15 times as long, and a tall video took six times as long to save, when each dot was worked out by itself.
+  expect(round! / alone!).toBeLessThan(8);
 });
