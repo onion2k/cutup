@@ -540,11 +540,19 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
   const add = page.getByLabel('Add files');
   await add.setInputFiles([picture('Leaves.svg', LEAVES), picture('Bricks.svg', BRICKS)]);
   await expect.poll(names).toEqual(['Leaves.svg', 'Bricks.svg']);
-  await expect(kinds).toBeHidden();
+  // Sound has its place before there is any, and a way to have some made.
+  await expect(kinds.getByRole('button')).toHaveText(['Pictures', 'Sound']);
+  const create = page.locator('#this-video').getByRole('button', { name: 'Create sounds' });
+  await expect(create).toBeHidden();
+  await kinds.getByRole('button', { name: 'Sound' }).click();
+  await expect(create).toBeVisible();
+  await expect(page.locator('#no-sound')).toBeVisible();
+  expect(await names()).toEqual([]);
+  await kinds.getByRole('button', { name: 'Pictures' }).click();
 
   // What was just added is what is on show, and of several kinds in one lot that which is on show already.
   await add.setInputFiles(['smoke/clips/thirty.mp4', 'smoke/fonts/blocks.ttf']);
-  await expect(kinds.getByRole('button')).toHaveText(['Video', 'Pictures', 'Fonts']);
+  await expect(kinds.getByRole('button')).toHaveText(['Video', 'Pictures', 'Sound', 'Fonts']);
   await expect(on).toHaveText('Video');
   expect(await names()).toEqual(['thirty.mp4']);
   await add.setInputFiles([{ ...talk('88'), name: 'Song.wav' }, picture('Ferns.svg', LEAVES)]);
@@ -568,15 +576,22 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
   await page.getByRole('button', { name: 'Add Hum.wav to the timeline' }).click();
   await expect(on).toHaveText('Sound');
 
-  // As the last of a kind goes another is on show, and undoing brings back the kind that was.
+  // As the last sound goes its place stays, with the way to another.
   await page.getByRole('button', { name: 'Remove Song.wav' }).click();
   await page.getByRole('button', { name: 'Remove Hum.wav' }).click();
+  await expect(on).toHaveText('Sound');
+  await expect(create).toBeFocused();
+  await undo(page).click();
+  await expect(page.locator('#no-sound')).toBeHidden();
+  expect(await names()).toEqual(['Hum.wav']);
+  // As the last of another kind goes another is on show, and undoing brings back the kind that was.
+  await kinds.getByRole('button', { name: 'Fonts' }).click();
+  await page.getByRole('button', { name: 'Remove blocks.ttf' }).click();
   await expect(on).toHaveText('Video');
   expect(await names()).toEqual(['thirty.mp4']);
   await expect(page.getByRole('button', { name: 'Add thirty.mp4 to the timeline' })).toBeFocused();
   await undo(page).click();
-  await expect(on).toHaveText('Sound');
-  expect(await names()).toEqual(['Hum.wav']);
+  await expect(on).toHaveText('Fonts');
 });
 
 test('either side is made wider, narrower or hidden, and stays so', async ({ page }) => {
