@@ -123,7 +123,7 @@ pinned to a version whose browser is on this machine.
     `Grade.glsl` is the one that grades. Its curve is worked out again in `curve.ts`, to be drawn on the page, and a test holds the two to each other.
   - The page hands the shaders over, in `ready`, and the workers have none of their own, or each would be downloaded twice. The build writes them
     as short as they can be, by `build/squeeze.ts`, which keeps what `shader.ts` reads of them and the names that are not their own.
-  - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. All colours in it are multiplied by
+  - `passes.ts`: what `seenAt` says, as a plain list of what to draw. `compositor.ts` draws that list. What goes on round a clip is drawn small first and then laid, or a tall video would take six times as long to save. All colours in it are multiplied by
     how solid they are, but inside a transition that says `Alpha: straight`. Sizes are in pixels of the whole frame, however small it is drawn.
   - `card.ts`: draws a card to a picture as large as the frame, and again only when what it says or how it looks has changed. The page hands over
     its fonts and pictures by `handOver` in `stage.ts`, before the first frame that is to have them.

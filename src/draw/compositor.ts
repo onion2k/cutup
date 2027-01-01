@@ -69,13 +69,15 @@ void main() {
 /**
  * The same with its edges going on to those of the frame: right beside it just what is at the edge, and farther out more and
  * more of what is along there, run together. So a plain ground goes on as it is, and of anything else a soft glow is left.
+ * That takes far too long to work out for each dot of a frame. It is drawn `rough` first, in a small picture, and only beside
+ * the picture, where it would be seen, is it worked out for each dot.
  */
 const AROUND_FRAGMENT = `${START}
-uniform sampler2D source;
-uniform vec2 half_;
-uniform float opacity, around, grain;
+uniform sampler2D source, glow;
+uniform vec2 half_, canvas;
+uniform float opacity, around, grain, cell;
 uniform int quarter;
-uniform bool small;
+uniform bool small, rough;
 in vec2 at;
 out vec4 colour;
 vec2 turned(vec2 uv) {
@@ -85,15 +87,7 @@ vec2 turned(vec2 uv) {
   if (quarter == 4) return vec2(uv.x, 1.0 - uv.y);
   return uv;
 }
-void main() {
-  vec2 uv = turned(at / half_ * 0.5 + 0.5);
-  vec4 within = small ? texture(source, uv) : textureLod(source, uv, 0.0);
-  vec2 past = max(abs(at) - half_, 0.0);
-  float far = length(past);
-  if (far == 0.0) {
-    colour = within * opacity;
-    return;
-  }
+vec4 along_edge(vec2 past, float far) {
   vec2 edge = clamp(at, -half_, half_);
   // Along the edge, over as much of it as it is away, up to a third of the picture.
   vec2 along = past.yx / far;
@@ -107,8 +101,26 @@ void main() {
     sum += textureLod(source, turned(there / half_ * 0.5 + 0.5), level) * weight;
     all += weight;
   }
-  colour = sum / all * opacity * around;
+  return sum / all;
+}
+void main() {
+  vec2 uv = turned(at / half_ * 0.5 + 0.5);
+  vec4 within = small ? texture(source, uv) : textureLod(source, uv, 0.0);
+  vec2 past = max(abs(at) - half_, 0.0);
+  float far = length(past);
+  if (rough) colour = far == 0.0 ? within : along_edge(past, far);
+  else if (far == 0.0) colour = within * opacity;
+  else {
+    // So near that a dot of the small picture could have something of what is within in it, it is not gone by.
+    float by = smoothstep(cell, 3.0 * cell, far);
+    vec4 its = by > 0.0 ? texture(glow, gl_FragCoord.xy / canvas) : vec4(0.0);
+    if (by < 1.0) its = mix(along_edge(past, far), its, by);
+    colour = its * opacity * around;
+  }
 }`;
+/** How many dots the longer side of that small picture has at least, and how many of the frame go in one of its own at most. */
+const ROUGH = 120;
+const MOST_ROUGH = 8;
 const JOIN_VERTEX = `${START}
 out vec2 cut_uv;
 void main() {
@@ -224,6 +236,8 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   >();
   let frame: Size = { width: canvas.width, height: canvas.height };
   let sides = { from: aside(), to: aside() };
+  /** What goes on round a picture, drawn small, once there is any. */
+  let glow: (Size & ReturnType<typeof aside>) | undefined;
   /** Something to read where there is nothing yet. */
   const blank = aside({ width: 1, height: 1 }).texture;
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -249,7 +263,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   function lay({ source, to, middle, half, turn, opacity, around }: Pass & { kind: 'place' }): void {
     const made = source === SHOT ? shot : undefined;
     const picture = made ? undefined : pictures.get(source)!;
-    onto(to);
+    if (!around) onto(to);
     bind(0, made ? made.now.texture : picture!.texture);
     // One far larger than it is seen is averaged down, or it would shimmer as it moves. A shot is as large as it is laid.
     const dot = frame.width / canvas.width;
@@ -261,7 +275,24 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     }
     const grain = (made ?? picture!).width / (half[0] * 2);
     const quarter = picture ? picture.turn / 90 : 4;
-    rectangle({ small, dot, frame, middle, half, turn, opacity, quarter, ...(around ? { around, grain } : {}) });
+    const its = { small, dot, frame, middle, half, turn, opacity, quarter };
+    if (!around) return rectangle(its);
+    const by = Math.min(MOST_ROUGH, Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) / ROUGH)));
+    if (!glow) {
+      gl.activeTexture(gl.TEXTURE1);
+      const size = { width: Math.ceil(canvas.width / by), height: Math.ceil(canvas.height / by) };
+      glow = { ...size, ...aside(size) };
+    }
+    into(glow, glow);
+    // It is read as another is drawn, and not in this, in which it is drawn itself.
+    bind(1, blank);
+    gl.activeTexture(gl.TEXTURE0);
+    rectangle({ ...its, around, grain, rough: true });
+    outOf();
+    onto(to);
+    bind(1, glow.texture);
+    gl.activeTexture(gl.TEXTURE0);
+    rectangle({ ...its, around, grain, cell: by * dot });
   }
   /** What is bound, as a rectangle in a frame. */
   function rectangle(its: {
@@ -276,9 +307,12 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     /** Of one whose edges go on: how solid those are, and how many dots of the picture there are to one of the frame. */
     around?: number;
     grain?: number;
+    /** That only the small picture of it is drawn, or how many dots of the frame go in one of that. */
+    rough?: boolean;
+    cell?: number;
   }): void {
     // prettier-ignore
-    const { small, dot, frame, middle, half, turn, opacity, quarter, around, grain = 1 } = its;
+    const { small, dot, frame, middle, half, turn, opacity, quarter, around, grain = 1, rough = false, cell = 1 } = its;
     const program = around ? rounded : place;
     gl.useProgram(program.program);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small || around ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
@@ -297,6 +331,10 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       gl.uniform1f(program.at('around'), around);
       gl.uniform1f(program.at('grain'), grain);
       gl.uniform1i(program.at('small'), Number(small));
+      gl.uniform1i(program.at('glow'), 1);
+      gl.uniform1i(program.at('rough'), Number(rough));
+      gl.uniform1f(program.at('cell'), cell);
+      gl.uniform2f(program.at('canvas'), canvas.width, canvas.height);
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -398,6 +436,8 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       Object.values(sides).forEach(away);
       gl.activeTexture(gl.TEXTURE0);
       sides = { from: aside(), to: aside() };
+      if (glow) away(glow);
+      glow = undefined;
     },
     take(key, picture, as) {
       const was = pictures.get(key);
