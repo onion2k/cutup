@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { maker, makerAt } from './build/maker';
 import { squeezed } from './build/squeeze';
 
 /** The headers that are sent with every page, so that the built site is tried under them. */
@@ -15,6 +16,18 @@ function liveHeaders(): Record<string, string> {
   return Object.fromEntries(
     [...(section ?? '').matchAll(/^ +([A-Z][\w-]+) = "(.*)"$/gm)].map(([, name, value]) => [name!, value!]),
   );
+}
+
+/**
+ * The same, but where this computer has what makes sounds: there the page may ask the server that it came from, which is on the
+ * same computer, and no other. What the user hands over goes nowhere else either way.
+ */
+function servedHeaders(): Record<string, string> {
+  const all = liveHeaders();
+  const [policy, none] = ['Content-Security-Policy', "connect-src 'none'"];
+  if (!makerAt()) return all;
+  if (!all[policy]?.includes(none)) throw new Error('The page may open connections already, or is said to otherwise.');
+  return { ...all, [policy]: all[policy].replace(none, "connect-src 'self'") };
 }
 
 /** Shaders as `build/squeeze.ts` writes them, which is at half their length. */
@@ -236,7 +249,7 @@ const handed: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [shaders, bytes, noFiles, models, voices, handed],
+  plugins: [shaders, bytes, noFiles, models, voices, handed, maker()],
   // Relative, so that the built site works from any folder it is served from.
   base: './',
   // There is one script and nothing to load before it.
@@ -248,7 +261,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 8000,
   }, // A voice is one, fetched as it is wanted.
   worker: { format: 'es', plugins: () => [bytes, noFiles, models, voices, handed] },
-  preview: { headers: liveHeaders() },
+  preview: { headers: servedHeaders() },
   // Those of the browser's own decoders are run by vitest.browser.config.ts.
   test: {
     include: ['test/**/*.test.ts'],

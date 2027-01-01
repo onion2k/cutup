@@ -62,6 +62,7 @@ import { createPreviews, thumbOf } from './previews';
 import { createLining } from './lining';
 import { timeOf } from './times';
 import type { Scripting } from './scripting';
+import type { Sounding } from './sounding';
 import { createSaved } from './saved';
 import { createSaver } from './saver';
 import { createSettings } from './settingspage';
@@ -259,6 +260,7 @@ const guiding = createGuiding(() => editor.project, {
   silences: () => hushing.all(),
   cards: () => addThem(),
   music: () => find('music').click(),
+  sounds: () => openSounds(),
   even() {
     editor.edit((from) => setEvened(from, {}));
     done('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
@@ -441,6 +443,32 @@ const noLibrary = (error: unknown) => {
   if (!library) shelved = undefined;
   tell('The library could not be opened. Reload the page to try again.');
 };
+
+/** The page that music and effects are made on, which is over the rest. What was made on it stays until the page is loaded again. */
+let sounding: Promise<Sounding> | undefined;
+function openSounds(): void {
+  (sounding ??= Promise.all([import('./sounding'), withLibrary(), withPacks()]).then(
+    ([{ createSounding }, library, packs]) =>
+      createSounding({
+        ...{ library, packs, say },
+        project: () => editor.project,
+        look: (file) => look(file, (lasts) => sound.open('a take', file, lasts)).finally(() => sound.close('a take')),
+      }),
+  ))
+    .then((its) => {
+      library?.quiet();
+      void playing.pause();
+      its.open();
+    })
+    .catch((error: unknown) => {
+      console.warn(error);
+      sounding = undefined;
+      tell('The page for sounds could not be opened. Reload the page to try again.');
+    });
+}
+document.addEventListener('click', ({ target }) => {
+  if ((target as Element).closest('[data-sounds]')) openSounds();
+});
 
 /**
  * What is pressed in a panel before its own code has come, which would do nothing and say nothing. It is done once the code is

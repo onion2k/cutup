@@ -213,6 +213,9 @@
             </section>
             <section id="settings-sounds" aria-labelledby="settings-sounds-title">
               <h3 id="settings-sounds-title" tabindex="-1">Sounds</h3>
+              <div class="choices">
+                <button type="button" data-sounds>Create sounds</button>
+              </div>
             </section>
             <section id="settings-captions" aria-labelledby="settings-captions-title" hidden>
               <h3 id="settings-captions-title" tabindex="-1">Captions</h3>
@@ -307,6 +310,7 @@
                   accept="image/*,video/*,audio/*,.cutupclips"
                   multiple
               /></label>
+              <button type="button" data-sounds>Create sounds</button>
               <p id="library-said" role="status"></p>
               <ul id="library-clips" aria-label="Library"></ul>
               <button id="library-more" type="button" hidden>Show more</button>

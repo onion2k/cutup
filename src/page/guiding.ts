@@ -23,6 +23,7 @@ export interface Does {
   readonly silences: () => void;
   readonly cards: () => void;
   readonly music: () => void;
+  readonly sounds: () => void;
   readonly even: () => void;
   readonly prompter: () => void;
   /** Has what only a picture of it tells looked at too. */
@@ -109,13 +110,15 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
       silences.title = 'Finds where nobody speaks in all your clips, and shows it before anything is cut';
       const music = button('Add music', does.music);
       music.title = 'It ends with your video, and goes quieter wherever somebody speaks';
+      const sounds = button('Create sounds', does.sounds);
+      sounds.title = 'Opens a page where music and effects are made from what you write';
       const even = button('Match colours', does.even);
       even.title = 'Makes the light and the colours of your clips more alike';
       const cards = button('', does.cards);
       cards.title = 'Puts them before and after all there is, as your pack has them';
       const better = document.createElement('div');
       better.className = 'part';
-      better.append(heading('Enhance video'), group(cards, silences, music, even));
+      better.append(heading('Enhance video'), group(cards, silences, music, sounds, even));
       const checks = document.createElement('div');
       checks.className = 'part';
       const found = worth.list();

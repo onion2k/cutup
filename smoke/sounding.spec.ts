@@ -1,0 +1,143 @@
+/** The page that sounds are made on: asked for, listened to, kept in the library and in a pack, and used. What makes them is `maker.mjs`. */
+import { writeFileSync } from 'node:fs';
+import type { Locator, Page } from '@playwright/test';
+import { chooser, expect, item, lay, LEAVES, open, project, test } from './app';
+
+// The server that has something that makes sounds. See playwright.config.ts.
+test.use({ baseURL: `http://localhost:${Number(process.env.SMOKE_PORT ?? 5257) + 1}` });
+
+const sounds = (page: Page): Locator => page.getByRole('dialog', { name: 'Create sounds' });
+const takes = (page: Page) => sounds(page).getByRole('list', { name: 'Takes' }).getByRole('listitem');
+/** Goes there from the library, as somebody does who looks for a sound in it. */
+const begin = async (page: Page) => {
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.locator('#library').getByRole('button', { name: 'Create sounds' }).click();
+  await expect(sounds(page).getByRole('button', { name: 'Create 3 takes' })).toBeVisible();
+};
+const said = (page: Page) => sounds(page).getByRole('status');
+
+test('an effect is made, kept, and is what a transition sounds like', async ({ page }) => {
+  await begin(page);
+  const on = sounds(page);
+  // There is nothing to make until something is said.
+  await expect(on.getByRole('button', { name: 'Create 3 takes' })).toBeDisabled();
+  await on.getByRole('button', { name: 'Effect' }).click();
+  await on.getByLabel('Start from').selectOption('Whoosh');
+  await expect(on.getByLabel('How it is to sound')).toHaveValue('Fast cinematic whoosh transition');
+  await expect(on.getByRole('spinbutton', { name: 'Length' })).toHaveValue('2');
+  await on.getByRole('spinbutton', { name: 'Takes' }).fill('2');
+  await on.getByRole('spinbutton', { name: 'Takes' }).press('Enter');
+  await expect(takes(page)).toHaveCount(2);
+  await expect(said(page)).toHaveText('2 takes are there to listen to.');
+  // The newest first.
+  await expect(takes(page).first().getByLabel('Name', { exact: true })).toHaveValue('Whoosh 2');
+  await expect(
+    takes(page)
+      .first()
+      .getByRole('button', { name: /^Keep in/ }),
+  ).toHaveCount(1);
+
+  const mine = takes(page).first();
+  await mine.getByLabel('Name', { exact: true }).fill('Swish');
+  await mine.getByRole('button', { name: 'Keep in the library' }).click();
+  await expect(said(page)).toHaveText(/^Swish\.\w+ is in the library\.$/);
+  await expect(mine.getByRole('button', { name: 'In the library' })).toBeDisabled();
+  await takes(page).last().getByRole('button', { name: /^Delete/ }).click(); // prettier-ignore
+  await expect(takes(page)).toHaveCount(1);
+  await on.getByRole('button', { name: 'Back to editing' }).click();
+  await expect(page.locator('#library-clips')).toContainText('Swish');
+  await expect(page.locator('#library-clips')).toContainText('for Whoosh');
+
+  const [leaves] = (await open(page, LEAVES)) as [string];
+  const image = { kind: 'image', media: leaves } as const;
+  await lay(page, [item('n101', 0, 60, image), item('n102', 40, 100, image, { transition: { id: 'WhipPan', settings: {} } })]); // prettier-ignore
+  await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, cues: { volume: 1 } })));
+  const cue = async () => (await project(page)).media.find(({ cue }) => cue)?.cue;
+  // The tone is loudest half way through its 2 seconds, which is 30 frames in, but for what an MP3 is off by.
+  await expect.poll(cue).toMatchObject({ of: 'whoosh' });
+  expect(Math.abs((await cue())!.hit - 3000)).toBeLessThan(60);
+  // And it can be chosen by its name.
+  await page.locator('#to-settings').click();
+  await expect(chooser(page, 'Whoosh').locator('option:checked')).toHaveText('Swish');
+  // The same page is led to from there, and what is left on it is there still.
+  await page.locator('#settings').getByRole('button', { name: 'Create sounds' }).click();
+  await expect(takes(page)).toHaveCount(1);
+});
+
+test('music is made from words, kept in the pack that is on, and put in a video', async ({ page }) => {
+  await page.locator('#wearing').click();
+  await page.locator('#looks').getByRole('button', { name: 'Playbill' }).click();
+  await expect.poll(async () => (await project(page)).pack?.from?.name).toBeTruthy();
+  const { name, made } = (await project(page)).pack!.from!;
+  await begin(page);
+  const on = sounds(page);
+  await on.getByLabel('How it is to sound').fill('slow warm piano, 80 bpm');
+  await on.getByRole('spinbutton', { name: 'Length' }).fill('10');
+  await on.getByRole('spinbutton', { name: 'Takes' }).fill('1');
+  await on.getByRole('spinbutton', { name: 'Takes' }).press('Tab');
+  await on.getByRole('button', { name: 'Create 1 take' }).click();
+  await expect(takes(page)).toHaveCount(1);
+  await takes(page).getByRole('button', { name: `Keep in ${name}` }).click(); // prettier-ignore
+  await expect(said(page)).toHaveText(new RegExp(`^Slow warm piano 1\\.\\w+ is in ${name}\\.$`));
+  await on.getByRole('button', { name: 'Back to editing' }).click();
+  // The pack was made again, and this video is not told to update for it.
+  expect((await project(page)).pack!.from!.made).toBe(made + 1);
+  await expect(page.locator('#update')).toBeHidden();
+  await page.getByRole('button', { name: 'This video' }).click();
+  await page.getByRole('button', { name: /^Add Slow warm piano 1\.\w+ to the timeline$/ }).click();
+  await expect.poll(async () => (await project(page)).layers.find(({ kind, items }) => kind === 'sound' && items.length)?.items.length).toBe(1); // prettier-ignore
+});
+
+test('it can be stopped, says what went wrong, and goes on', async ({ page, wrong }) => {
+  await begin(page);
+  const on = sounds(page);
+  const words = on.getByLabel('How it is to sound');
+  await words.fill('slow');
+  await on.getByRole('button', { name: 'Create 3 takes' }).click();
+  await expect(words).toBeDisabled();
+  await on.getByRole('button', { name: 'Stop' }).click();
+  await expect(words).toBeEnabled();
+  await words.fill('a broken one');
+  await on.getByRole('button', { name: 'Create 3 takes' }).click();
+  await expect(said(page)).toHaveText('The model could not make it.');
+  await expect(takes(page)).toHaveCount(0);
+  // The browser says so too, and nothing else.
+  expect(wrong.splice(0)).toEqual([expect.stringContaining('500')]);
+  // What is ready-made can be tried, and one's own words come back.
+  await on.getByLabel('Start from').selectOption('Tense');
+  await expect(words).toHaveValue(/^Dark minimal/);
+  await on.getByLabel('Start from').selectOption('My own words');
+  await expect(words).toHaveValue('a broken one');
+  // The server is gone.
+  await page.route('**/maker', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await on.getByRole('button', { name: 'Create 3 takes' }).click();
+  await expect(said(page)).toHaveText(/^Sounds are made by Stable Audio on this computer/);
+});
+
+test('where nothing makes sounds it says so, and what would', async ({ page }) => {
+  // As a server has it that knows nothing of them: any address is the page.
+  await page.route('**/maker', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.locator('#library').getByRole('button', { name: 'Create sounds' }).click();
+  await expect(said(page)).toHaveText(/^Sounds are made by Stable Audio on this computer/);
+  await expect(sounds(page).getByRole('button', { name: 'Create 3 takes' })).toBeDisabled();
+  await expect(sounds(page).getByLabel('How it is to sound')).toBeDisabled();
+});
+
+for (const [width, height] of [
+  [1280, 800],
+  [375, 740],
+  [320, 640],
+] as const)
+  // prettier-ignore
+  test(`it fits at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await begin(page);
+    const on = sounds(page);
+    await on.getByLabel('Start from').selectOption('Bright');
+    await on.getByRole('button', { name: 'Create 3 takes' }).click();
+    await expect(takes(page)).toHaveCount(3);
+    if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/sounds-${width}.png`, await page.screenshot());
+    expect(await on.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+  });

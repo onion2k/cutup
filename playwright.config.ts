@@ -3,6 +3,9 @@ import { defineConfig } from '@playwright/test';
 /** The built page, headless, in a real browser. See smoke/. Another worktree at the same work needs another port. */
 const PORT = Number(process.env.SMOKE_PORT ?? 5257);
 
+/** And the same page by a server beside which something makes sounds, or stands in for it. */
+const MAKER = PORT + 1;
+
 export default defineConfig({
   testDir: 'smoke',
   outputDir: 'test-results',
@@ -23,9 +26,14 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
-  webServer: {
-    command: `npx vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
+  // Neither is to find the model that whoever runs this may have.
+  webServer: [
+    { port: PORT, sounds: 'none' },
+    { port: MAKER, sounds: 'smoke/maker.mjs' },
+  ].map(({ port, sounds }) => ({
+    command: `npx vite preview --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
+    env: { CUTUP_SOUNDS: sounds },
     reuseExistingServer: false,
-  },
+  })),
 });

@@ -6,8 +6,8 @@
 import { alike } from '../core/alike';
 import { kept, neededBy, takeFile, takeOff, wear } from '../core/dress';
 import { add, idOf } from '../core/edits';
-import { madeAgain, newPack, setPlan } from '../core/packing';
-import { hadFrom, type Packed } from '../core/pack';
+import { addFile, madeAgain, newPack, setPlan } from '../core/packing';
+import { hadFrom, nextId, type Packed } from '../core/pack';
 import { PARTS, type Media, type Project } from '../core/project';
 import { readPack, writePack } from '../core/reading';
 import { EFFECTS } from '../draw/effects';
@@ -42,6 +42,10 @@ export interface Packs {
   pictures(): readonly { readonly id: string; readonly name: string }[];
   /** Has the project have a file of the pack, and gives the id of it, or nothing where it is not to be had. */
   take(id: string): Promise<string | undefined>;
+  /** What the pack that is worn is called, where it is kept here, so that something can be put in it. */
+  wears(): string | undefined;
+  /** Puts a file in it, for every video with that pack, and gives what there is to say of that. */
+  put(media: Omit<Media, 'id'>, file: File): Promise<string>;
   /** All that are kept, with where the files of each are. */
   every(): readonly { readonly pack: Packed; readonly files: Readonly<Record<string, KeptFile>> }[];
   /** The looks that come with Cutup and were never put on, which `use` knows by their ids too. */
@@ -212,18 +216,23 @@ export function createPacks({
     said.textContent = `${pack.from.name} has the words, colours, fonts and plan of this project now.`;
   };
 
-  /** The plan of the project, for every video with the pack. All else of both stays as it is. */
-  const keepPlan = async (held: Held) => {
-    const pack = madeAgain(setPlan(held.pack, editor.project.pack?.plan));
+  /** Has a pack be as it was made again, and the project know that there is nothing new to it in that. */
+  const keepAgain = async (held: Held, next: Packed, files: ReadonlyMap<string, File> = held.files) => {
+    const pack = madeAgain(next);
     const was = held.pack.from.made;
-    await keep(pack, new Map(held.files), held.kept);
-    // The project has all that is new in it. One on an older copy has more to come, and goes on saying so.
+    await keep(pack, files, held.kept);
+    // One on an older copy has more to come, and goes on saying so.
     editor.amend((from) => {
       const its = from.pack?.from;
       if (!from.pack || its?.id !== pack.from.id || its.made !== was) return from;
       return { ...from, pack: { ...from.pack, from: { ...its, made: pack.from.made } } };
     });
     show();
+    return pack;
+  };
+  /** The plan of the project, for every video with the pack. All else of both stays as it is. */
+  const keepPlan = async (held: Held) => {
+    const pack = await keepAgain(held, setPlan(held.pack, editor.project.pack?.plan));
     find('settings-said').textContent = `${pack.from.name || 'The pack'} has this plan now, for every new video with it. Those you have get it by Update.`; // prettier-ignore
   };
 
@@ -484,6 +493,25 @@ export function createPacks({
     show,
     pictures: () => (mine()?.pack.media ?? []).filter(({ kind }) => kind === 'image'),
     take,
+    wears() {
+      const held = mine();
+      return held && (held.pack.from.name || 'The pack');
+    },
+    async put(media, file) {
+      const held = mine();
+      if (!held) return 'No pack is on that is kept here.';
+      const { name } = held.pack.from;
+      const id = nextId(held.pack);
+      const next = addFile(held.pack, media);
+      if (next === held.pack) return `There is no room in ${name || 'the pack'} for ${media.name}.`;
+      try {
+        await keepAgain(held, next, new Map([...held.files, [id, file]]));
+      } catch (error) {
+        console.warn(error);
+        return `${media.name} could not be kept. There may be no room.`;
+      }
+      return `${media.name} is in ${name || 'the pack'}.`;
+    },
     every: () => [...all.values()].map(({ pack, kept }) => ({ pack, files: kept })),
     lists(media) {
       const held = mine();
