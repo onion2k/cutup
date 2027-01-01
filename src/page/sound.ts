@@ -3,7 +3,7 @@ import type { SoundTrack } from '../clipkit/mp4';
 import { heardIn } from '../core/at';
 import { MOMENTS, type Stereo } from '../core/mix';
 import { lengthOf, type Project } from '../core/project';
-import type { FromSound, ToSound } from './sound.worker';
+import type { FromSound, ToSound, Tracked } from './sound.worker';
 
 /** Whether there is anything to hear in a file: some, none, some that cannot be read, or a file too large to try. */
 export type Hears = 'some' | 'none' | 'unread' | 'large';
@@ -29,6 +29,7 @@ export interface Sound {
   track(
     project: Project,
     signal: AbortSignal,
+    how: Tracked,
   ): Promise<{ readonly track?: SoundTrack; readonly failed: readonly string[]; readonly able: boolean }>;
 }
 
@@ -120,12 +121,12 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
       if (answer.failed.length) failed(answer.failed);
       return answer.mix;
     },
-    async track(project, signal) {
+    async track(project, signal, { bits, even }) {
       const heard = heardIn(project);
       if (!heard.length) return { failed: [], able: true };
       const id = ++ids;
       signal.addEventListener('abort', () => post({ type: 'stop', id }), { once: true });
-      const answer = await ask({ type: 'track', id, frames: lengthOf(project), heard });
+      const answer = await ask({ type: 'track', id, frames: lengthOf(project), heard, bits, even });
       if (answer.type !== 'tracked') throw new Error('The sound could not be made.');
       return answer;
     },

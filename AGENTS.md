@@ -81,6 +81,8 @@ pinned to a version whose browser is on this machine.
     of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
     How it begins, what stands still and that it has no captions are said too, and each leads to where it is put right. `stills.ts`: every stretch in which nothing that is seen moves.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
+  - `loudness.ts`: how loud a mix is, by the standard the sites go by, and `evening`, which makes a video that is saved as loud as every other, with its peaks alone held down. The preview is not turned.
+  - `saving.ts`: what can be chosen of the files: how many bits and how large a picture fit in how many megabytes, the captions as SubRip, and what the cover is of. What was chosen belongs to the browser, by `wishes` in `saver.ts`, and not to the project.
   - `cards.ts`: the cards there are, a title, credits, a name strip, credits that roll by, a line that runs along, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. `alike.ts`: that, and its transitions and `joins`, how long they take, on a video that is there already, for many at once. A pack can have a look of its own for any card, and cards of its own,
@@ -205,6 +207,7 @@ pinned to a version whose browser is on this machine.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
     It goes by the project as it was, and stops by ending that worker. The sound is mixed again by `track` in `sound.worker.ts`. `saver.ts`: the
     button, what it asks first, and the line that says how far it is. Several shapes are saved one after another, from the project as it was, and those made are kept if one fails.
+    A file that is to stay under a size and does not is made again, up to three times, with fewer bits and a smaller picture, as an encoder takes what it is given for a wish.
   - `assistant.ts`: the tools an assistant works the page by, fetched as `window.cutup.assistant()` is first called. One call is done after another, and one that takes long goes on by itself.
     **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
     sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
@@ -293,6 +296,7 @@ wrote it, and is never written again.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
+- **Files that are chosen:** a size it cannot go under, before and after a longer edit; one that comes out too large; grain all over it; a cover with no title, called off as it is drawn, or without its captions; captions that go on through a cut, are said twice, are empty, or are gone since; what is remembered damaged; no sound, a moment of it, or silence, which stays silent.
 - **Checks before saving:** a hook that is not wanted, or written and not filmed; under 15 s, which needs none; a card over a clip that goes on, or that hides it; a picture that stops moving partway; music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
@@ -428,6 +432,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
+- Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.
 - The background of a shot with nothing filmed stands still and is cut to and from. It is the same for all of them, and is changed in the title card of the pack alone.

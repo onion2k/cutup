@@ -3,11 +3,17 @@ import type { SoundTrack } from '../clipkit/mp4';
 import { canEncode, decodedSound, reelOf, soundTrack } from '../clipkit/sound';
 import type { SoundReel } from '../clipkit/mp4read';
 import type { Heard } from '../core/at';
+import { evening } from '../core/loudness';
 import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
 import { asSpeech } from '../clipkit/stereo';
 import { RATE } from '../core/project';
 import { spansOf, type Span } from './spans';
 
+/** With how many bits to a second sound is written, and whether it is made as loud as that of every other video first. */
+export interface Tracked {
+  readonly bits: number;
+  readonly even: boolean;
+}
 export type ToSound =
   | { readonly type: 'open'; readonly id: number; readonly media: string; readonly file: Blob }
   /** Part of what the page decoded itself, to be put where it goes in the whole. */
@@ -33,7 +39,12 @@ export type ToSound =
   /** Only the newest is gone on with. */
   | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
   /** The same as its file is to hold it, which nothing but a `stop` by its id calls off. */
-  | { readonly type: 'track'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
+  | ({
+      readonly type: 'track';
+      readonly id: number;
+      readonly frames: number;
+      readonly heard: readonly Heard[];
+    } & Tracked)
   | { readonly type: 'stop'; readonly id: number };
 export type FromSound =
   | { readonly type: 'opened'; readonly id: number; readonly hears: 'some' | 'none' | 'unsure' }
@@ -113,11 +124,13 @@ async function mix(id: number, frames: number, all: readonly Heard[]): Promise<v
 }
 
 const stopped = new Set<number>();
-async function track(id: number, frames: number, all: readonly Heard[]): Promise<void> {
+async function track(id: number, frames: number, all: readonly Heard[], { bits, even }: Tracked): Promise<void> {
   const stale = () => stopped.has(id);
   const able = await canEncode();
   const { mix, failed } = able ? await made(frames, all, stale) : { failed: [] };
-  const track = mix && (await soundTrack(mix, stale));
+  const work = mix && even ? evening(mix) : undefined;
+  while (work && !stale() && !work.next().done) await pause();
+  const track = mix && (await soundTrack(mix, stale, bits));
   if (track) scope.postMessage({ type: 'tracked', id, track, failed, able }, [track.samples[0]!.buffer]);
   else scope.postMessage({ type: 'tracked', id, failed, able });
   stopped.delete(id);
@@ -182,7 +195,7 @@ async function handle(message: ToSound): Promise<void> {
       await mix(message.id, message.frames, message.heard);
       return;
     case 'track':
-      await track(message.id, message.frames, message.heard);
+      await track(message.id, message.frames, message.heard, message);
       return;
     case 'stop':
       stopped.add(message.id);

@@ -48,8 +48,8 @@ export type ToDraw =
       /** What is behind all of it, where that is not black, by which what nothing covers can be told from what is black itself. */
       readonly ground?: 'white';
     }
-  /** Begins a video of this size, of each frame that is drawn to be kept, and ends it. */
-  | { readonly type: 'film'; readonly id: number; readonly size: Size }
+  /** Begins a video of this size and so many bits to a second, of each frame that is drawn to be kept, and ends it. */
+  | { readonly type: 'film'; readonly id: number; readonly size: Size; readonly bits: number }
   | { readonly type: 'finish'; readonly id: number; readonly sound: SoundTrack | undefined }
   /** For the tests, to be without its context for so long. */
   | { readonly type: 'lose'; readonly ms: number };

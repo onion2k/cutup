@@ -1270,8 +1270,31 @@ dialog .top {
   flex: none;
 }
 
-#which .row {
+#which .row,
+#settings-saving .row {
   min-height: var(--control);
+}
+#files-of {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+/* Each beside what it is for, so that Save stays in sight on a phone. */
+#files-of .typed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#files-of .typed span {
+  flex: none;
+}
+#files-of select {
+  width: auto;
+  min-width: 0;
+}
+#files-said:empty {
+  display: none;
 }
 
 /* Details. */

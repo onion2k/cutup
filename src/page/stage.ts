@@ -54,10 +54,14 @@ export interface Stage {
   /** Shows just this, whatever the project is, and gives what was drawn. */
   see(seen: readonly Seen[], ground?: 'white'): Promise<Size & { readonly data: Uint8ClampedArray }>;
   /**
-   * Makes a video of the whole project, each frame in its turn and as large as the frame is, with the sound that `sound`
-   * comes to. `done` is told how many frames there are so far.
+   * Makes a video of the whole project, each frame in its turn and of this size, with so many bits to a second and the sound
+   * that `sound` comes to. `done` is told how many frames there are so far. It can be made again, with fewer.
    */
-  film(sound: () => Promise<SoundTrack | undefined>, done: (frames: number) => void): Promise<Blob>;
+  film(
+    how: Size & { readonly bits: number },
+    sound: () => Promise<SoundTrack | undefined>,
+    done: (frames: number) => void,
+  ): Promise<Blob>;
   /** Lets go of all of it at once, whatever is under way. Who waits for something waits for ever. */
   close(): void;
   /** How large it is shown on the page, in pixels of the screen. */
@@ -121,7 +125,10 @@ export function createStage(
       post(message, transfer);
     });
 
+  /** How large the frames of a file are, which has to be in whole pairs of pixels, once one is made. */
+  let filmed: Size | undefined;
   const sizeFor = (): Size => {
+    if (filmed) return filmed;
     const whole = FRAMES[project?.frame ?? 'wide'];
     // No finer than it is seen, and no finer than the file will be.
     const width = Math.max(16, Math.round(Math.min(whole.width, shownAt) * scale));
@@ -475,11 +482,10 @@ export function createStage(
       const answer = await show(seen, [], 'read', ground);
       return { ...(answer?.size ?? sizeFor()), data: answer?.pixels ?? new Uint8ClampedArray() };
     },
-    async film(sound, done) {
+    async film({ width, height, bits }, sound, done) {
       const its = project!;
-      const size = FRAMES[its.frame];
-      shownAt = size.width;
-      const begun = await ask({ type: 'film', id: ++ids, size });
+      const size = (filmed = { width, height });
+      const begun = await ask({ type: 'film', id: ++ids, size, bits });
       if (begun.type !== 'filming' || !begun.able) {
         said('This browser cannot make a video of this size.');
         throw new Error('There is no encoder.');
@@ -495,7 +501,7 @@ export function createStage(
         done(frame + 1);
       }
       const track = await sound();
-      const end = await ask({ type: 'finish', id: ++ids, sound: track }, track ? [track.samples[0]!.buffer] : []); // prettier-ignore
+      const end = await ask({ type: 'finish', id: ++ids, sound: track });
       if (end.type !== 'finished') throw new Error('The file could not be made.');
       return end.file;
     },

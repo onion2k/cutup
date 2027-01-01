@@ -215,6 +215,20 @@ test('it saves a file, and says how far that is', async ({ page }) => {
   expect((await file).suggestedFilename()).toMatch(/\.mp4$/);
   await expect.poll(async () => (await call(page, 'state')).saving).toMatch(/Saved|saved/);
   expect((await call(page, 'save', { shapes: ['round'] })).refused).toContain('round');
+  expect((await call(page, 'save', { size: 'huge' })).refused).toContain('best, smaller');
+  await lay(page, [item('n51', 0, 9000, { kind: 'image', media: leaves! })]);
+  expect((await call(page, 'save', { under: 5 })).refused).toMatch(
+    /too long to be a file of 5 MB.*least it can be is 17 MB/,
+  );
+  // What it asks for is for this once, and not for the person's next.
+  await lay(page, [item('n51', 0, 10, { kind: 'image', media: leaves! })]);
+  const cover = page.waitForEvent('download', (down) => down.suggestedFilename().endsWith('.jpg'));
+  expect((await call(page, 'save', { under: 5, cover: 'now' })).done).toContain('state');
+  await cover;
+  await expect.poll(async () => (await call(page, 'state')).saving).toContain('Its cover is');
+  await page.getByRole('button', { name: 'Save video' }).click();
+  await expect(page.getByLabel('File size')).toHaveValue('best');
+  await expect(page.getByLabel('Cover image')).toHaveValue('none');
 });
 
 test('every choice can be asked for, and nobody without an assistant has any of it', async ({ page }) => {
