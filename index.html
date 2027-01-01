@@ -19,12 +19,17 @@
       <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12" /></symbol>
       <symbol id="i-split" viewBox="0 0 20 20"><path d="M10 3v14M6.500 7 3.500 10l3 3M13.500 7l3 3-3 3" /></symbol>
       <symbol id="i-delete" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.500 6l1 10h7l1-10" /></symbol>
+      <symbol id="i-left" viewBox="0 0 20 20"><path d="M3.500 4h13v12h-13zM8.500 4v12" /></symbol>
+      <symbol id="i-right" viewBox="0 0 20 20"><path d="M3.500 4h13v12h-13zM11.500 4v12" /></symbol>
       <symbol id="i-grip" viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12" /></symbol>
       <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></symbol>
       <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4 10h12" /></symbol>
     </svg>
     <div id="app">
       <header>
+        <button id="left-side" type="button" class="icon side" aria-label="The left side" aria-expanded="true">
+          <svg><use href="#i-left" /></svg>
+        </button>
         <h1>Cutup</h1>
         <label id="add" class="button"
           >Add files<input
@@ -57,6 +62,9 @@
           <svg><use href="#i-redo" /></svg>
         </button>
         <button id="save" type="button" aria-haspopup="dialog" disabled>Save video</button>
+        <button id="right-side" type="button" class="icon side" aria-label="The right side" aria-expanded="true">
+          <svg><use href="#i-right" /></svg>
+        </button>
       </header>
       <section id="saving" aria-label="Saving" hidden>
         <label for="made" id="doing"></label>
@@ -211,11 +219,21 @@
         </section>
 
         <div
-          id="divider"
+          id="left-edge"
+          class="edge"
           role="separator"
           aria-orientation="vertical"
           aria-label="Width of the left side"
-          title="Drag for more room on the left, or press twice to have it as it was"
+          title="Drag to make the left side wider or narrower, or to the edge to hide it"
+          tabindex="0"
+        ></div>
+        <div
+          id="right-edge"
+          class="edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Width of the right side"
+          title="Drag to make the right side wider or narrower, or to the edge to hide it"
           tabindex="0"
         ></div>
         <div id="panels" data-tab="files">

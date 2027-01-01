@@ -35,7 +35,7 @@ import { createCardButtons } from './carding';
 import { createCueing } from './cueing';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
-import { createDivider } from './divider';
+import { createSides } from './divider';
 import { createEditor, OPEN } from './editor';
 import { look, Unreadable } from './files';
 import { createFaces } from './face';
@@ -181,13 +181,16 @@ const timeline = createTimeline({
     return frames ? sound.loud(media, frames) : undefined;
   },
 });
-createDivider();
-const tabs = createTabs(() => {
-  picker.show();
-  dresser.show();
-  withScript();
-  withCaptions();
-});
+const sides = createSides();
+const tabs = createTabs(
+  () => {
+    picker.show();
+    dresser.show();
+    withScript();
+    withCaptions();
+  },
+  (side) => sides.open(side),
+);
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
 const dresser = createDresser(around);
