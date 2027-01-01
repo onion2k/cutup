@@ -179,12 +179,12 @@ pinned to a version whose browser is on this machine.
     while nothing plays.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, in groups, by `GROUPS` in `shader.ts`, with a box that finds one by its name or its group's. Each is drawn once it is in sight, by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
-  - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, and on a phone the next of them
+  - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, each of which leads to where it is done whether it is yet or not, and on a phone the next of them
     along the bottom. `folds.ts`: what is folded away, remembered by the browser. The tests in `smoke/` have all of it unfolded, but for one.
   - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
     **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
   - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
-    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files, one kind at a time, and what is said for shots is a kind of its own. `tabs.ts`: one panel at a time.
+    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files, one kind at a time, and what is said for shots is a kind of its own. `tabs.ts`: one panel at a time. `divider.ts`: how wide the left side is, by the window until somebody drags its edge.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
     The cards of `MORE` are shown there as they will look, by `createCardPictures` of `looks.ts`, once they are unfolded.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
@@ -230,7 +230,7 @@ pinned to a version whose browser is on this machine.
     **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
     sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures. A button is its words with a hairline round it, by `--line`, which a place of many sets to nothing;
-    what is chosen has a tint, and so has what is to be pressed next, by `strong`: nothing is filled with the ink. What is typed in has an edge only once somebody comes to it. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
+    what is chosen has a tint, and so has what is to be pressed next, by `strong`: nothing is filled with the ink. **Whatever is a thing of its own, as a panel, a tab, a shot or a caption is, has a line round it or lies on something else**: room alone was tried, and nobody could tell one from the next. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
 
 ## Model features
 
@@ -321,6 +321,7 @@ wrote it, and is never written again.
 - **Files that are chosen:** a size it cannot go under, before and after a longer edit; one that comes out too large; grain all over it; a cover with no title, called off as it is drawn, or without its captions; captions that go on through a cut, are said twice, are empty, or are gone since; what is remembered damaged; no sound, a moment of it, or silence, which stays silent.
 - **Checks before saving:** a hook that is not wanted, or written and not filmed; under 15 s, which needs none; a card over a clip that goes on, or that hides it; a picture that stops moving partway; music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
 - **The files by kind:** none; one kind alone, which offers no choice; the last of a kind taken away, and undone; several kinds in one lot; a voice that comes as one reads, which changes nothing on show; a font of the pack.
+- **The left side made wider:** past what the picture needs; in a window that is then made narrower, and wider again; under 900px, where there is none; what is remembered damaged; by the keyboard; back to how it was.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
 - **A video in a shape unlike its own:** tall in wide, and the other way; a tenth cut off, or a little more; made smaller, until it lies over others; moved or turned; in a transition; with effects; half clear; clear edges; told to cover the frame all the same; an image, which covers it.

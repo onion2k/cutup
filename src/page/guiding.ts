@@ -33,6 +33,15 @@ const NAMES: Readonly<Record<Step['id'], string>> = {
   captions: 'Add captions',
   save: 'Save your video',
 };
+/** Where each is done, which is where a press leads, whether it is done yet or not. */
+const PLACES: Readonly<Record<Step['id'], string>> = {
+  pack: 'Opens the looks there are',
+  script: 'Opens the script',
+  clips: 'Opens your files',
+  voice: 'Opens the script, where the voices are',
+  captions: 'Opens the captions',
+  save: 'Opens what there is to choose before it is saved',
+};
 const write = (to: HTMLElement, words: string) => {
   if (to.textContent !== words) to.textContent = words;
 };
@@ -106,6 +115,7 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
       const make = (id: Step['id']) => {
         const [row, state] = [document.createElement('li'), document.createElement('span')];
         const press = button(NAMES[id], () => does.step(id));
+        press.title = PLACES[id];
         state.id = `step-${id}`;
         state.className = 'soft';
         press.setAttribute('aria-describedby', state.id);

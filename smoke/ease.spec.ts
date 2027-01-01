@@ -53,6 +53,19 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   ]);
   await expect(start(page)).toBeHidden();
   await expect(step(page, 'Add your clips')).toContainText('Done. 2 of 2 shots filmed');
+  // Each step leads to where it is done, also once it is, wherever on it is pressed.
+  const open = page.getByRole('tab', { selected: true });
+  await step(page, 'Write a script').click({ position: { x: 200, y: 50 } });
+  await expect(open).toHaveText('Script');
+  await expect(says(page, 1)).toBeFocused();
+  let asked = 0;
+  page.on('filechooser', () => asked++);
+  await step(page, 'Add your clips').click({ position: { x: 20, y: 20 } });
+  await expect(open).toHaveText('Files');
+  await step(page, 'Choose a look').click();
+  await page.getByRole('dialog', { name: 'Packs' }).getByRole('button', { name: 'Close' }).click();
+  await expect(open).toHaveText('Files');
+  expect(asked).toBe(0);
   await undo(page).click();
   expect(await line(page)).toEqual([]);
   await press(page, 'Redo').click();

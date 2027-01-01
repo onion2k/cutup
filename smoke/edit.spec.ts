@@ -540,6 +540,9 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
   await expect(kinds.getByRole('button', { name: 'Sound' })).toBeFocused();
   await add.setInputFiles([picture('Reeds.svg', LEAVES), { ...talk('88'), name: 'Bell.wav' }]);
   await expect.poll(names).toEqual(['Song.wav', 'Hum.wav', 'Bell.wav']);
+  // How loud each is is drawn in the place of a picture.
+  const drawn = () => page.locator('#bin li:visible canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(0, 0, 192, 108).data.some((one) => one)); // prettier-ignore
+  await expect.poll(drawn).toBe(true);
   await page.getByRole('button', { name: 'Remove Bell.wav' }).click();
   // A change elsewhere leaves it where it is.
   await page.getByRole('button', { name: 'Add Hum.wav to the timeline' }).click();
@@ -554,6 +557,46 @@ test('the files of a video are listed one kind at a time', async ({ page }) => {
   await undo(page).click();
   await expect(on).toHaveText('Sound');
   expect(await names()).toEqual(['Hum.wav']);
+});
+
+test('the left side is made wider and narrower, and stays so', async ({ page }) => {
+  const divider = page.getByRole('separator', { name: 'Width of the left side' });
+  const wide = async () => Math.round((await page.locator('#files-panel').boundingBox())!.width);
+  const drag = async (by: number) => {
+    const { x, y } = (await divider.boundingBox())!;
+    await page.mouse.move(x + 4, y + 100);
+    await page.mouse.down();
+    await page.mouse.move(x + 4 + by, y + 120, { steps: 4 });
+    await page.mouse.up();
+  };
+  // By the window, 29 parts of a hundred.
+  expect(await wide()).toBe(371);
+  await drag(100);
+  expect(await wide()).toBe(471);
+  await expect(divider).toHaveAttribute('aria-valuenow', '471');
+  await page.mouse.move(700, 300);
+  expect(await wide()).toBe(471);
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await expect(divider).toHaveAttribute('aria-valuenow', '471');
+  await divider.focus();
+  await press(page, 'ArrowLeft');
+  expect(await wide()).toBe(447);
+  // The picture and the details keep what they need, and the tabs too.
+  await drag(900);
+  expect(await wide()).toBe(640);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect.poll(wide).toBe(360);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(wide).toBe(640);
+  await drag(-900);
+  expect(await wide()).toBe(330);
+  await divider.dblclick();
+  expect(await wide()).toBe(371);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await expect.poll(wide).toBe(540);
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(divider).toBeHidden();
 });
 
 test('a video is no longer than what is left of it, and a waveform and small pictures are shown', async ({ page }) => {

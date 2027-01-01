@@ -1,19 +1,22 @@
 /*
  * The look named Quiet: nothing has a colour but the pictures, and nothing is as loud as they are. A button is its words with a
  * hairline round it, or its words alone where many stand together. What is chosen has a tint, and so has what is to be pressed
- * next: nothing is filled with the ink. What is typed in is plain words until somebody comes to it. One size of type, two weights
- * of it, no shadows. Every colour is a token, for light and for dark.
+ * next: nothing is filled with the ink. One size of type, two weights of it, no shadows. Every colour is a token, for light and
+ * for dark.
+ *
+ * Quiet is not without edges: whatever is a thing of its own, as a panel, a tab, a shot or a caption is, can be told from the
+ * next by a line or by what it lies on, and never by the room between them alone.
  */
 :root {
   color-scheme: light dark;
   --ground: #ffffff;
-  --field: #fafafa;
-  --tint: #f4f4f4;
-  --item: #ebebeb;
+  --field: #f2f2f2;
+  --tint: #f6f6f6;
+  --item: #e6e6e6;
   --ink: #333333;
-  --soft: #525252;
-  --edge: #8a8a8a;
-  --rule: #ececec;
+  --soft: #4d4d4d;
+  --edge: #808080;
+  --rule: #d6d6d6;
   --night: #141414;
   --day: #f3f3f3;
   --fill: transparent;
@@ -24,14 +27,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #1b1b1b;
-    --field: #1f1f1f;
-    --tint: #272727;
-    --item: #333333;
+    --ground: #1f1f1f;
+    --field: #151515;
+    --tint: #292929;
+    --item: #383838;
     --ink: #dcdcdc;
     --soft: #b8b8b8;
     --edge: #808080;
-    --rule: #2c2c2c;
+    --rule: #434343;
     --night: #141414;
     --day: #f3f3f3;
   }
@@ -108,13 +111,13 @@ input[type='color'] {
   white-space: nowrap;
   cursor: pointer;
 }
-/* What is typed in is a tint, and has its edge once somebody comes to it. */
+/* What is typed in is a tint, and has a darker edge once somebody comes to it. */
 textarea,
 input[type='text'],
 input[type='number'],
 input[type='datetime-local'],
 input[type='color'] {
-  border-color: transparent;
+  border-color: var(--rule);
   background: var(--tint);
 }
 :is(textarea, input[type='text'], input[type='number'], input[type='datetime-local'], input[type='color']):is(
@@ -171,8 +174,6 @@ button.icon {
   color: var(--soft);
 }
 [role='tab'][aria-selected='true'] {
-  border-radius: 0;
-  border-bottom-color: var(--ink);
   color: var(--ink);
 }
 button:disabled,
@@ -386,7 +387,26 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) auto / 340px minmax(0, 1fr) 280px;
+  /* More of a wide window goes to the left side, where the work is done, until somebody says how much by the divider. */
+  grid-template: minmax(0, 1fr) auto / var(--left, clamp(340px, 29vw, 540px)) minmax(0, 1fr) 280px;
+}
+#divider {
+  grid-area: 1 / 2;
+  z-index: 1;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+#divider::before {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 100%;
+  background: var(--rule);
+}
+#divider:is(:hover, :active, :focus-visible)::before {
+  width: 2px;
+  background: var(--edge);
 }
 #panels {
   display: contents;
@@ -490,17 +510,25 @@ main {
 #kept-said:empty {
   display: none;
 }
+/* All of them beside each other on a strip, and the one that is open goes over into its panel. */
 .tabs {
   grid-area: 1 / 1;
   align-self: start;
-  padding: 12px 12px 0;
-}
-/* All of them beside each other over the files. */
-.tabs {
-  gap: 6px;
+  gap: 2px;
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--field);
 }
 .tabs button {
-  padding: 0 7px;
+  margin-bottom: -1px;
+  padding: 0 8px;
+  border-radius: var(--corner) var(--corner) 0 0;
+}
+.tabs [aria-selected='true'] {
+  border-color: var(--rule);
+  border-bottom-color: var(--ground);
+  background: var(--ground);
+  font-weight: 500;
 }
 #tab-details {
   display: none;
@@ -511,7 +539,7 @@ main {
 #transitions-panel,
 #effects-panel {
   grid-area: 1 / 1;
-  margin-top: calc(var(--control) + 20px);
+  margin-top: calc(var(--control) + 8px);
 }
 #files-panel,
 #script-panel,
@@ -521,10 +549,11 @@ main {
 #details-panel {
   min-height: 0;
   overflow: auto;
-  padding: 4px 12px 12px;
+  padding: 12px;
 }
 #details-panel {
   grid-area: 1 / 3;
+  border-left: 1px solid var(--rule);
   padding-top: 16px;
 }
 #panels:is([data-tab='script'], [data-tab='captions'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
@@ -571,22 +600,84 @@ details[open]::details-content {
   list-style: none;
   padding: 0;
   display: grid;
-  gap: 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
 }
+/* Each is pressed anywhere, as it leads to where it is done: how far it is before it, and after it that it leads on. */
 .steps li {
+  position: relative;
   display: grid;
-  gap: 2px;
+  grid-template-columns: 18px minmax(0, 1fr) 8px;
+  gap: 0 8px;
+  align-items: center;
+  padding: 6px 12px 8px;
+}
+.steps li:first-child {
+  border-radius: 7px 7px 0 0;
+}
+.steps li:last-child {
+  border-radius: 0 0 7px 7px;
+}
+.steps li::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+.steps li.done::before {
+  content: '\2713';
+  border: 0;
+  line-height: 16px;
+  text-align: center;
+}
+.steps li::after {
+  content: '';
+  grid-area: 1 / 3 / 3 / 4;
+  justify-self: end;
+  width: 7px;
+  height: 7px;
+  border: solid var(--soft);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.steps li:has(button:disabled)::after {
+  display: none;
+}
+.steps li + li {
+  border-top: 1px solid var(--rule);
 }
 .steps li button {
+  grid-area: 1 / 2;
   justify-content: flex-start;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.steps li button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.steps li:has(.strong) {
+  background: var(--item);
+}
+.steps li button:focus-visible {
+  outline: 0;
+}
+.steps li:has(button:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 .steps li span {
-  padding-left: 13px;
+  grid-area: 2 / 2;
 }
-.steps li.done button::after {
-  content: '\2713';
-  margin-left: auto;
-  color: var(--soft);
+@media (hover: hover) {
+  .steps li:not(:has(.strong, button:disabled)):hover {
+    background: var(--tint);
+  }
 }
 
 /* Files, transitions and effects. */
@@ -612,6 +703,59 @@ details[open]::details-content {
   height: 54px;
   background: var(--item);
   cursor: grab;
+}
+#bin .name {
+  color: var(--ink);
+}
+#bin .soft:empty {
+  display: none;
+}
+/* As many beside each other as there is room for, each with its picture as large as that. */
+@media (min-width: 900px) {
+  #bin {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px 12px;
+  }
+  #bin li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-content: start;
+  }
+  #bin canvas {
+    grid-area: auto / 1 / auto / -1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 2px;
+  }
+  #bin .choices {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    margin-left: -6px;
+  }
+  #bin button {
+    padding: 0 6px;
+  }
+  :is(#transitions-panel, #effects-panel) .grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(108px, 30%), 1fr));
+  }
+}
+/* The two places there are files in, as the two halves of one thing. The kinds of file under it are words with a tint. */
+#files-panel > .choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
+  background: var(--field);
+}
+#files-panel > .choices button {
+  border-radius: 6px;
+}
+#files-panel > .choices [aria-pressed='true'] {
+  border-color: var(--rule);
+  background: var(--ground);
 }
 /* The library, in the place of the files of the video. */
 #this-video,
@@ -709,6 +853,8 @@ details[open]::details-content {
   display: grid;
   gap: 8px;
   margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
 }
 #bin .name,
 #library-clips .name {
@@ -774,13 +920,27 @@ details[open]::details-content {
 #shots:empty {
   display: none;
 }
-#shots li {
+#shots li,
+#shots .card {
   display: grid;
   gap: 6px;
-  padding: 8px 0 12px;
+}
+#shots li {
+  padding: 5px 0;
+}
+#shots .card {
+  padding: 6px 10px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
+}
+#shots .on .card {
+  border-color: var(--edge);
+}
+#shots .shot > .its-part {
+  margin-top: 10px;
 }
 #shots .planned {
-  padding: 8px 0;
+  padding: 5px 0;
 }
 #shots li:first-child {
   margin-top: 12px;
@@ -791,13 +951,16 @@ details[open]::details-content {
 #shots li:not(.on) :is(.voice button:not(.strong), .film .own, .top .icon:not(.handle)) {
   display: none;
 }
-#shots .held {
+#shots .held .card {
   background: var(--field);
 }
 #shots .top {
   display: flex;
   align-items: center;
   gap: var(--gap);
+}
+#shots .top h3 {
+  white-space: nowrap;
 }
 #shots .top button {
   color: var(--soft);
@@ -814,13 +977,14 @@ details[open]::details-content {
 #shots label span {
   color: var(--soft);
 }
-/* They are read as a page is, and are boxes only where somebody is at work in them. */
+/* Inside an edge of their own they are read as a page is, and are boxes only where somebody is at work in them. */
 :is(#shots, #captions) textarea {
   border-color: transparent;
   background: none;
 }
 #shots .on textarea,
 :is(#shots, #captions) textarea:is(:hover, :focus) {
+  border-color: var(--rule);
   background: var(--tint);
 }
 :is(#shots, #captions) textarea:focus {
@@ -918,12 +1082,17 @@ details[open]::details-content {
 }
 #captions:not(:empty) {
   margin-top: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
 }
 #captions li {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
   gap: 6px;
-  padding: 2px 0;
+  padding: 4px;
+}
+#captions li + li {
+  border-top: 1px solid var(--rule);
 }
 #captions li > button {
   padding: 0;
@@ -1342,6 +1511,13 @@ h3 {
   flex-direction: column;
   gap: 10px;
 }
+/* One thing there is to say of an item from the next. */
+.part,
+#details-panel > :not(:first-child):has(> h2),
+#details-panel > details {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1392,7 +1568,7 @@ dd {
 }
 
 /* The page of settings, in the place of the timeline and the panels, with the picture beside it. */
-.setting :is(#timeline, #panels, #every, #onward:not([hidden])) {
+.setting :is(#timeline, #panels, #divider, #every, #onward:not([hidden])) {
   display: none;
 }
 #to-settings[aria-expanded='true'] {
@@ -1425,7 +1601,7 @@ dd {
 }
 .sets {
   display: grid;
-  gap: 40px;
+  gap: 28px;
   max-width: 560px;
 }
 .sets > section,
@@ -1441,6 +1617,11 @@ dd {
   display: grid;
   gap: 12px;
   scroll-margin-top: 64px;
+}
+/* The first that is there has the top of the page over it. */
+.sets > section:not([hidden]) ~ section {
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
 }
 .sets h3 {
   font-size: 1rem;
@@ -1850,6 +2031,10 @@ button.head[aria-pressed='true'] {
   touch-action: none;
 }
 /* Its edge lies over it and is not its border, which could not be taken hold of to trim it. */
+#timeline .item:not([aria-pressed='true'])::after {
+  border: 1px solid var(--rule);
+  border-radius: inherit;
+}
 #timeline .item::after {
   content: '';
   position: absolute;
@@ -2413,6 +2598,9 @@ button.head[aria-pressed='true'] {
   .sets > section,
   .set {
     scroll-margin-top: calc(26vh + 72px);
+  }
+  #divider {
+    display: none;
   }
   #panels {
     display: block;
