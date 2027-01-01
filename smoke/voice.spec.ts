@@ -348,13 +348,17 @@ test('a British voice fetches what Britons say, and what works out a word only o
   const many = (name: string) => asked.filter((one) => one.includes(`/${name}-`)).length;
   await write(page, 'Dance after the bath.');
   await press(page, 'Voice: Heart').click();
-  await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Maeve, bright' });
+  // The small one is offered no more, but goes on reading where it was chosen, and is in the list for as long as it does.
+  const voice = page.getByRole('combobox', { name: 'Voice' });
+  await expect(voice.locator('option', { hasText: 'Maeve' })).toHaveText(['Maeve, sparky']);
+  await page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, aloud: { by: 'maeve' } })));
+  await expect(voice.locator('option:checked')).toHaveText('Maeve small, bright');
   await press(page, 'Back to editing').click();
   await press(page, 'Read aloud what is left').click();
   await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 60_000 });
   expect([many('british'), many('guess')]).toEqual([1, 0]);
   const before = (await heard(page))[0]![0]!.file!;
-  expect(before.name).toBe('Shot 1, Maeve.wav');
+  expect(before.name).toBe('Shot 1, Maeve small.wav');
   expect(before.words!.map(({ says }) => says)).toEqual(['Dance', 'after', 'the', 'bath.']);
 
   await page

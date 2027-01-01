@@ -7,6 +7,7 @@ import { readProject, writeProject } from '../src/core/reading';
 import { addShot, changeShot } from '../src/core/script';
 import { telling } from '../src/core/telling';
 import { ME, unread, voiced } from '../src/core/voice';
+import { OFFERED, voiceBy, VOICES } from '../src/page/voices';
 import { broken } from './rules';
 
 const usual = { by: 'heart', speed: 100, pause: 30 };
@@ -74,5 +75,14 @@ describe('what is to be read again', () => {
     const told = telling(setAloud(read(two(), undefined), { speed: 90 }));
     expect(told.read_aloud).toEqual({ voice: 'heart', speed: 0.9, pause: 0.3 });
     expect((told.script as { heard: string }[]).map(({ heard }) => heard)).toEqual(['read by heart, not as read_aloud has it now', 'nothing']); // prettier-ignore
+  });
+});
+
+describe('the voices there are', () => {
+  it('have one name each, and those that are past are known but not offered', () => {
+    expect(new Set(VOICES.map(({ name }) => name)).size).toBe(VOICES.length);
+    const past = VOICES.filter((one) => !OFFERED.includes(one)).map(({ id }) => id);
+    expect(past).toEqual(['bryony', 'maeve', 'edwin', 'hugh']);
+    for (const id of past) expect([voiceBy(id)?.id, voiceBy(`${id}-full`)?.past]).toEqual([id, undefined]);
   });
 });

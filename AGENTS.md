@@ -11,7 +11,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
     npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
     npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
-    npm run test:slow      all that is heard in sound, and all that is not, on the processor (~2.5 min)
+    npm run test:slow      all that is heard in sound, and all that is not, on the processor (~5 min)
     npm run smoke          a build, and the browser tests against it, WebGL done in software, those of playing by themselves at the end (~1 min)
     npm run speed          a build, and how fast it plays, is edited and is saved on the real graphics card (~45 s; `ffmpeg` makes its clips the first time)
     npm run check          the quick check, the slow tests, both kinds of browser tests, 8,000 seeds of the fuzzer, and the speed (~4 min)
@@ -189,7 +189,7 @@ pinned to a version whose browser is on this machine.
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
   - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
-    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
+    `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. One that is `past` is offered no more, and goes on reading where it was chosen. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
     `timing.ts`: a voice that was read before the times of its words were kept is read again for them, as it says the same each time.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
@@ -477,7 +477,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
-- How a voice says names and rare words, which it guesses. Nobody has listened to any but Heart, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full one, Tilly, reads for itself, and says tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.
+- How a voice says names and rare words, which it guesses. Nobody but the owner has listened to them, to a few lines of each British one, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full ones read for themselves, and say tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.
 - Nobody has listened to a full voice slowed down or sped up, only what hears words, which understood five from 70% to 140%. How long one takes over a script on a Mac or a phone is not known: on the machine it was built on it read 1.5 times as fast
   as it is said. When its words are said was off by 0.04 s at the middle, 0.08 s for one in ten and 0.17 s at most, going by small voices timed by each other, at 189 words. It says A.I. wrong, and AI right.
 - How near captions begun from a script come to somebody who really speaks: only made sounds were tried. Nor what drawing them costs as it plays.

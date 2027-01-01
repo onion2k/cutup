@@ -104,6 +104,18 @@ const FULLS: Readonly<Record<string, readonly [from: string, sha256: string, siz
   'easton-full': [`${EACH}/LMDIYE0Oa377Qh6Z.safetensors`, '45c582673cb20edb04ddcca2b5a8865ddfb0a82599efadb269021e87d20fbdd4', 256_136], // prettier-ignore
   'miles-full': [`${EACH}/d9XCyhjo4JhkHF1d.safetensors`, 'eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8', 256_136], // prettier-ignore
   'tilly-full': [`${EACH}/4rdlkbxRv4m3UQTW.safetensors`, '1825368996affd46d115dc77a8e3b0b07dbc375e86109f8e3db44897d842c079', 256_136], // prettier-ignore
+  'maeve-full': [`${EACH}/6PWnV0Nq4wu7RVBT.safetensors`, '56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844', 256_136], // prettier-ignore
+  'bryony-full': [`${EACH}/gfP44RlHwr2kEwk7.safetensors`, 'bcc207a73b7885e45b49ab633d3377a10158292e3a7cef9cd6764ad107f1cb9b', 256_136], // prettier-ignore
+  'freya-full': [`${EACH}/GgfEkEJtxZR7gnpy.safetensors`, 'eb3cd47418349e618408c16bea7153988b3ad04b41a6033039dd474a9a4dcd23', 256_136], // prettier-ignore
+  'imogen-full': [`${EACH}/gDT1nz7Ie36ZhL-C.safetensors`, '1980ab3c35fa98a25b5f3b5e643fd852e14ca8a12a4a26b06aaf1abf2a8c68b1', 256_136], // prettier-ignore
+  'elodie-rose-full': [`${EACH}/y9bQqIDnyxwqK01t.safetensors`, '21eade9d83b2e66b9364e1b6cd999a3a6704c000a71f27f34e05ace5cdfd58bb', 256_136], // prettier-ignore
+  'lottie-full': [`${EACH}/m9MxpY6IUGXtWp76.safetensors`, 'a906ebf17e43fded12b3d6bd077abb2df33bc86eff51c1beeb82e5d416527db3', 256_136], // prettier-ignore
+  'spencer-full': [`${EACH}/JOW0vchyswkQUMDS.safetensors`, 'cc9ac1107b0ffce282374a19beb7bfa95847724e6b7afbac991b4ae4277d5e6d', 256_136], // prettier-ignore
+  'toby-full': [`${EACH}/dME3IWyZBvmh1n1q.safetensors`, '09ab315c7f4b72b4d71e66cb756184cedfb1f14d222d096e115bf95bfe7b29dc', 256_136], // prettier-ignore
+  'alfie-full': [`${EACH}/X6NceqF285Gr04gb.safetensors`, '4de75497fff3030168e8aa6dca23ffeb332b1bc8c25d0bf3507ceadac953ae9c', 256_136], // prettier-ignore
+  'hugh-full': [`${EACH}/YyKcxPG7iIgS3jsK.safetensors`, '3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a', 256_136], // prettier-ignore
+  'edwin-full': [`${EACH}/zUCxzrOrugTSis03.safetensors`, 'ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e', 256_136], // prettier-ignore
+  'teddy-full': [`${EACH}/Zn7g6NxLqXlJb7Qi.safetensors`, 'baea0ea9506f3237a5ebfc61afb7c72dbd189c5603b199ef42fbb00dbda379e0', 256_136], // prettier-ignore
 };
 function voiceModel(name: string): Model | undefined {
   const [does, one, full] = [`has the voice ${name}`, SPEAK[name], FULLS[name]];

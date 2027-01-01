@@ -1,13 +1,13 @@
 /** Shots read aloud, and what is heard for a shot put in the project and on the timeline, whoever asked for it. */
 import { writeWav } from '../clipkit/wav';
-import { aloudOf } from '../core/aloud';
+import { aloudOf, FIRST } from '../core/aloud';
 import { LONGEST, RATE, type Media, type Project, type Shot } from '../core/project';
 import { opened, voicedInLine } from '../core/shots';
 import { sentencesOf } from '../core/voice';
 import type { Editor } from './editor';
 import type { Reading, Reads } from './reading';
 import { Unheard } from './recording';
-import { type KnownVoice, voiceBy, VOICES } from './voices';
+import { type KnownVoice, voiceBy } from './voices';
 
 /** Quieter than this all through, nothing was said into it. */
 export const SILENT = 0.01;
@@ -50,7 +50,7 @@ export async function keepVoices(editor: Editor, take: TakeFiles, all: readonly 
 /** The voice that a project is read by, or the first there is where that one is not known here, and how it reads. */
 export function readerFor(project: Project) {
   const { by, speed, pause } = aloudOf(project);
-  const voice: KnownVoice = voiceBy(by) ?? VOICES[0];
+  const voice: KnownVoice = voiceBy(by) ?? voiceBy(FIRST)!;
   return { voice, how: { voice: voice.id, speed, pause } };
 }
 

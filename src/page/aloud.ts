@@ -10,7 +10,7 @@ import type { Editor } from './editor';
 import { createReads } from './reading';
 import { button, numberRow, selectRow } from './rows';
 import { readerFor } from './speaking';
-import { voiceBy, VOICES } from './voices';
+import { type KnownVoice, OFFERED, voiceBy } from './voices';
 
 /** Written again only where it is another. */
 const put = (to: HTMLElement, words: string) => {
@@ -104,9 +104,14 @@ export function createSpeaker(
       const { project } = editor;
       const now = aloudOf(project);
       put(leads, `Voice: ${readerFor(project).voice.name}`);
-      const all = VOICES.map(({ id, name, who, like }) => [id, `${name}, ${like}`, who] as const);
-      by.show({ now: now.by, all: voiceBy(now.by) ? all : [...all, [now.by, `${now.by}, not known here`]] });
-      large.hidden = !voiceBy(now.by)?.full;
+      const [its, row] = [
+        voiceBy(now.by),
+        ({ id, name, who, like }: KnownVoice) => [id, `${name}, ${like}`, who] as const,
+      ];
+      const all = OFFERED.map(row);
+      // One that is offered no more is there for as long as it is the one that reads.
+      by.show({ now: now.by, all: !its ? [...all, [now.by, `${now.by}, not known here`]] : its.past ? [...all, row(its)] : all }); // prettier-ignore
+      large.hidden = !its?.full;
       speed.show(now.speed);
       pause.show(now.pause);
       const some = toReadAgain(project).length > unread(project).length;
