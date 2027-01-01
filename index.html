@@ -337,6 +337,7 @@
           </section>
           <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
             <p id="script-about"></p>
+            <div id="fitting" role="group" aria-label="Your shots, in the parts of the plan" hidden></div>
             <ol id="shots" aria-label="Shots"></ol>
             <p id="script-said" role="status"></p>
             <div class="choices">
@@ -352,6 +353,7 @@
             </div>
             <button id="voice-of" type="button" data-settings="voice">Voice</button>
             <button id="plan-from" type="button" data-settings="plan">Change the plan</button>
+            <button id="fit-again" type="button" hidden>Suggest which shot is which part</button>
             <a href="./licences.txt">Who made the voices</a>
           </section>
           <section id="captions-panel" role="tabpanel" aria-labelledby="tab-captions">
@@ -490,7 +492,7 @@
         <h2 id="shapes-title">Export your video</h2>
         <button id="shapes-close" type="button">Close</button>
       </div>
-      <div id="checks" role="group" aria-label="Worth a look first" hidden></div>
+      <div id="checks" role="group" aria-label="Worth a look first"></div>
       <p>
         Choose where it is for. Each format is a video of its own, and All formats, under the picture, shows them first.
       </p>

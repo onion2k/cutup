@@ -30,6 +30,7 @@ import {
   type Packed,
 } from './pack';
 import {
+  CHECKS,
   cutShort,
   fits,
   FRAMES,
@@ -60,6 +61,7 @@ import {
   type Aloud,
   type Appearing,
   type Caption,
+  type CheckId,
   type Effect,
   type FrameId,
   type Graded,
@@ -462,6 +464,7 @@ export function readProject(value: unknown): Read {
     ...(pack ? { pack } : {}),
     ...(script.length ? { script: parts } : {}),
     ...(spared.length ? { without: spared } : {}),
+    ...letBeOf(given.letBe),
     ...(aloud && (aloud.by !== FIRST || Object.keys(mannerOf(aloud)).length) ? { aloud } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
@@ -473,6 +476,16 @@ export function readProject(value: unknown): Read {
   return { project, problems };
 }
 
+/** What was let be of the checks that are known here, each once. */
+function letBeOf(value: unknown): Pick<Project, 'letBe'> {
+  const all = new Map<CheckId, number>();
+  for (const one of listOf(value)) {
+    const { check, much } = loose(one) ?? {};
+    const id = CHECKS.find((its) => its === check);
+    if (id && id !== 'missing' && typeof much === 'number' && much >= 0 && Number.isFinite(much) && !all.has(id)) all.set(id, much || 0); // prettier-ignore
+  }
+  return all.size ? { letBe: [...all].map(([check, much]) => ({ check, much })) } : {};
+}
 function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
   const { says, sees, part, chapter } = loose(value) ?? {};
   if (typeof says !== 'string' && typeof sees !== 'string') return undefined;

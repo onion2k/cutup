@@ -33,6 +33,7 @@ import { idsOf, isOn } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
+import { checksDrawn } from './checking';
 import { createCueing } from './cueing';
 import { type Choice, createChoosers } from './choosers';
 import { createClipboard } from './clipboard';
@@ -76,6 +77,7 @@ import { createTimeline } from './timeline';
 import { createTones } from './tones';
 import { createTools } from './tools';
 import { createWearing } from './wearing';
+import { createWorth, type Lead } from './worth';
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = find<HTMLCanvasElement>('stage');
@@ -242,7 +244,17 @@ function addThem(): void {
   const says = find('details-panel').querySelector('textarea');
   if (matchMedia('(min-width: 900px)').matches) says?.select();
 }
+/** Goes to where something is put right that the checks have found. */
+const lead = (to: Lead) => {
+  if (to === 'hook') return toPart(to);
+  tabs.go(to);
+  find('panels').scrollIntoView({ block: 'nearest' });
+  // One that is added again by the same name comes back to its place.
+  if (to === 'files') input.click();
+};
+const worth = createWorth(editor, { go, watch, lead, has: (media) => files.has(media), say, tell });
 const guiding = createGuiding(() => editor.project, {
+  look: () => checksDrawn(editor.project, fileOf).catch((error: unknown) => console.warn(error)),
   silences: () => hushing.all(),
   cards: () => addThem(),
   music: () => find('music').click(),
@@ -282,7 +294,7 @@ const guiding = createGuiding(() => editor.project, {
     }
     if (id !== 'save' && id !== 'pack') find('panels').scrollIntoView({ block: 'nearest' });
   },
-});
+}, worth); // prettier-ignore
 /** Its row in the script, where the parts of the plan that have no shot yet lie among those that do. */
 const rowOf = (id: string) => find('shots').querySelectorAll('.shot')[(editor.project.script ?? []).findIndex((one) => one.id === id)]; // prettier-ignore
 /** Goes on with a shot where the script is written. */
@@ -346,12 +358,7 @@ const inspector = createInspector(editor, {
 });
 const handles = createHandles(editor, { frame, plays, place: shaping.place });
 const saver = createSaver({
-  ...{ project: () => editor.project, frame, fileOf, sound, say, go },
-  lead: (to) => {
-    if (to === 'hook') return toPart(to);
-    tabs.go(to);
-    find('panels').scrollIntoView({ block: 'nearest' });
-  },
+  ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape, ending = 'mp4') =>

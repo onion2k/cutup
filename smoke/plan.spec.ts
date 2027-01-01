@@ -100,7 +100,7 @@ test('leads from one part to the next, and has all of it read aloud with nothing
   expect((await names(page)).slice(0, 2)).toEqual(['Hook', 'Title']);
   // Nothing has to be filmed for it any more.
   await expect(page.locator('#step-clips')).toHaveText('Not needed, as a voice says it all');
-  await expect(details(page).getByRole('button', { name: 'Add captions' })).toHaveClass(/strong/);
+  await expect(details(page).getByRole('button', { name: 'Add captions', exact: true })).toHaveClass(/strong/);
 });
 
 test('has a hook begun in a ready-made way, by filling in its blanks', async ({ page }) => {

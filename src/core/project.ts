@@ -272,6 +272,15 @@ export interface Shot {
   readonly chapter?: string;
 }
 
+/** Everything that is looked for before a video is saved. An id is kept once given out, as what was let be goes by it. `checks.ts` has what each says. */
+export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare'] as const; // prettier-ignore
+export type CheckId = (typeof CHECKS)[number];
+/** One of them that somebody has let be, and how much there was of it then: so many times, or so many seconds. */
+export interface LetBe {
+  readonly check: CheckId;
+  readonly much: number;
+}
+
 export interface Project {
   readonly version: typeof VERSION;
   readonly frame: FrameId;
@@ -286,6 +295,8 @@ export interface Project {
   readonly script?: readonly Shot[];
   /** The parts of the plan that somebody has said it is to do without. See `plan.ts`. */
   readonly without?: readonly Spared[];
+  /** What the checks found that somebody wants as it is. See `letting.ts`. */
+  readonly letBe?: readonly LetBe[];
   /** How it is read aloud, where that is not as usual. See `aloudOf`. */
   readonly aloud?: Aloud;
   /** How the words of its captions come on, where they are not there at once. */

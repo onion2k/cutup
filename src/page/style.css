@@ -720,7 +720,7 @@ details[open]::details-content {
   border-radius: var(--corner);
 }
 /* Each is pressed anywhere, as it leads to where it is done: how far it is before it, and after it that it leads on. */
-.steps li {
+.steps ol li {
   position: relative;
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) 8px;
@@ -728,13 +728,13 @@ details[open]::details-content {
   align-items: center;
   padding: 6px 12px 8px;
 }
-.steps li:first-child {
+.steps ol li:first-child {
   border-radius: 7px 7px 0 0;
 }
-.steps li:last-child {
+.steps ol li:last-child {
   border-radius: 0 0 7px 7px;
 }
-.steps li::before {
+.steps ol li::before {
   content: '';
   grid-area: 1 / 1;
   width: 16px;
@@ -742,13 +742,13 @@ details[open]::details-content {
   border: 1px solid var(--edge);
   border-radius: 50%;
 }
-.steps li.done::before {
+.steps ol li.done::before {
   content: '\2713';
   border: 0;
   line-height: 16px;
   text-align: center;
 }
-.steps li::after {
+.steps ol li::after {
   content: '';
   grid-area: 1 / 3 / 3 / 4;
   justify-self: end;
@@ -758,13 +758,13 @@ details[open]::details-content {
   border-width: 1px 1px 0 0;
   transform: rotate(45deg);
 }
-.steps li:has(button:disabled)::after {
+.steps ol li:has(button:disabled)::after {
   display: none;
 }
-.steps li + li {
+.steps ol li + li {
   border-top: 1px solid var(--rule);
 }
-.steps li button {
+.steps ol li button {
   grid-area: 1 / 2;
   justify-content: flex-start;
   min-height: 24px;
@@ -772,26 +772,26 @@ details[open]::details-content {
   border: 0;
   background: none;
 }
-.steps li button::after {
+.steps ol li button::after {
   content: '';
   position: absolute;
   inset: 0;
 }
-.steps li:has(.strong) {
+.steps ol li:has(.strong) {
   background: var(--item);
 }
-.steps li button:focus-visible {
+.steps ol li button:focus-visible {
   outline: 0;
 }
-.steps li:has(button:focus-visible) {
+.steps ol li:has(button:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
-.steps li span {
+.steps ol li span {
   grid-area: 2 / 2;
 }
 @media (hover: hover) {
-  .steps li:not(:has(.strong, button:disabled)):hover {
+  .steps ol li:not(:has(.strong, button:disabled)):hover {
     background: var(--tint);
   }
 }
@@ -1909,23 +1909,91 @@ dd {
   display: contents;
 }
 #checks {
-  display: grid;
-  gap: 8px;
   padding: 12px;
   background: var(--field);
   /* However much is said, Save is not to be pushed out of sight by it. */
   max-height: 45vh;
   overflow: auto;
 }
-#checks p {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+/* What the checks say, in the details and as a video is saved. */
+.worth,
+.worth section {
+  display: grid;
+  gap: 8px;
+}
+.worth {
+  gap: 16px;
+}
+.worth:focus-visible {
+  outline-offset: 4px;
+}
+.worth ul {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
+  background: var(--ground);
+}
+.worth section li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+}
+.worth section li + li {
+  border-top: 1px solid var(--rule);
+}
+.worth section p {
   color: var(--ink);
 }
-#checks button {
-  flex: none;
+.worth .choices {
+  --line: var(--rule);
+  gap: 6px;
+}
+/* What is not there at all has the darker edge, as nothing has a colour. */
+.worth .error ul {
+  border-color: var(--edge);
+}
+.worth details ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+.worth details li::before {
+  content: '\2713';
+  display: inline-block;
+  width: 20px;
+}
+.worth > button {
+  justify-self: start;
+}
+/* Which shots could be which part of the plan. */
+#fitting:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+}
+#fitting ol {
+  list-style: none;
+  padding: 0;
+}
+#fitting li + li {
+  border-top: 1px solid var(--rule);
+}
+#fitting li p {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7em 7em;
+  gap: 8px;
+  padding: 5px 0;
+  color: var(--ink);
+}
+#fitting li p span:last-child {
+  text-align: right;
+}
+#fitting.adjusts li {
+  padding-bottom: 8px;
 }
 #scroll {
   overflow: auto;

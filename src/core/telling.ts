@@ -7,7 +7,7 @@ import { followOf } from './following';
 import { cuesMissing, usualCue } from './cues';
 import { gradeNamed, gradeOf } from './grading';
 import { cardOf, nameOfTitle } from './cards';
-import { checksOf } from './checks';
+import { checksOf, inWords } from './checks';
 import { comingOf, movementOf } from './motion';
 import {
   endOf,
@@ -171,7 +171,7 @@ export function telling(project: Project): Record<string, unknown> {
     }),
     steps: stepsOf(project).map(({ id, done, state }) => `${id}: ${done ? 'done' : 'to do'}, ${state}`),
     next: step.id,
-    checks: checksOf(project).map(({ words, at }) => (at === undefined ? words : `At ${seconds(at)} s: ${words}`)),
+    checks: checksOf(project).map(inWords),
   };
 }
 
@@ -222,6 +222,7 @@ export function differs(before: Project, after: Project): string[] {
   if (before.script !== after.script) all.push('The script was changed.');
   if (JSON.stringify(before.without) !== JSON.stringify(after.without))
     all.push('What the video does without was changed.');
+  if (before.letBe !== after.letBe) all.push('What is let be of the checks was changed.');
   const had = new Map(before.media.map((one) => [one.id, one]));
   const files = after.media.filter(({ id }) => !had.has(id));
   if (files.length) all.push(`New files: ${files.map(({ id, name }) => `${id}, “${name}”`).join(', ')}.`);
