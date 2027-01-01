@@ -40,6 +40,7 @@ import {
   LONGEST_FADE,
   LONGEST_NAME,
   LONGEST_SAID,
+  MOST_BEATS,
   MOST_CAPTIONS,
   MOST_EFFECTS,
   MOST_GAIN,
@@ -244,6 +245,7 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
     ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
     ...(still ? {} : heardOf(loose(value)?.words, lasts)),
     ...(kind === 'video' ? toneOf(loose(value)?.tone) : {}),
+    ...(!still && heard === true ? beatsOf(loose(value)?.beats, lasts) : {}),
     ...(kind === 'sound' && heard === true ? cueOf(loose(value)?.cue, lasts) : {}),
   };
 }
@@ -253,6 +255,17 @@ function toneOf(value: unknown): Pick<Media, 'tone'> {
   const can = (one: unknown) => wholeIn(one, -MOST_TONE, MOST_TONE);
   if (!can(light)) return {};
   return { tone: { light, ...(can(warmth) && can(tint) ? { warmth, tint } : {}) } };
+}
+/** All of them or nothing, and then it is listened to again. */
+function beatsOf(value: unknown, lasts: number): Pick<Media, 'beats'> {
+  const { at, bar } = loose(value) ?? {};
+  if (!Array.isArray(at) || at.length > MOST_BEATS || !wholeIn(bar, 0, Math.max(0, at.length - 1))) return {};
+  const all: number[] = [];
+  for (const one of at) {
+    if (!wholeIn(one, (all.at(-1) ?? -1) + 1, lasts)) return {};
+    all.push(one);
+  }
+  return { beats: { at: all, bar } };
 }
 /** One of a kind that is not known here is kept, for a version that knows it. */
 function cueOf(value: unknown, lasts: number): Pick<Media, 'cue'> {

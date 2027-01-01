@@ -8,7 +8,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
 
 ## Commands
 
-    npm run check:quick    formatting, types, lint, unit tests and 150 seeds of the fuzzer (the pre-commit hook; ~6 s)
+    npm run check:quick    formatting, types, lint, unit tests and 250 seeds of the fuzzer (the pre-commit hook; ~6 s)
     npm run dev            the page, served by Vite
     npm run test:browser   what `src/clipkit/` has the browser's own decoders do, in Chromium with no window (~4 s)
     npm run test:slow      all that is heard in sound, and all that is not, on the processor (~5 min)
@@ -95,6 +95,8 @@ pinned to a version whose browser is on this machine.
     `letting.ts`: what of them somebody has let be, as `letBe` of the project, by the id of the check and how much there was of it, so that more of it is said again. `worth.ts` in `src/page/` lists them, in the details and on Save.
     How it begins, what stands still and that it has no captions are said too, and each leads to where it is put right. `stills.ts`: every stretch in which nothing that is seen moves.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
+  - `beats.ts`: where the beats of a sound are and which begins a bar, from the sound alone, or nothing where none are clear. `onbeat.ts`: those of a project, kept as `beats` of the file by their places in it, so that music takes them along;
+    an empty list means that it was listened to and has none. Which frames of the video they are at is asked of `beatsOn` alone.
   - `loudness.ts`: how loud a mix is, by the standard the sites go by, and `evening`, which makes a video that is saved as loud as every other, with its peaks alone held down. The preview is not turned.
   - `saving.ts`: what can be chosen of the files: how many bits and how large a picture fit in how many megabytes, the captions as SubRip, and what the cover is of. What was chosen belongs to the browser, by `wishes` in `saver.ts`, and not to the project.
   - `cards.ts`: the cards there are, a title, credits, a name strip, credits that roll by, a line that runs along, and that of captions, which is not put in by hand, and where each thing on them goes in each shape. A `title` item is a card.
@@ -186,6 +188,8 @@ pinned to a version whose browser is on this machine.
     `outlining.ts`: its rows in Settings. `scripting.ts` has the parts with no shot among the shots, so **a shot's row is found by `.shot`** and not by its place in the list. `planning.ts`: what the details have for a part of it.
   - `colouring.ts`: the rows for the colours of the whole video, on the page of settings. `wheels.ts`: a wheel of colours and a curve, as rows. `tones.ts`: has clips measured from the pictures of `thumbs.ts`
     once they are to be evened out. That goes in by `amend` of the editor, which is no step back, or undoing would only have it measured again.
+  - `beating.ts`: has what is on a sound layer listened to for its beats, by `sound.worker.ts`, and the rows that say what came of it. It goes in by `amend`, as tones do. On the timeline only as many are marked as leave room between them, by `beatsShown` in `scale.ts`,
+    and **nothing is caught by a beat that is not marked**. An edge is caught before a beat is, by `caughtOn`.
   - `muting.ts`: the layers that are not heard while one edits, which the browser remembers of one project. **Nothing of it is in the project,** and only `playing.ts` goes by it, by `withoutSound` in `tools.ts`, so a file that is exported has all of its sound, as Export says.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
@@ -338,6 +342,7 @@ wrote it, and is never written again.
 - **Where the shots are:** no script; a shot in two places, or in pieces; one with a voice alone, or whose voice goes on after its picture; one over the next; nothing on the timeline.
 - **What can be undone beside the words that say it was done:** undone by the key instead; something else done since; something measured since, which nobody did; other words said meanwhile.
 - **Rows:** two layers of one name; a name of spaces, or too long; a layer moved behind the main one; folded, with what is on it chosen or drawn round; folded, and the window then made a phone's.
+- **Beats:** no music; none that are clear; speech; a file that cannot be read, or is not here; two pieces at once; trimmed into, moved, faster, or cut in two; found in the middle of a drag; undone, and done again; twice as many, until they are too near; too close together to be marked; right beside an edge, which goes before them; a muted or folded layer, which still has them.
 - **Muted layers:** one that is moved, emptied or deleted, and brought back; the speech muted, when music no longer makes way; as it plays; another project; what is remembered damaged; a phone, which has no button.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
@@ -483,6 +488,9 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Cutting the silences of one item moves what follows on the layers it cuts, and nothing on the others, such as a name strip. Cutting those of all at once takes the others along.
 - The sounds of transitions and titles have been measured and not listened to in a video made here. Which goes with which transition, and how loud they are beside a voice, are guesses. A file of clips cannot be written by the page.
 - The model that makes sounds is not in any test: a script stands in for it, and it is tried by hand on a Mac. It is only known to run there, on Apple's own chips. Nothing checks that what is made is what was asked for, or that a piece of music ends well.
+- Beats were held against a model made for finding them, in 16 pieces that were all made by one other model, and in made drums: it found the same speed in 13 of the 14 that have a beat, and half of it in the other, and its beats were 0.011 s off at the middle at most. No music played by people was tried. One whose speed
+  goes more than some 3% up and down has none found. Of what goes much faster than 140 a minute half as many may be found. Bars are taken to have four beats, and where they begin was found in 10 of 11 pieces in which that model was sure of it. Nobody has judged a cut on a beat by eye and ear.
+- The middle of a transition is not caught by a beat, only the ends of what it joins. Captions, points of movement and the plan are not either. An assistant is told when bars begin, and not each beat.
 - Nobody has listened to the mix. It is held to by numbers alone, and so is how near the picture is to it: headphones are not tried.
 - When a word is said is known to about 0.03 s, against another model's hearing of 108 words. Nobody has judged by eye and ear whether captions that follow a voice are in step. Those of a clip that was not listened to go by a guess.
 - A caption by itself is put elsewhere one at a time, and by no more than nine places. A height is for all of them, and a pack has one only by where its card of captions lies. Captions cannot be dragged on the picture. One that is too long for two lines is in smaller letters, so its first line is a little higher. A pack whose captions have a box that is not in the middle has them lie in that box.

@@ -1,4 +1,5 @@
 /** What is drawn on an item in the timeline: small pictures of it side by side, or how loud it is, for the part in sight. */
+import { BAR, type Beat } from '../core/onbeat';
 import { fadeAt } from '../core/fades';
 import { PARTS, RATE, type Item } from '../core/project';
 import type { Span } from '../core/silences';
@@ -8,6 +9,8 @@ export interface Drawn {
   readonly thumbs: Thumbs;
   /** How loud a file is at each of its frames, from 0 to 1, as far as is known. */
   readonly loud: (media: string) => Float32Array | undefined;
+  /** Those beats of it that are marked. */
+  readonly beats: (item: Item) => readonly Beat[];
   /** What of an item is about to be cut out of it. */
   readonly marks: (item: Item) => readonly Span[];
 }
@@ -37,6 +40,16 @@ export function drawStrip(
   drawWhat(context, item, scale, left, right, high, around);
   const { color } = getComputedStyle(canvas);
   const ground = getComputedStyle(canvas).getPropertyValue('--ground');
+  // From the top down, over how loud it is: all the way where a bar begins.
+  for (const { at, each } of around.beats(item)) {
+    const x = (at - item.at) * scale - left;
+    if (x < -1 || x > width) continue;
+    const tall = each < BAR ? high * 0.3 : high;
+    [context.fillStyle, context.globalAlpha] = [ground, 1];
+    context.fillRect(x - 1, 0, 3, tall);
+    [context.fillStyle, context.globalAlpha] = [color, 1];
+    context.fillRect(x, 0, 1, tall);
+  }
   for (const { from, to } of around.marks(item)) {
     const [x, wide] = [from * scale - left, (to - from) * scale];
     // As good as gone, with a line through it.

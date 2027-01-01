@@ -83,6 +83,12 @@ export function broken(project: Project): string[] {
     say(!!by.trim() && Number.isInteger(speed) && speed >= 70 && speed <= 140 && speed !== 100 && Number.isInteger(pause) && pause >= 10 && pause <= 150 && pause !== 30, 'it is read as nothing can, or as usual and says so'); // prettier-ignore
   say(!aloud || aloud.by !== 'heart' || Object.keys(aloud).length > 1, 'it is read as usual, and says so');
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
+  for (const { id, heard, lasts, beats } of project.media) {
+    if (!beats) continue;
+    const { at, bar } = beats;
+    say(heard && at.length <= 5000 && Number.isInteger(bar) && bar >= 0 && (at.length ? bar < at.length : bar === 0), `${id} has beats it cannot have, or bars of none`); // prettier-ignore
+    say(at.every((one, i) => Number.isInteger(one) && one > (at[i - 1] ?? -1) && one <= lasts), `a beat of ${id} is out of order, or past its end`); // prettier-ignore
+  }
   for (const { id, kind, heard, lasts, cue } of project.media)
     say(!cue || (kind === 'sound' && heard && Number.isInteger(cue.hit) && cue.hit >= 0 && cue.hit <= lasts && Number.isInteger(cue.gain) && cue.gain > 0), `${id} is no sound that can come with a shot`); // prettier-ignore
   const volume = project.cues?.volume;
