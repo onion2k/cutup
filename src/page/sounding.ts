@@ -239,7 +239,7 @@ export function createSounding({
       tell(words);
       show();
     };
-    const shelf = button('Keep in the library', () => void keep(shelf, (media, file) => library.put(media, file, { name: tidied(name) || first, words: `${wish.make}, ${wish.says}` }))); // prettier-ignore
+    const shelf = button('Keep in the library', () => void keep(shelf, (media, file) => library.put(media, file, { name: tidied(name) || first, words: `${MAKES[wish.make].words}. ${wish.says}` }))); // prettier-ignore
     const pack = button('', () => void keep(pack, (media, file) => packs.put(media, file)));
     pack.dataset.pack = '';
     const away = button('Delete', () => {

@@ -26,21 +26,23 @@ import soundfile as sf  # noqa: E402
 
 # As near to full volume as a moment may come, as an MP3 goes a little over what it is made from.
 MOST = 0.89
-# What is quieter than this before an effect is no part of it, and how much is left before it, in seconds.
-QUIET, BEFORE = 0.001, 0.01
+# What is quieter than this at either end is no part of it, and how much is left of that, in seconds.
+QUIET, BEFORE, AFTER = 0.001, 0.01, 0.2
 
 
-def trimmed(sound, rate):
-    """Without the silence that an effect begins with, or its hit would come late."""
+def trimmed(sound, rate, both):
+    """Without the silence at its end, or music would seem longer than it is, and of an effect without that before it, or its
+    hit would come late."""
     window = max(1, rate // 500)
-    for at in range(0, sound.shape[1] - window, window):
-        if np.sqrt(np.mean(sound[:, at : at + window] ** 2)) > QUIET:
-            begins = max(0, at - int(BEFORE * rate))
-            if not begins:
-                return sound
-            sound = sound[:, begins:].copy()
-            sound[:, :window] *= np.linspace(0, 1, window)
-            return sound
+    count = sound.shape[1] // window
+    each = sound[:, : count * window].reshape(sound.shape[0], count, window)
+    loud = np.flatnonzero(np.sqrt(np.mean(each**2, axis=(0, 2))) > QUIET)
+    if not len(loud):
+        return sound
+    begins = max(0, int(loud[0]) * window - int(BEFORE * rate)) if both else 0
+    sound = sound[:, begins : (int(loud[-1]) + 1) * window + int(AFTER * rate)].copy()
+    if begins:
+        sound[:, :window] *= np.linspace(0, 1, window)
     return sound
 
 
@@ -49,8 +51,7 @@ def make(wish):
         sound = np.asarray(sound, dtype=np.float32)
         if not np.isfinite(sound).all():
             raise RuntimeError("There is something in it that is no sound.")
-        if wish["make"] == "effect":
-            sound = trimmed(sound, sample_rate)
+        sound = trimmed(sound, sample_rate, wish["make"] == "effect")
         peak = float(np.abs(sound).max())
         if peak > MOST:
             sound = sound * (MOST / peak)

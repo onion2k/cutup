@@ -81,7 +81,10 @@ export function createModel([command, ...args]: readonly [string, ...string[]], 
       // Whatever else it prints is not for us.
       if (child !== mine || !line.startsWith('{')) return;
       try {
-        answer?.(JSON.parse(line) as { done?: boolean; wrong?: string });
+        const of = JSON.parse(line) as { done?: boolean; wrong?: string };
+        if (of.wrong && said) console.error(said);
+        said = '';
+        answer?.(of);
       } catch {
         // No answer of ours.
       }
@@ -194,6 +197,11 @@ export function maker(): Plugin {
     const model = createModel(at);
     server.middlewares.use(answering(model));
     process.once('exit', model.stop);
+    // Each can come twice, as npx hands on what the terminal sent to both, so it is listened for to the end.
+    process.on('SIGTERM', model.stop);
+    // These would end it with no `exit`, and what it has on disk would stay.
+    process.on('SIGINT', () => process.exit(130));
+    process.on('SIGHUP', () => process.exit(129));
   };
   return { name: 'maker', configureServer: serve, configurePreviewServer: serve };
 }

@@ -11,7 +11,9 @@ process.stdout.write('This is no answer.\n');
 createInterface({ input: process.stdin }).on('line', (line) => {
   const { says, seconds, seed, to } = JSON.parse(line);
   const answer = (of) => process.stdout.write(`${JSON.stringify(of)}\n`);
-  if (says.includes('broken')) return answer({ wrong: 'The model could not make it.' });
+  // Said all the time, and wanted only where something went wrong.
+  process.stderr.write(says.includes('broken') ? 'Why it is broken.\n' : '');
+  if (says.includes('broken')) return setTimeout(() => answer({ wrong: 'The model could not make it.' }), 50);
   if (says.includes('gone')) process.exit(1);
   const length = seconds * RATE;
   const bytes = Buffer.alloc(44 + length * 2);

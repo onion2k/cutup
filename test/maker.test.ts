@@ -1,8 +1,11 @@
 /** The server that makes sounds: whom it answers, and how it is with a model that fails. What stands in for that is a script. */
-import { existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answering, createModel, isOurs, makerAt } from '../build/maker';
 
 let server: Server;
@@ -55,6 +58,36 @@ describe('what makes sounds', () => {
       expect((await ask(wish('a door'))).status).toBe(200);
     }
   });
+  it('says why where Cutup was started, of that one alone', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await ask(wish('a door'));
+    expect(told).not.toHaveBeenCalled();
+    await ask(wish('broken'));
+    expect(told.mock.calls).toEqual([['Why it is broken.\n']]);
+    told.mockRestore();
+  });
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'leaves nothing behind when its server is ended by %s',
+    async (signal) => {
+      const at = mkdtempSync(join(tmpdir(), 'maker-test-'));
+      const run = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '0'], { env: { ...process.env, TMPDIR: at, CUTUP_SOUNDS: 'smoke/maker.mjs' } }); // prettier-ignore
+      try {
+        port = await new Promise<number>((done) => run.stdout.on('data', (data: Buffer) => {
+        const its = /localhost:\D*(\d+)/.exec(data.toString());
+        if (its) done(Number(its[1]));
+      })); // prettier-ignore
+        // It listens by another address here and there, and answers by either.
+        const made = await fetch(`http://localhost:${port}/maker`, { method: 'POST', headers: { origin: `http://localhost:${port}`, 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: wish('a door') }); // prettier-ignore
+        expect([made.status, readdirSync(at).filter((name) => name.startsWith('cutup-sounds-')).length]).toEqual([200, 1]); // prettier-ignore
+        run.kill(signal);
+        await new Promise((done) => run.once('exit', done));
+        expect(readdirSync(at).filter((name) => name.startsWith('cutup-sounds-'))).toEqual([]);
+      } finally {
+        run.kill('SIGKILL');
+        rmSync(at, { recursive: true, force: true });
+      }
+    },
+  );
   it('makes nothing for whoever has gone', async () => {
     let made = 0;
     const slow = model.make({ make: 'effect', says: 'slow', seconds: 1, seed: 1 }, () => true).then(() => made++);
