@@ -32,11 +32,17 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-It stands at 715.6 KB of 750, measured. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room. Room is not needed: by what the library (7.1 KB) and the page for sounds (6.4 KB) came to, all six are guessed at 23 KB. Each part has a most, below. **One that goes over it stops and says so,** before anything is taken out or the limit is asked about.
+It stands at 717.7 KB of 750, measured at b4b3d5c. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room.
+
+Zoom and the post came out larger than was guessed, at up to 7 KB and 4.2 KB. With those, and 4 KB for starting from a video, 17.1 KB are left for the other three. They are guessed at 12 KB and have 14 KB at most, which leaves some 3 KB over. So all six fit, as long as nothing else of any size goes to main meanwhile. It is measured again before each part is begun.
+
+If they do not fit, the first place to look is the fonts of the looks, which are 274 KB of it. Made anew without their hints, and with the letters of western Europe alone, they came to 21 KB less. That was only weighed: nobody has looked at what it does to the letters, and a look that has been given out is not to change.
+
+Each part has a most, below. **One that goes over it stops and says so,** before anything is taken out or the limit is asked about.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Most, in KB gzipped | 4 | 4 | 5 | 3 | 4 | 3 |
+| Most, in KB gzipped | 4 | 7 | 6 | 3 | 5 | 4.2 |
 
 ## How it is built
 
@@ -56,7 +62,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 - [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
 - [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
-- [ ] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
+- [x] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
 - [ ] **8. The pass.** The full check on a machine with a graphics card, with a scene in `speed/` of two panes, a frame, a zoom under way and two marks. A short video about a screen recording is made with all six, by the page alone, and what was in the way is put right.
 
 ## Design
@@ -115,8 +121,8 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 ### 6. Arrows, circles, boxes and underlines
 
 - `Item` gets `marks`, 12 at most: a moment with `kind: 'arrow' | 'circle' | 'box' | 'underline'`, `from` and `to` in spots, a colour of the pack, `accent` by itself, and `wide`, as one of three.
-- `core/marks.ts` (new): `marksOn(item, file, pane, into)` gives lines of the frame, by `figuring.ts`, each up to as far as it has been drawn. It draws itself on in 0.5 s and fades in 0.2 s. **All of them are as if drawn by hand,** as was chosen from the pictures: an arrow is bent, a circle goes a little past where it began, a box has corners that do not quite meet, and an underline goes twice. How uneven each is comes from its id, so it is the same in every frame.
-- **The uneven lines are made by [rough.js](https://github.com/rough-stuff/rough)** (4.6.6, MIT, last released in November 2023), tried here on pictures. Only `line`, `ellipse`, `rectangle` and `curve` of `roughjs/bin/renderer.js` are taken in, which is 1.7 KB gzipped by itself, where all of it is 9.2 KB. They need no page and give plain points, and with a `seed` above nought, made from the id, they never ask `Math.random`. Every line is drawn once, by `disableMultiStroke`, as two strokes look heavy on small things. A circle is to be less rough than a box, or it gets corners, and an arrow is a curve and two lines. Its curves are made into points, so that they can be drawn up to a part. Node cannot load that file by itself, as its imports have no endings, so vitest has to take it in by `server.deps.inline`. It is worked out in the picture of the clip and then placed, or its unevenness would swim in a zoom. It goes in by a commit of its own, with its name in `public/licences.txt`. Each has an edge of `paper` beneath it, so it can be seen on anything, as the lines of `labelled.ts` have. **How thick a line is goes by the frame and not by the zoom,** so it stays sharp.
+- `core/marks.ts` (new): `marksOn(item, file, pane, into)` gives lines of the frame, by `figuring.ts`, each up to as far as it has been drawn. It draws itself on in 0.5 s and fades in 0.2 s. **All of them are as if drawn by hand,** as was chosen from the pictures: an arrow is bent, a circle goes a little past where it began, a box has corners that do not quite meet, and an underline is two lines over each other. How uneven each is comes from its id, so it is the same in every frame.
+- **The uneven lines are made by [rough.js](https://github.com/rough-stuff/rough)** (4.6.6, MIT, last released in November 2023), tried here on pictures. Only `line`, `ellipse`, `rectangle` and `curve` of `roughjs/bin/renderer.js` are taken in, which is 1.7 KB gzipped by itself, where all of it is 9.2 KB. They need no page and give plain points, and with a `seed` above nought, made from the id, they never ask `Math.random`. **Every line is drawn twice, as it does by itself,** which was chosen from pictures over one stroke: a roughness of 3 and a bowing of 2, for lines 10 wide in a frame 1080 high. An arrow is a curve and two lines for its head, which are less rough, at 1.8, or its tip is lost. One stroke draws itself on after the other. Its curves are made into points, so that they can be drawn up to a part. Node cannot load that file by itself, as its imports have no endings, so vitest has to take it in by `server.deps.inline`. It is worked out in the picture of the clip and then placed, or its unevenness would swim in a zoom. It goes in by a commit of its own, with its name in `public/licences.txt`. Each has an edge of `paper` beneath it, so it can be seen on anything, as the lines of `labelled.ts` have. **How thick a line is goes by the frame and not by the zoom,** so it stays sharp.
 - They are drawn by `draw/card.ts` to a picture as large as the frame, cut off at the pane, and only again when something in it has changed. In a zoom that is every frame, which is measured in part 8 as words that come on were not.
 - **On the page:** `Point at something` in the details, then which, then a drag on the picture by `drawing.ts`. An arrow points at where the drag ends. One is chosen by a press, and its ends are dragged, as `labelling.ts` has its dots. It begins where the line is, for 3 s. Rows as those of zooms.
 - **Edge cases:** a drag of no length; off the picture; on a turned clip; in a zoom that has it out of sight; two at once; in a transition; cut while it draws itself on; on a clip that is faded out; a file replaced; no pack; a colour like that of the clip; over a caption, which stays in front.
