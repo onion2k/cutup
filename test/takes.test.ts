@@ -73,8 +73,8 @@ describe('going on from a take', () => {
     ];
     for (const base of odd) expect(asked(base), JSON.stringify(base)).toHaveProperty('refused');
     expect(asked({ way: 'redo', from: 1, to: 2 }, { make: 'effect', seconds: 3 })).toHaveProperty('refused');
-    // 1.1 and 1 are a hair more than 2.1.
-    expect(asked({ way: 'redo', from: 1.1, to: 2.1 })).not.toHaveProperty('refused');
+    // To the tenth, as it is typed.
+    for (let i = 0; i <= 290; i++) expect(asked({ way: 'redo', from: i / 10, to: (i + 10) / 10 })).not.toHaveProperty('refused'); // prettier-ignore
   });
   it('is offered where there is room for it, and begins with what can be asked', () => {
     expect([waysOf('effect', 3), waysOf('music', 60), waysOf('music', 179.5), waysOf('music', 1.5)]).toEqual([['like'], ['redo', 'longer', 'like'], ['redo', 'like'], ['longer', 'like']]); // prettier-ignore

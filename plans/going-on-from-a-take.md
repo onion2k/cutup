@@ -1,6 +1,6 @@
 # Cutup: going on from a sound that was made
 
-State: building, part 2 of 4.
+State: building, part 4 of 4.
 
 Asked for 2027-01-01, as three things to do with a take on the page that sounds are made on: redo a part of it, make it longer, and make more like it. What each asks, and how far it goes at first, was chosen by whoever built it. Facts hold on `639fb7d`.
 
@@ -19,11 +19,13 @@ Asked for 2027-01-01, as three things to do with a take on the page that sounds 
 - **`maker.py`:** has the model go by the sound, and puts what was there before back outside the stretch, as what the model hands back is its own idea of it.
 - **`redoing.ts` (new, page):** what is asked beneath a take. `pacing.ts` marks the stretch on its picture.
 
+**Measured with the model,** on one piece of lo-fi of 29 s: what was to stay differs by 0.0007 of a level of 0.18, which is the MP3, and there is no click where it meets the rest. Going on from its very end left 5 s of silence, from 8 s before it none. Another of its kind at 0.4 has its notes and its loudness, at 0.6 much of its harmony, at 0.8 next to nothing. What goes on may stop without an ending.
+
 **Out of scope:** going on from a sound of one's own or out of the library; several stretches at once; words for what is to be left out.
 
 ## Parts, in order
 
 - [x] **1. What is asked, and the server.** _Check: `test/takes.test.ts`, `test/maker.test.ts`._
-- [ ] **2. The page, looked at.** _Check: `smoke/sounding.spec.ts`._
-- [ ] **3. Tried with the model itself.** _Check: by hand, on the owner's Mac._
+- [x] **2. The page, looked at.** _Check: `smoke/sounding.spec.ts`._
+- [x] **3. Tried with the model itself.** _Check: by hand, on the owner's Mac._
 - [ ] **4. All of it on main.** _Check: the full check, but for the speed, which needs the owner's Mac._

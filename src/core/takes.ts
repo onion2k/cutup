@@ -43,11 +43,11 @@ export const WAYS: Readonly<Record<Way, string>> = {
 };
 /** The least of a sound that is made again or added, in seconds. */
 export const LEAST_PART = 1;
-/** How far from a take another is, as the model has it: nought would be the same again, and 1 has nothing of it. */
+/** How far from a take another is, as the model has it: nought would be the same again, and 1 has nothing of it. At 0.8 no note of it was left. */
 export const FARS: readonly (readonly [far: number, words: string])[] = [
   [0.4, 'Close to it'],
   [0.6, 'Some way off'],
-  [0.8, 'Far off'],
+  [0.7, 'Far off'],
 ];
 const [NEAREST, FARTHEST] = [0.1, 1];
 /** How much of its end is made again where a take goes on, as it mostly comes to an end there, in seconds. */
@@ -84,8 +84,7 @@ function baseFrom(value: unknown, make: Making, seconds: number): Base | { reado
   if (make !== 'music') return { refused: 'That can be done with music alone.' };
   if (!within(from, 0, seconds - LEAST_PART)) return { refused: 'It begins nowhere in the sound.' };
   if (way === 'longer') return { way, from };
-  // A tenth and a tenth are not always two.
-  return within(to, from + LEAST_PART - 1e-6, seconds) ? { way, from, to } : { refused: 'It ends nowhere in the sound, or too soon.' }; // prettier-ignore
+  return within(to, from + LEAST_PART, seconds) ? { way, from, to } : { refused: 'It ends nowhere in the sound, or too soon.' }; // prettier-ignore
 }
 /** What was asked for by anyone at all, or why it is refused. */
 export function wishFrom(value: unknown): Wish | { readonly refused: string } {
