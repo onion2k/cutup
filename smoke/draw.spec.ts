@@ -84,7 +84,9 @@ for (const id of EFFECTS)
     expect(apart(plain!, half!).mean).toBeLessThan(apart(plain!, all!).mean);
     expect(apart(all!, again!).most).toBe(0);
     const moves = [
+      'Aurora',
       'Bend',
+      'Flames',
       'Foil',
       'Glitch',
       'Grain',
@@ -96,10 +98,16 @@ for (const id of EFFECTS)
       'LightRays',
       'LiquidChrome',
       'LiquidGlass',
+      'Melt',
       'NeonEdges',
+      'OldScreen',
+      'PencilSketch',
       'RainOnGlass',
       'Relief',
       'RibbedGlass',
+      'Ripples',
+      'Snow',
+      'StainedGlass',
     ].includes(id);
     expect(apart(all!, later!).mean > 0.5, 'it moves').toBe(moves);
 
