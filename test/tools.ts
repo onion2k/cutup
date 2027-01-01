@@ -201,7 +201,12 @@ export function useTool(project: Project, items: readonly Item[], random: Random
         if (kind === 'captionsCome') return others.length ? 'a card was changed' : undefined;
         if (kind === 'comes') return others.some(({ id }) => id !== one!.id) ? 'another was changed' : undefined;
         const its = (item: Item) => ({ ...wayOf(item), gone: 0, whole: 0 });
-        return all(next).some((item) => item.what.kind === 'title' && !same(its(item), its(all(next).find(({ id }) => id === one!.id)!))) ? 'one comes otherwise' : undefined; // prettier-ignore
+        const builds = (item: Item) => wayOf(item)?.id === 'build';
+        const like = all(next).find(({ id }) => id === one!.id)!;
+        // What is drawn from its text goes on building up, and hands that on to no other.
+        if (others.some((item) => item.id !== one!.id && (builds(like) || builds(item) || builds(items.find(({ id }) => id === item.id)!)))) return 'one that builds up was changed, or had others do so'; // prettier-ignore
+        if (builds(like)) return undefined;
+        return all(next).some((item) => item.what.kind === 'title' && !builds(item) && !same(its(item), its(like))) ? 'one comes otherwise' : undefined; // prettier-ignore
       };
       return { name: `${kind} ${one?.id} ${JSON.stringify(changes)}`, next, check };
     }
