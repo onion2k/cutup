@@ -13,7 +13,17 @@ import {
 import { begun } from '../src/core/fromscript';
 import { stretchesOf, written, type Said } from '../src/core/fromspeech';
 import { lengthOf, type Project } from '../src/core/project';
-import { ACROSS, DOWN, setCaptionSits, setSits, sitsOf } from '../src/core/sitting';
+import {
+  ACROSS,
+  apartFrom,
+  DOWN,
+  gather,
+  heightOf,
+  setCaptionSits,
+  setHeight,
+  setSits,
+  sitsOf,
+} from '../src/core/sitting';
 import { between, oneOf, type Random } from './random';
 import type { Done } from './tools';
 
@@ -178,6 +188,15 @@ export function captioned(project: Project, random: Random): Done {
         const next = setSits(project, sits);
         const own = (one: Project) => one.media.flatMap(({ captions = [] }) => captions.map(({ sits }) => sits));
         return { name: `sit ${JSON.stringify(sits)}`, next, check: told(next, (next) => (has(sitsOf(next)) && same(own(next), own(project)) ? undefined : 'they are somewhere else')) }; // prettier-ignore
+      }
+      if (random() < 0.4) {
+        const high = between(random, -5, 105);
+        const next = setHeight(project, high);
+        return { name: `height ${high}`, next, check: told(next, (next) => (heightOf(next).height === Math.max(0, Math.min(100, high)) ? undefined : 'they are not that far down')) }; // prettier-ignore
+      }
+      if (random() < 0.1) {
+        const next = gather(project);
+        return { name: 'gather', next, check: told(next, (next) => (apartFrom(next) ? 'some are elsewhere' : undefined)) }; // prettier-ignore
       }
       const back = random() < 0.2;
       const next = setCaptionSits(project, one!, back ? undefined : sits);

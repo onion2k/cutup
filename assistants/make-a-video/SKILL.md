@@ -45,7 +45,7 @@ Call `files`. Take a snapshot of the page, and upload to the field “Files for 
 2. `read_aloud`, **before the pictures,** as a picture stays for as long as its voice does. In a video with nothing in it yet this puts a title and credits round what is said.
 3. `film`: which file is for which shot. A shot with none has the background of the pack behind its voice.
 4. Set what those say with the edit `words`. The title is the first thing said after the hook until you do, and would be read and then heard again.
-5. `caption` from `script`. With the edit `captions_follow` each word is seen as it is said, which holds whoever watches with no sound. Captions are centred near the bottom. Where they lie over what is to be seen, the edit `captions_place` puts those in `ids`, or all of them, at the top or in the middle, or to a side: `look` at a moment of each shot.
+5. `caption` from `script`. With the edit `captions_follow` each word is seen as it is said, which holds whoever watches with no sound. Captions are centred near the bottom. Where they lie over what is to be seen, the edit `captions_place` puts all of them at the top, in the middle, to a side or at a `height`: `look` at a moment of each shot, and choose what suits most of them. Keep them in one place all through a video, as whoever reads them looks there, even where they lie over some of the picture. Move one by itself, by `ids`, only if the person asks for it.
 
 ### Filmed: clips in which somebody speaks
 

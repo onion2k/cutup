@@ -10,11 +10,11 @@ import { followBy, followOf, FOLLOWS, NONE, setFollows, settledFrom, type Follow
 import { begun, filesToHear } from '../core/fromscript';
 import { setCaptionsAppear } from '../core/edits';
 import { LONGEST_CAPTION, type Project } from '../core/project';
-import { setCaptionSits, setSits, sitsOf } from '../core/sitting';
+import { apartFrom, gather, heightOf, setCaptionSits, setHeight, setSits, sitsOf } from '../core/sitting';
 import { comingRows } from './coming';
 import type { Editor } from './editor';
-import { idOf, placeBy, placeName, PLACES } from './placing';
-import { button, group, ownUndo, selectRow, write } from './rows';
+import { idOf, placeBy, placeName, PLACES, placesFor } from './placing';
+import { button, group, numberRow, ownUndo, selectRow, write } from './rows';
 import { clock, spoken } from './scale';
 import { timesOf, toTime } from './timing';
 import { createWriting, type Heard } from './writing';
@@ -297,17 +297,46 @@ export function createCaptioning(
     const one = all.find(({ ends }) => ends > frame()) ?? all[0];
     if (one) watch(one.at, one.ends);
   };
+  /** Has one be in sight, or nobody would know what came of a change to all of them. */
+  const seeOne = () => {
+    const at = frame();
+    if (all.some((one) => one.at <= at && at < one.ends)) return;
+    const one = all.find(({ ends }) => ends > at) ?? all[0];
+    if (one) go(seenFrom(one));
+  };
   const places = selectRow('Place of all captions', (id) => {
     settle();
     edit((from) => setSits(from, placeBy(id)));
-    const all = core.captionsIn(editor.project);
-    const at = frame();
-    const one = all.find(({ ends }) => ends > at) ?? all[0];
-    if (one && one.at > at) go(seenFrom(one));
+    seeOne();
   });
+  // How far down they are, in step with the picture beside it, and the way back for those that are somewhere else.
+  const height = numberRow('How far down', {
+    ...{ least: 0, most: 100, step: 1, unit: '%', settle },
+    words: 'Of all captions, in the shape on show. 0 is as high as they go, and 100 as low.',
+    set(to) {
+      edit((from) => setHeight(from, to), '', 'captions height');
+      seeOne();
+    },
+  });
+  const covered = document.createElement('p');
+  covered.textContent = 'In a tall video, apps lay their own buttons and words there.';
+  const gathers = button('', () => {
+    settle();
+    if (edit(gather)) say('All captions are in one place');
+  });
+  const placing = find('captions-place');
+  placing.append(places.element, height.element, covered, gathers);
+  const showPlaces = (project: Project) => {
+    const [now, { height: at, covered: is }] = [sitsOf(project), heightOf(project)];
+    places.show({ now: idOf(now), all: placesFor(now) });
+    height.show(at);
+    covered.hidden = !is;
+    const apart = apartFrom(project);
+    gathers.hidden = !apart;
+    gathers.textContent = `Put ${apart === 1 ? 'the 1 that is' : `the ${apart} that are`} elsewhere there too`;
+  };
   // How all of them look is on the page of settings, as it is for the most part said once.
   const [comes, refresh] = [find('settings-captions'), [] as ((project: Project) => void)[]];
-  comes.append(places.element);
   const follow = selectRow('Follow the voice', (id) => {
     void (async () => {
       settle();
@@ -344,7 +373,6 @@ export function createCaptioning(
     if (project === looked || !find('settings').checkVisibility()) return;
     looked = project;
     comes.hidden = !core.captionsIn(project).length;
-    places.show({ now: idOf(sitsOf(project)), all: PLACES });
     for (const one of refresh) one(project);
   };
 
@@ -373,6 +401,8 @@ export function createCaptioning(
       if (had >= all.length && all.length) goTo(all.length - 1);
       find('captions-look').hidden = !all.length;
       showPlace();
+      placing.hidden = !all.length;
+      showPlaces(project);
       begins.disabled = !filesToHear(project).length;
       begins.textContent = all.length ? 'Begin again from the script' : 'Begin from the script';
       clears.hidden = !all.length;

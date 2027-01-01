@@ -286,9 +286,14 @@ describe('captions', () => {
     expect(differs(project, right.project).join(' ')).toMatch('Where captions are was changed');
     expect(done(right.project, { do: 'captions_place', ids: [two], as_all: true }).project).toEqual(top.project);
     expect(done(project, { do: 'captions_place', down: 'bottom' }).said).toMatch('already');
+    const low = done(right.project, { do: 'captions_place', height: 70, across: 'left' });
+    expect(low.said).toBe('Captions are at the height 70, left, but for 1 with a place of their own.');
+    expect(telling(low.project)).toMatchObject({ captions_place: { across: 'left', height: 70 } });
+    expect(done(low.project, { do: 'captions_place', as_all: true }).said).toBe('Captions are at the height 70, left.');
     for (const wrong of [
       {},
-      { as_all: true },
+      { height: 5, down: 'top' },
+      { height: 5, ids: [one] },
       { ids: [], down: 'top' },
       { ids: [one], as_all: true, down: 'top' },
       { down: 'up' },

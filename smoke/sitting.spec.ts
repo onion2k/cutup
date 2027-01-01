@@ -78,16 +78,9 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
   };
   await page.getByRole('tab', { name: 'Captions' }).click();
   const panel = page.locator('#captions-panel');
-  const all = page.getByLabel('Place of all captions');
-  const place = async (where: string) => {
-    await press(page, 'How they look').click();
-    await all.selectOption(where);
-    await press(page, 'Back to editing').click();
-  };
-  await expect(all).toBeHidden();
-  await press(page, 'How they look').click();
+  const all = panel.getByLabel('Place of all captions');
+  const place = (where: string) => all.selectOption(where);
   await expect(all).toHaveValue('bottom centre');
-  await press(page, 'Back to editing').click();
   const usual = await at(5);
   expect(Math.abs(usual.left + usual.right - 1)).toBeLessThan(0.01);
   expect(usual.top).toBeGreaterThan(0.75);
@@ -126,6 +119,78 @@ test('all captions are put somewhere else, and one of them by itself', async ({ 
   await expect.poll(its).toEqual([{ across: 'left', down: 'top' }, undefined, undefined]);
   await place('Bottom, centred');
   await expect.poll(async () => 'sits' in (await project(page))).toBe(false);
+});
+
+test('all captions are at one height, by the slider beside the picture, until one is sent elsewhere', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, 'heard.mp4', 'blocks.ttf');
+  await lay(page, [item('n110', 0, 60, video((await project(page)).media.find(({ kind }) => kind === 'video')!.id))]);
+  const was = await project(page);
+  // One of a line, and one of two.
+  const captions = [
+    { says: 'One two', from: 0, to: 1400 },
+    { says: 'This is one that goes on for so long that it has to be laid over two lines', from: 1400, to: 2900 },
+  ];
+  await page.evaluate((next) => window.cutup.load(next), { ...was, frame: 'tall', media: was.media.map((one) => (one.heard ? { ...one, captions } : one)) } as const); // prettier-ignore
+  const at = async (frame: number) => {
+    await go(page, frame);
+    return block(await page.evaluate(async () => {
+      const { data, width, height } = await window.cutup.pixels();
+      return { data: [...data], width, height };
+    })); // prettier-ignore
+  };
+  await page.getByRole('tab', { name: 'Captions' }).click();
+  const panel = page.locator('#captions-panel');
+  const slider = panel.getByRole('slider', { name: 'How far down' });
+  const note = panel.getByText('apps lay their own');
+  await expect(slider).toHaveValue('62');
+  await expect(note).toBeHidden();
+  const sits = async () => (await project(page)).sits;
+  for (const [far, top] of [[20, 351], [50, 878], [90, 1580]] as const) {
+    await slider.fill(String(far));
+    await expect.poll(sits).toEqual({ heights: { tall: far } });
+    const [one, two] = [await at(5), await at(20)];
+    expect(Math.abs(one.top - top / 1920)).toBeLessThan(0.006);
+    // The first line of both is at the same height, and the second of the longer one is under it.
+    // One dot of this small a picture is 0.0022 of it.
+    expect(Math.abs(one.top - two.top)).toBeLessThan(0.0025);
+    expect(two.bottom).toBeGreaterThan(one.bottom + 0.02);
+  } // prettier-ignore
+  await expect(note).toBeVisible();
+  const places = panel.getByLabel('Place of all captions');
+  await expect(places.locator('option:checked')).toHaveText('90% down, centred');
+  await places.selectOption('90% down, on the left');
+  await expect.poll(sits).toEqual({ across: 'left', heights: { tall: 90 } });
+  await press(page, 'Undo').click();
+  await slider.press('ArrowLeft');
+  await expect.poll(sits).toEqual({ heights: { tall: 89 } });
+  await press(page, 'Undo').click();
+  await expect.poll(sits).toEqual({ heights: { tall: 90 } });
+
+  const gathers = panel.getByRole('button', { name: 'elsewhere there too' });
+  await expect(gathers).toBeHidden();
+  await panel.getByLabel('Caption 2', { exact: true }).focus();
+  await panel.getByLabel('Place of this one').selectOption('Top, centred');
+  await expect(gathers).toHaveText('Put the 1 that is elsewhere there too');
+  expect((await at(20)).top).toBeLessThan(0.25);
+  if (process.env.SHOTS) {
+    mkdirSync(process.env.SHOTS, { recursive: true });
+    for (const [width, height] of [[1280, 800], [375, 667], [320, 568]] as const) {
+      await page.setViewportSize({ width, height });
+      await gathers.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: `${process.env.SHOTS}/height-${width}.png` });
+    } // prettier-ignore
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await gathers.click();
+  await expect(gathers).toBeHidden();
+  expect((await at(20)).top).toBeGreaterThan(0.8);
+  await places.selectOption('Bottom, centred');
+  await expect.poll(async () => 'sits' in (await project(page))).toBe(false);
+  await expect(slider).toHaveValue('62');
 });
 
 test('a pack says how the lines of its captions lie', async ({ page }) => {

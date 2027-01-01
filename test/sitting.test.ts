@@ -7,7 +7,17 @@ import { wear } from '../src/core/dress';
 import { newPack, setAcross } from '../src/core/packing';
 import { newProject, type FrameId, type Project } from '../src/core/project';
 import { readPack, readProject, writePack, writeProject } from '../src/core/reading';
-import { downOf, sat, setCaptionSits, setSits, sitsOf } from '../src/core/sitting';
+import {
+  apartFrom,
+  downOf,
+  gather,
+  heightOf,
+  sat,
+  setCaptionSits,
+  setHeight,
+  setSits,
+  sitsOf,
+} from '../src/core/sitting';
 import { broken } from './rules';
 
 const ONE = { media: 'n101', i: 0 };
@@ -36,9 +46,10 @@ describe('where captions are', () => {
     expect((['wide', 'square', 'portrait', 'tall'] as FrameId[]).map((shape) => downOf(undefined, shape))).toEqual(Array(4).fill('bottom')); // prettier-ignore
   });
   it('is under a line that runs along the top, or half way down, in each shape', () => {
-    // That line ends at 96, and at 376 in a tall one. The place of the words is 164 high.
+    // That line ends at 96, and at 376 in a tall one. The place of the words is 164 high, and one line of 54 takes 90 of it,
+    // so that one line is in the middle, and the second of two comes under it.
     expect(tops(sat(CARDS.captions, { across: 'left', down: 'top' }))).toEqual([112, 112, 112, 392]);
-    expect(tops(sat(CARDS.captions, { across: 'left', down: 'middle' }))).toEqual([458, 458, 593, 878]);
+    expect(tops(sat(CARDS.captions, { across: 'left', down: 'middle' }))).toEqual([495, 495, 630, 915]);
   });
   it('is as the project says, but for a caption that says it itself, of either way by itself', () => {
     const right = setSits(spoken(), { across: 'right' });
@@ -63,6 +74,50 @@ describe('where captions are', () => {
     expect(of(splitCaption(top, ONE, 3))).toEqual(['top', 'top', undefined]);
     expect(of(joinCaption(top, TWO))).toEqual(['top']);
     expect(of(putCaptions(top, 'n101', []) && top)).toEqual(['top', undefined]);
+  });
+});
+
+describe('a height', () => {
+  const tall = spoken({ frame: 'tall' });
+  const top = (project: Project) => sat(CARDS.captions, sitsOf(project)).lines[0]!.at[project.frame][1];
+  it('is of all captions, in the shape on show, as a part of what there is for them to go', () => {
+    // 884 of the 916 that are left in a wide one, and 1084 of 1756 in a tall one, which ends just where apps begin.
+    expect([heightOf(spoken()), heightOf(tall)]).toEqual([{ height: 97, covered: false }, { height: 62, covered: false }]); // prettier-ignore
+    const low = setHeight(tall, 80);
+    expect([low.sits, top(low), seen(low)]).toEqual([{ heights: { tall: 80 } }, 1405, { across: 'centre', down: 'bottom', height: 80 }]); // prettier-ignore
+    expect([heightOf(low), heightOf(setHeight(tall, 5))]).toEqual([{ height: 80, covered: true }, { height: 5, covered: true }]); // prettier-ignore
+    expect([top(setHeight(tall, -9)), top(setHeight(tall, 900))]).toEqual([0, 1756]);
+    // In another shape they are where they were.
+    expect(seen({ ...low, frame: 'wide' })).toEqual({ across: 'centre', down: 'bottom' });
+    expect(setHeight({ ...low, frame: 'wide' }, 50).sits).toEqual({ heights: { tall: 80, wide: 50 } });
+  });
+  it('is none where they are there anyway, and goes as they are put somewhere by name', () => {
+    expect(setHeight(tall, 62)).toBe(tall);
+    expect(setHeight(tall, NaN)).toBe(tall);
+    const low = setHeight(tall, 80);
+    expect(setHeight(low, 80)).toBe(low);
+    expect(setHeight(low, 62)).toEqual(tall);
+    expect(setSits(low, { down: 'bottom' })).toEqual(tall);
+    expect(setSits(low, { down: 'top' }).sits).toEqual({ down: 'top' });
+    const left = setSits(low, { across: 'left' });
+    expect(left.sits).toEqual({ across: 'left', heights: { tall: 80 } });
+    expect(setHeight(left, 62).sits).toEqual({ across: 'left' });
+  });
+  it('is not for one that says itself how far down it is, until all are brought together', () => {
+    const low = setHeight(setCaptionSits(setCaptionSits(tall, ONE, { down: 'top' }), TWO, { across: 'left' }), 80);
+    expect([seen(low), seen(low, 40)]).toEqual([{ across: 'centre', down: 'top' }, { across: 'left', down: 'bottom', height: 80 }]); // prettier-ignore
+    expect(apartFrom(low)).toBe(2);
+    const all = gather(low);
+    expect([all, apartFrom(all), gather(all) === all]).toEqual([setHeight(tall, 80), 0, true]);
+  });
+  it('is read as it was written, and left out where it is none', () => {
+    const low = setHeight(setHeight(tall, 80), 30);
+    expect(readProject(JSON.parse(writeProject(low)))).toEqual({ project: low, problems: [] });
+    for (const odd of [[], 7, { tall: '5' }, { tall: 101 }, { tall: -1 }, { tall: 1.5 }, { round: 5 }, {}])
+      expect('sits' in spoken({ sits: { heights: odd } })).toBe(false);
+    expect(spoken({ sits: { heights: { tall: 4, wide: 400 } } }).sits).toEqual({ heights: { tall: 4 } });
+    // One by itself has none, as they are there for all to be alike.
+    expect('sits' in spoken({}, { heights: { tall: 4 } }).media[0]!.captions![0]!).toBe(false);
   });
 });
 
