@@ -4,7 +4,7 @@ import type { Arriving } from '../src/core/appearing';
 import { cardOf, cardsIn, nameOfTitle, startOf, type Box, type Title } from '../src/core/cards';
 import { clearOf } from '../src/core/clear';
 import { addCard, appearAlike, findItem, idOf, setAppears, setLeaves, setTitle } from '../src/core/edits';
-import { countedTo, MORE, moreOf, shapesOn, worthOf, type Shape } from '../src/core/figures';
+import { countedTo, monthOf, MORE, moreOf, readIn, shapesOn, TINT, worthOf, type Shape } from '../src/core/figures';
 import { SHAPES } from '../src/core/look';
 import { USUAL_PACK } from '../src/core/pack';
 import { contrast } from '../src/core/packing';
@@ -89,6 +89,93 @@ it('code comes a letter at a time, and keeps how far in each line begins', () =>
   expect(at(69)[1]![1]).toBeGreaterThanOrEqual(2);
 });
 
+const rings = (shapes: readonly Shape[]) => shapes.flatMap((one) => ('ring' in one ? [one] : []));
+
+it('a pie has a part for each line, one after another, and what is below nought is none of it', () => {
+  const its = rings(drawn('pie', 'x\nA: 10\nB: 30\nC: -5'));
+  expect(its.map(({ from, part, colour }) => [from, part, colour])).toEqual([[0, 0.25, 'ink'], [0.25, 0.75, 'accent']]); // prettier-ignore
+  expect(rings(drawn('pie', 'x\nA: none\nB: 0'))).toEqual([]);
+  // Halfway it goes half as far round.
+  const some = rings(drawn('pie', 'x\nA: 1\nB: 1', build(5))).reduce((sum, { part }) => sum + part, 0);
+  expect(some).toBeGreaterThan(0);
+  expect(some).toBeLessThan(0.5);
+});
+
+it('dots are as many as there are, full as far as it says, in rows that are full', () => {
+  const lit = (text: string) => {
+    const all = rings(drawn('dots', text));
+    return [all.filter(({ colour }) => colour === 'ink').length, all.filter(({ colour }) => colour === 'accent').reduce((sum, { part }) => sum + part, 0)]; // prettier-ignore
+  };
+  expect(['7 of 10', '70%', '2.5 of 4', '9 of 3', '500 of 1,000', 'none'].map(lit)).toEqual([[10, 7], [100, 70], [4, 2.5], [3, 3], [100, 50], [100, 0]]); // prettier-ignore
+  const across = new Set(rings(drawn('dots', '7 of 10')).map(({ ring }) => Math.round(ring[0])));
+  expect(across.size).toBe(5);
+});
+
+it('a poll goes by parts of a hundred, or by all the votes, and the most has the colour', () => {
+  const long = (text: string) => boxes(drawn('poll', text)).filter(({ on }) => on !== 0.08).map(({ box, colour }) => [Math.round(box[2]), colour]); // prettier-ignore
+  // The room is 1,696 wide.
+  expect(long('x\nA: 25%\nB: 50%')).toEqual([[424, 'ink'], [848, 'accent']]); // prettier-ignore
+  expect(long('x\nA: 1\nB: 3')).toEqual([[424, 'ink'], [1272, 'accent']]); // prettier-ignore
+  expect(long('x\nA: 0\nB: 0')).toEqual([]);
+});
+
+it('a quiz keeps its answer until there was time to think, and without one tells none', () => {
+  const told = (text: string, into: number) => boxes(drawn('quiz', text, build(into))).filter(({ colour }) => colour === 'accent').length; // prettier-ignore
+  expect([0, 100, 190, 230, 299].map((into) => told('Which?\nA\n* B', into))).toEqual([0, 0, 0, 1, 1]);
+  expect(told('Which?\nA\nB', 299)).toBe(0);
+  expect(wordsIn(drawn('quiz', 'Which?\nA\n*B')).join()).toBe('Which?,A,A,B');
+});
+
+it('a table has its cells under each other, whatever is missing, and what it is of over it', () => {
+  const all = drawn('table', 'Ways: two\n| a | b | c |\n1 | 2\n3 | 4 | 5 |');
+  expect(wordsIn(all).map((one) => one.replace('\u00a0', ' '))).toEqual(['Ways: two', 'a', 'b', 'c', '1', '2', '3', '4', '5']); // prettier-ignore
+  const left = (words: string) => all.flatMap((one) => ('words' in one && one.words === words ? [one.at[0]] : []))[0];
+  expect([left('2'), left('4')]).toEqual([left('b'), left('b')]);
+  expect(wordsIn(drawn('table', 'just words'))).toEqual(['just words']);
+});
+
+it('a flow has an arrow to each step but the first, in between the two', () => {
+  const all = drawn('flow', 'x\nA\nB\nC');
+  const [a, b] = boxes(all).map(({ box }) => box) as [Box, Box];
+  const lines = all.flatMap((one) => ('line' in one ? [one.line] : []));
+  expect(lines).toHaveLength(4);
+  for (const [x] of lines.slice(0, 2).flat()) {
+    expect(x).toBeGreaterThan(a[0] + a[2]);
+    expect(x).toBeLessThan(b[0]);
+  }
+});
+
+describe('a calendar', () => {
+  it('knows how long a month is and on which day it begins', () => {
+    // From a calendar on paper: a Monday, a Saturday, a Thursday in a leap year, and a Saturday in one that is.
+    expect(['March 2027', 'May 2027', 'February 2024', 'Feb 2100', 'January 2000', 'sept 2026'].map((one) => Object.values(monthOf(one)))).toEqual([[31, 0], [31, 5], [29, 3], [28, 0], [31, 5], [30, 1]]); // prettier-ignore
+    expect(['', 'x', 'April', '2027'].map((one) => Object.values(monthOf(one)))).toEqual([[31, 0], [31, 0], [30, 0], [31, 0]]); // prettier-ignore
+  });
+  it('agrees with the clock of the machine for a hundred years', () => {
+    for (let month = 0; month < 1200; month++) {
+      const its = new Date(Date.UTC(1980, month, 1));
+      const name = its.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const days = new Date(Date.UTC(1980, month + 1, 0)).getUTCDate();
+      expect(monthOf(name), name).toEqual({ days, begins: (its.getUTCDay() + 6) % 7 });
+    }
+  });
+  it('marks the days that it has, one by one or several, and no others', () => {
+    const marked = (text: string) => rings(drawn('calendar', text)).length;
+    expect(['March 2027', 'March 2027\n3-5: x\n14', 'February 2027\n30: no\n0: no\n5-3: no\nwhen: no'].map(marked)).toEqual([0, 4, 0]); // prettier-ignore
+  });
+});
+
+it('a countdown has a second for each number, then says what is at the end, and stands still at the first', () => {
+  const lasts = 30 * readIn(title('countdown'));
+  expect(lasts).toBe(135);
+  const at = (into: number, text?: string) => wordsIn(drawn('countdown', text, build(into, lasts))).join();
+  expect([0, 29, 30, 60, 89, 90, 134].map((into) => at(into))).toEqual(['3', '3', '2', '1', '1', '', 'Go!']);
+  expect(at(95)).toBe('Go!');
+  expect(at(134, '3')).toBe('1');
+  expect(wordsIn(drawn('countdown'))).toEqual(['3']);
+  expect(readIn(title('countdown', '900'))).toBe(60);
+});
+
 describe.each(FIGURES)('what is drawn of %s', (style) => {
   const TEXTS = [MORE[style]!.text, '', ' \n\n ', 'One', 'W'.repeat(LONGEST_TEXT), 'x\n'.repeat(LONGEST_TEXT / 2), 'a: 1\n'.repeat(LONGEST_TEXT / 5), 'A: -5\nB: 1e9\n\nC: : :\nשלום: 4', '\u{1F600}'.repeat(250)]; // prettier-ignore
   it.each(SHAPES)('stays in its room, clear of phones, whatever it says, at any moment, %s', (shape) => {
@@ -104,23 +191,28 @@ describe.each(FIGURES)('what is drawn of %s', (style) => {
         for (const one of drawn(style, text, arriving, shape)) {
           const at = 'box' in one ? one.box : 'words' in one ? one.at : 'ring' in one ? ([one.ring[0] - one.ring[2], one.ring[1] - one.ring[2], 2 * one.ring[2], 2 * one.ring[2]] as const) : undefined; // prettier-ignore
           const all = at ? [at] : 'line' in one ? one.line.map(([left, top]): Box => [left, top, 0, 0]) : [];
-          for (const [left, top, wide, high] of all) {
-            expect([left, top, wide, high].every(Number.isFinite), `${text.slice(0, 20)} ${JSON.stringify(one)}`).toBe(true); // prettier-ignore
-            expect(Math.min(wide, high), `${text.slice(0, 20)} ${JSON.stringify(one)}`).toBeGreaterThanOrEqual(0);
-            expect(left).toBeGreaterThanOrEqual(x - 1);
-            expect(left + wide).toBeLessThanOrEqual(x + w + 1);
-            expect(top).toBeGreaterThanOrEqual(y - 1);
-            // What comes up from below is that much lower at first.
-            expect(top + high).toBeLessThanOrEqual(y + h + 61);
-          }
-          expect(one.on ?? 1).toBeGreaterThanOrEqual(0);
-          expect(one.on ?? 1).toBeLessThanOrEqual(1);
+          // Asked of each by itself it would take most of a minute.
+          const inside = all.every(
+            ([left, top, wide, high]) =>
+              [left, top, wide, high].every(Number.isFinite) &&
+              Math.min(wide, high) >= 0 &&
+              left >= x - 1 &&
+              left + wide <= x + w + 1 &&
+              top >= y - 1 &&
+              // What comes up from below is that much lower at first.
+              top + high <= y + h + 61,
+          );
+          const on = one.on ?? 1;
+          if (!inside || !(on >= 0 && on <= 1)) expect.fail(`${text.slice(0, 20)} ${JSON.stringify(one)}`);
         }
   });
   it('has every word that was typed, and is whole before it is over', () => {
     const whole = drawn(style);
     const said = wordsIn(whole).join(' ').toLowerCase();
-    for (const word of MORE[style]!.text.toLowerCase().match(/[^\s:]+/g)!) expect(said).toContain(word);
+    // A countdown is never whole: it has one thing at a time.
+    if (style === 'countdown') return;
+    for (const word of MORE[style]!.text.toLowerCase().match(/[^\s:|*]+/g)!)
+      expect(said.replace('–', '-')).toContain(word);
     const late = drawn(style, undefined, build(270));
     expect(JSON.stringify(late).replace(/"letters":\d+/g, '')).toBe(JSON.stringify(whole).replace(/"letters":\d+/g, '')); // prettier-ignore
   });
@@ -178,6 +270,10 @@ describe('a card that is drawn from its text', () => {
       pack: { colours, from },
     } of LOOKS) {
       expect(contrast(colours.ink, colours.paper), from.name).toBeGreaterThan(4.5);
+      // What leads a poll has the ink on so much of the colour.
+      const part = (one: string, i: number) => Number.parseInt(one.slice(1 + 2 * i, 3 + 2 * i), 16);
+      const mixed = `#${[0, 1, 2].map((i) => Math.round(TINT * part(colours.accent, i) + (1 - TINT) * part(colours.paper, i)).toString(16).padStart(2, '0')).join('')}`; // prettier-ignore
+      expect(contrast(colours.ink, mixed), from.name).toBeGreaterThan(3);
       // Large, or a shape.
       expect(contrast(colours.accent, colours.paper), from.name).toBeGreaterThan(3);
       expect(Math.max(contrast(colours.paper, colours.accent), contrast(colours.ink, colours.accent)), from.name).toBeGreaterThan(3.5); // prettier-ignore

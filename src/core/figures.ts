@@ -14,8 +14,13 @@ export type Shape = { readonly on?: number; readonly colour?: Colour } & (
   | { readonly box: Box; readonly round?: number }
   /** Lines from point to point, each a place from the left and the top, so wide. */
   | { readonly line: readonly (readonly [number, number])[]; readonly wide: number }
-  /** About a middle, so far from it, from the top and clockwise, as much of it as this is from 0 to 1. */
-  | { readonly ring: readonly [x: number, y: number, far: number]; readonly part: number; readonly wide: number }
+  /** About a middle, so far from it, from the top and clockwise, as much of it as this is from 0 to 1. `from` is how far round it begins. */
+  | {
+      readonly ring: readonly [x: number, y: number, far: number];
+      readonly part: number;
+      readonly from?: number;
+      readonly wide: number;
+    }
   | {
       readonly words: string;
       readonly at: Box;
@@ -33,7 +38,7 @@ export type Shape = { readonly on?: number; readonly colour?: Colour } & (
       readonly letters?: number;
     }
 );
-export type FigureId = 'bars' | 'trend' | 'share' | 'count' | 'points' | 'steps' | 'versus' | 'chat' | 'code';
+export type FigureId = 'bars' | 'trend' | 'share' | 'count' | 'points' | 'steps' | 'versus' | 'chat' | 'code' | 'pie' | 'dots' | 'poll' | 'quiz' | 'table' | 'flow' | 'calendar' | 'countdown'; // prettier-ignore
 export interface Figure {
   readonly kind: FigureId;
   readonly at: Boxes;
@@ -43,7 +48,7 @@ const four = (wide: Box, square: Box, portrait: Box, tall: Box): Boxes => ({ wid
 const RULE = { colour: 'accent', at: four([112, 84, 140, 12], [80, 70, 120, 12], [80, 84, 120, 12], [80, 280, 120, 12]) } as const; // prettier-ignore
 /** Of one that has no heading, and so no rule over it. */
 const WHOLE = four([112, 84, 1696, 870], [80, 70, 920, 890], [80, 84, 920, 1136], [80, 284, 920, 882]);
-const HEADED: readonly FigureId[] = ['bars', 'trend', 'points', 'steps'];
+const HEADED: readonly FigureId[] = ['bars', 'trend', 'points', 'steps', 'pie', 'poll', 'quiz', 'table', 'flow', 'calendar']; // prettier-ignore
 const ROOM = four([112, 124, 1696, 830], [80, 108, 920, 850], [80, 124, 920, 1096], [80, 316, 920, 850]);
 const SOURCE = { name: 'source', font: 'label', most: 28, least: 18, colour: 'ink', at: four([112, 980, 1696, 44], [80, 980, 920, 44], [80, 1246, 920, 44], [80, 1190, 920, 44]) } as const; // prettier-ignore
 /** One that is drawn, with a source under it where it has numbers. */
@@ -92,6 +97,14 @@ export const MORE: Readonly<Record<string, More>> = {
   versus: drawn('versus', 'Side by side', 'What is on each side, with an empty line in between. The first line of each is what it is called.', 'Before\nGuess the answer\nFail without a reason\n\nAfter\nSee what will happen\nLearn from each try'), // prettier-ignore
   chat: drawn('chat', 'Conversation', 'A line for each message, such as Ada: Is it fun yet? Whoever is first is at the left.', 'Ada: Is it fun yet?\nClaude: All the tests pass.\nAda: That is not what I asked.'), // prettier-ignore
   code: drawn('code', 'Code', 'What is typed on a screen, a line each. It is typed as the card goes on.', '$ make game\nlevels: 10\ntests: all passed\nfun: not found'), // prettier-ignore
+  pie: drawn('pie', 'Pie chart', 'First what it shows, then a line for each part, such as Testing: 30. They need not come to 100.', 'Where the time went\nDesign: 45%\nTesting: 30%\nBugs: 25%', true), // prettier-ignore
+  dots: drawn('dots', 'Dot chart', 'How many of how many, such as 7 of 10 or 70%, and under it what they are.', '7 of 10\npeople gave up on the same level', true), // prettier-ignore
+  poll: drawn('poll', 'Poll', 'The question first, then a line for each answer, such as Yes: 62%.', 'Would you play it again?\nYes: 18%\nMaybe: 20%\nNo: 62%', true), // prettier-ignore
+  quiz: drawn('quiz', 'Quiz', 'The question first, then a line for each answer. The right one begins with a star, and is shown towards the end.', 'What was wrong with it?\nToo hard\n* Too much guesswork\nToo long'), // prettier-ignore
+  table: drawn('table', 'Table', 'A line for each row, with | between its cells. The first is what the columns are called, and a line before it with no | is what it is a table of.', 'Two ways to test\nWho | Finds bugs | Finds fun\nA script | Yes | No\nA person | Some | Yes'), // prettier-ignore
+  flow: drawn('flow', 'Flow diagram', 'First what it is of, then a line for each step. An arrow leads from one to the next.', 'One round of work\nIdea\nBuild\nTest\nThrow away'), // prettier-ignore
+  calendar: drawn('calendar', 'Calendar', 'The month first, such as March 2027, then a line for each day that matters, such as 14: Launch or 3-5: Filming.', 'March 2027\n3-5: Filming\n14: Launch'), // prettier-ignore
+  countdown: drawn('countdown', 'Countdown', 'From which number it counts, one each second, and under it what is said at the end.', '3\nGo!'), // prettier-ignore
 };
 export const moreOf = (style: string): More | undefined => (Object.hasOwn(MORE, style) ? MORE[style] : undefined);
 
@@ -130,6 +143,8 @@ export function countedTo(says: string, part: number): string {
   });
 }
 
+/** How much of the colour there is behind words in the ink, which have to be read on it. */
+export const TINT = 0.4;
 type Draws = (text: string, room: Box, into: number, lasts: number) => Shape[];
 
 /** What a figure is of, over the rest of it, where its first line says no more than that. */
@@ -212,8 +227,8 @@ const trend: Draws = (text, all, into, lasts) => {
 
 const share: Draws = (text, [x, y, w, h], into, lasts) => {
   const [says = '', ...rest] = linesOf(text);
-  const [, some, all] = /(\d[\d.,]*)\s*(?:of|in|\/)\s*(\d[\d.,]*)/.exec(says) ?? [];
-  const worth = some && all ? worthOf(some) / (worthOf(all) || 1) : worthOf(says) / 100;
+  const { some, all, written } = partOf(says);
+  const worth = some / (all || 1);
   const part = eased(into, 0, Math.min(GROWS, lasts / 2));
   const beside = w > 1200;
   const [wide, high] = beside ? [0.46 * w, h] : [w, 0.66 * h];
@@ -223,7 +238,7 @@ const share: Draws = (text, [x, y, w, h], into, lasts) => {
   return [
     { ...ring, part: 1, colour: 'ink', on: 0.15 },
     { ...ring, part: Math.max(0, Math.min(1, worth)) * part, colour: 'accent' },
-    { words: some ? says : countedTo(says, part), at: [left - 0.68 * far, top - 0.5 * far, 1.36 * far, far], font: 'heading', most: 220, least: 50, colour: 'ink', across: 'centre' }, // prettier-ignore
+    { words: written ? says : countedTo(says, part), at: [left - 0.68 * far, top - 0.5 * far, 1.36 * far, far], font: 'heading', most: 220, least: 50, colour: 'ink', across: 'centre' }, // prettier-ignore
     { words: rest.join(' '), at: beside ? [x + 2 * far + 180, y, w - 2 * far - 180, h] : [x, y + high + 20, w, h - high - 20], font: 'heading', most: 110, least: 40, colour: 'ink', ...(beside ? {} : { across: 'centre' }) }, // prettier-ignore
   ];
 };
@@ -359,7 +374,283 @@ const code: Draws = (text, [x, y, w, h], into, lasts) => {
   return shapes;
 };
 
-const DRAWS: Readonly<Record<FigureId, Draws>> = { bars, trend, share, count, points, steps, versus, chat, code };
+/** How much there is of some of all, as `7 of 10`, `3/4` or `70%`. */
+function partOf(says: string): { some: number; all: number; written: boolean } {
+  const [, some, all] = /(\d[\d.,]*)\s*(?:of|in|\/)\s*(\d[\d.,]*)/.exec(says) ?? [];
+  return some && all ? { some: worthOf(some), all: worthOf(all), written: true } : { some: worthOf(says), all: 100, written: false }; // prettier-ignore
+}
+
+const pie: Draws = (text, all, into, lasts) => {
+  const { shapes, rows, room } = headed(text, all);
+  const its = rows.map(entryOf).map((one) => ({ ...one, worth: Math.max(0, worthOf(one.says)) }));
+  const sum = its.reduce((so, { worth }) => so + worth, 0) || 1;
+  const largest = its.findIndex(({ worth }) => worth === Math.max(...its.map((one) => one.worth)));
+  const [x, y, w, h] = room;
+  const beside = isWide(room);
+  const far = Math.min(beside ? 0.45 * w : w, beside ? h : 0.6 * h) / 2;
+  const [left, top] = [beside ? x + far : x + w / 2, beside ? y + h / 2 : y + far];
+  const part = eased(into, 0, Math.min(GROWS, lasts / 2));
+  // The largest is in the colour, and the rest are ever lighter.
+  const others = its.length - 1;
+  let nth = 0;
+  const looks = its.map((_, i): { colour: Colour; on?: number } => i === largest ? { colour: 'accent' } : { colour: 'ink', on: 0.75 - (0.6 * nth++) / Math.max(1, others) }); // prettier-ignore
+  let from = 0;
+  const edges: number[] = [];
+  its.forEach(({ worth }, i) => {
+    const its = (worth / sum) * part;
+    if (its > 0) shapes.push({ ring: [left, top, far / 2], from, part: its, wide: far, ...looks[i]! });
+    edges.push(from);
+    from += its;
+  });
+  // What is not there yet is not told from what is by a line.
+  if (its.filter(({ worth }) => worth > 0).length > 1)
+    for (const edge of edges) {
+      const turn = (edge - 0.25) * 2 * Math.PI;
+      shapes.push({ line: [[left, top], [left + (far - 4) * Math.cos(turn), top + (far - 4) * Math.sin(turn)]], wide: 8, colour: 'paper' }); // prettier-ignore
+    }
+  const beneath: Box = beside ? [x + 2 * far + 120, y, w - 2 * far - 120, h] : [x, y + 2 * far + 40, w, h - 2 * far - 40]; // prettier-ignore
+  rowsIn(beneath, its.length, 130).forEach(([x, y, w, h], i) => {
+    const { label, says, worth } = its[i]!;
+    const dot = Math.min(44, 0.5 * h);
+    const like = { font: 'body', most: 68, least: 26, colour: 'ink' } as const;
+    shapes.push(
+      { box: [x, y + (h - dot) / 2, dot, dot], round: 0.2 * dot, ...looks[i]! },
+      { words: label || says, at: [x + 72, y, 0.66 * w - 72, h], like: 'label', ...like },
+      { words: label ? countedTo(says, part) : worth ? `${Math.round((100 * worth) / sum)}%` : '', at: [x + 0.68 * w, y, 0.32 * w, h], like: 'says', across: 'right', ...like }, // prettier-ignore
+    );
+  });
+  return shapes;
+};
+
+/** No more dots than can be told apart. */
+const MOST_DOTS = 100;
+const dots: Draws = (text, [x, y, w, h], into, lasts) => {
+  const [says = '', ...rest] = linesOf(text);
+  const { some, all } = partOf(says);
+  const many = Math.max(1, Math.min(MOST_DOTS, Math.round(all)));
+  const full = Math.max(0, Math.min(1, some / (all || 1))) * many;
+  const beside = w > 1200;
+  const [wide, high] = beside ? [0.52 * w, h] : [w, 0.56 * h];
+  /** How large each is with so many to a row. */
+  const sizeOf = (across: number) => Math.min(wide / across, high / Math.ceil(many / across), 240);
+  // A little smaller is better than a last row that is not full.
+  const suits = (one: number) => sizeOf(one) * (many % one ? 1 : 1.3);
+  let across = 1;
+  for (let one = 2; one <= many; one++) if (suits(one) > suits(across) + 1e-9) across = one;
+  const each = sizeOf(across);
+  const [left, top] = [x + (beside ? 0 : (wide - across * each) / 2), y + (high - Math.ceil(many / across) * each) / 2];
+  const on = eased(into, 0, Math.min(1.6 * GROWS, lasts / 2)) * full;
+  const shapes = Array.from({ length: many }, (_, i): Shape[] => {
+    const far = 0.4 * each;
+    const middle = [left + ((i % across) + 0.5) * each, top + (Math.floor(i / across) + 0.5) * each, far / 2] as const;
+    const lit = Math.max(0, Math.min(1, on - i));
+    return [
+      { ring: middle, part: 1, wide: far, colour: 'ink', on: 0.15 },
+      ...(lit ? [{ ring: middle, part: lit, wide: far, colour: 'accent' } as const] : []),
+    ];
+  }).flat();
+  const place: Box = beside ? [x + wide + 90, y, w - wide - 90, h] : [x, y + high + 30, w, h - high - 30];
+  const centre = beside ? {} : ({ across: 'centre' } as const);
+  const [px, py, pw, ph] = place;
+  return [
+    ...shapes,
+    { words: says, at: [px, py, pw, 0.44 * ph], font: 'heading', most: 200, least: 50, colour: 'accent', ...centre },
+    { words: rest.join(' '), at: [px, py + 0.48 * ph, pw, 0.52 * ph], font: 'heading', most: 96, least: 36, colour: 'ink', top: true, ...centre }, // prettier-ignore
+  ];
+};
+
+/** Rows that are boxes with something between them. */
+const boxesIn = (room: Box, many: number, most: number): Box[] =>
+  rowsIn(room, many, most).map(([x, y, w, h]) => [x, y + 0.08 * h, w, 0.84 * h]);
+
+const poll: Draws = (text, all, into, lasts) => {
+  const { shapes, rows, room } = headed(text, all);
+  const its = rows.map(entryOf).map((one) => ({ ...one, worth: Math.max(0, worthOf(one.says)) }));
+  // Votes that were counted are a part of them all, and parts of a hundred are that.
+  const sum = Math.max(its.every(({ says }) => says.includes('%')) ? 100 : 0, its.reduce((so, { worth }) => so + worth, 0)) || 1; // prettier-ignore
+  const most = Math.max(...its.map(({ worth }) => worth));
+  const grows = Math.min(GROWS, lasts / 2);
+  boxesIn(room, its.length, 190).forEach(([x, y, w, h], i) => {
+    const { label, says, worth } = its[i]!;
+    const part = eased(into, (i * grows) / its.length / 2, grows / 2);
+    const wins = worth === most && worth > 0;
+    const like = { font: wins ? 'heading' : 'body', most: 72, least: 28, colour: 'ink' } as const;
+    const round = Math.min(24, h / 2);
+    shapes.push({ box: [x, y, w, h], round, colour: 'ink', on: 0.08 });
+    if (worth) shapes.push({ box: [x, y, Math.max(2 * round, (worth / sum) * w * part), h], round, colour: wins ? 'accent' : 'ink', on: wins ? TINT : 0.14 }); // prettier-ignore
+    shapes.push(
+      { words: label || says, at: [x + 44, y, 0.7 * w - 44, h], like: 'label', ...like },
+      { words: label ? countedTo(says, part) : '', at: [x + 0.72 * w, y, 0.28 * w - 44, h], like: 'says', across: 'right', ...like }, // prettier-ignore
+    );
+  });
+  return shapes;
+};
+
+const quiz: Draws = (text, all, into, lasts) => {
+  const { shapes, rows, room } = headed(text, all);
+  const its = rows.map((row) => ({ right: /^\*/.test(row), says: row.replace(/^\*\s*/, '') }));
+  const known = its.some(({ right }) => right);
+  // There is time to think once the last of them is there.
+  const told = known ? eased(into, 0.66 * lasts, COMES) : 0;
+  const begins = inTurn(0.4 * lasts, its.length);
+  boxesIn(room, its.length, 190).forEach(([x, y, w, h], i) => {
+    const { right, says } = its[i]!;
+    const here = eased(into, begins(i), COMES);
+    const on = right ? here : here * (1 - 0.6 * told);
+    const round = Math.min(24, h / 2);
+    const lit = right && told > 0;
+    const big = 0.56 * h;
+    const at = (along: number, down: number) => [x + 30 + along * big, y + (h - big) / 2 + down * big] as const;
+    shapes.push({ box: [x, y, w, h], round, colour: 'ink', on: 0.08 * on });
+    if (lit) shapes.push({ box: [x, y, w, h], round, colour: 'accent', on: told });
+    const over = lit && told > 0.5 ? 'accent' : 'paper';
+    if (lit && told > 0.5) shapes.push({ line: [at(0.16, 0.52), at(0.4, 0.76), at(0.84, 0.24)], wide: 0.14 * big, colour: 'paper', on: 2 * told - 1 }); // prettier-ignore
+    else shapes.push({ words: String.fromCodePoint(65 + (i % 26)), at: [x + 30, y, big, h], font: 'heading', most: 72, least: 28, over, across: 'centre', like: 'letter', on }); // prettier-ignore
+    shapes.push({ words: says, at: [x + big + 70, y, w - big - 110, h], font: 'body', most: 76, least: 28, over, like: 'row', on }); // prettier-ignore
+  });
+  return shapes;
+};
+
+const table: Draws = (text, all, into, lasts) => {
+  const lines = linesOf(text);
+  const named = lines.length > 1 && !lines[0]!.includes('|') && lines.some((line) => line.includes('|'));
+  const { shapes, rows, room } = named ? headed(lines.map((line, i) => (i ? line : line.replaceAll(': ', ':\u00a0'))).join('\n'), all) : { shapes: [], rows: lines, room: all }; // prettier-ignore
+  const cells = rows.map((row) => row.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim())); // prettier-ignore
+  const across = Math.max(1, ...cells.map(({ length }) => length));
+  // What a row is of has a little more room than what is said of it.
+  const first = across > 1 ? 1.25 : 1;
+  const each = room[2] / (across - 1 + first);
+  const begins = inTurn(lasts, rows.length);
+  rowsIn(room, rows.length, 190).forEach(([x, y, w, h], i) => {
+    const on = eased(into, begins(i), COMES);
+    const head = i === 0 && rows.length > 1;
+    if (i) shapes.push({ line: [[x + 2, y], [x + 2 + (w - 4) * on, y]], wide: i === 1 ? 6 : 3, colour: i === 1 ? 'accent' : 'ink', on: i === 1 ? on : 0.3 * on }); // prettier-ignore
+    cells[i]!.forEach((words, k) => {
+      const left = x + (k ? (k - 1 + first) * each : 0);
+      const wide = (k ? 1 : first) * each;
+      const like = head ? ({ font: 'heading', most: 60, like: 'head' } as const) : ({ font: 'body', most: 68, like: 'row' } as const); // prettier-ignore
+      shapes.push({ words, at: [left, y + 0.06 * h, 0.94 * wide, 0.88 * h], least: 26, colour: 'ink', on, ...like });
+    });
+  });
+  return shapes;
+};
+
+const flow: Draws = (text, all, into, lasts) => {
+  const { shapes, rows, room } = headed(text, all);
+  const [x, y, w, h] = room;
+  const many = rows.length;
+  const beside = isWide(room) && many <= 5;
+  const each = (beside ? w : Math.min(h, 300 * many)) / Math.max(1, many);
+  const gap = Math.min(110, 0.34 * each);
+  const from = beside ? x : y + (h - Math.min(h, 300 * many)) / 2;
+  // From the first to the last of them there is one gap less than there are boxes.
+  const size = (each * many - gap * (many - 1)) / Math.max(1, many);
+  const begins = inTurn(lasts, many);
+  rows.forEach((words, i) => {
+    const on = eased(into, begins(i), COMES);
+    const at = from + i * (size + gap);
+    const high = Math.min(h, 420);
+    const box: Box = beside ? [at, y + (h - high) / 2, size, high] : [x, at, w, size];
+    const last = i === many - 1;
+    shapes.push(
+      { box, round: Math.min(24, 0.2 * size), colour: last ? 'accent' : 'ink', on: last ? on : 0.1 * on },
+      { words, at: [box[0] + 0.06 * box[2], box[1] + 0.06 * box[3], 0.88 * box[2], 0.88 * box[3]], font: 'heading', most: 88, least: 30, over: last ? 'accent' : 'paper', across: 'centre', like: 'row', on }, // prettier-ignore
+    );
+    if (!i) return;
+    // The arrow to it is there just before it.
+    const part = eased(into, begins(i) - COMES / 2, COMES);
+    const [start, long] = [at - 0.86 * gap, 0.72 * gap * part];
+    const [middle, tip] = [beside ? y + h / 2 : x + w / 2, start + long];
+    const point = (along: number, off: number) => (beside ? [along, middle + off] : [middle + off, along]) as readonly [number, number]; // prettier-ignore
+    const wing = Math.min(0.26 * gap, long);
+    if (part > 0) shapes.push({ line: [point(start, 0), point(tip, 0)], wide: 0.09 * gap, colour: 'ink', on: part }, { line: [point(tip - wing, -wing), point(tip, 0), point(tip - wing, wing)], wide: 0.09 * gap, colour: 'ink', on: part }); // prettier-ignore
+  });
+  return shapes;
+};
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']; // prettier-ignore
+/** How many days a month has, and on which day of a week that begins on a Monday it begins. One that cannot be told begins on one, and has 31. */
+export function monthOf(says: string): { days: number; begins: number } {
+  const [, name = ''] = /\b([a-z]{3,9})\b/i.exec(says) ?? [];
+  const month = MONTHS.findIndex((one) => one.startsWith(name.toLowerCase()) && name);
+  const [, written] = /\b(\d{4})\b/.exec(says) ?? [];
+  const year = Number(written);
+  if (month < 0 || !year) return { days: month < 0 ? 31 : [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month]!, begins: 0 }; // prettier-ignore
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  // The first day of the year 1 was a Monday.
+  const before = year - 1;
+  const gone = 365 * before + Math.floor(before / 4) - Math.floor(before / 100) + Math.floor(before / 400) + lengths.slice(0, month).reduce((sum, one) => sum + one, 0); // prettier-ignore
+  return { days: lengths[month]!, begins: gone % 7 };
+}
+const calendar: Draws = (text, [x, y, w, h], into, lasts) => {
+  const [name = '', ...rows] = linesOf(text);
+  const { days, begins: first } = monthOf(name);
+  const marked = rows.flatMap((row) => {
+    const [, from, to, says = ''] = /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*(?::\s*(.*))?$/.exec(row) ?? [];
+    const [one, two] = [Number(from), Number(to ?? from)];
+    return from && one >= 1 && one <= two && two <= days ? [{ from: one, to: two, says }] : [];
+  });
+  const begins = inTurn(lasts, marked.length);
+  const head = Math.round(Math.min(150, 0.17 * h));
+  const beside = w > 1200;
+  const told = marked.filter(({ says }) => says);
+  const [wide, high] = beside ? [0.56 * w, h - head - 20] : [w, (told.length ? 0.6 : 0.9) * (h - head - 20)];
+  const top = y + head + 20;
+  const weeks = Math.ceil((first + days) / 7);
+  const [across, down] = [wide / 7, high / (weeks + 0.7)];
+  const shapes: Shape[] = [{ words: name, at: [x, y, w, head], font: 'heading', most: 104, least: 40, colour: 'ink' }];
+  const like = { across: 'centre', least: 20 } as const;
+  for (let day = 0; day < 7; day++) shapes.push({ words: 'MTWTFSS'[day]!, at: [x + day * across, top, across, 0.7 * down], font: 'label', most: 32, like: 'week', colour: 'ink', on: 0.7, ...like }); // prettier-ignore
+  for (let day = 1; day <= days; day++) {
+    const nth = first + day - 1;
+    const [left, over] = [x + (nth % 7) * across, top + (0.7 + Math.floor(nth / 7)) * down];
+    const by = marked.findIndex((one) => day >= one.from && day <= one.to);
+    const on = by < 0 ? 0 : eased(into, begins(by), COMES);
+    const far = 0.44 * Math.min(across, down) * on;
+    if (on)
+      shapes.push({ ring: [left + across / 2, over + down / 2, far / 2], part: 1, wide: far, colour: 'accent', on });
+    shapes.push({ words: String(day), at: [left, over, across, down], font: 'body', most: 54, like: 'day', ...(on > 0.5 ? { over: 'accent' } : { colour: 'ink' }), ...like }); // prettier-ignore
+  }
+  const list: Box = beside ? [x + wide + 90, top, w - wide - 90, high] : [x, top + high + 30, w, h - head - 50 - high];
+  rowsIn(list, told.length, 170).forEach(([x, y, w, h], i) => {
+    const { from, to, says } = told[i]!;
+    const on = eased(into, begins(marked.indexOf(told[i]!)), COMES);
+    const its = { font: 'heading', least: 28, on } as const;
+    shapes.push(
+      { words: from === to ? `${from}` : `${from}–${to}`, at: [x, y, 0.26 * w, h], most: 76, like: 'when', colour: 'accent', ...its }, // prettier-ignore
+      { words: says, at: [x + 0.3 * w, y, 0.7 * w, h], most: 64, like: 'what', colour: 'ink', ...its, font: 'body' },
+    );
+  });
+  return shapes;
+};
+
+/** From what a countdown counts, which takes a second each, and for how many frames what comes after it is there. */
+const MOST_COUNTED = 60;
+const [SECOND, ENDS] = [30, 45];
+const countsFrom = (text: string) => Math.max(1, Math.min(MOST_COUNTED, Math.round(worthOf(linesOf(text)[0] ?? ''))));
+const countdown: Draws = (text, [x, y, w, h], into, lasts) => {
+  const [, ...rest] = linesOf(text);
+  const many = countsFrom(text);
+  const ends = rest.length ? Math.min(ENDS, lasts / 3) : 0;
+  const each = (lasts - ends) / many;
+  // One that does not build up is the number that it would begin with.
+  const still = lasts <= 1 && into >= lasts;
+  const gone = still ? 0 : into / each;
+  if (gone >= many && rest.length) {
+    const on = eased(into, lasts - ends, COMES / 2);
+    return [{ words: rest.join(' '), at: [x, y, w, h], font: 'heading', most: 420, least: 60, colour: 'accent', across: 'centre', on }]; // prettier-ignore
+  }
+  const far = Math.min(w, h) / 2 - 30;
+  const middle = [x + w / 2, y + h / 2, far] as const;
+  return [
+    { ring: middle, part: 1, wide: 44, colour: 'ink', on: 0.15 },
+    { ring: middle, part: still ? 1 : Math.max(0, 1 - (gone % 1)), wide: 44, colour: 'accent' },
+    { words: String(Math.max(1, many - Math.floor(gone))), at: [middle[0] - 0.64 * far, middle[1] - 0.64 * far, 1.28 * far, 1.28 * far], font: 'heading', most: 560, least: 80, colour: 'ink', across: 'centre' }, // prettier-ignore
+  ];
+};
+
+const DRAWS: Readonly<Record<FigureId, Draws>> = { bars, trend, share, count, points, steps, versus, chat, code, pie, dots, poll, quiz, table, flow, calendar, countdown }; // prettier-ignore
 
 /** What a card has drawn on it so far into being there, or all of it where it does not build up. Nothing on most cards. */
 export function shapesOn(
@@ -373,4 +664,7 @@ export function shapesOn(
   return DRAWS[figure.kind](title.text, figure.at[shape], into, lasts);
 }
 /** How long one is to be there, in seconds, for what is on it to be read. */
-export const readIn = (title: Title): number => 3 + 0.35 * (title.text.match(/\S+/g)?.length ?? 0);
+export const readIn = (title: Title): number => {
+  if (title.style === 'countdown') return countsFrom(title.text) + (linesOf(title.text).length > 1 ? ENDS / SECOND : 0); // prettier-ignore
+  return 3 + 0.35 * (title.text.match(/\S+/g)?.length ?? 0);
+};

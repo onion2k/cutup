@@ -88,7 +88,7 @@ pinned to a version whose browser is on this machine.
     `pack.ts`: the colours, fonts and words that all the cards of a project share, what a pack is, and `offered`, by which alone the panels leave out
     what the pack that is on does not have. `dress.ts`: puts a pack on, takes it off, and brings a file of it. `alike.ts`: that, and its transitions and `joins`, how long they take, on a video that is there already, for many at once. A pack can have a look of its own for any card, and cards of its own,
     so **what a card looks like is asked of `cardOf` alone.** `packing.ts`: every change to a pack, as `edits.ts` is of a project. `brief.ts`: the text that asks an assistant for a pack, and what is read of its answer. A project has a copy of its pack. `lines.ts`: words in a box, whole and as large as goes.
-  - `figures.ts`: cards that are drawn from what is typed on them: charts, a ring, a big number, lists, steps, two sides, a conversation, code. Each is worked out there as plain shapes, by `shapesOn`, for the page to
+  - `figures.ts`: cards that are drawn from what is typed on them: charts, a big number, lists, steps, a poll, a quiz, a table, a calendar, a countdown, a conversation, code. Each is worked out there as plain shapes, by `shapesOn`, for the page to
     send along and `draw/card.ts` to draw, so that nothing of it is known in two places. `MORE` is all there are. No pack has them, and each is in the colours and fonts of whichever is on, but one that a pack has under the same id goes before.
     They come by `build`, which no other card can have, and by nothing else: they have no words that come or leave by themselves, which `isDrawn` in `edits.ts` is asked.
   - `appearing.ts`: how the words of a card, or of all captions, come on: the ways there are, how far on each letter or word is at a frame, and how it lies then.
@@ -323,7 +323,7 @@ wrote it, and is never written again.
   here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
-- **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id.
+- **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id; a table with cells missing; a quiz with no right answer, or two; a month that cannot be told, and days it does not have; a countdown from 900, or from nothing.
 - **Words that come on:** a card cut in the middle of it, or shorter than it; after a transition; a caption that is there for a moment; one word; 500 letters; an emoji; Arabic;
   a line read both ways; a way not known here; a card pressed as its words come, which is shown whole;
   coming and leaving at once; leaving, cut in the middle of it or before a transition; numbers with commas, points or 16 digits; the picture of a project.
@@ -426,6 +426,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The fonts of the looks have the letters of western Europe alone. Others, such as those of Polish, are in the device's own beside them. Playbill, Blueprint and Margin have no room for a picture on their cards. A picture on a card is
   always whole and never fills its place, so a wide photo is small on a tall card.
 - The charts have been looked at by whoever built them alone. A number is read as English writes it, so `1.200` is a little over one. The font of code is the device's own, and how wide words are in a conversation is a guess, so a bubble may be wider than its words. Of too many lines all are drawn, too small to be read, which the details say.
+- A calendar begins its weeks on a Monday, in English alone. A countdown takes a second for each number only for as long as it is as long as it was put in.
 - A pack cannot leave out the cards of `figures.ts`, nor the rolling credits or the running line, as packs from before them say nothing of either.
 - A card with no font of its own is in the device's, and differs from one device to the next. Nothing says so but the details.
 - That the words of a card are small is known only of one that is in sight, or was. How cards do as they play has not been measured on a graphics card.

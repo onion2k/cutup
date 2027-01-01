@@ -336,7 +336,12 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         context.lineWidth = one.wide;
         [context.lineJoin, context.lineCap] = ['round', 'line' in one ? 'round' : 'butt'];
         if ('line' in one) for (const at of one.line) context.lineTo(...at);
-        else context.arc(...one.ring, -Math.PI / 2, (2 * one.part - 0.5) * Math.PI);
+        else
+          context.arc(
+            ...one.ring,
+            (2 * (one.from ?? 0) - 0.5) * Math.PI,
+            (2 * ((one.from ?? 0) + one.part) - 0.5) * Math.PI,
+          );
         context.stroke();
       }
       for (const { one, runs } of wordsOn(all)) {
