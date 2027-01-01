@@ -92,6 +92,8 @@ export function createPacks({
   let busy = false;
   let urls: string[] = [];
   let shown: Held | undefined;
+  /** What the list was last made of, and which of those was on. */
+  let listed: readonly (Held | undefined)[] = [];
 
   const does = async (words: string, work: () => Promise<unknown>) => {
     if (busy) return;
@@ -368,7 +370,10 @@ export function createPacks({
     worn.textContent = !pack?.from ? 'No pack, so all there is is on show.' : held ? `${name} is on. Only what is in it is on show.` : `${name} is on, but is not kept in this browser, so its clips are not here.`; // prettier-ignore
     update.hidden = !held || held.pack.from.made <= pack!.from!.made;
     if (dialog.open) {
-      list.replaceChildren(...[...all.values()].map(row));
+      // Made again for nothing it would take the keyboard from a button, and a question from whoever is about to answer it.
+      const now = [held, ...all.values()];
+      if (now.length !== listed.length || now.some((one, i) => one !== listed[i])) list.replaceChildren(...now.slice(1).map((one) => row(one!))); // prettier-ignore
+      listed = now;
       looks?.show(pack?.from?.id);
     }
     if (held === shown) return;
@@ -424,6 +429,7 @@ export function createPacks({
     },
     open() {
       said.textContent = '';
+      listed = [];
       dialog.showModal();
       show();
       showLooks().catch((error: unknown) => {

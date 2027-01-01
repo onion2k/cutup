@@ -87,6 +87,40 @@ test('a file that only a player can read has every frame in its place too', asyn
   expect(all).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
 
+test('a picture that comes only after its player says that it is there is waited for', async ({ page }) => {
+  // Chrome does so for one in some hundred, and here for all: until a new picture is told of, there is the one before.
+  await page.evaluate(() => {
+    const Real = window.VideoFrame;
+    const held = new WeakMap<HTMLVideoElement, VideoFrame>();
+    const place = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!;
+    Object.defineProperty(HTMLVideoElement.prototype, 'currentTime', {
+      ...place,
+      set(this: HTMLVideoElement, seconds: number) {
+        if (this.readyState >= 2 && !held.has(this)) {
+          held.set(this, new Real(this));
+          this.requestVideoFrameCallback(() => {
+            held.get(this)!.close();
+            held.delete(this);
+          });
+        }
+        place.set!.call(this, seconds);
+      },
+    });
+    window.VideoFrame = new Proxy(Real, {
+      construct: (_, [of, more]: [HTMLVideoElement, VideoFrameInit | undefined]) => new Real(held.get(of) ?? of, more),
+    });
+  });
+  const [webm] = (await open(page, 'thirty.webm')) as [string];
+  await lay(page, [item('n101', 0, 8, video(webm, 3000)), item('n102', 8, 8, video(webm, 500, 50))]);
+  const all: number[] = [];
+  for (let frame = 0; frame < 16; frame++) {
+    await go(page, frame);
+    all.push((await numbers(page, WHOLE)).numbers[0]!);
+  }
+  // At half the speed each is there twice, and the second has no other to wait for.
+  expect(all).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 5, 5, 6, 6, 7, 7, 8, 8]);
+});
+
 test('its sound is what is heard, within a hundredth of a second', async ({ page }) => {
   const [heard, leaves] = (await open(page, 'heard.mp4', LEAVES)) as [string, string];
   /** All there is to hear of the project once it is mixed. */
