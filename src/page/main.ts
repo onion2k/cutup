@@ -63,6 +63,8 @@ import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
 import { createLining } from './lining';
+import { beatsFrom } from '../core/onbeat';
+import { turnsFrom } from '../core/onturn';
 import { createToMusic } from './tomusic';
 import { timeOf } from './times';
 import type { Scripting } from './scripting';
@@ -498,6 +500,18 @@ function openSounds(): void {
         ...{ library, packs, say },
         project: () => editor.project,
         look: (file) => look(file, (lasts) => sound.open('a take', file, lasts)).finally(() => sound.close('a take')),
+        // By a name of its own, as the next may be looked at meanwhile.
+        listen: async (file, lasts) => {
+          const id = 'music that was made';
+          const long = lasts / PARTS / RATE;
+          try {
+            if ((await sound.open(id, file, long)) !== 'some') return undefined;
+            const [found, loud] = await Promise.all([sound.beats(id, long), sound.wholeLoud(id, Math.ceil(long * RATE))]); // prettier-ignore
+            return found && loud && { lasts, loud, beats: beatsFrom(found.beats, lasts), turns: turnsFrom(found.turns, lasts) }; // prettier-ignore
+          } finally {
+            sound.close(id);
+          }
+        },
       }),
   ))
     .then((its) => {

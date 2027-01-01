@@ -11,6 +11,8 @@ import type { Library } from './library';
 import { fileNameOf } from './kept';
 import type { Packs } from './packs';
 import { button, choiceRow, group, heading, numberRow, selectRow, textRow } from './rows';
+import { PACES, type PaceId } from '../core/pace';
+import { createPacing, type Heard, type Pacing } from './pacing';
 import { LONGEST_CLIP_WORDS, tidied } from '../core/library';
 
 export interface Sounding {
@@ -38,12 +40,15 @@ export function createSounding({
   packs,
   project,
   look,
+  listen,
   say,
 }: {
   readonly library: Library;
   readonly packs: Packs;
   readonly project: () => Project;
   readonly look: (file: File) => Promise<Omit<Media, 'id'>>;
+  /** What is heard in music that lasts so long, one at a time, or nothing where it cannot be read. */
+  readonly listen: (file: File, lasts: number) => Promise<Heard | undefined>;
   readonly say: (words: string) => void;
 }): Sounding {
   const dialog = document.createElement('dialog');
@@ -57,6 +62,11 @@ export function createSounding({
     effect: { says: '', own: '', idea: '', seconds: MAKES.effect.usual },
   };
   let takes = 3;
+  let pace: PaceId = 'turns';
+  /** The music there is, by its row, each as it would be cut. */
+  const paced = new Map<HTMLElement, Pacing>();
+  /** What is listened to now, after which the next is. */
+  let listening = Promise.resolve();
   /** What was called so here, kept or not. */
   const names: string[] = [];
   let making: AbortController | undefined;
@@ -131,7 +141,18 @@ export function createSounding({
   const [list, none] = [document.createElement('ol'), document.createElement('p')];
   list.setAttribute('aria-label', 'Takes');
   none.textContent = 'What you make is listed here, for you to listen to and keep what is good.';
-  made.append(heading('Takes', 'Those that you do not keep are gone once the page is reloaded.'), none, list);
+  const paces = selectRow('Show cuts at', (to) => {
+    pace = to as PaceId;
+    for (const one of paced.values()) one.show(pace);
+    show();
+  });
+  paces.element.title = 'How a video would go that is cut to the music';
+  made.append(
+    heading('Takes', 'Those that you do not keep are gone once the page is reloaded.'),
+    none,
+    paces.element,
+    list,
+  );
   page.append(form, made);
   dialog.append(top, said, page);
 
@@ -163,6 +184,8 @@ export function createSounding({
     go.textContent = takes === 1 ? 'Create 1 take' : `Create ${takes} takes`;
     stop.hidden = bar.hidden = !making;
     none.hidden = !!list.childElementCount;
+    paces.element.hidden = !paced.size;
+    paces.show({ now: pace, all: PACES.map(([id, words]) => [id, words] as const) });
     for (const one of list.querySelectorAll<HTMLButtonElement>('[data-pack]')) {
       const pack = packs.wears();
       one.hidden = !pack && !one.disabled;
@@ -247,11 +270,27 @@ export function createSounding({
       player.pause();
       URL.revokeObjectURL(player.src);
       line.remove();
+      paced.delete(line);
       show();
       (next ?? go).focus();
     });
     away.setAttribute('aria-label', `Delete ${name}`);
     line.append(its.element, player, about, group(shelf, pack, away));
+    if (wish.make === 'music') {
+      const shown = createPacing(player, pace);
+      player.after(shown.element);
+      paced.set(line, shown);
+      // The next take is made meanwhile. One that was deleted before its turn is not listened to.
+      listening = listening.then(async () => {
+        if (!paced.has(line)) return;
+        shown.heard(
+          await listen(file, media.lasts).catch((error: unknown) => {
+            console.warn(error);
+            return undefined;
+          }),
+        );
+      });
+    }
     return line;
   };
 

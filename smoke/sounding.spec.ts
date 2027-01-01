@@ -1,6 +1,7 @@
 /** The page that sounds are made on: asked for, listened to, kept in the library and in a pack, and used. What makes them is `maker.mjs`. */
 import { writeFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { arranged, wavOf } from '../test/beating';
 import { chooser, expect as usual, item, lay, LEAVES, open, project, test } from './app';
 
 // The server that has something that makes sounds. See playwright.config.ts.
@@ -90,6 +91,60 @@ test('music is made from words, kept in the pack that is on, and put in a video'
   await page.getByRole('button', { name: 'This video' }).click();
   await page.getByRole('button', { name: /^Add Slow warm piano 1\.\w+ to the timeline$/ }).click();
   await expect.poll(async () => (await project(page)).layers.find(({ kind, items }) => kind === 'sound' && items.length)?.items.length).toBe(1); // prettier-ignore
+});
+
+/** Chords, with drums and a bass from 6 s on, at a beat every half second: what is made in place of a tone. */
+const PARTS = wavOf(arranged([{ from: 0, has: ['chords'] }, { from: 6, has: ['chords', 'drums', 'bass'] }], 20, 16_000), 16_000); // prettier-ignore
+const makes = (page: Page, sound: Buffer, contentType = 'audio/wav') =>
+  page.route('**/maker', (route) => (route.request().method() === 'POST' ? route.fulfill({ contentType, body: sound }) : route.continue())); // prettier-ignore
+const create = async (page: Page) => {
+  const on = sounds(page);
+  await on.getByLabel('How it is to sound').fill('parts');
+  await on.getByRole('spinbutton', { name: 'Takes' }).fill('1');
+  await on.getByRole('spinbutton', { name: 'Takes' }).press('Tab');
+  await on.getByRole('button', { name: 'Create 1 take' }).click();
+};
+
+test('music shows where it changes and how long shots cut to it would be, before it is kept', async ({ page }) => {
+  await makes(page, PARTS);
+  await begin(page);
+  await expect(sounds(page).getByLabel('Show cuts at')).toBeHidden();
+  await create(page);
+  const wave = takes(page).getByRole('img', { name: /^How it would be cut/ });
+  await expect(takes(page)).toContainText('2 shots of 6.0 to 14.0 s, 10.0 s on average. 120 beats a minute.');
+  await expect(wave.locator('.flags i')).toHaveCount(1);
+  const { x, width } = (await wave.boundingBox())!;
+  const flag = (await wave.locator('.flags i').boundingBox())!;
+  expect(Math.abs((flag.x + flag.width / 2 - x) / width - 0.3)).toBeLessThan(0.01);
+  await sounds(page).getByLabel('Show cuts at').selectOption('Every bar');
+  await expect(takes(page)).toContainText('shots of about 2.0 s. 120 beats a minute.');
+  // Pressed in the middle it plays from there, with the shot there lit.
+  const lit = () => wave.locator('.now').getAttribute('d');
+  expect(await lit()).toBeFalsy();
+  await wave.click();
+  await expect.poll(lit).toBeTruthy();
+  expect(await takes(page).locator('audio').evaluate((one: HTMLAudioElement) => one.currentTime)).toBeGreaterThan(9.5); // prettier-ignore
+  const was = await lit();
+  // The next shot is lit as its bar begins.
+  await expect.poll(lit).not.toBe(was);
+  // Another take is shown by what was chosen already.
+  await sounds(page).getByRole('button', { name: 'Create 1 take' }).click();
+  await expect(takes(page)).toHaveCount(2);
+  await expect(takes(page).first()).toContainText('shots of about 2.0 s.');
+  for (let left = 2; left; left--) await takes(page).first().getByRole('button', { name: /^Delete/ }).click(); // prettier-ignore
+  await expect(sounds(page).getByLabel('Show cuts at')).toBeHidden();
+});
+
+test('music that cannot be read says so, and an effect has nothing of it', async ({ page }) => {
+  await begin(page);
+  await create(page);
+  // A tone that swells once in the middle.
+  await expect(takes(page)).toContainText('No clear beat was heard.');
+  await sounds(page).getByRole('button', { name: 'Effect' }).click();
+  await sounds(page).getByLabel('Start from').selectOption('Pop');
+  await sounds(page).getByRole('button', { name: 'Create 1 take' }).click();
+  await expect(takes(page)).toHaveCount(2);
+  await expect(takes(page).first().locator('.pacing')).toHaveCount(0);
 });
 
 test('it can be stopped, says what went wrong, and goes on', async ({ page, wrong }) => {

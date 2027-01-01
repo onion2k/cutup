@@ -23,6 +23,8 @@ export interface Sound {
   loud(media: string, frames: number): Float32Array | undefined;
   /** The same, and nothing until all of it is known. */
   allLoud(media: string, frames: number): Float32Array | undefined;
+  /** The same, once all of it is known, or nothing where the file is closed before that. */
+  wholeLoud(media: string, frames: number): Promise<Float32Array | undefined>;
   /** What is said between two times in a file, in seconds: one channel, at 16,000 moments to a second. */
   speech(media: string, from: number, to: number): Promise<Float32Array<ArrayBuffer>>;
   /** Where a file changes that lasts so many seconds, and its beats, if any are clear. It is nothing where it cannot be read. */
@@ -45,6 +47,8 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
   const open = new Set<string>();
   const loudness = new Map<string, Float32Array>();
   const known = new Set<string>();
+  /** What waits until all of it is known, by file. */
+  const waiting = new Map<string, () => void>();
 
   const working = () => {
     if (worker) return worker;
@@ -53,7 +57,10 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
       if (data.type === 'loudness') {
         const its = loudness.get(data.media);
         its?.set(data.values, data.at);
-        if (its && data.at + data.values.length >= its.length) known.add(data.media);
+        if (its && data.at + data.values.length >= its.length) {
+          known.add(data.media);
+          waiting.get(data.media)?.();
+        }
         louder();
         return;
       }
@@ -105,12 +112,21 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
     },
     close(media) {
       open.delete(media);
+      loudness.delete(media);
+      known.delete(media);
+      waiting.get(media)?.();
       post({ type: 'close', media });
     },
     loud,
     allLoud(media, frames) {
       const its = loud(media, frames);
       return known.has(media) ? its : undefined;
+    },
+    async wholeLoud(media, frames) {
+      loud(media, frames);
+      if (open.has(media) && !known.has(media)) await new Promise<void>((done) => waiting.set(media, done));
+      waiting.delete(media);
+      return known.has(media) ? loudness.get(media) : undefined;
     },
     async speech(media, from, to) {
       const answer = await ask({ type: 'speech', id: ++ids, media, from, to });
