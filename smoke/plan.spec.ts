@@ -1,5 +1,6 @@
 /** The plan on the timeline: what goes where, before there is anything and as it comes, and what a press on any of it does. */
 import type { Page } from '@playwright/test';
+import { setPlan, STANDARD } from '../src/core/outline';
 import { addPart } from '../src/core/plan';
 import { addShot } from '../src/core/script';
 import { film } from '../src/core/shots';
@@ -34,6 +35,14 @@ test('shows all of a video before there is any, and has the hook written where i
   await expect(row(page)).toBeVisible();
   expect(await names(page)).toEqual(['Hook', 'Title', 'Chapter 1', 'Chapter 2', 'Chapter 3', 'Close', 'Credits']);
   await expect(place(page, 'hook')).toHaveText('The most surprising thing');
+  // The title is too short for what goes in it, and still says what it is and has its place, also where there are more parts.
+  await expect(part(page, 'Title')).toHaveText('Title');
+  await expect(place(page, 'title')).toBeVisible();
+  const longer = await project(page);
+  await put(page, setPlan(longer, [...STANDARD, ...STANDARD.filter(({ kind }) => kind === 'chapter')]));
+  await expect(part(page, 'Title')).toHaveText('');
+  await expect(place(page, 'title')).toHaveText('Title');
+  await put(page, longer);
   await place(page, 'hook').click();
   await expect(details(page).getByRole('heading', { name: 'Hook' })).toBeVisible();
   await expect(part(page, 'Hook')).toHaveAttribute('aria-pressed', 'true');
