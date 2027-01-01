@@ -90,7 +90,7 @@ test('what cannot be done is said, and leaves everything as it was', async ({ pa
   }
   expect(await project(page)).toEqual(before);
   const names = await page.evaluate(async () => (await window.cutup.assistant()).tools.map(({ name }) => name));
-  expect(names).toEqual(['state', 'choices', 'begin', 'pack', 'write_script', 'files', 'film', 'read_aloud', 'line_up', 'caption', 'edit', 'look', 'undo', 'save']); // prettier-ignore
+  expect(names).toEqual(['state', 'choices', 'begin', 'again', 'pack', 'write_script', 'files', 'film', 'read_aloud', 'line_up', 'caption', 'edit', 'look', 'undo', 'save']); // prettier-ignore
 });
 
 test('it takes back what it did, and never what somebody did since', async ({ page }) => {

@@ -85,6 +85,12 @@ test('a video is started from one in the list, and filled from the first place o
   await expect.poll(async () => (await project(page)).layers.flatMap(({ items }) => items).flatMap(({ what }) => (what.kind === 'title' ? [what.text] : []))[0]).toBe('We went to Paris'); // prettier-ignore
   await expect(box(page, 2)).toHaveAttribute('placeholder', 'We walked.');
 
+  // Once it says something of its own it is left alone, as in any other video.
+  await box(page, 1).click();
+  await page.keyboard.type(' Very.');
+  await box(page, 2).click();
+  expect(JSON.stringify(await project(page))).toContain('"text":"We went to Paris"');
+
   // Files that are added go in order, each as long as its place.
   const spans = async () => (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items.map(({ at, lasts }) => [at, lasts]); // prettier-ignore
   const was = await spans();

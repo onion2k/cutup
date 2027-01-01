@@ -167,7 +167,7 @@ for (const id of EFFECTS)
         [behind, on(dot)],
       );
       // White behind it does not show, not even along its edges, but for those that are there to cut some of it away.
-      if (!['Corners', 'GreenScreen'].includes(id)) expect(apart(alone!, over!).most, `over white at ${value}`).toBeLessThanOrEqual(2); // prettier-ignore
+      if (!['Corners', 'GreenScreen', 'Reveal'].includes(id)) expect(apart(alone!, over!).most, `over white at ${value}`).toBeLessThanOrEqual(2); // prettier-ignore
       expect(apart(plain!, little!).mean, `a little at ${value}`).toBeLessThan(1);
       expect(colourAt(clear!, 0.02, 0.97), `clear at ${value}`).toEqual([255, 255, 255]);
     }
@@ -503,4 +503,22 @@ test('a picture that is half clear is as light as it should be, over black and o
   near(colourAt(alone!, 0.5, 0.5), [128, 64, 0]);
   const behind = colourAt(under!, 0.5, 0.5);
   near(colourAt(over!, 0.5, 0.5), [128, 64, 0].map((value, i) => value + behind[i]! / 2)); // prettier-ignore
+});
+
+test('one that is shown up to an edge is clear beyond it, with a line there, and has no line at either end', async ({
+  page,
+}) => {
+  const [white, blue] = (await open(page, ...['#fff', '#2040e0'].map((one) => svg(`<rect width="320" height="180" fill="${one}"/>`)))) as [string, string]; // prettier-ignore
+  const on = (edge: number, more: Record<string, number> = {}) => [
+    { layer: 'a', one: shown('n1', image(blue)) },
+    { layer: 'b', one: shown('n2', image(white), { effects: [{ id: 'Reveal', settings: { edge, line: 0.05, color_g: 0, color_b: 0, ...more }, strength: 1 }] }) }, // prettier-ignore
+  ];
+  const [before, half, after, down] = await see(page, on(0), on(0.5), on(1), on(0.25, { direction_x: 0, direction_y: -1 })); // prettier-ignore
+  const [behind, full, red] = [[32, 64, 224], [255, 255, 255], [255, 0, 0]]; // prettier-ignore
+  const row = (seen: typeof before, y = 0.5) => [0.002, 0.45, 0.5, 0.55, 0.998].map((x) => colourAt(seen!, x, y));
+  expect(row(before)).toEqual([behind, behind, behind, behind, behind]);
+  expect(row(half)).toEqual([behind, behind, red, full, full]);
+  expect(row(after)).toEqual([full, full, full, full, full]);
+  // From the top, a quarter of the way down.
+  expect([0.1, 0.23, 0.5].map((y) => colourAt(down!, 0.5, y))).toEqual([full, red, behind]);
 });

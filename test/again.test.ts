@@ -16,6 +16,7 @@ import { stepsOf } from '../src/core/steps';
 import { addSound, punch, withMusic } from '../src/core/tools';
 import { ME, voiced } from '../src/core/voice';
 import { begunFrom, waits } from '../src/page/anew';
+import { addZoom } from '../src/core/zoom';
 import { broken, frozen } from './rules';
 
 const ALL = { music: true, clips: true, pictures: true, words: true };
@@ -83,14 +84,38 @@ describe('a video that is started from another', () => {
     expect(one).toBeTruthy();
   });
 
-  it('has no captions, no words heard, nothing that was let be and nothing measured', () => {
+  it('has no captions, no words heard, no post, nothing that was let be and nothing measured', () => {
     const { project, long } = scene();
-    const more: Project = { ...project, letBe: [{ check: 'hook', much: 0 }], evened: { to: long }, media: project.media.map((one) => (one.id === long ? { ...one, tone: { light: 3 }, captions: [{ says: 'x', from: 0, to: 300 }], words: [{ says: 'x', from: 0, to: 300 }] } : one)) }; // prettier-ignore
+    const more: Project = { ...project, letBe: [{ check: 'hook', much: 0 }], post: { linkedin: 'About the first.', youtube: '' }, evened: { to: long }, media: project.media.map((one) => (one.id === long ? { ...one, tone: { light: 3 }, captions: [{ says: 'x', from: 0, to: 300 }], words: [{ says: 'x', from: 0, to: 300 }] } : one)) }; // prettier-ignore
     const copy = fine(again(fine(more), ALL));
     expect(copy.media.find(({ id }) => id === long)).toEqual(files().project.media.find(({ id }) => id === long));
     expect(copy.letBe).toBeUndefined();
+    for (const keeps of [ALL, USUALLY]) expect('post' in again(more, keeps)).toBe(false);
     expect(copy.evened).toEqual({ to: long });
     expect(fine(again(more, USUALLY)).evened).toEqual({});
+  });
+
+  it('has no fade left on a sound that came out of a voice that is gone', () => {
+    const { project, song } = files();
+    const shot = addShot(project, { says: 'x' });
+    const file = sound(shot);
+    const said = voiced(file, idOf(shot), idOf(file), { by: ME, parts: [{ says: 'x', ends: 9000 }] });
+    const layer = said.layers.find(({ items }) => items.length)!;
+    const two = add(said, layer.id, { media: song }, 70);
+    expect(items(two, layer.id)[1]!.transition).toBeDefined();
+    expect(items(fine(again(fine(two), USUALLY)), layer.id).map(({ at, transition }) => [at, transition])).toEqual([[70, undefined]]); // prettier-ignore
+  });
+
+  it('has no zoom in an empty place, and those of a clip that is kept', () => {
+    const { project, one } = scene();
+    const clip = items(project).find(({ shot }) => shot === one)!;
+    const near = fine(addZoom(project, clip.id, clip.at + 30, [0.5, 0.25, 0.25, 0.5]));
+    const zooms = (its: Project) => items(its).find(({ shot }) => shot === one)!.zooms;
+    expect(zooms(near)).toHaveLength(1);
+    expect(zooms(fine(again(near, USUALLY)))).toBeUndefined();
+    expect(zooms(fine(again(near, ALL)))).toEqual(zooms(near));
+    const begun = again(near, USUALLY);
+    expect(addZoom(begun, clip.id, clip.at + 30, [0.5, 0.25, 0.25, 0.5])).toBe(begun);
   });
 
   it('has one place for the pieces of one clip, and two where another is between them', () => {
@@ -321,6 +346,10 @@ describe('the words of the one before', () => {
     expect(title(titledAfter(next, late))).toBe('');
     const typed = changeShot(late, one, { says: 'A new one. It is.' });
     expect(title(titledAfter(late, typed))).toBe('A new one');
+    // Where no title is to say it, it is the very same project, or it would be a step back that does nothing.
+    const bare = addShot(files().project, { says: 'One.' });
+    const other = changeShot(bare, idOf(bare), { says: 'Two.' });
+    expect(titledAfter(bare, other)).toBe(other);
     // One that somebody has left empty, over a script that was there, stays so.
     const own = setTitle(project, items(project)[0]!.id, { text: '' });
     expect(titledAfter(own, changeShot(own, one, { says: 'Other.' }))).toEqual(changeShot(own, one, { says: 'Other.' })); // prettier-ignore

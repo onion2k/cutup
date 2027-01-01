@@ -109,7 +109,7 @@ const panesFor = (id: keyof typeof LAYOUTS, i: number, chosenIn: FrameId): Panes
   Object.fromEntries(Object.keys(FRAMES).map((shape) => [shape, placesIn(id, shape as FrameId, chosenIn)[i]!])) as unknown as Panes; // prettier-ignore
 
 const near = (a: number, b: number) => Math.abs(a - b) < SAME;
-const sidesOf = ({ x, y, wide, high }: Pane) => ({ left: x, right: x + wide, top: y, bottom: y + high });
+export const sidesOf = ({ x, y, wide, high }: Pane) => ({ left: x, right: x + wide, top: y, bottom: y + high });
 export type Side = keyof ReturnType<typeof sidesOf>;
 /** Whether it is over others with something of them all round it, when it has a thin white edge to be told from them by. */
 export const hasRim = (pane: Pane): boolean => {
@@ -160,12 +160,16 @@ const centred = (item: Item): Item =>
   [item.place, ...Object.values(item.shapes ?? {}).map(({ place }) => place)].some(isSmall)
     ? { ...without(item, 'shapes'), place: USUAL_PLACE }
     : item;
-/** An item in its part of the frame, which it covers, or in all of it, where it lies as one does that is new. */
-function inPane(project: Project, item: Item, panes: Panes | undefined): Item {
+/**
+ * An item in its part of the frame, which it covers, or in all of it, where it lies as one does that is new. Two that are
+ * seen one after the other in one place both cover it, or the edges of one would go on round where the other is not.
+ */
+function inPane(project: Project, item: Item, panes: Panes | 'all' | undefined, was: boolean): Item {
   const effects = item.effects.filter(({ id }) => id !== REVEAL);
   const bare = { ...without(item, 'panes'), effects };
+  if (panes === 'all') return bare.fit === 'fill' ? { ...bare, fit: 'cover' } : bare;
   if (panes) return { ...(item.panes ? bare : centred(bare)), fit: 'cover', panes };
-  if (!item.panes) return bare;
+  if (!was) return bare;
   const fit = bare.fit === 'cover' ? fitFor(project, item.what.kind === 'empty' ? { kind: 'video', media: '', from: 0, speed: 100 } : item.what) : {}; // prettier-ignore
   return { ...(bare.fit === 'cover' ? without(bare, 'fit') : bare), ...fit };
 }
@@ -224,7 +228,8 @@ function laying(project: Project, id: string, layout: LayoutId | 'none'): Laying
   let next = remove(project, spare.map(({ id }) => id)); // prettier-ignore
   const ids = stay.map((one) => one.id);
   const times = timesOf(project, ids[0]!);
-  const first = inPane(project, stay[0]!, undefined);
+  const was = layoutOf(project, id) !== 'none';
+  const first = inPane(project, stay[0]!, undefined, was);
   const like = typeof first.place.size === 'number' && typeof first.place.x === 'number' && typeof first.place.y === 'number' ? first : { ...first, place: USUAL_PLACE }; // prettier-ignore
   while (ids.length < many) {
     const more = withPlace(next, ids.at(-1)!, times, like);
@@ -235,7 +240,7 @@ function laying(project: Project, id: string, layout: LayoutId | 'none'): Laying
   const changed: Record<string, readonly Item[]> = {};
   for (const [i, one] of ids.entries()) {
     const { item, items, layer } = findItem(next, one)!;
-    let its = inPane(project, item, layout === 'none' || layout === 'reveal' ? undefined : panesFor(layout, i, project.frame)); // prettier-ignore
+    let its = inPane(project, item, layout === 'none' ? undefined : layout === 'reveal' ? 'all' : panesFor(layout, i, project.frame), was); // prettier-ignore
     if (layout === 'reveal' && i) {
       const had = item.effects.find(({ id }) => id === REVEAL);
       if (its.effects.length >= MOST_EFFECTS) return { why: `It has ${MOST_EFFECTS} effects, which is the most there can be.` }; // prettier-ignore

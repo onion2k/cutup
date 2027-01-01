@@ -1,5 +1,6 @@
 /** Going in to a part of a clip: its box drawn on the picture, changed there, in the details and on the timeline, by all that it can be done with. */
 import type { Page } from '@playwright/test';
+import { gradeBy } from '../src/core/grading';
 import type { FrameId } from '../src/core/project';
 import { expect, go, item, lay, open, preview, project, svg, test } from './app';
 
@@ -154,6 +155,18 @@ test('one that is there has its box on all of its clip, to be moved, pulled and 
   await expect(layer(page)).toHaveCount(1);
   await page.evaluate(() => window.cutup.editor.choose(undefined));
   await expect(layer(page)).toHaveCount(0);
+});
+
+test('a clip with an effect, in a video with a look, has its handles and can be zoomed in on', async ({ page }) => {
+  await begin(page, 'wide', { effects: [{ id: 'Pixelate', settings: {}, strength: 0.1 }] });
+  await page.evaluate((grade) => window.cutup.load({ ...window.cutup.project(), grade }), gradeBy('golden'));
+  await go(page, 90);
+  await choose(page);
+  await expect(page.locator('#handles .box')).toBeVisible();
+  await begins(page).click();
+  await expect(layer(page)).toBeFocused();
+  await drag(page, [X, Y], [X + W, Y + H]);
+  await near(page, [X, Y, W, H]);
 });
 
 test('a box is right on a clip that is turned, smaller and off to a side', async ({ page }) => {

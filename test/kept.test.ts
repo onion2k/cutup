@@ -184,21 +184,28 @@ describe('what is kept', () => {
     expect(all).toContain('1.json');
     // The second was the first to have a picture.
     const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
+    // The first to have empty places, and what was said in the video before. All of it is read, as it was written.
+    const begun = JSON.parse(readFileSync('test/kept/again.json', 'utf8')) as Kept;
+    expect([begun.project.layers[1]!.items.map(({ what }) => what.kind), begun.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
     // The first to have a zoom.
     const [sounds, pictures] = with2.project.layers as [Layer, Layer];
     const [film, ...rest] = pictures.items;
     const zooms = [{ id: 'n9', at: 30, lasts: 90, box: [0.5, 0.25, 0.25, 0.5] }] as const;
     const zoomed = { ...with2, project: { ...with2.project, made: 9, layers: [sounds, { ...pictures, items: [{ ...film!, zooms }, ...rest] }] } }; // prettier-ignore
-    const begun = JSON.parse(readFileSync('test/kept/again.json', 'utf8')) as Kept;
-    expect([begun.project.layers[1]!.items.map(({ what }) => what.kind), begun.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
+    // The first to have several in one picture: a wide one and, of the same file, a small one over it, in all four formats.
+    const pane = (x: number, y: number, wide: number, high: number) => ({ x, y, wide, high });
+    const [large, small] = [pane(0, 0, 1, 1), pane(0.72, 0.055, 0.25, 0.25)];
+    const inAll = (one: typeof large) => ({ wide: one, tall: one, square: one, portrait: one });
+    const over = { ...film!, id: 'n10', panes: inAll(small), fit: 'cover' as const, volume: 0 };
+    const laidOut = { ...with2, project: { ...with2.project, made: 11, layers: [sounds, { ...pictures, items: [{ ...film!, panes: inAll(large), fit: 'cover' as const }, ...rest] }, { id: 'n11', kind: 'picture' as const, items: [over] }] } }; // prettier-ignore
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,
+      'again.json': begun,
       // The first to have words for its post.
       'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
       'zoom.json': zoomed,
-      // The first to have empty places, and what was said in the video before. All of it is read, as it was written.
-      'again.json': begun,
+      'layouts.json': laidOut,
     };
     expect(all.sort()).toEqual(Object.keys(ever).sort());
     for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: ever[name], problems: [] }); // prettier-ignore

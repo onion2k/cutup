@@ -218,11 +218,11 @@ export function createProjects({
         await show();
         say(`${title} was copied`);
       }))]), // prettier-ignore
+      ...(refused || !store ? [] : [press('Start from this', `Start a new video from ${title}`, () => askAnew(title, (keeps) => void does('Starting…', () => startFrom(id, keeps))))]), // prettier-ignore
       ...(own && !refused ? [press('Write the post', `Write the post for ${title}`, () => {
         dialog.close();
         write();
       })] : []), // prettier-ignore
-      ...(refused || !store ? [] : [press('Start from this', `Start a new video from ${title}`, () => askAnew(title, (keeps) => void does('Starting…', () => startFrom(id, keeps))))]), // prettier-ignore
       ...(store ? [press('Delete', `Delete ${title}`, () => {
         buttons.replaceChildren(sure, keep);
         keep.focus();
