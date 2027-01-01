@@ -549,7 +549,10 @@ for (const width of [375, 320])
     await saved(page);
     await expect(page.getByRole('link', { name: 'Download again' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    for (const one of await page.locator('#saving :is(a, button), header :is(button, .button)').all())
+    for (const one of await page
+      .locator('#saving :is(a, button), header :is(button, .button)')
+      .filter({ visible: true })
+      .all())
       expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/saved-${width}.png` });
   });

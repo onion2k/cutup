@@ -2,8 +2,8 @@
 export interface Tabs {
   go(tab: 'files' | 'script' | 'captions' | 'transitions' | 'effects' | 'details'): void;
 }
-/** `turned` is told once another is in sight. */
-export function createTabs(turned: () => void): Tabs {
+/** `turned` is told once another is in sight, and `lead` which side somebody is led to, as that may be hidden. */
+export function createTabs(turned: () => void, lead: (side: 'left' | 'right') => void): Tabs {
   const panels = document.getElementById('panels')!;
   const all = [...panels.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const desk = matchMedia('(min-width: 900px)');
@@ -34,5 +34,10 @@ export function createTabs(turned: () => void): Tabs {
     if (matches && panels.dataset.tab === 'details') go('files');
     else turned();
   });
-  return { go };
+  return {
+    go(tab) {
+      lead(tab === 'details' ? 'right' : 'left');
+      go(tab);
+    },
+  };
 }
