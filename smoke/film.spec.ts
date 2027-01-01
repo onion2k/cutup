@@ -6,7 +6,8 @@ import { expect, go, open, project, test, chooser } from './app';
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const clips = (page: Page, shot: number) => page.getByRole('group', { name: `Clips of shot ${shot}`, exact: true });
+const clips = (page: Page, shot: number) =>
+  page.getByRole('group', { name: `Clips of shot ${shot}`, exact: true, includeHidden: true });
 const shot = (page: Page, i: number) => page.locator('#shots .shot').nth(i - 1);
 const script = (page: Page) => page.getByRole('tab', { name: 'Script' }).click();
 /** Three shots, typed, whose ids are n3, n4 and n5. */
@@ -83,6 +84,7 @@ test('a clip is picked from the device, or from the project, and gone to', async
   await expect(from).toBeFocused();
   await expect(from).toHaveAttribute('aria-expanded', 'false');
   expect(await line(page)).toEqual(['title', 'thirty.mp4', 'larger.mp4', 'credits']);
+  await page.getByRole('textbox', { name: 'Narration of shot 1' }).focus();
   await press(page, 'Go to thirty, shot 1').click();
   const item = (await project(page)).layers[1]!.items[1]!;
   await expect.poll(() => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30 + 1e-6))).toBe(item.at + 12);

@@ -259,7 +259,7 @@ test('what may have people swipe on is said before it is saved, and leads to whe
   await expect.poll(() => frame(page)).toBe(230);
   await press(page, 'Export video').click();
   await checks.getByRole('button', { name: 'Add captions' }).click();
-  await expect(page.getByRole('tab', { name: 'Captions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Script' })).toHaveAttribute('aria-selected', 'true');
   await press(page, 'Export video').click();
   await checks.getByRole('button', { name: 'Choose another' }).click();
   await expect(dialog).toBeHidden();
@@ -366,7 +366,7 @@ test('captions are timed on the timeline by the mouse, and one that is pressed i
   await all.nth(1).click();
   await expect.poll(() => frame(page)).toBe(40);
   await expect(page.getByRole('textbox', { name: 'Caption 2', exact: true })).toBeVisible();
-  await expect(page.locator('#captions li').nth(1)).toHaveClass(/on/);
+  await expect(page.locator('#shots .caption').nth(1)).toHaveClass(/on/);
 });
 
 test('one shot of the script has all there is to do with it, and the others only what they say', async ({ page }) => {

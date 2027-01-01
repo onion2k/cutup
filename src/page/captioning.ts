@@ -15,7 +15,7 @@ import { comingRows } from './coming';
 import type { Editor } from './editor';
 import { idOf, placeBy, placeName, PLACES, placesFor } from './placing';
 import { button, group, numberRow, ownUndo, selectRow, write } from './rows';
-import { clock, spoken } from './scale';
+import { brief, spoken } from './scale';
 import { timesOf, toTime } from './timing';
 import { createWriting, type Heard } from './writing';
 
@@ -30,6 +30,8 @@ export interface Captioning {
   show(): void;
   /** Told with each frame as it plays. */
   at(frame: number, on: boolean): void;
+  /** All of them, in the order they come, and the row of each, for them to be woven into the script. */
+  rows(): { readonly all: readonly Captioned[]; readonly rows: readonly HTMLElement[] };
   /** Goes on with one of them, as it was pressed in the timeline. */
   choose(which: Which): void;
 }
@@ -49,6 +51,8 @@ export function createCaptioning(
     loud,
     speech,
     watch,
+    weave,
+    follows,
   }: {
     frame: () => number;
     go: (frame: number) => void;
@@ -57,10 +61,14 @@ export function createCaptioning(
     small: (name: string) => boolean;
     /** Plays from one frame up to another. */
     watch: (from: number, to: number) => void;
+    /** Has the rows be put where they belong, as there are others. */
+    weave: () => void;
+    /** Whether what is said is to stay in sight as it plays. */
+    follows: () => boolean;
   } & Heard,
 ): Captioning {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const [panel, list, about, said] = [find('captions-panel'), find('captions'), find('captions-about'), find('captions-said')]; // prettier-ignore
+  const [panel, list, about, said] = [find('captions-tools'), find('shots'), find('captions-about'), find('captions-said')]; // prettier-ignore
   const [begins, adds, clears] = [find<HTMLButtonElement>('begin-captions'), find<HTMLButtonElement>('add-caption'), find<HTMLButtonElement>('clear-captions')]; // prettier-ignore
   const [hears, bar] = [find<HTMLButtonElement>('hear-captions'), find<HTMLProgressElement>('captions-heard')];
   const rows: Row[] = [];
@@ -148,10 +156,19 @@ export function createCaptioning(
   };
 
   const make = (k: number): Row => {
-    const [element, box] = [document.createElement('li'), document.createElement('textarea')];
+    const [element, box] = [document.createElement('div'), document.createElement('textarea')];
+    element.className = 'en caption';
     const goes = button('', () => {
       choose(k);
       go(seenFrom(all[k]!));
+    });
+    goes.className = 'when';
+    // A press on its words goes to where they are said, but not one to put the caret elsewhere in them.
+    let fresh = false;
+    box.addEventListener('pointerdown', () => (fresh = document.activeElement !== box));
+    box.addEventListener('click', () => {
+      if (fresh) go(seenFrom(all[k]!));
+      fresh = false;
     });
     [box.maxLength, box.rows] = [LONGEST_CAPTION, 1];
     box.setAttribute('aria-label', `Caption ${k + 1}`);
@@ -184,7 +201,6 @@ export function createCaptioning(
         if (edit((from) => core.joinCaption(from, one), 'The two together are longer than a caption can be.')) goTo(placeOf(before), place); // prettier-ignore
       }
     });
-    list.append(element);
     return { element, go: goes, box };
   };
 
@@ -389,7 +405,7 @@ export function createCaptioning(
       while (rows.length < all.length) rows.push(make(rows.length));
       all.forEach(({ says, at }, k) => {
         const { go, box } = rows[k]!;
-        const words = clock(at);
+        const words = brief(at);
         if (go.textContent !== words) {
           go.textContent = words;
           go.setAttribute('aria-label', `Go to caption ${k + 1}, at ${spoken(at)}`);
@@ -397,6 +413,7 @@ export function createCaptioning(
         write(box, says);
       });
       if (on >= all.length) choose(-1);
+      weave();
       // Whoever was typing in one that is gone goes on in the last there is.
       if (had >= all.length && all.length) goTo(all.length - 1);
       find('captions-look').hidden = !all.length;
@@ -419,19 +436,21 @@ export function createCaptioning(
           : 'What is said in your clips is written down here, on your device. It knows English. Or add them one by one, where the line is.';
     mark(frame(), false);
   };
-  const mark = (at: number, follows: boolean) => {
+  const mark = (at: number, plays: boolean) => {
     const k = all.findIndex((one) => one.at <= at && at < one.ends);
     if (k === now && (k < 0 || rows[k]!.element.hasAttribute('aria-current'))) return;
     rows[now]?.element.removeAttribute('aria-current');
     now = k;
     rows[k]?.element.setAttribute('aria-current', 'true');
-    if (follows && !list.contains(document.activeElement)) rows[k]?.element.scrollIntoView({ block: 'nearest' });
+    if (plays && follows() && !list.contains(document.activeElement))
+      rows[k]?.element.scrollIntoView({ block: 'nearest' });
   };
   return {
     get listening() {
       return !!calls;
     },
     show,
+    rows: () => ({ all, rows: rows.map(({ element }) => element) }),
     at(frame, playing) {
       if (all.length && panel.checkVisibility()) mark(frame, playing);
     },

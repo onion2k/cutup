@@ -256,16 +256,6 @@
               Script
             </button>
             <button
-              id="tab-captions"
-              type="button"
-              role="tab"
-              aria-controls="captions-panel"
-              aria-selected="false"
-              tabindex="-1"
-            >
-              Captions
-            </button>
-            <button
               id="tab-details"
               type="button"
               role="tab"
@@ -322,38 +312,57 @@
             </div>
           </section>
           <section id="script-panel" role="tabpanel" aria-labelledby="tab-script">
-            <p id="script-about"></p>
-            <div id="fitting" role="group" aria-label="Your shots, in the parts of the plan" hidden></div>
-            <ol id="shots" aria-label="Shots"></ol>
-            <p id="script-said" role="status"></p>
-            <div class="choices">
-              <button id="add-shot" type="button">Add a shot</button>
-              <button id="read" type="button" aria-haspopup="dialog" disabled>Teleprompter</button>
-              <button id="read-all" type="button" title="Leaves out shots whose clips have sound of their own" disabled>
-                Generate missing voiceovers
+            <div class="views">
+              <div class="choices" role="group" aria-label="What to see">
+                <button type="button" data-view="script">Script</button>
+                <button type="button" data-view="captions">Captions</button>
+                <button type="button" data-view="both">Both</button>
+              </div>
+              <button id="follow" type="button" title="Keeps what is said in sight as the video plays">
+                Follow the video
               </button>
             </div>
-            <div class="choices">
-              <button id="line-up" type="button" disabled>Arrange from script</button>
-              <span id="out-of-order" role="status" hidden>The video is not in the order of the script.</span>
+            <div id="fitting" role="group" aria-label="Your shots, in the parts of the plan" hidden></div>
+            <div class="sides" aria-hidden="true"><span>Script</span><span>Captions</span></div>
+            <ol id="shots" aria-label="Script and captions"></ol>
+            <div id="script-tools" role="group" aria-labelledby="script-tools-title">
+              <h2 id="script-tools-title">Script</h2>
+              <p id="script-about"></p>
+              <p id="script-said" role="status"></p>
+              <div class="choices">
+                <button id="add-shot" type="button">Add a shot</button>
+                <button id="read" type="button" aria-haspopup="dialog" disabled>Teleprompter</button>
+                <button
+                  id="read-all"
+                  type="button"
+                  title="Leaves out shots whose clips have sound of their own"
+                  disabled
+                >
+                  Generate missing voiceovers
+                </button>
+              </div>
+              <div class="choices">
+                <button id="line-up" type="button" disabled>Arrange from script</button>
+                <span id="out-of-order" role="status" hidden>The video is not in the order of the script.</span>
+              </div>
+              <button id="voice-of" type="button" data-settings="voice">Voice</button>
+              <button id="plan-from" type="button" data-settings="plan">Change the plan</button>
+              <button id="fit-again" type="button" hidden>Suggest which shot is which part</button>
+              <a href="./licences.txt">Who made the voices</a>
             </div>
-            <button id="voice-of" type="button" data-settings="voice">Voice</button>
-            <button id="plan-from" type="button" data-settings="plan">Change the plan</button>
-            <button id="fit-again" type="button" hidden>Suggest which shot is which part</button>
-            <a href="./licences.txt">Who made the voices</a>
-          </section>
-          <section id="captions-panel" role="tabpanel" aria-labelledby="tab-captions">
-            <p id="captions-about"></p>
-            <div id="captions-place" hidden></div>
-            <ol id="captions" aria-label="All captions"></ol>
-            <button id="captions-look" type="button" data-settings="captions" hidden>How they look</button>
-            <p id="captions-said" role="status"></p>
-            <progress id="captions-heard" max="1" value="0" aria-label="How much was listened to" hidden></progress>
-            <div class="choices">
-              <button id="begin-captions" type="button" disabled>Begin from the script</button>
-              <button id="hear-captions" type="button" disabled>Write down what is said</button>
-              <button id="add-caption" type="button">Add one at the line</button>
-              <button id="clear-captions" type="button" hidden>Delete all captions</button>
+            <div id="captions-tools" role="group" aria-labelledby="captions-tools-title">
+              <h2 id="captions-tools-title">Captions</h2>
+              <p id="captions-about"></p>
+              <p id="captions-said" role="status"></p>
+              <progress id="captions-heard" max="1" value="0" aria-label="How much was listened to" hidden></progress>
+              <div class="choices">
+                <button id="begin-captions" type="button" disabled>Begin from the script</button>
+                <button id="hear-captions" type="button" disabled>Write down what is said</button>
+                <button id="add-caption" type="button">Add a caption at the line</button>
+                <button id="clear-captions" type="button" hidden>Delete all captions</button>
+              </div>
+              <div id="captions-place" hidden></div>
+              <button id="captions-look" type="button" data-settings="captions" hidden>How they look</button>
             </div>
           </section>
           <section id="transitions-panel" class="chooser" aria-labelledby="transitions-title">

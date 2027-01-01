@@ -21,7 +21,7 @@ import { captionsIn } from '../core/captions';
 import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
-import { film, nextToFilm, withTitles } from '../core/shots';
+import { film, itemsOf, nextToFilm, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
@@ -57,7 +57,7 @@ import type { Packs } from './packs';
 import { createPicker } from './picker';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
-import { createPreviews } from './previews';
+import { createPreviews, thumbOf } from './previews';
 import { clock } from './scale';
 import type { Scripting } from './scripting';
 import { createSaved } from './saved';
@@ -174,8 +174,8 @@ const timeline = createTimeline({
   },
   part: (id) => toPart(id),
   caption(which) {
-    tabs.go('captions');
-    void captioned?.then(() => captioning?.choose(which));
+    toWords('captions');
+    void written?.then(() => captioning?.choose(which));
     const one = captionsIn(editor.project).find(({ media, i }) => media === which.media && i === which.i);
     if (one) go(one.at + comingOf(editor.project.appears, one.ends - one.at));
   },
@@ -189,7 +189,7 @@ const sides = createSides();
 const tabs = createTabs(
   () => {
     withScript();
-    withCaptions();
+    showWorked();
   },
   (side) => sides.open(side),
 );
@@ -226,7 +226,8 @@ function addThem(): void {
 /** Goes to where something is put right that the checks have found. */
 const lead = (to: Lead) => {
   if (to === 'hook') return toPart(to);
-  tabs.go(to);
+  if (to === 'files') tabs.go(to);
+  else toWords(to);
   find('panels').scrollIntoView({ block: 'nearest' });
   // One that is added again by the same name comes back to its place.
   if (to === 'files') input.click();
@@ -242,7 +243,7 @@ const guiding = createGuiding(() => editor.project, {
     tell('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
   },
   prompter: () => {
-    tabs.go('script');
+    toWords('script');
     void written?.then(() => find('read').click());
   },
   step(id) {
@@ -253,17 +254,17 @@ const guiding = createGuiding(() => editor.project, {
       if (!stepsOf(editor.project).find((one) => one.id === id)?.done) return input.click();
     } else if (id === 'save') find('save').click();
     else if (id === 'script') {
-      tabs.go('script');
+      toWords('script');
       // Where there is nothing yet, whoever comes can type at once.
       void written?.then(() => (editor.project.script?.length ? find('script-panel').querySelector('textarea') : find('add-shot'))?.[editor.project.script?.length ? 'focus' : 'click']()); // prettier-ignore
     } else if (id === 'voice') {
       // What comes after it is said while nothing is chosen.
       editor.choose(undefined);
-      tabs.go('script');
+      toWords('script');
       void written?.then(() => find('read-all').click());
     } else {
-      tabs.go('captions');
-      void captioned?.then(() => {
+      toWords('captions');
+      void written?.then(() => {
         if (captionsIn(editor.project).length) return;
         const [begins, hears] = [find<HTMLButtonElement>('begin-captions'), find('hear-captions')];
         // By the words that were written, where there are any.
@@ -278,7 +279,7 @@ const guiding = createGuiding(() => editor.project, {
 const rowOf = (id: string) => find('shots').querySelectorAll('.shot')[(editor.project.script ?? []).findIndex((one) => one.id === id)]; // prettier-ignore
 /** Goes on with a shot where the script is written. */
 const toShot = (id: string) => {
-  tabs.go('script');
+  toWords('script');
   void written?.then(() => {
     rowOf(id)?.querySelector('textarea')?.focus();
     rowOf(id)?.scrollIntoView({ block: 'nearest' });
@@ -454,22 +455,37 @@ async function takeFiles(all: readonly File[], after?: (project: Project, media:
   return done;
 }
 
-/** The script too, once its panel is opened. */
+/** The script and the captions, which are woven together, once their panel is opened. */
 let scripting: Scripting | undefined;
+let captioning: Captioning | undefined;
 let written: Promise<void> | undefined;
 function withScript(wanted = find('panels').dataset.tab === 'script'): void {
+  captioning?.show();
   scripting?.show();
   if (!wanted) return;
   if (written) return;
   const done = early('script-panel');
-  written = import('./scripting')
-    .then(({ createScripting }) => {
+  written = Promise.all([import('./scripting'), import('./captioning')])
+    .then(([{ createScripting }, { createCaptioning }]) => {
+      captioning = createCaptioning(editor, {
+        ...{ frame, go, say, watch, small: (name) => small.includes(name) },
+        ...heard,
+        weave: () => scripting?.show(),
+        follows: () => !!scripting?.follows,
+      });
       scripting = createScripting(editor, say, {
         go,
         quiet: () => void playing.pause(),
         take: takeFiles,
         part: toPart,
+        captions: () => captioning!.rows(),
+        picture: (item) => thumbOf(thumbs, item, item.lasts / 2),
+        on: (shot) => {
+          worked = shot;
+          showWorked();
+        },
       });
+      captioning.show();
       scripting.show();
       done(true);
     })
@@ -480,37 +496,24 @@ function withScript(wanted = find('panels').dataset.tab === 'script'): void {
       tell('The script could not be opened. Reload the page to try again.');
     });
 }
-
-/** And the captions. */
-let captioning: Captioning | undefined;
-let captioned: Promise<void> | undefined;
-function withCaptions(wanted = find('panels').dataset.tab === 'captions'): void {
-  captioning?.show();
-  if (!wanted) return;
-  if (captioned) return;
-  const done = early('captions-panel');
-  captioned = import('./captioning')
-    .then(({ createCaptioning }) => {
-      captioning = createCaptioning(editor, {
-        ...{ frame, go, say, watch, small: (name) => small.includes(name) },
-        ...heard,
-      });
-      captioning.show();
-      done(true);
-    })
-    .catch((error: unknown) => {
-      console.warn(error);
-      captioned = undefined;
-      done(false);
-      tell('The captions could not be opened. Reload the page to try again.');
-    });
+/** Has the script or the captions in sight. */
+function toWords(what: 'script' | 'captions'): void {
+  tabs.go('script');
+  void written?.then(() => scripting?.see(what));
+}
+/** The shot that is worked on in the script, all of which is marked on the timeline for as long as its panel is open. */
+let worked: string | undefined;
+function showWorked(): void {
+  const shot = find('script-panel').checkVisibility() ? worked : undefined;
+  const its = new Set(shot === undefined ? [] : itemsOf(editor.project, shot).map(({ id }) => id));
+  for (const one of find('rows').querySelectorAll<HTMLElement>('.item'))
+    one.classList.toggle('worked', its.has(one.dataset.id!));
 }
 
 /** What is set once, or seldom, away from the timeline. Some of it comes with the script and the captions. */
 const settings = createSettings(editor, {
   opened() {
     withScript(true);
-    withCaptions(true);
     show();
   },
   closed: () => show(),
@@ -555,8 +558,11 @@ function show(): void {
   choosers.show();
   picker.show();
   dresser.show();
-  scripting?.show();
   captioning?.show();
+  scripting?.show();
+  const item = editor.chosen && findItem(project, editor.chosen.id)?.item;
+  scripting?.choose(item?.shot);
+  showWorked();
   inspector.show();
   settings.show();
   moved();
@@ -599,6 +605,7 @@ function moved(): void {
   // As it plays nobody sets anything, and the rows wait.
   if (!playing.on) inspector.at();
   captioning?.at(frame(), playing.on);
+  scripting?.at(frame(), playing.on);
   shaping.show();
 }
 

@@ -14,6 +14,8 @@ export function clock(frame: number): string {
   const two = (value: number) => String(value).padStart(2, '0');
   return `${Math.floor(seconds / 60)}:${two(seconds % 60)}.${two(Math.floor(frame) % RATE)}`;
 }
+/** Minutes and seconds alone, where there is little room. */
+export const brief = (frame: number): string => clock(frame).split('.')[0]!;
 /** The same for someone who hears it. */
 export function spoken(frame: number): string {
   const [minutes, seconds, frames] = [Math.floor(frame / RATE / 60), Math.floor(frame / RATE) % 60, Math.floor(frame) % RATE]; // prettier-ignore

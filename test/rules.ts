@@ -4,6 +4,7 @@
  */
 import type { Card } from '../src/core/cards';
 import type { Item, Project, Sits } from '../src/core/project';
+import type { Woven } from '../src/core/weaving';
 import { valueAt, type Varying } from '../src/core/varying';
 
 const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1], setting: [-Number.MAX_VALUE, Number.MAX_VALUE] }; // prettier-ignore
@@ -331,4 +332,15 @@ export function backedAt(project: Project, frame: number): boolean {
   while (bare(from - 1)) from--;
   while (bare(to + 1)) to++;
   return to - from + 1 >= 15 && voices.some(({ at, lasts }) => at <= to && at + lasts > from);
+}
+
+/** What is wrong with the script and its captions woven together: all of both are to be there, once each and in order. */
+export function unwoven({ script = [] }: Project, all: readonly Woven[], many: number): string | undefined {
+  const there = all.flatMap((one) => (one.shot ? one.strands.flatMap(({ captions }) => captions) : one.captions));
+  if (there.length !== many || new Set(there).size !== many)
+    return 'a caption is twice among the script, or not at all';
+  const shots = all.flatMap((one) => (one.shot ? [one] : []));
+  if (shots.map(({ shot }) => shot.id).join() !== script.map(({ id }) => id).join()) return 'the script is woven in another order'; // prettier-ignore
+  const short = shots.find(({ shot: { says }, strands }) => strands[0]?.from !== 0 || strands.at(-1)!.to !== says.length || strands.some(({ from }, k) => says.slice(strands[k - 1]?.to ?? 0, from).trim())); // prettier-ignore
+  return short && `words of ${short.shot.id} are in no part of it`;
 }

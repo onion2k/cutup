@@ -119,7 +119,7 @@ test('a script is read aloud, and its captions follow the voice, by its own time
     return window.cutup.load({ ...was, media });
   });
   expect((await voice()).words).toBeUndefined();
-  await page.getByRole('tab', { name: 'Captions' }).click();
+  await page.getByRole('tab', { name: 'Script' }).click();
   await press(page, 'Begin from the script').click();
   await expect(page.locator('#captions-said')).toContainText('timed by the voice', { timeout: 20_000 });
   expect((await voice()).words).toEqual(words);
