@@ -172,7 +172,7 @@ pinned to a version whose browser is on this machine.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
-  - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It goes by itself and is steered, so it can be
+  - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It can also say that a file has loaded before there is any picture to give, and asking for one then throws, so a player is `ready` once it has told of its first. It goes by itself and is steered, so it can be
     a frame or two out as it plays. Held still, it is exact.
   - `sound.ts`, `sound.worker.ts`: what can be heard in a file, and the mix. `spans.ts`: which parts of which files that needs decoded.
   - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed. **What is done to more than one thing at once is said by its `done`,** which has Undo beside the words until something else is done.

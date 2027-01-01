@@ -81,12 +81,6 @@ function createPlayer(media: string, file: Blob): Player {
   const url = URL.createObjectURL(file);
   let closed = false;
   let ready = false;
-  const opened = heard(player, 'loadeddata').then(() => {
-    ready = true;
-  });
-  opened.catch(() => {});
-  player.src = url;
-
   let fresh = false;
   /** How many pictures it has been told of. */
   let came = 0;
@@ -110,22 +104,48 @@ function createPlayer(media: string, file: Blob): Player {
     if (sent) lead = Math.min(MOST_LEAD, (performance.now() - sent) / 1000);
   });
   const placeFor = (seconds: number) => Math.max(0, Math.min(player.duration - BEFORE_END, seconds));
+  /** The picture it has just now. Chrome can say that there is one a moment before it has it, and refuses to give it then. */
+  const picture = (how?: VideoFrameInit): VideoFrame | undefined => {
+    if (player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return undefined;
+    try {
+      return new VideoFrame(player, how);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'InvalidStateError') return undefined;
+      throw error;
+    }
+  };
   /** When in its file the picture is from that it gives just now. */
   const shows = (): number => {
-    if (player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return -1;
-    const frame = new VideoFrame(player);
-    frame.close();
-    return frame.timestamp;
+    const frame = picture();
+    frame?.close();
+    return frame?.timestamp ?? -1;
+  };
+  /** What it gave, and how many pictures it had been told of, as it was last sent somewhere, until its picture from there is here. */
+  let owed: { readonly was: number; readonly before: number } | undefined;
+  const send = (place: number) => {
+    owed = { was: shows(), before: came };
+    player.currentTime = place;
   };
   /**
    * Waits for the picture itself. Chrome can say that it has come to a place a moment before it has the picture there, and
    * gives the one before until then. Another than it `was` is the right one, and the same may be, where both places are in it.
    */
-  const pictured = async (was: number, before: number) => {
-    const unseen = document.hidden;
-    const until = performance.now() + (unseen ? LATEST_UNSEEN : LATEST);
-    while (!closed && came === before && shows() === was && performance.now() < until) await turn();
+  const pictured = async () => {
+    const until = performance.now() + (document.hidden ? LATEST_UNSEEN : LATEST);
+    while (owed && !closed && came === owed.before && shows() === owed.was && performance.now() < until) await turn();
+    owed = undefined;
   };
+  /**
+   * It is ready once it has told of its first picture, and not as soon as it says that it has loaded. There may be none yet
+   * then, and the first, told of late, would be taken for that of the place it was sent to meanwhile.
+   */
+  const opened = heard(player, 'loadeddata').then(async () => {
+    const until = performance.now() + (document.hidden ? LATEST_UNSEEN : LATEST);
+    while (!closed && !came && performance.now() < until) await turn();
+    ready = true;
+  });
+  opened.catch(() => {});
+  player.src = url;
   /** One after another: a player sent on before it has come to a place says only once that it is there. */
   let holding: Promise<unknown> = Promise.resolve();
 
@@ -137,14 +157,15 @@ function createPlayer(media: string, file: Blob): Player {
         if (closed) throw new Unreadable('It was closed.');
         if (!player.paused) player.pause();
         if (player.seeking) await heard(player, 'seeked');
+        // Also where it is there already: it may have been sent there to wait, and its picture be still on its way.
+        await pictured();
         const place = placeFor(seconds);
         if (Math.abs(player.currentTime - place) < 1e-4) return;
         const seeked = heard(player, 'seeked');
-        const [was, before] = [shows(), came];
         sent = 0;
-        player.currentTime = place;
+        send(place);
         await seeked;
-        await pictured(was, before);
+        await pictured();
       });
       holding = there.catch(() => {});
       return there;
@@ -159,7 +180,7 @@ function createPlayer(media: string, file: Blob): Player {
         if (!player.paused) player.pause();
         if (Math.abs(off) > HELD) {
           sent = 0;
-          player.currentTime = place;
+          send(place);
         }
         return;
       }
@@ -173,7 +194,7 @@ function createPlayer(media: string, file: Blob): Player {
         if (how === 'coming' && (player.currentTime - seconds) / speed > begins) return;
         if (how === 'goes' && Math.abs(off) > ADRIFT) {
           sent = performance.now();
-          player.currentTime = placeFor(seconds + (lead + begins) * speed);
+          send(placeFor(seconds + (lead + begins) * speed));
         }
         if (player.playbackRate !== speed) player.playbackRate = speed;
         set = { when: performance.now(), from: player.currentTime, seen: false };
@@ -185,7 +206,7 @@ function createPlayer(media: string, file: Blob): Player {
       const settling = performance.now() - set.when < SETTLES * 1000;
       if (Math.abs(off) > ADRIFT * (settling ? 2 : 1)) {
         sent = performance.now();
-        player.currentTime = placeFor(seconds + lead * speed);
+        send(placeFor(seconds + lead * speed));
       }
       if (settling) return;
       const pull = Math.abs(off) < NEAR ? 0 : Math.max(-MOST_PULL, Math.min(MOST_PULL, off * PULL));
@@ -193,9 +214,10 @@ function createPlayer(media: string, file: Blob): Player {
       if (player.playbackRate !== rate) player.playbackRate = rate;
     },
     frame(again) {
-      if (closed || player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || (!fresh && !again)) return undefined;
-      fresh = false;
-      return new VideoFrame(player, { timestamp: Math.round(player.currentTime * 1e6) });
+      if (closed || (!fresh && !again)) return undefined;
+      const frame = picture({ timestamp: Math.round(player.currentTime * 1e6) });
+      if (frame) fresh = false;
+      return frame;
     },
     get apart() {
       return apart;

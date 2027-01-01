@@ -31,7 +31,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   bytes.writeUInt32LE(length * 2, 40);
   const hertz = 200 + (seed % 600);
   for (let i = 0; i < length; i++) {
-    const near = Math.exp(-(((i / length - 0.5) * 12) ** 2));
+    // A short swell, as a hit is. Where a long one is loudest goes by its pitch, which is another each time.
+    const near = Math.exp(-(((i / length - 0.5) * 60) ** 2));
     bytes.writeInt16LE(Math.round(20000 * near * Math.sin((i * hertz * 2 * Math.PI) / RATE)), 44 + i * 2);
   }
   writeFileSync(to, bytes);
