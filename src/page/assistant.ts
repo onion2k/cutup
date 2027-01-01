@@ -8,7 +8,7 @@ import { given, isObject, listed, refuse, Refused, shown, type Given, type Takes
 import { setAloud, toReadAgain } from '../core/aloud';
 import { moreOf } from '../core/figures';
 import { BACKDROP, cardOf, cardsIn, LATER } from '../core/cards';
-import { checksOf } from '../core/checks';
+import { checksOf, inWords } from '../core/checks';
 import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
 import { endOf, FRAMES, lengthOf, MOST_SHOTS, PAUSES, RATE, TEMPO, type FrameId, type Project } from '../core/project';
@@ -232,7 +232,7 @@ export function createAssistant({
 
   /** All that the checks have to say of a project, with what only drawing it tells. */
   const worth = async (its: Project) =>
-    [...checksOf(its), ...(await checksDrawn(its, fileOf))].map(({ words, at }) => (at === undefined ? words : `At ${seconds(at)} s: ${words}`)); // prettier-ignore
+    [...checksOf(its, (media) => !!fileOf(media)), ...(await checksDrawn(its, fileOf))].map(inWords);
 
   const TOOLS: Readonly<Record<string, Tool>> = {
     state: tool(

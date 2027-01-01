@@ -16,9 +16,12 @@ import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
-import { newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
+import { lengthOf, newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
 import { outlineOf } from '../src/core/outline';
 import * as plan from '../src/core/plan';
+import { checksOf, trimmed } from '../src/core/checks';
+import { begun as beginning, fitOf, fitted, isOffered } from '../src/core/fitting';
+import { letBe, lookAgain } from '../src/core/letting';
 import * as scripts from '../src/core/script';
 import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
@@ -363,12 +366,28 @@ function planned(project: Project, random: Random): Done {
     setChapter: () => plan.setChapter(project, id, name),
     joinChapter: () => plan.joinChapter(project, begun ?? id),
     spare: () => plan.spare(project, kind === 'chapter' ? 'hook' : kind, random() < 0.7),
+    fit: () => {
+      const fit = fitOf(project);
+      const at = oneOf(random, [undefined, between(random, 0, script.length)]);
+      return fit
+        ? fitted(project, random() < 0.5 ? fit : beginning(fit, between(random, 0, fit.length - 1), at))
+        : project;
+    },
+    letBe: () => {
+      const found = checksOf(project);
+      const one = found.length ? oneOf(random, found) : undefined;
+      return one && random() < 0.8 ? letBe(project, one.id, one.much) : lookAgain(project);
+    },
+    trim: () => trimmed(project),
   };
   // Few have a chapter that begins somewhere, so those that do are often without it again.
   const what = begun && random() < 0.4 ? 'joinChapter' : oneOf(random, Object.keys(ways));
   const next = ways[what]!();
   const words = (one: Project) => (one.script ?? []).map((shot) => `${shot.id} ${shot.says} ${shot.sees}`).sort();
   const check = () => {
+    if (what === 'trim') return next === project || lengthOf(next) <= lengthOf(project) ? undefined : 'it is longer for being trimmed'; // prettier-ignore
+    if (what === 'letBe' && checksOf(next).length < checksOf(project).length - 1) return 'more was let be than that';
+    if (what === 'fit' && next !== project && isOffered(next)) return 'it is offered again once it is done';
     // It is a guide, which nothing that is written changes, but for what the video is to do without.
     const guide = (one: Project) => JSON.stringify(outlineOf(one));
     if (guide(next) !== guide(project)) return 'the plan of the pack was changed';
@@ -826,6 +845,9 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'setChapter',
       'joinChapter',
       'spare',
+      'fit',
+      'letBe',
+      'trim',
       'voice',
       'aloud',
       'film',

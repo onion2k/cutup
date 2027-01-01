@@ -63,6 +63,8 @@ pinned to a version whose browser is on this machine.
     a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
   - `outline.ts`: what the videos of a series are made of, `plan` of a pack, or `STANDARD`: its parts, what goes in each and how long it is. **Nothing done to a video changes it.** It is set in Settings and put in the pack by `keepPlan` in `packs.ts`.
   - `plan.ts`: how a video stands to that, by `planOf`: for each part where it is to be, by `due`, what there is of it, and after its chapters those the video has more, with no `due`. `without` of a project has the parts it is to do without.
+  - `fitting.ts`: which shots of a script that says nothing of it could be which part of the plan, by `fitOf`: by where they are and how long they take to say, and never by what they say. It is offered by `isOffered` and done by
+    `fitted`, which moves no shot. `fitter.ts` in `src/page/` has it in the script.
   - `hooks.ts`: ready-made ways to begin, each with blanks, which `planning.ts` in `src/page/` offers where a hook is missing. Only the words that come of one are kept.
   - `aloud.ts`: by which voice, how fast and with what pauses the script is read, for all of a project, and which shots were read otherwise. A voice says how it was read.
   - `voice.ts`: what the shots say, as sounds: where each goes, what makes way for it, and which are still to be read. A file that is one has `voice`, with
@@ -85,6 +87,8 @@ pinned to a version whose browser is on this machine.
   - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
     before one is saved: black, silence, a shot that is not in it, words over a picture, nothing round one. What only a drawing tells is worked out there too,
     of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
+    Each has a kind: an error is missing from what is saved, a warning may be wrong with it, and **a suggestion is advice, by which nobody is to think their video broken**. `fineOf` says what is as it should be.
+    `letting.ts`: what of them somebody has let be, as `letBe` of the project, by the id of the check and how much there was of it, so that more of it is said again. `worth.ts` in `src/page/` lists them, in the details and on Save.
     How it begins, what stands still and that it has no captions are said too, and each leads to where it is put right. `stills.ts`: every stretch in which nothing that is seen moves.
   - `mix.ts`: the sound as one piece, a second at a time. Where a layer goes `under` the rest, that is mixed first, and `under.ts` says from it how far down to be.
   - `loudness.ts`: how loud a mix is, by the standard the sites go by, and `evening`, which makes a video that is saved as loud as every other, with its peaks alone held down. The preview is not turned.
@@ -314,6 +318,8 @@ wrote it, and is never written again.
 - **The plan of a pack:** none said; nothing in it; twelve chapters; no hook; a chapter more in the script than in it, or one written out of turn; changed, and not kept in the pack; made with no pack on, and then one put on with a plan or without; a pack that is not kept here; an older copy of one on.
 - **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
   video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; nothing filmed, and all of it read aloud; a hook whose words the title says; a box drawn from an empty place; a phone, where all of the video stays in sight.
+- **Shots offered as parts of the plan:** fewer than three, or under 15 s; the last one still empty; more chapters in the plan than shots for them, or no chapters; a hook or a close there already, or that the video does without; a chapter begun by hand; the script changed since it was adjusted; typed just then, when nothing may move; pasted in whole.
+- **Checks that were let be:** more of the same since; less, and then as much again; undone; all said again; a check that is not known here; a file that is missing, which cannot be; put right in Save, which stays open.
 - **A ready-made hook:** a blank left empty, or that ends in `?` or in dots, or has a `$` in it; one's own words typed first, which come back; the words changed by hand after, when the blanks go.
 - **The page of settings:** nothing chosen; what is chosen gone by undoing while it is open; opened from what is not there any more as it closes; Escape in a dialog over it; typed in and closed at once; a phone, where the way back has to be in sight; the graphics card drawing at another size.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
@@ -474,6 +480,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
+- Which shots could be which part of the plan is a guess by time alone, tried on two scripts. What only a drawing tells is said in the details once somebody asks for it there or has opened Save, and after the next change it is to be asked for again.
 - A part of the plan that is a few seconds long has its name on its side on the timeline, and none on a phone, where it is pressed in the script. The pack editor has no plan, and an assistant cannot change one.
 - How long a hook, a chapter and a close are best is a judgement, and nothing that was measured, and so is which ready-made hooks there are. What the row of the plan costs as one drags has not been measured on a graphics card. A hook with nothing filmed for it is not in the video, and its place says its words.
 - Whoever begins to speak in the first 0.4 s of a clip beside a card is faded there. Files put in with no script still fade into each other over a second.

@@ -11,6 +11,7 @@ import type { Editor } from './editor';
 import { isOpen } from './folds';
 import { HIDDEN } from './planrow';
 import { createFilming } from './filming';
+import { createFitter } from './fitter';
 import { createPrompter } from './prompter';
 import { ownUndo, write } from './rows';
 import { spoken } from './scale';
@@ -63,6 +64,7 @@ export function createScripting(
     find('settings-said').textContent = words;
   });
   const filming = createFilming(editor, around, say, (words) => (said.textContent = words));
+  const fitter = createFitter(editor, { box: find('fitting'), asks: find<HTMLButtonElement>('fit-again'), say });
   const rows = new Map<string, Row>();
   const script = () => editor.project.script ?? [];
   const full = `A script can have ${MOST_SHOTS} shots at most.`;
@@ -322,8 +324,17 @@ export function createScripting(
   adds.addEventListener('click', () => begin());
   reads.addEventListener('click', () => prompter.open(script()));
 
+  // It waits for whoever types to be done.
+  let [pressed, waits] = [false, false];
+  const calm = () => !pressed && !list.contains(document.activeElement);
+  list.addEventListener('focusout', () => requestAnimationFrame(() => waits && calm() && scripting.show()));
+  // What is pressed to leave it is not to move away from under the pointer before that is let go of.
+  window.addEventListener('pointerdown', () => (pressed = true), { capture: true });
+  for (const up of ['pointerup', 'pointercancel'])
+    window.addEventListener(up, () => setTimeout(() => { pressed = false; if (waits && calm()) scripting.show(); })); // prettier-ignore
+
   let shown: readonly Shot[] | undefined;
-  return {
+  const scripting: Scripting = {
     show() {
       if (!list.parentElement!.checkVisibility()) {
         // How it is read aloud is on another page, which is seen without this.
@@ -349,6 +360,10 @@ export function createScripting(
         return parts.flatMap((one) => (one.shots.length ? held(one.shots) : planned ? [emptyFor(one)] : []));
       };
       const partOf = ({ id }: Shot) => parts.find(({ shots }) => shots[0]?.id === id);
+      // What is typed is not to jump away from whoever types it, but a whole script that comes at once is there to be looked at.
+      const came = all.length - (shown?.length ?? 0) > 1;
+      waits = !calm();
+      if (fitter.show(editor.project, planned, came || calm()) && came && shown) requestAnimationFrame(() => find('fitting').scrollIntoView({ block: 'nearest' })); // prettier-ignore
       if (all === shown || (shown && !all.length && !shown.length)) {
         // What is heard for them may have changed all the same.
         all.forEach((shot, i) => rows.get(shot.id)?.show(shot, i, partOf(shot)));
@@ -383,4 +398,5 @@ export function createScripting(
       reads.disabled = !all.some(({ says, sees }) => says.trim() || sees.trim());
     },
   };
+  return scripting;
 }

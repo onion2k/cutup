@@ -11,7 +11,7 @@ test('a picture with nothing round it, and captions over it, are said, and not o
     const drawn = await page.evaluate(async () => (await (await window.cutup.assistant()).call('look')).worth_a_look);
     const said = (await checks.isVisible()) ? await checks.locator('p').allTextContents() : [];
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-    return { drawn: drawn as string[], said: said.map((one) => one.replace(' Show me', '')) };
+    return { drawn: drawn as string[], said };
   };
   const caption = (id: string) => page.evaluate((id) => {
     const { editor } = window.cutup;
