@@ -182,7 +182,7 @@ test('the shots are read aloud, all at once and one by one, and nothing is asked
   expect(three!.at).toBe(one!.at + one!.lasts + 12);
   await expect(press(page, 'Read aloud what is left')).toBeDisabled();
   await page.waitForFunction(() => window.cutup.playing.heard);
-  const loud = await page.evaluate(() => Math.sqrt(window.cutup.playing.mix!.left.subarray(0, 48000).reduce((sum, one) => sum + one * one, 0) / 48000)); // prettier-ignore
+  const loud = await page.evaluate((from) => Math.sqrt(window.cutup.playing.mix!.left.subarray(from, from + 48000).reduce((sum, one) => sum + one * one, 0) / 48000), one!.at * 1600); // prettier-ignore
   expect(loud).toBeGreaterThan(0.03);
 
   // All of it is one step back.

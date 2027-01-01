@@ -321,8 +321,15 @@ function lined(project: Project, main: Layer, items: readonly Item[]): Project {
  * else on that layer was put where it is by hand, over the words it belongs to, and would be taken away from them.
  */
 const isOnlyHeard = (project: Project, { items }: Layer): boolean =>
-  items.every((one) => one.shot === undefined && ['title', ...CLOSING].some((style) => isTitleOf(one.what, style))) &&
-  voicesOf(project, items).size > 0;
+  items.every((one) => one.shot === undefined && ['title', ...CLOSING].some((style) => isTitleOf(one.what, style))) && onlyVoices(project); // prettier-ignore
+/** With all of the voices on one layer, and nothing else there that could be in the way of one. */
+function onlyVoices(project: Project): boolean {
+  const shots = numbers(project);
+  const its = project.layers.filter(
+    (layer) => !isPicture(layer) && layer.items.some((one) => shots.has(one.shot ?? '')),
+  );
+  return its.length === 1 && its[0]!.items.every((one) => shots.has(one.shot ?? '') && fileOf(project, one)?.kind === 'sound'); // prettier-ignore
+}
 
 /**
  * Puts everything that is of a shot in the order of the script, one after another, with a title card before it and credits
