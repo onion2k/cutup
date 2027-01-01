@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: building, part 4 of 8.
+State: building, part 5 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -53,7 +53,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 
 - [x] **1. Start from a video.** _Check: criteria 1 and 2, by `test/again.test.ts`, the fuzzer, and `smoke/again.spec.ts` by the real buttons._
 - [x] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
 - [x] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
-- [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
+- [x] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
 - [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
 - [x] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._

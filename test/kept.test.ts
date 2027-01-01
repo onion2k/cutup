@@ -197,8 +197,7 @@ describe('what is kept', () => {
     const [large, small] = [pane(0, 0, 1, 1), pane(0.72, 0.055, 0.25, 0.25)];
     const inAll = (one: typeof large) => ({ wide: one, tall: one, square: one, portrait: one });
     const over = { ...film!, id: 'n10', panes: inAll(small), fit: 'cover' as const, volume: 0 };
-    const { transition: _, ...alone } = over;
-    const laidOut = { ...with2, project: { ...with2.project, made: 11, layers: [sounds, { ...pictures, items: [{ ...film!, panes: inAll(large), fit: 'cover' as const }, ...rest] }, { id: 'n11', kind: 'picture' as const, items: [alone] }] } }; // prettier-ignore
+    const laidOut = { ...with2, project: { ...with2.project, made: 11, layers: [sounds, { ...pictures, items: [{ ...film!, panes: inAll(large), fit: 'cover' as const }, ...rest] }, { id: 'n11', kind: 'picture' as const, items: [over] }] } }; // prettier-ignore
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,

@@ -322,3 +322,13 @@ it('a file of another form goes in as any other, covering its part', () => {
   // As wide as its part, which is 960, and so 1706.7 high.
   expect(laidIn({ kind: 'video', ...shown }, { width: 1080, height: 1920 }, FRAMES.wide, shown.pane).half).toEqual([expect.closeTo(480, 6), expect.closeTo(853.33, 2)]); // prettier-ignore
 });
+
+it('a side that is moved in one format stays where it was in the others', () => {
+  const { project, id } = clip();
+  const tall = { ...layOut(project, id, 'over'), frame: 'tall' as const };
+  const next = setSide(tall, id, 'bottom', 0.7);
+  const [first, second] = membersOf(next, id);
+  expect([first!.panes!.tall, second!.panes!.tall]).toEqual([pane(0, 0, 1, 0.7), { ...pane(0, 0.7, 1, 0), high: expect.closeTo(0.3) as number }]); // prettier-ignore
+  const was = membersOf(tall, id)[0]!.panes!;
+  expect(first!.panes).toEqual({ ...was, tall: pane(0, 0, 1, 0.7) });
+});
