@@ -360,7 +360,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       for (const [its, at] of all) piece(run, way, its, at);
       context = main;
       context.save();
-      context.filter = `blur(${(blur * high).toFixed(2)}px)`;
+      context.filter = `blur(${blur.toFixed(2)}px)`;
       context.drawImage(aside.canvas, x, y, w, h, x, y, w, h);
       context.restore();
     };
@@ -441,11 +441,11 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
             posed(all, run, middle, () => context.fillText(its.turn < 1 ? (way?.says?.(text, its.turn, i) ?? text) : text, begins, y, wide * pressed)); // prettier-ignore
           else {
             const at = { text, begins, wide: wide * pressed, top, y };
-            const { blur } = its.pose;
+            const blur = its.pose.blur * run.high;
             // One of less than half a dot is as good as sharp.
-            if (blur * run.high < 0.5) piece(run, id, { ...its, pose: { ...its.pose, blur: 0 } }, at);
+            if (blur < 0.5) piece(run, id, { ...its, pose: { ...its.pose, blur: 0 } }, at);
             else {
-              // To the nearest of a few, as no eye can tell.
+              // To the nearest of a few, as no eye can tell. They are the same few dots for all words, as the first blur of each size is slow.
               const step = SOFTER ** Math.round(Math.log(blur) / Math.log(SOFTER));
               const all = soft.get(step) ?? [];
               soft.set(step, [...all, [{ ...its, pose: { ...its.pose, blur: 0 } }, at]]);
