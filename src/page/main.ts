@@ -1,5 +1,6 @@
 /** The page: files go in, are put together on the timeline, and play. Here all of its parts are brought together. */
 import { setAloud } from '../core/aloud';
+import { setCues } from '../core/cues';
 import { add, addLayer, addMediaAs, findItem, setFrame } from '../core/edits';
 import {
   endOf,
@@ -31,6 +32,7 @@ import { idsOf, isOn } from './choosing';
 import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
+import { createCueing } from './cueing';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
 import { createEditor, OPEN } from './editor';
@@ -140,6 +142,7 @@ const cardFrom = (id: string) => {
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tones = createTones(editor, thumbs);
+const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!keeping, say });
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
@@ -379,6 +382,7 @@ const withLibrary = (): Promise<Library> =>
       look: (file) =>
         look(file, (lasts) => sound.open('the library', file, lasts)).finally(() => sound.close('the library')),
       hush: () => void playing.pause(),
+      more: () => cueing.renew(),
     });
     return library;
   }));
@@ -491,6 +495,7 @@ function show(): void {
   const { project } = editor;
   for (const media of project.media) thumbs.want(media);
   tones.show();
+  cueing.show();
   const { width, height } = FRAMES[project.frame];
   find('picture').style.setProperty('--ratio', String(width / height));
   canvas.style.aspectRatio = `${width} / ${height}`;
@@ -656,6 +661,15 @@ function bring(all: readonly File[]): void {
     bring(all.filter((one) => one !== pack));
     return;
   }
+  const clips = all.find(({ name }) => /\.cutupclips$/i.test(name));
+  if (clips) {
+    tell(OPENING);
+    withLibrary()
+      .then((library) => library.unpack(clips))
+      .then(tell, noLibrary);
+    bring(all.filter((one) => one !== clips));
+    return;
+  }
   const whole = all.find(isBundle);
   if (whole) {
     projects?.bring(whole);
@@ -802,8 +816,8 @@ new ResizeObserver(([entry]) => fit(entry!.contentRect.width)).observe(canvas);
 
 /** Has a new project begin in the shape, with the pack and by the voice of the last one, or as it is where those are not to be had. */
 async function begin(): Promise<void> {
-  const { frame, pack, aloud } = beginsAs();
-  let next = setFrame(editor.project, frame);
+  const { frame, pack, aloud, cues } = beginsAs();
+  let next = setCues(setFrame(editor.project, frame), cues?.volume);
   if (aloud) next = setAloud(next, aloud);
   try {
     if (pack) next = (await (await withPacks()).worn(next, pack)) ?? next;
@@ -855,7 +869,10 @@ async function start(): Promise<void> {
           .then(({ createAssistant }) =>
             createAssistant({
               ...{ editor, fileOf, heard, saver, take: takeFiles, packs: withPacks, library: withLibrary },
-              evened: () => tones.ready(),
+              evened: async () => {
+                await tones.ready();
+                await cueing.ready();
+              },
               projects: projects!,
               keeping: keeping!,
             }),

@@ -100,7 +100,8 @@ export function createBin(
       // What is on show as a clip of the pack is not listed twice, nor are its fonts.
       const theirs = Object.values(editor.project.pack?.from?.files ?? {});
       const media = editor.project.media.filter(
-        ({ id, kind }) => !(theirs.includes(id) && kind === 'font') && !elsewhere(id),
+        // Nor what came by itself to be heard with a transition or a title, which is chosen on the page of settings.
+        ({ id, kind, cue }) => !cue && !(theirs.includes(id) && kind === 'font') && !elsewhere(id),
       );
       none.hidden = media.length > 0;
       for (const [id, row] of rows)

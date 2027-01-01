@@ -8,6 +8,7 @@ import { BYS, canLeave, COMING, comes, isThroughout, wayOf } from './appearing';
 import { limited, settingsFrom } from './edits';
 import { wordsWithin } from './following';
 import { CAPTIONS } from './cards';
+import { NO_CUE } from './cues';
 import { fading } from './fades';
 import { lookFrom } from './look';
 import { asPart } from './script';
@@ -31,6 +32,7 @@ import {
   cutShort,
   fits,
   FRAMES,
+  LIMITS,
   LONGEST,
   LONGEST_CAPTION,
   LONGEST_FADE,
@@ -38,6 +40,7 @@ import {
   LONGEST_SAID,
   MOST_CAPTIONS,
   MOST_EFFECTS,
+  MOST_GAIN,
   MOST_ITEMS,
   MOST_LAYERS,
   MOST_MEDIA,
@@ -237,6 +240,7 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
     ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
     ...(still ? {} : heardOf(loose(value)?.words, lasts)),
     ...(kind === 'video' ? toneOf(loose(value)?.tone) : {}),
+    ...(kind === 'sound' && heard === true ? cueOf(loose(value)?.cue, lasts) : {}),
   };
 }
 /** Both ways its colours lean or neither, as it was measured. One with no more than that is measured again. */
@@ -245,6 +249,13 @@ function toneOf(value: unknown): Pick<Media, 'tone'> {
   const can = (one: unknown) => wholeIn(one, -MOST_TONE, MOST_TONE);
   if (!can(light)) return {};
   return { tone: { light, ...(can(warmth) && can(tint) ? { warmth, tint } : {}) } };
+}
+/** One of a kind that is not known here is kept, for a version that knows it. */
+function cueOf(value: unknown, lasts: number): Pick<Media, 'cue'> {
+  const { of, hit, gain } = loose(value) ?? {};
+  const name = nameOf(of);
+  if (!name || name === NO_CUE || !wholeIn(hit, 0, lasts) || !wholeIn(gain, 1, MOST_GAIN)) return {};
+  return { cue: { of: name, hit, gain } };
 }
 /** Each by itself, as one that cannot be read says nothing of the others. */
 function captionsOf(value: unknown, lasts: number): Pick<Media, 'captions'> {
@@ -288,6 +299,16 @@ function voiceOf(value: unknown, lasts: number): Voice | undefined {
     all.push({ says, ends });
   }
   return { ...aloud, parts: all };
+}
+
+/** Whether anything is heard as shots come, and how loud. Without a loudness that can be read it is as usual. */
+export function cuesFrom(value: unknown): Pick<Project, 'cues'> {
+  const given = loose(value);
+  if (!given) return {};
+  const { volume } = given;
+  const [least, most] = LIMITS.volume;
+  const can = typeof volume === 'number' && volume >= least && volume <= most;
+  return { cues: { volume: can ? volume + 0 : 1 } };
 }
 
 /** The name of a pack, as the letters and numbers that browsers make up. */
@@ -442,6 +463,7 @@ export function readProject(value: unknown): Read {
     ...allSitFrom(given.sits),
     ...gradeOf(given.grade),
     ...evenedOf(given.evened, media),
+    ...cuesFrom(given.cues),
   };
   return { project, problems };
 }
@@ -506,6 +528,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
     ...(given.ungraded === true && (what.kind === 'video' || what.kind === 'image') ? { ungraded: true } : {}),
+    ...(kind === 'picture' && nameOf(given.cue) ? { cue: given.cue as string } : {}),
   };
 }
 

@@ -30,7 +30,7 @@
           >Add files<input
             id="files"
             type="file"
-            accept="image/*,video/*,audio/*,.ttf,.otf,.woff,.woff2,.cutuppack"
+            accept="image/*,video/*,audio/*,.ttf,.otf,.woff,.woff2,.cutuppack,.cutupclips"
             multiple
         /></label>
         <input id="music" type="file" accept="audio/*" aria-label="Music" tabindex="-1" hidden />
@@ -177,6 +177,9 @@
             <section id="settings-colour" aria-labelledby="settings-colour-title">
               <h3 id="settings-colour-title" tabindex="-1">Colour</h3>
             </section>
+            <section id="settings-sounds" aria-labelledby="settings-sounds-title">
+              <h3 id="settings-sounds-title" tabindex="-1">Sounds</h3>
+            </section>
             <section id="settings-captions" aria-labelledby="settings-captions-title" hidden>
               <h3 id="settings-captions-title" tabindex="-1">Captions</h3>
             </section>
@@ -276,7 +279,7 @@
                 >Put files in the library<input
                   id="library-files"
                   type="file"
-                  accept="image/*,video/*,audio/*"
+                  accept="image/*,video/*,audio/*,.cutupclips"
                   multiple
               /></label>
               <p id="library-said" role="status"></p>

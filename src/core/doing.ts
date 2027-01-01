@@ -12,6 +12,7 @@ import { given, listed, refuse, Refused, shown, isObject, type Field, type Given
 import { addCaption, captionOf, captionsIn, clearCaptions, endCaption, removeCaption, setCaption, startCaption, type Captioned } from './captions'; // prettier-ignore
 import { ALWAYS, cardOf, cardsIn, LATER } from './cards';
 import * as edits from './edits';
+import { CUE_IDS, NO_CUE, setCue, setCues } from './cues';
 import { gradeBy, GRADE_IDS, GRADES, setEvened, setGrade, setUngraded, takesGrade } from './grading';
 import { begun, filesToHear } from './fromscript';
 import { addPoint, comingOf, effectAt, FAR, marksOf, movementOf, placedAt, removePoint, setComing, setEase, setMovement } from './motion'; // prettier-ignore
@@ -734,6 +735,28 @@ export const DOINGS = {
       if (!takesGrade(itemIn(project, id).item)) refuse(`${id} is no clip and no picture, and has its own colours anyway.`); // prettier-ignore
       const next = setUngraded(project, id, is);
       return next === project ? already(project, `${id} is so`) : { project: next, said: is ? `${id} keeps its own colours.` : `${id} goes with the rest of the video.` }; // prettier-ignore
+    },
+  ),
+  sounds: doing(
+    'Has a sound come with each transition and title, by what the library has for them, or none of them',
+    {
+      on: { is: 'flag', words: 'Whether they are heard', needed: true },
+      volume: limits('volume', 'How loud all of them are, 1 being as usual'),
+    },
+    (project, { on, volume }) => {
+      if (!on && volume !== undefined) refuse('volume goes with on alone.');
+      const next = setCues(project, on ? (volume ?? project.cues?.volume ?? 1) : undefined);
+      if (next === project) return already(project, 'They are so');
+      return { project: next, said: on ? `Transitions and titles are heard, at ${next.cues!.volume}.` : 'Transitions and titles come with no sound.' }; // prettier-ignore
+    },
+  ),
+  sound_as_it_comes: doing(
+    'Chooses what is heard as one item comes, where that is not to be as usual. Only heard where sounds are on',
+    { id: ID, of: { is: 'choice', of: ['as_usual', NO_CUE, ...CUE_IDS], words: 'Which kind', needed: true } },
+    (project, { id, of }) => {
+      if (itemIn(project, id).layer.kind !== 'picture') refuse(`${id} is a sound itself.`);
+      const next = setCue(project, id, of === 'as_usual' ? undefined : of);
+      return next === project ? already(project, `${id} is so`) : { project: next, said: `${id} comes with ${of === 'as_usual' ? 'its usual sound' : of === NO_CUE ? 'no sound' : of}.` }; // prettier-ignore
     },
   ),
   background: doing(

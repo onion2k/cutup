@@ -200,9 +200,11 @@ export function createAssistant({
   /** Files that were handed over: into the project, or a pack put on. */
   const opened = async (all: readonly File[]): Promise<string> => {
     const [these, bundle] = [all.filter(({ name }) => /\.cutuppack$/i.test(name)), all.some(isBundle)];
-    const others = all.filter((one) => !these.includes(one) && !isBundle(one));
+    const shelf = all.filter(({ name }) => /\.cutupclips$/i.test(name));
+    const others = all.filter((one) => !these.includes(one) && !shelf.includes(one) && !isBundle(one));
     const words: string[] = [];
     for (const one of these) words.push(await own(async () => (await packs()).bring(one)));
+    for (const one of shelf) words.push(await own(async () => (await library()).unpack(one)));
     if (others.length) {
       const { ids, wrong } = await own(() => take(others));
       const names = new Map(project().media.map((one) => [one.id, one.name]));

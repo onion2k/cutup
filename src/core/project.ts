@@ -82,7 +82,16 @@ export interface Media {
   readonly words?: readonly Caption[];
   /** Of a video, how light it is and which way its colours lean, once that was measured. See `grading.ts`. */
   readonly tone?: Tone;
+  /** Of a sound that is heard by itself as a shot or a card comes. See `cues.ts`. */
+  readonly cue?: Cue;
 }
+/** Which kind of effect a sound is, where in it, in hundredths of a frame, is what is to fall on the cut, and how loud it is played, in hundredths. */
+export interface Cue {
+  readonly of: string;
+  readonly hit: number;
+  readonly gain: number;
+}
+export const MOST_GAIN = 3200;
 /** Hundredths of a stop: how many there are to one, and the most that any of these is from the middle. */
 export const STOP = 100;
 export const MOST_TONE = 1500;
@@ -228,6 +237,8 @@ export interface Item {
   readonly shot?: string;
   /** That what is said of the colours of all the video is not for this one. */
   readonly ungraded?: true;
+  /** Of what has a picture, what is heard as it comes: the kind of a sound, or `none`, where that is not as usual. */
+  readonly cue?: string;
 }
 
 export interface Layer {
@@ -276,6 +287,8 @@ export interface Project {
   readonly grade?: Graded;
   /** That its clips are evened out, with each other or to look like the one that is named. */
   readonly evened?: { readonly to?: string };
+  /** That something is heard as shots become others and titles come, and how loud all of it is, 1 being as usual. */
+  readonly cues?: { readonly volume: number };
 }
 
 export const USUAL_PLACE: Place = { x: 0.5, y: 0.5, size: 1, turn: 0 };

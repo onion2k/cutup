@@ -140,7 +140,7 @@ describe('a clip as it is kept', () => {
   });
   it('is read as it was by each version there was', () => {
     const all = readdirSync('test/clips');
-    expect(all).toEqual(['1.json']);
+    expect(all).toEqual(['1.json', '2.json']);
     const kept = JSON.parse(readFileSync('test/clips/1.json', 'utf8')) as { clip: unknown; files: { file: unknown } };
     expect(readClip(kept.clip)).toEqual({
       ...{ version: 1, id: '5f0c', added: 1798662000000, name: 'Office walk', words: 'b-roll desk' },
@@ -148,6 +148,10 @@ describe('a clip as it is kept', () => {
     });
     expect(keptFile(kept.files.file)).toEqual({ key: 'c0ffee', type: 'video/quicktime', size: 123456 });
     expect(keysOf(kept)).toEqual(['c0ffee']);
+    // One that says what it is for, as a sound that comes with a transition.
+    const sound = JSON.parse(readFileSync('test/clips/2.json', 'utf8')) as { clip: unknown };
+    const its = { kind: 'sound', name: 'Whoosh 1.mp3', lasts: 5806, width: 0, height: 0, heard: true } as const;
+    expect(readClip(sound.clip)).toEqual({ version: 1, id: 'a1', added: 5, name: 'Whoosh 1', words: 'effect', media: { ...its, cue: { of: 'whoosh', hit: 885, gain: 69 } } }); // prettier-ignore
   });
 });
 

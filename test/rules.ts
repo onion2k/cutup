@@ -77,6 +77,15 @@ export function broken(project: Project): string[] {
     say(!!by.trim() && Number.isInteger(speed) && speed >= 70 && speed <= 140 && speed !== 100 && Number.isInteger(pause) && pause >= 10 && pause <= 150 && pause !== 30, 'it is read as nothing can, or as usual and says so'); // prettier-ignore
   say(!aloud || aloud.by !== 'heart' || Object.keys(aloud).length > 1, 'it is read as usual, and says so');
   say(!('follows' in project) || /^[A-Za-z]/.test(project.follows!), 'its captions go by nothing');
+  for (const { id, kind, heard, lasts, cue } of project.media)
+    say(!cue || (kind === 'sound' && heard && Number.isInteger(cue.hit) && cue.hit >= 0 && cue.hit <= lasts && Number.isInteger(cue.gain) && cue.gain > 0), `${id} is no sound that can come with a shot`); // prettier-ignore
+  const volume = project.cues?.volume;
+  say(
+    volume === undefined || (volume >= 0 && volume <= 2 && !Object.is(volume, -0)),
+    'what comes with shots is too loud',
+  );
+  for (const { kind, items } of project.layers)
+    say(kind === 'picture' || items.every(({ cue }) => cue === undefined), 'a sound has a sound as it comes');
   const { grade, evened } = project;
   for (const one of [grade, project.pack?.grade])
     say(!one || (!!one.id && one.strength >= 0 && one.strength <= 1 && Object.values(one.settings).every(Number.isFinite)), 'there is a look over it that is none'); // prettier-ignore

@@ -4,6 +4,7 @@
  * or drags in it is left to it.
  */
 import { cardOf } from '../core/cards';
+import { CUE_IDS, CUES, isCue, NO_CUE, setCue, usualCue } from '../core/cues';
 import { setUngraded, takesGrade } from '../core/grading';
 import { usualIn } from '../core/pack';
 import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLength, setSpeed } from '../core/edits'; // prettier-ignore
@@ -179,6 +180,7 @@ export function createInspector(
       if (sound) showUnder(findItem(project, id)!.layer.id);
       hushing.rows([id], add, row);
     }
+    if (!sound) showCue(id);
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
     if (before && !sound && endOf(before) <= now(project).at)
       add(button('Add a transition before it', () => {
@@ -254,6 +256,21 @@ export function createInspector(
     refresh.push(() => (look.disabled = !clipboard.full));
     add(look);
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
+  };
+
+  /** What is heard as one comes, which there is to choose only where such sounds are on. */
+  const showCue = (id: string) => {
+    const called = (of: string) => (of === NO_CUE ? 'no sound' : isCue(of) ? CUES[of] : of);
+    const set = (of: string) => {
+      editor.edit((from) => setCue(from, id, of || undefined));
+    };
+    const its = selectRow('Sound as it comes', set);
+    row(its, (from) => {
+      const { item, items, i } = findItem(from, id)!;
+      const all: (readonly [string, string])[] = [['', `As usual, ${called(usualCue(items, i))}`], [NO_CUE, 'None'], ...CUE_IDS.map((of) => [of, CUES[of]] as const)]; // prettier-ignore
+      return { now: item.cue ?? '', all: item.cue && item.cue !== NO_CUE && !isCue(item.cue) ? [...all, [item.cue, item.cue] as const] : all }; // prettier-ignore
+    });
+    refresh.push((from) => (its.element.hidden = !from.cues));
   };
 
   /** Several at once have only what can be done with all of them. */
@@ -372,6 +389,7 @@ export function createInspector(
         return overlapAt(found.items, found.i) / RATE;
       },
     );
+    if (!sound) showCue(id);
     if (!sound && known)
       if (shader.settings.length) {
         away(shader.name, () => {

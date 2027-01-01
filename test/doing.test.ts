@@ -355,6 +355,24 @@ describe('the colours of all the video', () => {
   });
 });
 
+describe('what is heard as shots come', () => {
+  it('is on, as loud as is said, and off', () => {
+    const { project, said } = done(bare, { do: 'sounds', on: true, volume: 0.5 });
+    expect([said, project.cues]).toEqual(['Transitions and titles are heard, at 0.5.', { volume: 0.5 }]);
+    expect(telling(project)).toMatchObject({ sounds: { volume: 0.5 } });
+    expect(differs(bare, project)).toEqual(['The sounds of transitions and titles were changed.']);
+    expect(done(project, { do: 'sounds', on: true }).said).toMatch('already');
+    expect(done(project, { do: 'sounds', on: false }).project).toEqual(bare);
+    expect(refused(bare, { do: 'sounds', on: false, volume: 1 })).toMatch('volume goes with on');
+  });
+  it('is another for one item, or none', () => {
+    const { project, a } = two();
+    const own = done(project, { do: 'sound_as_it_comes', id: a, of: 'pop' });
+    expect(item(own.project, a).cue).toBe('pop');
+    expect(done(own.project, { do: 'sound_as_it_comes', id: a, of: 'as_usual' }).project).toEqual(project);
+  });
+});
+
 describe('what is told', () => {
   it('is in seconds and by names, with nothing said of what is as usual', () => {
     const { project, a, b } = two();

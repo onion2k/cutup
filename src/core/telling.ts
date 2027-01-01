@@ -4,6 +4,7 @@
  */
 import { captionOf, captionsIn, type Captioned } from './captions';
 import { followOf } from './following';
+import { cuesMissing, usualCue } from './cues';
 import { gradeNamed, gradeOf } from './grading';
 import { cardOf, nameOfTitle } from './cards';
 import { checksOf } from './checks';
@@ -93,6 +94,7 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...unless('fit', fit, undefined),
           ...unless('movement', kind, 'still'),
           ...unless('own_colours', item.ungraded, undefined),
+          ...(project.cues ? { sound_as_it_comes: item.cue ?? usualCue(items, i) } : {}),
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
     ...(file?.heard ? { volume: told(volume) } : {}),
@@ -159,6 +161,7 @@ export function telling(project: Project): Record<string, unknown> {
     })),
     ...(look ? { look: { of: gradeNamed(look) ?? 'one of its own', strength: round(look.strength) } } : {}),
     ...(evened ? { evened_out: evened.to ? `to look like ${evened.to}` : 'with each other' } : {}),
+    ...(project.cues ? { sounds: { volume: round(project.cues.volume), ...(cuesMissing(project).length ? { no_file_for: cuesMissing(project) } : {}) } } : {}), // prettier-ignore
     ...(followOf(project) ? { captions_follow: followOf(project) } : {}),
     ...(project.media.some(({ captions }) => captions) ? { captions_place: sitsOf(project) } : {}),
     captions: captionsIn(project).map((one) => {
@@ -222,6 +225,7 @@ export function differs(before: Project, after: Project): string[] {
   const captions = after.media.filter(({ id, captions }) => had.has(id) && had.get(id)!.captions !== captions);
   if (before.follows !== after.follows || JSON.stringify(before.appears) !== JSON.stringify(after.appears)) all.push('How captions come on was changed.'); // prettier-ignore
   if (JSON.stringify([before.grade, before.evened]) !== JSON.stringify([after.grade, after.evened])) all.push('The colours of all the video were changed.'); // prettier-ignore
+  if (before.cues?.volume !== after.cues?.volume) all.push('The sounds of transitions and titles were changed.');
   if (JSON.stringify(before.sits) !== JSON.stringify(after.sits)) all.push('Where captions are was changed.');
   if (captions.length) all.push(`The captions of ${captions.map(({ id }) => id).join(', ')} were changed.`);
   const [a, b] = [lengthOf(before), lengthOf(after)];
