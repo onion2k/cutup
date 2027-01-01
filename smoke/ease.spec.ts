@@ -19,7 +19,7 @@ const pictures = async (page: Page) => (await project(page)).layers.find(({ kind
 const line = async (page: Page): Promise<string[]> => {
   // All of one moment, as a file can come in between two.
   const { media, layers } = await project(page);
-  return layers.find(({ kind }) => kind === 'picture')!.items.map(({ what }) => (what.kind === 'title' ? what.style : media.find(({ id }) => id === what.media)!.name)); // prettier-ignore
+  return layers.find(({ kind }) => kind === 'picture')!.items.map(({ what }) => (what.kind === 'title' ? what.style : 'media' in what ? media.find(({ id }) => id === what.media)!.name : what.kind)); // prettier-ignore
 };
 const frame = (page: Page) => page.evaluate(() => Math.floor(window.cutup.playing.seconds * 30));
 const plays = (page: Page) => page.evaluate(() => window.cutup.playing.on);

@@ -52,9 +52,16 @@ const following = (one: Shot | undefined): Pick<Shot, 'part'> => (one?.part === 
 
 type Words = Partial<Pick<Shot, 'says' | 'sees'>>;
 
+/** Without what was said in the video before, once it says something itself. */
+function ownWords(shot: Shot): Shot {
+  if (shot.like === undefined || !shot.says) return shot;
+  const own: { like?: string } & Shot = { ...shot };
+  delete own.like;
+  return own;
+}
 /** The project with this for its script, which is not there at all where it has no shots. */
 export function withScript(project: Project, script: readonly Shot[]): Project {
-  if (script.length) return { ...project, script };
+  if (script.length) return { ...project, script: script.map(ownWords) };
   const next: { script?: unknown } & Omit<Project, 'script'> = { ...project };
   delete next.script;
   return next as Project;

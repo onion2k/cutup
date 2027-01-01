@@ -44,7 +44,7 @@ export const fileOf = ({ media }: Project, { what }: Item): Media | undefined =>
   'media' in what ? media.find(({ id }) => id === what.media) : undefined;
 /** What an item is called: what a card says, or the name of its file. */
 export const nameOf = (project: Project, item: Item): string =>
-  cut(item.what.kind === 'title' ? nameOfTitle(item.what, project.pack) : (fileOf(project, item)?.name ?? 'a file that is not here')); // prettier-ignore
+  cut(item.what.kind === 'title' ? nameOfTitle(item.what, project.pack) : item.what.kind === 'empty' ? 'an empty place' : (fileOf(project, item)?.name ?? 'a file that is not here')); // prettier-ignore
 
 /** A caption by its file and where in that it begins, so that one that was moved or taken out is not taken for another. */
 export const captionId = (project: Project, { media, i }: Pick<Captioned, 'media' | 'i'>): string =>
@@ -97,7 +97,9 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
       ? { file: what.media, file_from: round(what.from / PARTS / RATE), ...unless('speed', what.speed / 100, 1) }
       : what.kind === 'image'
         ? { file: what.media }
-        : {}),
+        : what.kind === 'empty'
+          ? { waits_for: what.of === 'image' ? 'a picture' : 'a clip' }
+          : {}),
     ...(what.kind === 'sound'
       ? {}
       : {
@@ -145,7 +147,9 @@ export function telling(project: Project): Record<string, unknown> {
   const { script = [], layers, media, pack, frame, evened } = project;
   const look = gradeOf(project);
   const all = layers.flatMap(({ items }) => items);
-  const used = new Set(all.map(({ what }) => ('media' in what ? what.media : what.picture)));
+  const used = new Set(
+    all.map(({ what }) => ('media' in what ? what.media : what.kind === 'title' ? what.picture : undefined)),
+  );
   const heard = (shot: string) => {
     const voice = voiceOf(project, shot)?.media.voice;
     return voice ? (voice.by === 'me' ? 'recorded' : `read by ${voice.by}${isReadSo(voice, aloudOf(project)) ? '' : ', not as read_aloud has it now'}`) : speaksItself(project, shot) ? 'the clip' : 'nothing'; // prettier-ignore
@@ -161,12 +165,15 @@ export function telling(project: Project): Record<string, unknown> {
           script: script.map((shot) => ({
             id: shot.id,
             says: shot.says,
+            ...(shot.like ? { said_last_time: shot.like } : {}),
             ...(shot.sees ? { sees: shot.sees } : {}),
             ...(shot.part ? { part: shot.part } : {}),
             ...(shot.chapter === undefined ? {} : { chapter: shot.chapter }),
             about: `${Math.round(runs([shot]))} s to say`,
             heard: heard(shot.id),
-            pictures: all.filter((one) => one.shot === shot.id && one.what.kind !== 'sound').length,
+            pictures: all.filter(
+              (one) => one.shot === shot.id && one.what.kind !== 'sound' && one.what.kind !== 'empty',
+            ).length,
           })),
         }
       : {}),

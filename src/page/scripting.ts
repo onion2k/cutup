@@ -9,7 +9,7 @@ import { findItem, idOf } from '../core/edits';
 import { BRIEF } from '../core/shots';
 import { woven, type Sight, type Woven } from '../core/weaving';
 import { LONGEST, LONGEST_SAID, MOST_SHOTS, RATE, type Project, type Shot } from '../core/project';
-import { addPart, KINDS, planOf, type Section } from '../core/plan';
+import { addPart, KINDS, planOf, titledAfter, type Section } from '../core/plan';
 import * as core from '../core/script';
 import { itemName } from './choosing';
 import type { Editor } from './editor';
@@ -26,7 +26,13 @@ import { createVoicing, type Around } from './voicing';
 const REST = 1000;
 
 /** What each thing on the screen is, for whoever does not see its sign. */
-const SEEN = { video: 'A clip', image: 'A picture', card: 'A card', background: 'The background' } as const;
+const SEEN = {
+  video: 'A clip',
+  image: 'A picture',
+  card: 'A card',
+  background: 'The background',
+  empty: 'An empty place',
+} as const;
 
 /** What is on show: what is said, the captions, or both. */
 type View = 'script' | 'captions' | 'both';
@@ -138,6 +144,8 @@ export function createScripting(
     editor.settle();
   };
   let resting: ReturnType<typeof setTimeout> | undefined;
+  /** The project as the typing began. */
+  let began: Project | undefined;
   /** Goes on typing in what is said in a shot, at a place in it. */
   const goTo = (i: number, at = 0) => rows.get(script()[i]?.id ?? '')?.type(at);
   const begin = (after?: string) => {
@@ -204,7 +212,13 @@ export function createScripting(
         clearTimeout(resting);
         resting = setTimeout(settle, REST);
       });
-      box.addEventListener('blur', settle);
+      // A title that waits for the script is not written letter by letter, but once somebody has done with typing.
+      box.addEventListener('focus', () => (began = editor.project));
+      box.addEventListener('blur', () => {
+        const was = began;
+        if (key === 'says' && was) editor.edit((from) => titledAfter(was, from), { doing: `${id} ${key}` });
+        settle();
+      });
     };
     const sees = { label: document.createElement('label'), box: document.createElement('textarea') };
     const seen = document.createElement('span');
@@ -255,7 +269,7 @@ export function createScripting(
 
     const makeLine = (): Line => {
       const [held, when, box] = [document.createElement('div'), document.createElement('button'), document.createElement('textarea')]; // prettier-ignore
-      [held.className, when.type, when.className, box.placeholder] = ['en says', 'button', 'when', 'What you say'];
+      [held.className, when.type, when.className] = ['en says', 'button', 'when'];
       held.append(box, when);
       const line: Line = { element: held, when, box, seen: document.createElement('div'), gap: '', at: undefined };
       line.seen.className = 'seen-now';
@@ -394,6 +408,8 @@ export function createScripting(
       lines.forEach((line, k) => {
         const part = k ? `, part ${k + 1}` : '';
         line.box.setAttribute('aria-label', `Narration of shot ${i + 1}${part}`);
+        const hint = shot.like ?? 'What you say';
+        if (line.box.placeholder !== hint) line.box.placeholder = hint;
         line.box.maxLength = LONGEST_SAID - (shot.says.length - line.box.value.length);
         line.when.hidden = line.at === undefined;
         if (line.at === undefined) return;
@@ -451,9 +467,10 @@ export function createScripting(
         if (same) return;
         write(sees.box, shot.sees);
         element.classList.toggle('seen', !!shot.sees.trim());
-        const seconds = Math.ceil(core.runs([shot]));
+        // What was said before took so long, which is how long its place is.
+        const seconds = Math.ceil(core.runs([shot.like ? { ...shot, says: shot.like } : shot]));
         lasts.hidden = !part.hidden;
-        lasts.textContent = seconds ? `about ${seconds} s` : '';
+        lasts.textContent = seconds ? `${shot.like ? 'was ' : ''}about ${seconds} s` : '';
       },
       at(frame) {
         const k = frame === undefined ? -1 : Math.max(0, lines.findLastIndex(({ at }) => at !== undefined && at <= frame)); // prettier-ignore
@@ -495,7 +512,7 @@ export function createScripting(
     element.setAttribute('aria-label', does);
     const [sign, when, long] = ['span', 'span', 'span'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement]; // prettier-ignore
     [sign.className, when.className] = ['sign', 'times'];
-    sign.append(icon(kind));
+    sign.append(icon(kind === 'empty' ? 'background' : kind));
     long.append(...(changed ? [icon('effect')] : []), `${Number((lasts / RATE).toFixed(1))} s`);
     when.append(brief(at), long);
     element.replaceChildren(...(by ? [icon('through')] : []), when, sign);

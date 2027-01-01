@@ -120,7 +120,7 @@ function lengthened(project: Project, item: Item, lasts: number, next?: Item): I
     const whole = Math.max(gone + lasts, Math.round((appears.whole * lasts) / item.lasts));
     return { ...card, what: { ...what, appears: { ...appears, whole, ...(gone ? { gone } : {}) } } };
   }
-  if (what.kind === 'image') return paced(item, lasts / item.lasts, lasts);
+  if (!('speed' in what)) return paced(item, lasts / item.lasts, lasts);
   const till = what.from + item.lasts * what.speed;
   const goesOn = next && 'speed' in next.what && next.what.media === what.media && next.what.from >= till;
   const most = goesOn ? next.what.from : (project.media.find(({ id }) => id === what.media)?.lasts ?? 0);

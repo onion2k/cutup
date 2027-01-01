@@ -189,12 +189,16 @@ describe('what is kept', () => {
     const [film, ...rest] = pictures.items;
     const zooms = [{ id: 'n9', at: 30, lasts: 90, box: [0.5, 0.25, 0.25, 0.5] }] as const;
     const zoomed = { ...with2, project: { ...with2.project, made: 9, layers: [sounds, { ...pictures, items: [{ ...film!, zooms }, ...rest] }] } }; // prettier-ignore
+    const begun = JSON.parse(readFileSync('test/kept/again.json', 'utf8')) as Kept;
+    expect([begun.project.layers[1]!.items.map(({ what }) => what.kind), begun.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,
       // The first to have words for its post.
       'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
       'zoom.json': zoomed,
+      // The first to have empty places, and what was said in the video before. All of it is read, as it was written.
+      'again.json': begun,
     };
     expect(all.sort()).toEqual(Object.keys(ever).sort());
     for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: ever[name], problems: [] }); // prettier-ignore
