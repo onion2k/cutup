@@ -79,11 +79,11 @@ test('a pack is opened, has only what is in it on show, and is one step back', a
   const { layers, pack, media } = await project(page);
   expect(layers[1]!.items[0]!.what).toEqual({ kind: 'title', text: 'Read it', style: 'credits', picture: pack!.from!.files.n2 }); // prettier-ignore
   expect(media.map(({ name }) => name)).toEqual(['blocks.ttf', 'leaves.svg']);
-  await page.getByRole('tab', { name: 'Transitions' }).click();
-  await expect(page.locator('#picks button').filter({ visible: true })).toHaveText(['Fade', 'Whip pan']);
+  const offers = (kind: string) => page.locator(`${kind} button:not([hidden])`);
+  await expect(offers('#picks')).toHaveText(['Fade', 'Whip pan']);
 
-  await page.getByRole('tab', { name: 'Effects' }).click();
-  const effects = page.locator('#effects button').filter({ visible: true });
+  await page.getByRole('button', { name: 'Add an effect' }).click();
+  const effects = offers('#effects');
   await expect(effects).toHaveText(['Duotone']);
   await effects.click();
   expect((await project(page)).layers[1]!.items[0]!.effects).toEqual([

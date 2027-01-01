@@ -83,7 +83,8 @@ test('after a reload all of it is there, and goes on', async ({ page }) => {
   await add(page, 'smoke/clips/thirty.mp4', picture('a.svg', LEAVES), 'smoke/clips/heard.webm');
   await expect(length(page)).toHaveText('0:00.00 of 0:06.15');
   await page.locator('.join').first().click();
-  await page.getByRole('tab', { name: 'Transitions' }).click();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.getByRole('button', { name: 'Pick another' }).click();
   await page.getByRole('button', { name: 'Ink' }).click();
   await kept(page);
   const before = await project(page);

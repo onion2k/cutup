@@ -262,26 +262,6 @@
               Captions
             </button>
             <button
-              id="tab-transitions"
-              type="button"
-              role="tab"
-              aria-controls="transitions-panel"
-              aria-selected="false"
-              tabindex="-1"
-            >
-              Transitions
-            </button>
-            <button
-              id="tab-effects"
-              type="button"
-              role="tab"
-              aria-controls="effects-panel"
-              aria-selected="false"
-              tabindex="-1"
-            >
-              Effects
-            </button>
-            <button
               id="tab-details"
               type="button"
               role="tab"
@@ -370,15 +350,23 @@
               <button id="clear-captions" type="button" hidden>Take all out</button>
             </div>
           </section>
-          <section id="transitions-panel" role="tabpanel" aria-labelledby="tab-transitions">
-            <p id="for"></p>
+          <section id="transitions-panel" class="chooser" aria-labelledby="transitions-title">
+            <div class="head">
+              <button type="button" class="back">Back to the details</button>
+              <h2 id="transitions-title">Transitions</h2>
+              <p id="for"></p>
+            </div>
             <div id="picks" class="grid"></div>
             <a href="./licences.txt">Who made the transitions</a>
           </section>
-          <section id="effects-panel" role="tabpanel" aria-labelledby="tab-effects">
-            <button id="colour-of" type="button" data-settings="colour">Look of the whole video</button>
-            <p id="on"></p>
+          <section id="effects-panel" class="chooser" aria-labelledby="effects-title">
+            <div class="head">
+              <button type="button" class="back">Back to the details</button>
+              <h2 id="effects-title">Effects</h2>
+              <p id="on"></p>
+            </div>
             <div id="effects" class="grid"></div>
+            <button id="colour-of" type="button" data-settings="colour">Look of the whole video</button>
           </section>
           <section id="details-panel" aria-label="Details"></section>
         </div>

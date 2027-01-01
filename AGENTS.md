@@ -177,6 +177,7 @@ pinned to a version whose browser is on this machine.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
+  - `choosers.ts`: has the transitions or the effects in the place of the details, opened from what is said of an item or a join, for as long as the same one is chosen.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, in groups, by `GROUPS` in `shader.ts`, with a box that finds one by its name or its group's. Each is drawn once it is in sight, by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
   - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, each of which leads to where it is done whether it is yet or not, and on a phone the next of them

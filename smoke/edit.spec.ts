@@ -203,8 +203,9 @@ test('it is split and deleted by the buttons', async ({ page }) => {
 
 test('a transition is picked, set, made longer and taken away', async ({ page }) => {
   await three(page);
-  await page.getByRole('tab', { name: 'Transitions' }).click();
   await join(page, 0).click();
+  await details(page).getByRole('button', { name: 'Pick another' }).click();
+  await expect(details(page)).toBeHidden();
   await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
   await expect(page.locator('#picks').getByRole('button')).toHaveCount(68);
   // They are in groups, and one is found by its name, or by that of its group.
@@ -231,6 +232,8 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await expect(page.locator('#time')).toHaveText('0:03.15 of 0:10.00');
   const looks = async () => (await project(page)).layers[1]!.items.map(({ transition }) => transition);
   expect((await looks())[1]!.id).toBe('DirectionalWipe');
+  await page.getByRole('button', { name: 'Back to the details' }).click();
+  await expect(details(page).getByRole('button', { name: 'Pick another' })).toBeFocused();
   await expect(details(page).getByRole('heading')).toHaveText('Soft wipe');
   await details(page).getByRole('button', { name: 'Settings' }).click();
   await apart(page).getByRole('button', { name: 'Right', exact: true }).click();
@@ -247,17 +250,30 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await expect(page.locator('.join')).toHaveCount(1);
   await expect(details(page).getByRole('heading')).toHaveText('Bricks');
   // And one is put at a cut by the keyboard.
+  await details(page).getByRole('button', { name: 'Add a transition before it' }).focus();
+  await press(page, 'Enter');
+  await expect(page.getByRole('button', { name: 'Back to the details' })).toBeFocused();
   await page.getByRole('button', { name: 'Whip pan', exact: true }).focus();
   await press(page, 'Enter');
   await expect(page.locator('.join')).toHaveCount(2);
   expect((await looks()).map((look) => look?.id)).toEqual([undefined, expect.stringMatching(/pan/i), 'Fade']);
+  // They go with what they were for, and Escape leads back.
+  await at(page, 'Bricks').click({ position: { x: 60, y: 12 } });
+  await expect(page.locator('#picks')).toBeVisible();
+  await at(page, 'Ferns').click({ position: { x: 140, y: 12 } });
+  await expect(page.locator('#picks')).toBeHidden();
+  await details(page).getByRole('button', { name: 'Change the transition before it' }).click();
+  await expect(page.locator('#for')).toHaveText('Bricks into Ferns');
+  await expect(page.locator('#picks [aria-pressed="true"]')).toHaveText('Fade');
+  await press(page, 'Escape');
+  await expect(details(page).getByRole('heading')).toHaveText('Fade');
 });
 
 test('effects are put on, set, put in another order and taken off, by mouse and by keyboard', async ({ page }) => {
   await three(page);
   const effects = async () => (await project(page)).layers[1]!.items[0]!.effects.map(({ id }) => id).join();
-  await page.getByRole('tab', { name: 'Effects' }).click();
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+  await details(page).getByRole('button', { name: 'Add an effect' }).click();
   await expect(page.locator('#on')).toHaveText('On Leaves');
   await go(page, 10);
   const colour = async () => {
@@ -271,6 +287,7 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   await pick('Blur').focus();
   await press(page, 'Enter');
   expect(await effects()).toBe('Duotone,Blur');
+  await page.getByRole('button', { name: 'Back to the details' }).click();
   await expect(details(page).getByRole('button', { name: 'Remove Blur' })).toBeInViewport();
   const after = await colour();
   expect(Math.max(...after.map((value, i) => Math.abs(value - before[i]!)))).toBeGreaterThan(30);
@@ -295,11 +312,14 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   const { settings } = (await project(page)).layers[1]!.items[0]!.effects[1]!;
   expect(settings).toEqual({ highlights_r: 0, highlights_g: 1, highlights_b: 0 });
   // With three, only the two beside each other change places.
+  await details(page).getByRole('button', { name: 'Add an effect' }).click();
   await pick('Grain').click();
+  await page.getByRole('button', { name: 'Back to the details' }).click();
   await details(page).getByRole('button', { name: 'Grain earlier' }).click();
   expect(await effects()).toBe('Blur,Grain,Duotone');
   await undo(page).click();
   await undo(page).click();
+  await details(page).getByRole('button', { name: 'Add an effect' }).click();
   // A press on one that is on takes it off, and all of it can be had back.
   await pick('Blur').click();
   expect(await effects()).toBe('Duotone');
@@ -708,8 +728,8 @@ test('the line is put anywhere by the mouse and by the keyboard', async ({ page 
 test('a transition moves while it is pointed at, and for nobody who asked for less motion', async ({ page }) => {
   await three(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('tab', { name: 'Transitions' }).click();
   await join(page, 0).click();
+  await details(page).getByRole('button', { name: 'Pick another' }).click();
   const wipe = page.locator('#picks button', { hasText: 'Soft wipe' }).locator('canvas');
   const looks = async (times: number) => {
     const all = new Set<string>();
@@ -747,9 +767,10 @@ test('a transition from elsewhere that is not known is named', async ({ page }) 
 
 test('all of it is named, and nothing but the timeline scrolls sideways', async ({ page }) => {
   await three(page);
-  for (const tab of ['Files', 'Transitions', 'Effects']) {
-    await page.getByRole('tab', { name: tab }).click();
+  for (const opens of [undefined, 'Change the transition before it', 'Add an effect']) {
     await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
+    await at(page, 'Bricks').click({ position: { x: 120, y: 12 } });
+    if (opens) await details(page).getByRole('button', { name: opens }).click();
     const unnamed = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('button, input, select, [role="slider"]')].filter((one) => {
         const labels = 'labels' in one ? [...((one.labels as NodeListOf<HTMLElement> | null) ?? [])] : [];

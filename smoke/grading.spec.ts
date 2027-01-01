@@ -53,7 +53,9 @@ test('a look goes over all of a video but its cards, is set by hand, and is undo
   const card = { kind: 'title', text: 'Hello', style: 'title' } as const;
   await lay(page, [item('n10', 0, 60, image(greys)), item('n11', 60, 60, card)]);
   const [[before], [paper]] = [await seenAt(page, 5, [0.53, 0.5]), await seenAt(page, 90, [0.01, 0.01])];
-  await page.getByRole('tab', { name: 'Effects' }).click();
+  await page.locator('#timeline .item').first().click();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.getByRole('button', { name: 'Add an effect' }).click();
   await page.getByRole('button', { name: 'Look of the whole video' }).click();
   await chooser(page, 'Look of the whole video').selectOption('Golden hour');
   expect((await project(page)).grade).toEqual(gradeBy('golden'));
