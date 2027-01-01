@@ -83,14 +83,26 @@ describe('a video that is started from another', () => {
     expect(one).toBeTruthy();
   });
 
-  it('has no captions, no words heard, nothing that was let be and nothing measured', () => {
+  it('has no captions, no words heard, no post, nothing that was let be and nothing measured', () => {
     const { project, long } = scene();
-    const more: Project = { ...project, letBe: [{ check: 'hook', much: 0 }], evened: { to: long }, media: project.media.map((one) => (one.id === long ? { ...one, tone: { light: 3 }, captions: [{ says: 'x', from: 0, to: 300 }], words: [{ says: 'x', from: 0, to: 300 }] } : one)) }; // prettier-ignore
+    const more: Project = { ...project, letBe: [{ check: 'hook', much: 0 }], post: { linkedin: 'About the first.', youtube: '' }, evened: { to: long }, media: project.media.map((one) => (one.id === long ? { ...one, tone: { light: 3 }, captions: [{ says: 'x', from: 0, to: 300 }], words: [{ says: 'x', from: 0, to: 300 }] } : one)) }; // prettier-ignore
     const copy = fine(again(fine(more), ALL));
     expect(copy.media.find(({ id }) => id === long)).toEqual(files().project.media.find(({ id }) => id === long));
     expect(copy.letBe).toBeUndefined();
+    for (const keeps of [ALL, USUALLY]) expect('post' in again(more, keeps)).toBe(false);
     expect(copy.evened).toEqual({ to: long });
     expect(fine(again(more, USUALLY)).evened).toEqual({});
+  });
+
+  it('has no fade left on a sound that came out of a voice that is gone', () => {
+    const { project, song } = files();
+    const shot = addShot(project, { says: 'x' });
+    const file = sound(shot);
+    const said = voiced(file, idOf(shot), idOf(file), { by: ME, parts: [{ says: 'x', ends: 9000 }] });
+    const layer = said.layers.find(({ items }) => items.length)!;
+    const two = add(said, layer.id, { media: song }, 70);
+    expect(items(two, layer.id)[1]!.transition).toBeDefined();
+    expect(items(fine(again(fine(two), USUALLY)), layer.id).map(({ at, transition }) => [at, transition])).toEqual([[70, undefined]]); // prettier-ignore
   });
 
   it('has one place for the pieces of one clip, and two where another is between them', () => {

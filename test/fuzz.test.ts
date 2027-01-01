@@ -18,6 +18,7 @@ import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
 import { lengthOf, newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
 import { outlineOf } from '../src/core/outline';
+import * as posts from '../src/core/post';
 import * as plan from '../src/core/plan';
 import { checksOf, trimmed } from '../src/core/checks';
 import { begun as beginning, fitOf, fitted, isOffered } from '../src/core/fitting';
@@ -333,13 +334,16 @@ function shoot(project: Project, random: Random): Done {
     const place = (one: Item) => script.findIndex((shot) => shot.id === one.shot);
     // Where any were on more than one layer, it is the first of those that is put in order.
     const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
+    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one)) : undefined;
+    // One that goes in a place leaves a video as somebody laid it out.
+    const isLaid = waits && lineUp(project, { cards: false }) !== project;
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
     const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
-    if (title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
+    if (!isLaid && title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
-    if (places.some((at, i) => i && at < places[i - 1]!)) return `the shots are in the order ${places.join()}`;
+    if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
+      return `the shots are in the order ${places.join()}`;
     // A place for it takes the file, by a check of its own.
-    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one)) : undefined;
     const [was, is] = [all(project).filter((one) => one !== waits), all(next).filter((one) => one.id !== waits?.id)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
@@ -351,6 +355,7 @@ function shoot(project: Project, random: Random): Done {
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
     if (more.filter((one) => one.what.kind !== 'title').length !== (films && !waits ? 1 : 0)) return 'not one more';
     if (more.some((one) => one.what.kind === 'title') && (films ? project.layers.some((one) => one.kind === 'picture' && one.items.length) : !cards)) return 'cards came that nobody asked for'; // prettier-ignore
+    if (isLaid) return undefined;
     return lineUp(next, { cards: false }) === next ? undefined : 'it is not lined up yet';
   };
   return { name: `${films ? 'film' : 'lineUp'} ${id}`, next, check };
@@ -548,6 +553,7 @@ function begun(project: Project, random: Random): Done {
     const kept = next.media.filter(({ id }) => !files.includes(id));
     if (kept.some(({ kind, voice, cue }) => voice || (kind === 'video' && !keeps.clips) || (kind === 'sound' && !cue && !keeps.music))) return 'a file is there that was to go'; // prettier-ignore
     if (next.media.some(({ captions, words, tone }) => captions || words || tone)) return 'what was said in a file is there still'; // prettier-ignore
+    if (next.post) return 'it has the post of the other';
     if (!keeps.words && next.script?.some(({ says }) => says.trim())) return 'it says what the other did';
     if (!same(next.script?.map(({ id, sees }) => [id, sees]), project.script?.map(({ id, sees }) => [id, sees]))) return 'its shots are others'; // prettier-ignore
     const pictures = (one: Project) => one.layers.filter(({ kind }) => kind === 'picture');
@@ -585,10 +591,37 @@ function filled(project: Project, random: Random): Done {
   return { name: 'fill', next, check };
 }
 
+/** Writes the post, or has it go by the script again, by which nothing else is changed, and says nothing that nobody did. */
+function postedTo(project: Project, random: Random): Done {
+  const place = oneOf(random, ['linkedin', 'youtube'] as const);
+  const says = oneOf(random, [undefined, undefined, ...WORDS, posts.postOf(project, place), 'x'.repeat(4999) + '😀']);
+  const next = posts.putPost(project, place, says);
+  const check = () => {
+    if (!same({ ...next, post: undefined }, { ...project, post: undefined })) return 'something else was changed';
+    const { text, own } = posts.postFor(next, place);
+    if (text !== (says ?? posts.postOf(project, place)).slice(0, text.length)) return 'it says something else';
+    if (own && says === undefined) return 'it does not go by the script again';
+    const [feed, film] = [posts.postOf(next, 'linkedin'), posts.postOf(next, 'youtube')];
+    if (Math.max(feed.length, film.length) > 5000) return 'it is longer than a post can be';
+    const bare = (words: string) => words.replace(/\s/g, '');
+    const said = bare((next.script ?? []).map((shot) => shot.says).join(''));
+    if (bare(feed) !== said.slice(0, bare(feed).length) || (feed.length < 4990 && bare(feed) !== said)) return 'it is not what the script says'; // prettier-ignore
+    const { lines, why } = posts.chapterTimes(next);
+    if (!!why !== !lines.length || lines.length === 1 || lines.length === 2) return 'its chapters are neither there nor not'; // prettier-ignore
+    const starts = lines.map((one) => Number(one.slice(0, 2)) * 60 + Number(one.slice(3, 5)));
+    const ends = [...starts.slice(1), Math.floor(lengthOf(next) / 30)];
+    if (lines.length && (starts[0] !== 0 || starts.some((at, i) => ends[i]! - at < 10))) return 'its chapters are not as YouTube has them'; // prettier-ignore
+    return film.endsWith(film ? lines.join('\n') : '') ? undefined : 'its chapters were left off';
+  };
+  return { name: `post ${place} ${says?.slice(0, 20)}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.01) return postedTo(project, random);
   if (random() < 0.012) return begun(project, random);
   if (random() < 0.15 && firstEmpty(project)) return filled(project, random);
-  if (random() < 0.09) return fittedTo(project, random);
+  // Without music it has nothing to go by, and few have any.
+  if (random() < (all(project).some((one) => isMusic(project, one)) ? 0.15 : 0.03)) return fittedTo(project, random);
   if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);

@@ -58,8 +58,10 @@ function withHeard(project: Project, from: Project): Project {
 
 export function again(project: Project, keeps: Keeps): Project {
   const { evened, ...all } = project;
-  const rest: { letBe?: unknown } & Omit<Project, 'letBe'> = all;
+  // What was posted with that one was about it, whatever is kept of its words.
+  const rest: { letBe?: unknown; post?: unknown } & Omit<Project, 'letBe' | 'post'> = all;
   delete rest.letBe;
+  delete rest.post;
   const ofPack = new Set(Object.values(project.pack?.from?.files ?? {}));
   const stays = ({ id, kind, voice, cue }: Media): boolean => {
     if (ofPack.has(id) || kind === 'font' || cue) return true;
@@ -90,7 +92,9 @@ export function again(project: Project, keeps: Keeps): Project {
     items: layer.kind === 'picture' ? pictured(layer.items) : layer.items.filter(({ what }) => isLeft(what)),
   }));
   const shot = (one: Shot): Shot => (one.says.trim() ? { ...one, says: '', like: one.says } : one);
-  const timed = withHeard({ ...rest, layers } as Project, project);
+  // A sound that came out of one that is gone begins by itself.
+  const alone = put({ ...rest, layers } as Project, Object.fromEntries(layers.map(({ id, items }) => [id, items])));
+  const timed = withHeard(alone, project);
   const next = keeps.words || !project.script ? timed : withScript(timed, project.script.map(shot));
   // What is on a card, or in the look of all of them, is of the card.
   const cards = new Set([...filesOfCards(next), ...Object.values(project.pack?.cards ?? {}).map(({ picture }) => picture)]); // prettier-ignore

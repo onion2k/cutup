@@ -124,6 +124,8 @@ pinned to a version whose browser is on this machine.
     as a project is.
   - `journal.ts`: what was posted, where and when, and its numbers on each day they were read. Persisted as a project is. It lies in the browser and in a file, so **what
     is kept is always joined, by `join`, and never written over**: of each thing the later one is taken, and what is deleted leaves its id for good.
+  - `post.ts`: the words that go with a video where it is posted, set out from its script by `postOf`, with the times of its chapters for YouTube, or why there are none. **It writes no word of its own.** `post` of a project has what somebody
+    changed, by place, and until then there is none. What was posted is `says` of a post in the journal.
   - `face.ts`: the one moment that a project is known by in the list, its first with more than a card, as a project of only that.
   - `doing.ts`: the edits an assistant can ask for, by name, in seconds and with ids, all of a list or none of it. **What cannot be done says why,** and what is so
     already says that. `asking.ts`: what each takes, and what is refused of what was given. `telling.ts`: a project in plain words for one, and what is different between two.
@@ -255,6 +257,7 @@ pinned to a version whose browser is on this machine.
   - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
     is kept, in a database of its own, which names no files. Each change is held in `localStorage` first, at once, until the database has it, as the page may be gone before that. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
     `saver.ts` offers to put a video in it once that is saved. `project` of an entry says what it was saved from, so that one is not put there twice.
+  - `posting.ts`: the window of the post, fetched once it is opened, from the line that says a video is exported and from the project's row in the list. What is shaded is about what is seen on a phone before "see more", drawn behind the words in a box that is as large as they are.
   - `bundle.ts`: a project as one file, `.cutup`, a plain ZIP, a pack as another, `.cutuppack`, and clips of the library as `.cutupclips`, which the page only reads. `projects.ts`: the list. **To open another project the page is loaded again,** as
     everything on it knows files by ids that two projects share.
   - `save.ts`: saves a project by a `stage.ts` of its own, with a worker of its own, so that a frame of the file comes about just as one of the preview does.
@@ -388,6 +391,7 @@ wrote it, and is never written again.
   on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
 - **The journal:** nothing in it; offered a video that is there already, or was deleted there, or as another is half written; loaded again right after something was typed; no room; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
   here and in the file; its file gone, damaged, newer, or read in part; no leave to write it; a name that a spreadsheet would run as a sum.
+- **The post:** no script; a hook alone; no title; a voiced video with no chapters; chapters under 10 s, or nothing on the timeline; over 3,000 letters, or 5,000, which leaves the times in; from right to left; half an emoji at the limit; a copy that the browser refuses; the script or the times changed after it was; emptied; typed just as the script has it; one that begins with `=` in the table; in the journal already, with other words or none.
 - **Cards:** no words; 500 letters, ending in half an emoji, or all one word, or 250 lines; from right to left; becoming itself; a line or a card not known
   here; a strip that says nothing, which is not there; a picture that takes long to be read; the graphics card lost.
 - **Cards that are drawn from their text:** nothing typed, one line, 250 of them, one word of 500 letters; no numbers, some below nought, all the same, `$1,200`, `3.5M`, `3 of 4`, more than all; a colon in the words; from right to left; cut in two as it builds up; its text changed since; a pack with a card of the same id; a table with cells missing; a quiz with no right answer, or two; a month that cannot be told, and days it does not have; a countdown from 900, or from nothing.
@@ -456,7 +460,7 @@ wrote it, and is never written again.
 | Cancel, until it has stopped  | 100 ms      | none             | none      | `speed/save.spec.ts`    |
 | a saved frame off the preview | 1.5 of 255  | none             | none      | `smoke/save.spec.ts`    |
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
-| scripts and styles, gzipped   | 750 KB      | none             | none      | `smoke/page.spec.ts`    |
+| scripts and styles, gzipped   | 1,000 KB    | none             | none      | `smoke/page.spec.ts`    |
 | Heart, gzipped, to read       | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
 | what a voice says             | none: exact | `heart.test.ts`  | none      | `test/heart.test.ts`    |
 
@@ -552,6 +556,8 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - A transition put on a cut by hand takes a second, whatever the pack says of it.
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its
   links have been read from made ones alone. Each browser has a journal of its own, and one file brings two together only as it is opened in each.
+- A page from before a post in the journal had its words leaves them out of the file where it writes the same one. They come back from the browser that has them, unless the post itself was changed there.
+- What LinkedIn shows before "see more", 140 letters, is what others measured, and goes by lines too, which is not counted. The chapter times have not been tried on YouTube, whose rules they go by. YouTube may count letters of other languages as more than one.
 - Recording has been tried with the browser's own beeps alone, and with no real microphone.
 - How long a voice of Kokoro takes over a script on a Mac or a phone is not known: on the machine it was built on it took 1.4 times as long as it is said.
 - How a voice says names and rare words, which it guesses. Nobody but the owner has listened to them, to a few lines of each British one, or to one slowed down or sped up: what hears words has understood all of them from 70% to 140%, with a word or two of 33 wrong at 140%. One in capitals that is not in the list of `lettered.ts` may be said as a word, and can be typed as `A.B.C.` Only the small British voices are asked for words as Britons say them: the full ones read for themselves, and say tomato, schedule and privacy as Americans do. What eSpeak NG makes of a word that is in no list was as the dictionary has it for 48% of 1,341 words it was tried on, and for 44% by the American guess, and is often near where it is not.

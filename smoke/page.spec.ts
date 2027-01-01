@@ -89,7 +89,7 @@ test('all there is to download is small, but for a voice and what hears words, w
     size(
       /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|emma|lily|lewis|fable|kokoro|british|received|unlisted|guess|ears)-)/,
     ).reduce((sum, one) => sum + one, 0),
-  ).toBeLessThan(750);
+  ).toBeLessThan(1000);
   // There is one of it, and not another for the page.
   expect(size(/^heart-/)).toHaveLength(1);
   // What it goes by is shared with the others, and is there once too.

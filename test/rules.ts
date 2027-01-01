@@ -71,6 +71,11 @@ export function broken(project: Project): string[] {
     !letBe || (letBe.length > 0 && new Set(letBe.map(({ check }) => check)).size === letBe.length && letBe.every(({ check, much }) => check !== 'missing' && much >= 0 && Number.isFinite(much))), // prettier-ignore
     'nothing is let be, or something twice, or a file that is not here',
   );
+  const { post } = project;
+  say(
+    !post || (Object.keys(post).length > 0 && Object.entries(post).every(([place, text]) => ['linkedin', 'youtube'].includes(place) && text.length <= 5000 && !/[\uD800-\uDBFF]$/.test(text))), // prettier-ignore
+    'a post is for no place there is, or is cut in a letter, or there is none and it says so',
+  );
   say(!without?.some((part) => script?.some((one) => one.part === part)), 'it does without what it has');
   for (const { id, shot } of project.layers.flatMap(({ items }) => items))
     say(shot === undefined || Number(shot.slice(1)) <= project.made, `${id} is of a shot that is yet to be`);

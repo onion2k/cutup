@@ -44,6 +44,7 @@ import {
   type Shot,
 } from './project';
 import { spare, titledAfter } from './plan';
+import { countOf, LONGEST_POST, POST_PLACES, postFor, putPost } from './post';
 import { asChapter, asPart } from './script';
 import { fitOf, placeIn } from './shapes';
 import { fill, film, firstEmpty, inOrder, lineUp, roomFor, setShot } from './shots';
@@ -1040,6 +1041,20 @@ export const DOINGS = {
       // From the last, or the numbers of the others would be of something else.
       const next = [...all].sort((a, b) => b.i - a.i).reduce(removeCaption, project);
       return { project: next, said: `${all.length} caption${all.length > 1 ? 's are' : ' is'} out.` };
+    },
+  ),
+  post: doing(
+    'Writes the words that go with the video where somebody posts it, in place of those that come of the script. For YouTube the first line is the title. Nothing is posted by it',
+    {
+      place: { is: 'choice', of: ['linkedin', 'youtube'], words: 'Where it is for', needed: true },
+      says: { is: 'text', most: LONGEST_POST, words: 'All of it. As the script has it again, if it is left out' },
+    },
+    (project, { place, says }) => {
+      const next = putPost(project, place, says);
+      const { text, own } = postFor(next, place);
+      const its = `The post for ${POST_PLACES[place]}`;
+      if (next === project) return already(project, `${its} says so`);
+      return { project: next, said: own ? `${its} has ${countOf(place, text).words.replace(/^Title/, 'a title')}` : `${its} is as the script has it.` }; // prettier-ignore
     },
   ),
 } as const satisfies Record<string, Doing>;

@@ -1825,6 +1825,42 @@ dialog .top {
   }
 }
 
+/* The post: what is seen of it at first lies behind the words, in a box that is as large as they are. */
+#posting-held {
+  display: grid;
+}
+#posting-held > * {
+  grid-area: 1 / 1;
+  min-height: 200px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+#posting-held textarea {
+  width: 100%;
+  border-color: var(--rule);
+  background: none;
+  overflow: hidden;
+  resize: none;
+}
+#posting-held textarea:is(:hover, :focus) {
+  border-color: var(--edge);
+}
+#posting-seen {
+  color: transparent;
+}
+#posting-seen mark {
+  background: var(--item);
+  color: transparent;
+}
+#posting-said:empty {
+  display: none;
+}
+
 /* The journal: what is due, what was posted, and a page to each video. */
 #journal,
 #journal .video,

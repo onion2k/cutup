@@ -39,6 +39,7 @@ import {
   LONGEST_CAPTION,
   LONGEST_FADE,
   LONGEST_NAME,
+  LONGEST_POST,
   LONGEST_SAID,
   LARGEST_TURN,
   MOST_BEATS,
@@ -503,10 +504,20 @@ export function readProject(value: unknown): Read {
     ...gradeOf(given.grade),
     ...evenedOf(given.evened, media),
     ...cuesFrom(given.cues),
+    ...postsOf(given.post),
   };
   return { project, problems };
 }
 
+/** What somebody wrote to be posted, for the places that are known here. Nothing at all can be what they want. */
+function postsOf(value: unknown): Pick<Project, 'post'> {
+  const given = loose(value) ?? {};
+  const all = (['linkedin', 'youtube'] as const).flatMap((place) => {
+    const text = given[place];
+    return typeof text === 'string' ? [[place, cutShort(text.replace(/\r\n?/g, '\n'), LONGEST_POST)]] : [];
+  });
+  return all.length ? { post: Object.fromEntries(all) as Project['post'] & object } : {};
+}
 /** What was let be of the checks that are known here, each once. */
 function letBeOf(value: unknown): Pick<Project, 'letBe'> {
   const all = new Map<CheckId, number>();

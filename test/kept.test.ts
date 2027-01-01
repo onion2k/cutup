@@ -51,6 +51,7 @@ it('a project is blank until something is put in it, whatever pack and shape it 
   expect(isBlank(newProject('tall'))).toBe(true);
   expect(isBlank(project)).toBe(false);
   expect(isBlank(addShot(newProject(), { says: '' }))).toBe(false);
+  expect(isBlank({ ...newProject(), post: { linkedin: 'Mine.' } })).toBe(false);
   const from = { id: 'x', name: 'x', made: 1 };
   const of = (...ids: string[]) => ({ ...project, pack: { ...USUAL_PACK, from: { ...from, files: Object.fromEntries(ids.map((id) => [id, id])) } } }); // prettier-ignore
   expect(isBlank(of(...project.media.map(({ id }) => id)))).toBe(true);
@@ -183,12 +184,18 @@ describe('what is kept', () => {
     expect(all).toContain('1.json');
     // The second was the first to have a picture.
     const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
-    // The third was the first to have empty places, and what was said in the video before. All of it is read, as it was written.
-    const third = JSON.parse(readFileSync('test/kept/3.json', 'utf8')) as Kept;
-    expect([third.project.layers[1]!.items.map(({ what }) => what.kind), third.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
-    const are: Record<string, Kept> = { '1.json': kept(), '2.json': with2, '3.json': third };
-    expect(all.sort()).toEqual(Object.keys(are));
-    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: are[name], problems: [] }); // prettier-ignore
+    // The first to have empty places, and what was said in the video before. All of it is read, as it was written.
+    const begun = JSON.parse(readFileSync('test/kept/again.json', 'utf8')) as Kept;
+    expect([begun.project.layers[1]!.items.map(({ what }) => what.kind), begun.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
+    const ever: Readonly<Record<string, Kept>> = {
+      '1.json': kept(),
+      '2.json': with2,
+      'again.json': begun,
+      // The first to have words for its post.
+      'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
+    };
+    expect(all.sort()).toEqual(Object.keys(ever).sort());
+    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: ever[name], problems: [] }); // prettier-ignore
   });
   it('is listed even where it cannot be read, and its files can be let go of', () => {
     const newer = { ...kept(), project: { version: 2 } };
