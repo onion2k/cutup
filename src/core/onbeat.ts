@@ -14,10 +14,10 @@ const NEAREST = 6 * PARTS;
 
 /** Whether a file can have beats: what is heard by itself, and is neither somebody speaking nor one short effect. */
 const canHave = ({ heard, voice, cue }: Media) => heard && !voice && !cue;
-/** Those on a sound layer that have not been listened to for beats yet. */
+/** Those on a sound layer that have not been listened to yet, or only by a version that heard no changes. */
 export function unheard({ layers, media }: Project): readonly Media[] {
   const on = new Set(layers.flatMap(({ kind, items }) => (kind === 'sound' ? items.flatMap(({ what }) => ('speed' in what ? [what.media] : [])) : []))); // prettier-ignore
-  return media.filter((one) => on.has(one.id) && !one.beats && canHave(one));
+  return media.filter((one) => on.has(one.id) && !(one.beats && one.turns) && canHave(one));
 }
 /** What was found, which is in seconds, as a file has it. None at all is kept too, for it not to be listened to again. */
 export function beatsFrom(found: Found | undefined, lasts: number): Beats {
@@ -29,10 +29,19 @@ export function beatsFrom(found: Found | undefined, lasts: number): Beats {
   return { at, bar: at.length ? Math.min(found!.bar, at.length - 1) : 0 };
 }
 /** Puts in what was found in some of its files. What a file has already is left, as somebody may have changed it. */
-export function putBeats(project: Project, found: ReadonlyMap<string, Beats>): Project {
-  const gets = (one: Media) => canHave(one) && !one.beats && found.has(one.id);
+export function putHeard(
+  project: Project,
+  found: ReadonlyMap<string, Required<Pick<Media, 'beats' | 'turns'>>>,
+): Project {
+  const gets = (one: Media) => canHave(one) && !(one.beats && one.turns) && found.has(one.id);
   if (!project.media.some(gets)) return project;
-  return { ...project, media: project.media.map((one) => (gets(one) ? { ...one, beats: found.get(one.id)! } : one)) };
+  return {
+    ...project,
+    media: project.media.map((one) => {
+      const its = gets(one) && found.get(one.id);
+      return its ? { ...one, beats: one.beats ?? its.beats, turns: one.turns ?? its.turns } : one;
+    }),
+  };
 }
 
 const change = (project: Project, id: string, to: (beats: Beats) => Beats | undefined): Project => {

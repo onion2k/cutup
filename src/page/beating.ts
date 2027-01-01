@@ -1,11 +1,13 @@
 /**
- * Has music listened to for its beats, once it is on a sound layer. What was found goes in the project as no step of its own, or
+ * Has music listened to for where it changes and for its beats, once it is on a sound layer. What was found goes in the project as no step of its own, or
  * undoing would take it back and have it listened to again. The rows that say what came of it are here too.
  */
-import { beatsFrom, half, later, putBeats, rateOf, twice, unheard } from '../core/onbeat';
-import { PARTS, RATE, type Beats, type Project } from '../core/project';
+import { beatsFrom, half, later, putHeard, rateOf, twice, unheard } from '../core/onbeat';
+import { findItem } from '../core/edits';
+import { fewer, more, turnsFrom, turnsOn } from '../core/onturn';
+import { PARTS, RATE, type Beats, type Project, type Turns } from '../core/project';
 import type { Editor } from './editor';
-import { button, group, heading } from './rows';
+import { button, group, heading, switchRow } from './rows';
 import type { Sound } from './sound';
 
 export interface Beating {
@@ -13,8 +15,9 @@ export interface Beating {
   show(): void;
   /** Waits until all have been. */
   ready(): Promise<void>;
-  /** What was found in a file, and `away` from it what to do where somebody counts otherwise. `showing` is given what shows it as it then is. */
+  /** What was found in an item and its file, and `away` from it what to do where somebody counts otherwise. `showing` is given what shows it as it then is. */
   rows(
+    item: string,
     media: string,
     add: (...all: HTMLElement[]) => void,
     away: (name: string, rows: () => void) => void,
@@ -24,9 +27,20 @@ export interface Beating {
 
 export function createBeating(
   editor: Editor,
-  { beats, has, say }: { beats: Sound['beats']; has: (media: string) => boolean; say: (words: string) => void },
+  {
+    beats,
+    has,
+    say,
+    steady,
+  }: {
+    beats: Sound['beats'];
+    has: (media: string) => boolean;
+    say: (words: string) => void;
+    /** Whether the beats are on the timeline too, which is for whoever sits here, and not in the project. */
+    steady: { is(): boolean; set(is: boolean): void };
+  },
 ): Beating {
-  const found = new Map<string, Beats>();
+  const found = new Map<string, { readonly beats: Beats; readonly turns: Turns }>();
   /** Those that cannot be read, for as long as the page is open. */
   const deaf = new Set<string>();
   let listening: Promise<void> | undefined;
@@ -37,7 +51,7 @@ export function createBeating(
     for (let next = left().find(({ id }) => !found.has(id)); next; next = left().find(({ id }) => !found.has(id))) {
       const { id, lasts } = next;
       const its = await beats(id, lasts / PARTS / RATE);
-      if (its) found.set(id, beatsFrom(its === 'none' ? undefined : its, lasts));
+      if (its) found.set(id, { beats: beatsFrom(its.beats, lasts), turns: turnsFrom(its.turns, lasts) });
       else deaf.add(id);
       show();
     }
@@ -47,7 +61,7 @@ export function createBeating(
     // It would put back what is being dragged.
     if (editor.drags) return;
     const all = left();
-    if (all.some(({ id }) => found.has(id))) return editor.amend((from) => putBeats(from, found));
+    if (all.some(({ id }) => found.has(id))) return editor.amend((from) => putHeard(from, found));
     if (all.length) listening ??= listen();
   };
 
@@ -57,35 +71,46 @@ export function createBeating(
       show();
       while (listening) await listening;
     },
-    rows(media, add, away, showing) {
-      const title = heading('Beats', ' ');
+    rows(item, media, add, away, showing) {
+      const title = heading('Changes in the music', ' ');
       const note = title.querySelector('p')!;
       note.setAttribute('role', 'status');
       const does = (words: string, change: (project: Project, id: string) => Project, done: string, not: string) =>
         button(words, () => say(editor.edit((from) => change(from, media)) ? done : not));
-      const more = [
+      const many = group(
+        does('Fewer marks', fewer, 'Fewer changes are marked', 'None are marked.'),
+        does('More marks', more, 'More changes are marked', 'No more changes were heard.'),
+      );
+      const beat = switchRow('Show the steady beat too', (is) => steady.set(is));
+      add(title, many, beat.element);
+      const counted = [
         group(
           does('Half as many', half, 'Half as many beats', 'There are too few beats for that.'),
           does('Twice as many', twice, 'Twice as many beats', 'They would be too near to each other.'),
         ),
         does('Start bars a beat later', later, 'Bars begin one beat later', 'There are no beats here.'),
       ];
-      add(title);
       const there = document.createElement('p');
-      away('Beats', () => add(there, ...more));
+      away('Beats', () => add(there, ...counted));
       showing((project) => {
-        const its = project.media.find(({ id }) => id === media)?.beats;
-        const rate = its && rateOf(its);
-        const words = rate
-          ? `${Math.round(rate)} a minute. Cuts and edges snap to them.`
-          : its
-            ? 'No clear beat was found, so none are marked.'
-            : deaf.has(media) || !has(media)
-              ? 'This sound could not be read.'
-              : 'Listening for the beat…';
+        const its = project.media.find(({ id }) => id === media);
+        const not = deaf.has(media) || !has(media) ? 'This sound could not be read.' : 'Listening to the music…';
+        const here = findItem(project, item)?.item;
+        const marked = here && turnsOn(project, here).length;
+        const words = !its?.turns
+          ? not
+          : marked
+            ? `${marked === 1 ? 'One change is' : `${marked} changes are`} marked. Cuts and edges snap to ${marked === 1 ? 'it' : 'them'}.`
+            : its.turns.marked
+              ? 'None of its changes are in this part of it.'
+              : 'No clear change was heard, so none is marked.';
         if (note.textContent !== words) note.textContent = words;
-        there.textContent = rate ? `${Math.round(rate)} a minute` : words;
-        for (const one of more) one.hidden = !rate;
+        many.hidden = !its?.turns?.at.length;
+        const rate = its?.beats && rateOf(its.beats);
+        beat.element.hidden = !rate;
+        beat.show(steady.is());
+        there.textContent = rate ? `${Math.round(rate)} a minute` : its?.beats ? 'No clear beat was found.' : not;
+        for (const one of counted) one.hidden = !rate;
       });
     },
   };

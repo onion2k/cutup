@@ -93,6 +93,10 @@ describe('the whole of a video', () => {
       { in: 's1.0', kind: 'background', at: 0, lasts: 60 },
       { in: 's2.0', kind: 'background', at: 60, lasts: 40 },
     ]);
+    // Two that are said at once have one background between them, and not one of no length besides.
+    const late = with2(60);
+    const both = { ...late, layers: [...late.layers.map((one) => one.items.length ? { ...one, items: [said('v1', 30, 50, 's1')] } : one), { ...late.layers.find(({ items }) => items.length)!, id: 'other', items: [said('v2', 30, 50, 's2')] }] }; // prettier-ignore
+    expect(sights(both).map(({ at, lasts }) => [at, lasts])).toEqual([[0, 30], [30, 50]]); // prettier-ignore
     // One whose shot is gone from the script is still seen, by itself.
     expect(sights({ ...with2(60), script: [] })).toEqual([{ in: '', kind: 'background', at: 0, lasts: 100 }]);
   });

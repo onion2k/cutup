@@ -5,11 +5,15 @@ import { PARTS, RATE, type Item } from '../core/project';
 import type { Span } from '../core/silences';
 import type { Thumbs } from './thumbs';
 
+/** How far to each side of a change its flag goes, in pixels. */
+const FLAG = 6;
+
 export interface Drawn {
   readonly thumbs: Thumbs;
   /** How loud a file is at each of its frames, from 0 to 1, as far as is known. */
   readonly loud: (media: string) => Float32Array | undefined;
-  /** Those beats of it that are marked. */
+  /** Where it changes, and those beats of it that are marked. */
+  readonly turns: (item: Item) => readonly number[];
   readonly beats: (item: Item) => readonly Beat[];
   /** What of an item is about to be cut out of it. */
   readonly marks: (item: Item) => readonly Span[];
@@ -40,15 +44,26 @@ export function drawStrip(
   drawWhat(context, item, scale, left, right, high, around);
   const { color } = getComputedStyle(canvas);
   const ground = getComputedStyle(canvas).getPropertyValue('--ground');
-  // From the top down, over how loud it is: all the way where a bar begins.
+  // Beats from the top down, no farther than they have to be seen, and somewhat more where a bar begins.
   for (const { at, each } of around.beats(item)) {
     const x = (at - item.at) * scale - left;
     if (x < -1 || x > width) continue;
-    const tall = each < BAR ? high * 0.3 : high;
+    [context.fillStyle, context.globalAlpha] = [color, 0.6];
+    context.fillRect(x, 0, 1, each < BAR ? 5 : 10);
+  }
+  // Where it changes all the way, over how loud it is, with a flag at the top.
+  for (const at of around.turns(item)) {
+    const x = (at - item.at) * scale - left;
+    if (x < -FLAG || x > width + FLAG) continue;
     [context.fillStyle, context.globalAlpha] = [ground, 1];
-    context.fillRect(x - 1, 0, 3, tall);
+    context.fillRect(x - 2, 0, 5, high);
     [context.fillStyle, context.globalAlpha] = [color, 1];
-    context.fillRect(x, 0, 1, tall);
+    context.fillRect(x - 0.5, 0, 2, high);
+    context.beginPath();
+    context.moveTo(x + 0.5 - FLAG, 0);
+    context.lineTo(x + 0.5 + FLAG, 0);
+    context.lineTo(x + 0.5, FLAG + 2);
+    context.fill();
   }
   for (const { from, to } of around.marks(item)) {
     const [x, wide] = [from * scale - left, (to - from) * scale];

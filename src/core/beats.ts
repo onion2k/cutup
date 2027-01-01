@@ -12,7 +12,7 @@ const HOP = HEARD / STEPS;
 /** How many moments each of those is worked out from. */
 const WINDOW = 1024;
 /** How many bands there are from low to high, and up to which of them is the bass and the drum that goes with it. */
-const BANDS = 32;
+export const BANDS = 32;
 const LOW = 5;
 /** So much louder than it was so many steps before is what counts as something that begins. */
 const BACK = 2;
@@ -23,6 +23,8 @@ export interface Onsets {
   readonly low: Float32Array<ArrayBuffer>;
   /** How much there is of each of the twelve notes at each step, one step after another. */
   readonly notes: Float32Array<ArrayBuffer>;
+  /** How loud each band is at each step, in the same way, for `turns.ts` to tell what changes. */
+  readonly bands: Float32Array<ArrayBuffer>;
 }
 
 const TURNS = {
@@ -78,6 +80,7 @@ export const AROUND = (WINDOW + BACK * HOP) / HEARD;
 export function onsetsOf(sound: Float32Array, steps: number): Onsets {
   const [all, low] = [new Float32Array(steps), new Float32Array(steps)];
   const notes = new Float32Array(steps * 12);
+  const loud = new Float32Array(steps * BANDS);
   const before: Float64Array[] = [];
   const first = Math.round(AROUND * HEARD);
   for (let step = -BACK; step < steps; step++) {
@@ -89,7 +92,9 @@ export function onsetsOf(sound: Float32Array, steps: number): Onsets {
     for (let band = 0; band < BANDS; band++) {
       let sum = 0;
       for (let k = EDGES[band]!; k < EDGES[band + 1]!; k++) sum += Math.hypot(re[k]!, im[k]!);
-      bands[band] = Math.log1p((10 * sum) / (EDGES[band + 1]! - EDGES[band]!));
+      const mean = sum / (EDGES[band + 1]! - EDGES[band]!);
+      if (step >= 0) loud[step * BANDS + band] = mean;
+      bands[band] = Math.log1p(10 * mean);
     }
     before.push(bands);
     const was = before.length > BACK ? before.shift()! : undefined;
@@ -101,7 +106,7 @@ export function onsetsOf(sound: Float32Array, steps: number): Onsets {
       if (band < LOW) low[step]! += more / LOW;
     }
   }
-  return { all, low, notes };
+  return { all, low, notes, bands: loud };
 }
 
 /** Those of one part after another, as one. */
@@ -115,7 +120,7 @@ export function joined(parts: readonly Onsets[]): Onsets {
     }
     return whole;
   };
-  return { all: all('all'), low: all('low'), notes: all('notes') };
+  return { all: all('all'), low: all('low'), notes: all('notes'), bands: all('bands') };
 }
 
 /** The fewest and the most beats to a minute, and the most usual. One that is found twice or half as fast as somebody counts can be changed. */

@@ -201,7 +201,7 @@ export function createInspector(
       if (sound) showUnder(findItem(project, id)!.layer.id);
       hushing.rows([id], add, row);
       const file = 'media' in what && project.media.find((one) => one.id === what.media);
-      if (sound && file && !file.voice && !file.cue) beating.rows(file.id, add, away, (show) => refresh.push(show));
+      if (sound && file && !file.voice && !file.cue) beating.rows(id, file.id, add, away, (show) => refresh.push(show));
     }
     if (!sound) showCue(id);
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];

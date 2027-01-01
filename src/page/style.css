@@ -2818,7 +2818,7 @@ button.head[aria-pressed='true'] {
   border: 1px dashed var(--ink);
   pointer-events: none;
 }
-/* Where a beat is that something dragged has come to. */
+/* Where music changes, or a beat is, that something dragged has come to. */
 .pulse {
   position: absolute;
   top: 0;

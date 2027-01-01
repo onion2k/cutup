@@ -1,4 +1,5 @@
 /** Music made for the tests: a drum at each beat, and a chord that changes as each bar begins. */
+import { AROUND, joined, onsetsOf, STEPS } from '../src/core/beats';
 import { RATE } from '../src/core/project';
 import { randomFrom } from './random';
 
@@ -29,7 +30,48 @@ export function played({ at, bar }: Played, lasts: number, hertz: number): Float
   return sound;
 }
 
-/** That as a file, by the bytes a WAV has. */
+/** What is heard in a part of a piece, from so many seconds on: chords that go round, drums, a bass, or nothing. */
+export interface Part {
+  readonly from: number;
+  readonly has: readonly ('chords' | 'drums' | 'bass' | 'crash')[];
+}
+/** A piece that changes from part to part, at 120 beats a minute, or with `beat` off as one long chord after another. */
+export function arranged(parts: readonly Part[], lasts: number, hertz: number): Float32Array<ArrayBuffer> {
+  const sound = new Float32Array(Math.round(lasts * hertz));
+  const random = randomFrom(5);
+  const CHORDS = [[220, 277, 330], [196, 247, 294], [175, 220, 262], [165, 208, 247]]; // prettier-ignore
+  const sine = (note: number, k: number) => Math.sin((2 * Math.PI * note * k) / hertz);
+  for (let k = 0; k < sound.length; k++) {
+    const time = k / hertz;
+    const part = parts.findLast(({ from }) => from <= time);
+    if (!part) continue;
+    const [beat, gone] = [Math.floor(time * 2), (time * 2) % 1];
+    const chord = CHORDS[Math.floor(beat / 4) % 4]!;
+    const noise = random() - 0.5;
+    if (part.has.includes('chords')) sound[k]! += chord.reduce((sum, note) => sum + 0.05 * sine(note, k), 0) * (1 - gone * 0.5); // prettier-ignore
+    if (part.has.includes('bass')) sound[k]! += 0.25 * sine(chord[0]! / 4, k) * (1 - gone * 0.5);
+    if (part.has.includes('drums')) sound[k]! += Math.exp(-gone * 25) * (noise * 0.5 + 0.4 * sine(60, k));
+    if (part.has.includes('crash')) sound[k]! += Math.exp(-(time - part.from) * 2.5) * noise * 0.5;
+  }
+  return sound;
+}
+
+/** How many moments to a second music is listened to at. */
+export const HERTZ = 16_000;
+/** As the page has it, part by part, with silence round it. */
+export function heard(sound: Float32Array, part = 10) {
+  const spare = Math.round(AROUND * HERTZ);
+  const whole = new Float32Array(sound.length + 2 * spare);
+  whole.set(sound, spare);
+  const all = [];
+  for (let at = 0; at < sound.length; at += part * HERTZ) {
+    const long = Math.min(part * HERTZ, sound.length - at);
+    all.push(onsetsOf(whole.subarray(at, at + long + 2 * spare), Math.floor((long * STEPS) / HERTZ)));
+  }
+  return joined(all);
+}
+
+/** Such sound as a file, by the bytes a WAV has. */
 export function wavOf(sound: Float32Array, hertz: number): Buffer<ArrayBuffer> {
   const bytes = Buffer.alloc(44 + sound.length * 2);
   bytes.write('RIFF', 0);

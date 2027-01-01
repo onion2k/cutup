@@ -84,6 +84,8 @@ export interface Media {
   readonly tone?: Tone;
   /** Of music, where its beats are, once it was listened to for them. See `onbeat.ts`. */
   readonly beats?: Beats;
+  /** And where it changes. See `onturn.ts`. */
+  readonly turns?: Turns;
   /** Of a sound that is heard by itself as a shot or a card comes. See `cues.ts`. */
   readonly cue?: Cue;
 }
@@ -92,6 +94,14 @@ export interface Beats {
   readonly at: readonly number[];
   readonly bar: number;
 }
+/** Where in a file music changes, as beats are, how much each stands out, in hundredths, and how many of those that do so most are marked. */
+export interface Turns {
+  readonly at: readonly number[];
+  readonly size: readonly number[];
+  readonly marked: number;
+}
+export const MOST_TURNS = 1000;
+export const LARGEST_TURN = 10_000;
 /** In one file: some half an hour of them. */
 export const MOST_BEATS = 5000;
 /** Which kind of effect a sound is, where in it, in hundredths of a frame, is what is to fall on the cut, and how loud it is played, in hundredths. */

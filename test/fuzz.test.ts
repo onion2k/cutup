@@ -30,6 +30,7 @@ import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { setAloud, toReadAgain } from '../src/core/aloud';
 import { CUE_IDS, cuesHeard, NO_CUE, putCue, setCue, setCues } from '../src/core/cues';
 import * as beats from '../src/core/onbeat';
+import * as turns from '../src/core/onturn';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
@@ -472,21 +473,24 @@ function cued(project: Project, random: Random): Done {
   return { name: kind, next, check };
 }
 
-/** The beats of music, found and counted otherwise, by which no item is changed and each that is heard is in its item. */
+/** The beats of music and where it changes, found, counted otherwise and marked more or less, by which no item is changed and each that is heard is in its item. */
 function beaten(project: Project, random: Random): Done {
   const { media } = project;
-  const kind = oneOf(random, ['found', 'twice', 'half', 'later'] as const);
   // Of one that has some, where there is any, as there is nothing to count otherwise in the rest.
   const some = media.filter(({ beats }) => beats?.at.length);
+  const kind = some.length ? oneOf(random, ['found', 'twice', 'half', 'later', 'more', 'fewer'] as const) : 'found';
   const file = some.length ? oneOf(random, some).id : media.length ? oneOf(random, media).id : 'n9999';
   const step = 0.2 + random();
   const its = (lasts: number) => beats.beatsFrom(random() < 0.1 ? undefined : { at: Array.from({ length: between(random, 1, 60) }, (_, i) => i * step), bar: between(random, 0, 3) }, lasts); // prettier-ignore
-  const next = kind === 'found' ? beats.putBeats(project, new Map(media.map(({ id, lasts }) => [id, its(lasts)]))) : beats[kind](project, file); // prettier-ignore
+  const changes = (lasts: number) => turns.turnsFrom(Array.from({ length: between(random, 0, 12) }, (_, i) => ({ at: i * step * 3, size: random() * 3 })), lasts); // prettier-ignore
+  const next = kind === 'found' ? beats.putHeard(project, new Map(media.map(({ id, lasts }) => [id, { beats: its(lasts), turns: changes(lasts) }]))) : kind === 'more' || kind === 'fewer' ? turns[kind](project, file) : beats[kind](project, file); // prettier-ignore
   const check = () => {
     if (!same(next.layers, project.layers)) return 'an item was changed';
     if (kind === 'found' && beats.unheard(next).length) return 'one is still to be listened to';
     for (const item of all(next)) {
       const heard = beats.beatsOn(next, item).map(({ at }) => at);
+      const turned = turns.turnsOn(next, item);
+      if (turned.some((at, i) => at < item.at || at > endOf(item) || at < (turned[i - 1] ?? 0))) return `a change in ${item.id} is not in it`; // prettier-ignore
       if (heard.some((at, i) => at < item.at || at > endOf(item) || at < (heard[i - 1] ?? 0))) return `a beat of ${item.id} is not in it`; // prettier-ignore
     }
     return undefined;
@@ -880,7 +884,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'film',
       'shotOf',
       'lineUp',
-      ...['beats-found', 'beats-twice', 'beats-half', 'beats-later'],
+      ...['beats-found', 'beats-twice', 'beats-half', 'beats-later', 'beats-more', 'beats-fewer'],
       'colour-grade',
       'colour-evened',
       'colour-measured',

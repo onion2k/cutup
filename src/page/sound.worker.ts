@@ -4,6 +4,7 @@ import { canEncode, decodedSound, reelOf, soundTrack } from '../clipkit/sound';
 import type { SoundReel } from '../clipkit/mp4read';
 import type { Heard } from '../core/at';
 import { AROUND, beatsOf, joined, onsetsOf, STEPS, type Found, type Onsets } from '../core/beats';
+import { turnsOf, type Turn } from '../core/turns';
 import { evening } from '../core/loudness';
 import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
 import { asSpeech } from '../clipkit/stereo';
@@ -37,7 +38,7 @@ export type ToSound =
       readonly from: number;
       readonly to: number;
     }
-  /** Where the beats of a file are that lasts so many seconds. */
+  /** Where the beats of a file are that lasts so many seconds, and where it changes. */
   | { readonly type: 'beats'; readonly id: number; readonly media: string; readonly lasts: number }
   /** Only the newest is gone on with. */
   | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
@@ -60,8 +61,14 @@ export type FromSound =
     }
   /** Nothing where it could not be read. */
   | { readonly type: 'spoken'; readonly id: number; readonly sound?: Float32Array<ArrayBuffer> }
-  /** Whether it could be listened to, and nothing found where none are clear. */
-  | { readonly type: 'beaten'; readonly id: number; readonly heard: boolean; readonly found?: Found }
+  /** Whether it could be listened to, and nothing found where no beats are clear. */
+  | {
+      readonly type: 'beaten';
+      readonly id: number;
+      readonly heard: boolean;
+      readonly found?: Found;
+      readonly turns?: readonly Turn[];
+    }
   /** Nothing where there is nothing to hear or another took its place, and the files that could not be read after all. */
   | { readonly type: 'mixed'; readonly id: number; readonly mix?: Stereo; readonly failed: readonly string[] }
   | {
@@ -185,8 +192,10 @@ async function beats(id: number, media: string, lasts: number): Promise<void> {
     parts.push(onsetsOf(asSpeech(sound, from - AROUND, to + AROUND), Math.floor((to - from) * STEPS)));
     await pause();
   }
-  const found = beatsOf(joined(parts));
-  scope.postMessage({ type: 'beaten', id, heard: true, ...(found ? { found } : {}) });
+  const all = joined(parts);
+  const found = beatsOf(all);
+  await pause();
+  scope.postMessage({ type: 'beaten', id, heard: true, ...(found ? { found } : {}), turns: turnsOf(all, found) });
 }
 
 async function handle(message: ToSound): Promise<void> {

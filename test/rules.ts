@@ -89,6 +89,13 @@ export function broken(project: Project): string[] {
     say(heard && at.length <= 5000 && Number.isInteger(bar) && bar >= 0 && (at.length ? bar < at.length : bar === 0), `${id} has beats it cannot have, or bars of none`); // prettier-ignore
     say(at.every((one, i) => Number.isInteger(one) && one > (at[i - 1] ?? -1) && one <= lasts), `a beat of ${id} is out of order, or past its end`); // prettier-ignore
   }
+  for (const { id, heard, lasts, turns } of project.media) {
+    if (!turns) continue;
+    const { at, size, marked } = turns;
+    say(heard && at.length <= 1000 && size.length === at.length && Number.isInteger(marked) && marked >= 0 && marked <= at.length, `${id} has changes it cannot have, or more marked than there are`); // prettier-ignore
+    say(at.every((one, i) => Number.isInteger(one) && one > (at[i - 1] ?? -1) && one <= lasts), `a change of ${id} is out of order, or past its end`); // prettier-ignore
+    say(size.every((one) => Number.isInteger(one) && one >= 1 && one <= 10_000), `a change of ${id} stands out by no amount`); // prettier-ignore
+  }
   for (const { id, kind, heard, lasts, cue } of project.media)
     say(!cue || (kind === 'sound' && heard && Number.isInteger(cue.hit) && cue.hit >= 0 && cue.hit <= lasts && Number.isInteger(cue.gain) && cue.gain > 0), `${id} is no sound that can come with a shot`); // prettier-ignore
   const volume = project.cues?.volume;

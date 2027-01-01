@@ -1,8 +1,9 @@
-/** The beats of a project: which are heard at which frame of the video, worked out by hand, and what is changed of them. */
+/** The beats of a project, and where its music changes: which are heard at which frame of the video, worked out by hand, and what is changed of them. */
 import { describe, expect, it } from 'vitest';
 import { add, change, findItem, idOf, move, setSpeed, trimStart } from '../src/core/edits';
-import { beatsFrom, beatsOn, half, later, putBeats, rateOf, twice, unheard } from '../src/core/onbeat';
-import type { Beats, Project } from '../src/core/project';
+import { beatsFrom, beatsOn, half, later, putHeard, rateOf, twice, unheard } from '../src/core/onbeat';
+import { fewer, markedOf, more, turnsFrom, turnsOn } from '../src/core/onturn';
+import type { Beats, Project, Turns } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
 import { soundApart } from '../src/core/tools';
 import { telling } from '../src/core/telling';
@@ -11,11 +12,19 @@ import { files, PICTURES, SOUNDS } from './scene';
 
 /** Two a second, from half a second on, the second of them the first of a bar. */
 const TWO: Beats = { at: Array.from({ length: 20 }, (_, i) => 1500 + i * 1500), bar: 1 };
-function music(beats: Beats | null = TWO) {
+/** Three changes that are marked, at 1, 4 and 6 seconds, and two that are not. */
+const TURNS: Turns = { at: [3000, 9000, 12000, 15000, 18000], size: [150, 60, 300, 80, 150], marked: 3 };
+function music(beats: Beats | null = TWO, turns: Turns = TURNS) {
   const { project, song, long } = files();
   const laid = add(project, SOUNDS, { media: song });
   const of = (from: Project) => from.media.find(({ id }) => id === song)!.beats;
-  return { project: beats ? putBeats(laid, new Map([[song, beats]])) : laid, song, long, id: idOf(laid), of };
+  return {
+    project: beats ? putHeard(laid, new Map([[song, { beats, turns }]])) : laid,
+    song,
+    long,
+    id: idOf(laid),
+    of,
+  };
 }
 const back = (project: Project) => {
   const read = readProject(JSON.parse(writeProject(project)));
@@ -59,11 +68,21 @@ describe('which files are listened to', () => {
     expect(names(as({ voice: { by: 'me', parts: [] } }))).toEqual([]);
     expect(names(as({ cue: { of: 'pop', hit: 0, gain: 100 } }))).toEqual([]);
     // That there are none is known too.
-    expect(names(putBeats(project, new Map([[song, { at: [], bar: 0 }]])))).toEqual([]);
+    const none = { beats: { at: [], bar: 0 }, turns: { at: [], size: [], marked: 0 } };
+    expect(names(putHeard(project, new Map([[song, none]])))).toEqual([]);
   });
   it('leaves what is there, as somebody may have changed it', () => {
     const { project, song } = music();
-    expect(putBeats(project, new Map([[song, { at: [1], bar: 0 }]]))).toBe(project);
+    const other = new Map([[song, { beats: { at: [1], bar: 0 }, turns: { at: [1], size: [1], marked: 1 } }]]);
+    expect(putHeard(project, other)).toBe(project);
+    // One that was listened to by a version that heard no changes is again, and its beats stay as they are.
+    const old = {
+      ...project,
+      media: project.media.map((one) => (one.id === song ? { ...one, turns: undefined } : one)),
+    };
+    expect(unheard(old).map(({ id }) => id)).toEqual([song]);
+    const now = putHeard(old, other).media.find(({ id }) => id === song)!;
+    expect([now.beats, now.turns]).toEqual([TWO, other.get(song)!.turns]);
   });
 });
 
@@ -116,7 +135,7 @@ describe('kept', () => {
 
 it('an assistant is told how fast music goes and when its bars begin, or that it has no beat', () => {
   const told = (project: Project) => JSON.stringify(telling(project));
-  expect(told(music().project)).toContain('"beat":{"a_minute":120,"bars":[1,3,5,7,9]}');
+  expect(told(music().project)).toContain('"changes":[1,4,6],"beat":{"a_minute":120,"bars":[1,3,5,7,9]}');
   expect(told(music({ at: [], bar: 0 }).project)).toContain('"beat":"none that is clear"');
 });
 
@@ -130,11 +149,64 @@ describe('on the timeline', () => {
     expect(shown(0.25)).toEqual([30, 270]);
     expect(shown(0.05)).toEqual([]);
   });
-  it('an edge is caught before a beat is, and a beat from nearer', () => {
-    // At two pixels a frame an edge catches from 4 frames off, and a beat from 3.
-    expect(caughtOn([103], [100], [104], 2)).toBe(-3);
-    expect(caughtOn([103], [90], [105], 2)).toBe(2);
-    expect(caughtOn([103], [90], [107], 2)).toBe(0);
-    expect(caughtOn([100], [100], [101], 2)).toBe(0);
+  it('an edge is caught before a change, that before a beat, and a beat from nearer', () => {
+    // At two pixels a frame an edge or a change catches from 4 frames off, and a beat from 3.
+    const by = (at: number, edges: number[], turns: number[], beats: number[]) => caughtOn([at], edges, { turns, beats }, 2); // prettier-ignore
+    expect(by(103, [100], [104], [104])).toBe(-3);
+    expect(by(103, [90], [107], [104])).toBe(4);
+    expect(by(103, [90], [108], [105])).toBe(2);
+    expect(by(103, [90], [], [107])).toBe(0);
+    expect(by(100, [100], [101], [101])).toBe(0);
+  });
+});
+
+describe('where music changes', () => {
+  const turned = (project: Project, id: string) => turnsOn(project, findItem(project, id)!.item);
+  it('is kept in the places of the file, with a mark for each that is worth one', () => {
+    const found = [{ at: 1, size: 1 }, { at: 1.001, size: 5 }, { at: 2, size: 0.994 }, { at: 3, size: 900 }, { at: 99, size: 3 }]; // prettier-ignore
+    expect(turnsFrom(found, 9000)).toEqual({ at: [3000, 3003, 6000, 9000], size: [100, 500, 99, 10000], marked: 3 });
+    expect(turnsFrom([], 9000)).toEqual({ at: [], size: [], marked: 0 });
+  });
+  it('is marked for those that stand out most, in order, as many as are asked for', () => {
+    expect(markedOf(TURNS)).toEqual([3000, 12000, 18000]);
+    expect(markedOf({ ...TURNS, marked: 2 })).toEqual([3000, 12000]);
+    const { project, song } = music();
+    const marked = (from: Project) => from.media.find(({ id }) => id === song)!.turns!.marked;
+    expect(marked(more(project, song))).toBe(5);
+    expect(more(more(project, song), song)).toEqual(more(project, song));
+    expect(marked(fewer(project, song))).toBe(2);
+    const none = [1, 2, 3].reduce((from) => fewer(from, song), project);
+    expect(marked(none)).toBe(0);
+    expect(fewer(none, song)).toBe(none);
+    expect(marked(more(none, song))).toBe(1);
+    expect(more(project, 'n9999')).toBe(project);
+  });
+  it('goes along as the music is moved, trimmed or made faster', () => {
+    const { project, id, long } = music();
+    expect(turned(project, id)).toEqual([30, 120, 180]);
+    expect(turned(move(project, id, 100), id)).toEqual([130, 220, 280]);
+    expect(turned(trimStart(project, id, 40), id)).toEqual([120, 180]);
+    expect(turned(setSpeed(project, id, 200), id)).toEqual([15, 60, 90]);
+    const next = add(project, PICTURES, { media: long });
+    expect(turned(next, idOf(next))).toEqual([]);
+  });
+  it('is kept, and what of it cannot be read is listened for again, with the beats as they were', () => {
+    const read = (turns: unknown) => back(music(TWO, turns as Turns).project).media.find(({ beats }) => beats)!;
+    expect(read(TURNS).turns).toEqual(TURNS);
+    for (const wrong of [
+      7,
+      {},
+      { ...TURNS, marked: 6 },
+      { ...TURNS, marked: -1 },
+      { ...TURNS, size: [1] },
+      { ...TURNS, size: [1, 2, 3, 4, 'x'] },
+      { ...TURNS, size: [0, 1, 1, 1, 1] },
+      { ...TURNS, at: [5, 4, 3, 2, 1] },
+      { at: Array.from({ length: 1001 }, (_, i) => i), size: Array.from({ length: 1001 }, () => 1), marked: 0 },
+    ]) {
+      // prettier-ignore
+      expect(read(wrong).turns).toBeUndefined();
+      expect(read(wrong).beats).toEqual(TWO);
+    }
   });
 });
