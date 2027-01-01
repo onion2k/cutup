@@ -74,15 +74,25 @@ export function beatsShown(beats: readonly Beat[], scale: number): readonly Beat
   const each = [1, BAR, ROUND].find((many) => many * apart >= BEATS);
   return each ? beats.filter((one) => one.each >= each) : [];
 }
-/** How much farther to go for one of `ends` to be on an edge, or else on a beat, which would leave a gap of a frame or two beside an edge. */
+/** What is heard in music at which frames: where it changes, and its beats. */
+export interface Pulses {
+  readonly turns: readonly number[];
+  readonly beats: readonly number[];
+}
+/**
+ * How much farther to go for one of `ends` to be on an edge, as what is heard would leave a gap of a frame or two beside one. Or
+ * else to be where music changes, and only then on a beat.
+ */
 export function caughtOn(
   ends: readonly number[],
   edges: readonly number[],
-  beats: readonly number[],
+  { turns, beats }: Pulses,
   scale: number,
 ): number {
-  const near = ends.some((end) => edges.some((edge) => Math.abs(edge - end) <= CATCHES / scale));
-  return near ? caught(ends, edges, CATCHES / scale) : caught(ends, beats, FALLS / scale);
+  const near = (all: readonly number[]) =>
+    ends.some((end) => all.some((one) => Math.abs(one - end) <= CATCHES / scale));
+  const first = [edges, turns].find(near);
+  return first ? caught(ends, first, CATCHES / scale) : caught(ends, beats, FALLS / scale);
 }
 
 /** How wide what an item is trimmed by is at each of its ends, as the style has it, and half of a mark beside it. */

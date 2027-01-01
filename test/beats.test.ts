@@ -1,22 +1,10 @@
 /** The beats that are found in made music, held to when its drums were put there, and that none are found where there are none. */
 import { describe, expect, it } from 'vitest';
-import { AROUND, beatsOf, joined, onsetsOf, STEPS } from '../src/core/beats';
-import { evenly, played } from './beating';
+import { beatsOf } from '../src/core/beats';
+import { evenly, heard, HERTZ, played } from './beating';
 import { randomFrom } from './random';
 
-const HERTZ = 16_000;
-/** As the page has it, part by part, with silence round it. */
-function found(sound: Float32Array, part = 10) {
-  const spare = Math.round(AROUND * HERTZ);
-  const whole = new Float32Array(sound.length + 2 * spare);
-  whole.set(sound, spare);
-  const all = [];
-  for (let at = 0; at < sound.length; at += part * HERTZ) {
-    const long = Math.min(part * HERTZ, sound.length - at);
-    all.push(onsetsOf(whole.subarray(at, at + long + 2 * spare), Math.floor((long * STEPS) / HERTZ)));
-  }
-  return beatsOf(joined(all));
-}
+const found = (sound: Float32Array, part?: number) => beatsOf(heard(sound, part));
 /** How far each that was found is from the nearest there is, at most, in seconds. */
 const off = (at: readonly number[], real: readonly number[]) =>
   Math.max(...at.map((one) => Math.min(...real.map((time) => Math.abs(time - one)))));

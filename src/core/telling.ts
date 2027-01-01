@@ -22,6 +22,7 @@ import {
   type Project,
 } from './project';
 import { BAR, beatsOn, rateOf } from './onbeat';
+import { turnsOn } from './onturn';
 import { planOf } from './plan';
 import { runs } from './script';
 import { sitsOf } from './sitting';
@@ -55,14 +56,15 @@ const told = (varying: Varying) =>
 /** Only what is not as it would be if nobody had said anything. */
 const unless = <T>(key: string, value: T, usual: T) => (value === usual || value === undefined ? {} : { [key]: value });
 
-/** Of music, how fast it goes and when each of its bars begins in the video, for cuts to be put there. */
+/** Of music, when it changes in the video, for cuts to be put there, and how fast it goes and when each of its bars begins. */
 function beaten(project: Project, item: Item): Record<string, unknown> {
-  const beats = item.what.kind === 'sound' ? fileOf(project, item)?.beats : undefined;
+  const { beats, turns } = (item.what.kind === 'sound' && fileOf(project, item)) || {};
+  const changes = turns ? { changes: turnsOn(project, item).map(seconds) } : {};
   const rate = beats && rateOf(beats);
-  if (!beats) return {};
-  if (!rate) return { beat: 'none that is clear' };
+  if (!beats) return changes;
+  if (!rate) return { ...changes, beat: 'none that is clear' };
   const bars = beatsOn(project, item).flatMap(({ at, each }) => (each >= BAR ? [seconds(at)] : []));
-  return { beat: { a_minute: Math.round(rate), bars } };
+  return { ...changes, beat: { a_minute: Math.round(rate), bars } };
 }
 
 function itemOf(project: Project, items: readonly Item[], i: number): Record<string, unknown> {

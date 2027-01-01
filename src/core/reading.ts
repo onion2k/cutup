@@ -40,7 +40,9 @@ import {
   LONGEST_FADE,
   LONGEST_NAME,
   LONGEST_SAID,
+  LARGEST_TURN,
   MOST_BEATS,
+  MOST_TURNS,
   MOST_CAPTIONS,
   MOST_EFFECTS,
   MOST_GAIN,
@@ -245,7 +247,9 @@ export function mediaOf(value: unknown): Omit<Media, 'id'> | undefined {
     ...(still ? {} : captionsOf(loose(value)?.captions, lasts)),
     ...(still ? {} : heardOf(loose(value)?.words, lasts)),
     ...(kind === 'video' ? toneOf(loose(value)?.tone) : {}),
-    ...(!still && heard === true ? beatsOf(loose(value)?.beats, lasts) : {}),
+    ...(!still && heard === true
+      ? { ...beatsOf(loose(value)?.beats, lasts), ...turnsOf(loose(value)?.turns, lasts) }
+      : {}),
     ...(kind === 'sound' && heard === true ? cueOf(loose(value)?.cue, lasts) : {}),
   };
 }
@@ -256,16 +260,28 @@ function toneOf(value: unknown): Pick<Media, 'tone'> {
   if (!can(light)) return {};
   return { tone: { light, ...(can(warmth) && can(tint) ? { warmth, tint } : {}) } };
 }
+/** Places in a file, in order, or nothing. */
+function placesOf(value: unknown, most: number, lasts: number): number[] | undefined {
+  if (!Array.isArray(value) || value.length > most) return undefined;
+  const all: number[] = [];
+  for (const one of value) {
+    if (!wholeIn(one, (all.at(-1) ?? -1) + 1, lasts)) return undefined;
+    all.push(one);
+  }
+  return all;
+}
 /** All of them or nothing, and then it is listened to again. */
 function beatsOf(value: unknown, lasts: number): Pick<Media, 'beats'> {
   const { at, bar } = loose(value) ?? {};
-  if (!Array.isArray(at) || at.length > MOST_BEATS || !wholeIn(bar, 0, Math.max(0, at.length - 1))) return {};
-  const all: number[] = [];
-  for (const one of at) {
-    if (!wholeIn(one, (all.at(-1) ?? -1) + 1, lasts)) return {};
-    all.push(one);
-  }
-  return { beats: { at: all, bar } };
+  const all = placesOf(at, MOST_BEATS, lasts);
+  return all && wholeIn(bar, 0, Math.max(0, all.length - 1)) ? { beats: { at: all, bar } } : {};
+}
+function turnsOf(value: unknown, lasts: number): Pick<Media, 'turns'> {
+  const { at, size, marked } = loose(value) ?? {};
+  const all = placesOf(at, MOST_TURNS, lasts);
+  if (!all || !Array.isArray(size) || size.length !== all.length || !wholeIn(marked, 0, all.length)) return {};
+  const sizes = size.filter((one): one is number => wholeIn(one, 1, LARGEST_TURN));
+  return sizes.length === all.length ? { turns: { at: all, size: sizes, marked } } : {};
 }
 /** One of a kind that is not known here is kept, for a version that knows it. */
 function cueOf(value: unknown, lasts: number): Pick<Media, 'cue'> {

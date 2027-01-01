@@ -179,7 +179,18 @@ const cardFrom = (id: string) => {
 };
 const thumbs = createThumbs(fileOf, plays, () => later());
 const tones = createTones(editor, thumbs);
-const beating = createBeating(editor, { beats: (media, lasts) => sound.beats(media, lasts), has: (media) => files.has(media), say }); // prettier-ignore
+const beating = createBeating(editor, {
+  beats: (media, lasts) => sound.beats(media, lasts),
+  has: (media) => files.has(media),
+  say,
+  steady: {
+    is: () => timeline.beats,
+    set(is) {
+      setOpen('beat', is);
+      timeline.beats = is;
+    },
+  },
+});
 const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!keeping, say });
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press() });
 const framesOf = (media: string) =>
@@ -219,6 +230,7 @@ const timeline = createTimeline({
     return frames ? sound.loud(media, frames) : undefined;
   },
 });
+timeline.beats = isOpen('beat');
 const sides = createSides();
 const tabs = createTabs(
   () => {

@@ -26,7 +26,7 @@ const KEYS = [
   ['P', 'Punch in at the line, and with Shift out again'],
   ['K', 'Put a point of movement at the line, or take it out'],
   ['A', 'Take the sound off a video'],
-  ['B', 'Go to the next beat of the music, and with Shift to the one before'],
+  ['B', 'Go to where the music next changes, or to its next beat where those are shown, and with Shift back'],
   ['U', 'Have a sound layer go quieter under speech'],
   ['M', 'Mute the layer of what is chosen while you edit, or hear it again'],
   ['Q', 'Find the silences in what is chosen, and again to cut them'],

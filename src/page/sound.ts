@@ -2,6 +2,7 @@
 import type { SoundTrack } from '../clipkit/mp4';
 import { heardIn } from '../core/at';
 import type { Found } from '../core/beats';
+import type { Turn } from '../core/turns';
 import { MOMENTS, type Stereo } from '../core/mix';
 import { lengthOf, type Project } from '../core/project';
 import type { FromSound, ToSound, Tracked } from './sound.worker';
@@ -24,8 +25,8 @@ export interface Sound {
   allLoud(media: string, frames: number): Float32Array | undefined;
   /** What is said between two times in a file, in seconds: one channel, at 16,000 moments to a second. */
   speech(media: string, from: number, to: number): Promise<Float32Array<ArrayBuffer>>;
-  /** Where the beats of a file are that lasts so many seconds, or `none` that are clear. It is nothing where it cannot be read. */
-  beats(media: string, lasts: number): Promise<Found | 'none' | undefined>;
+  /** Where a file changes that lasts so many seconds, and its beats, if any are clear. It is nothing where it cannot be read. */
+  beats(media: string, lasts: number): Promise<{ readonly turns: readonly Turn[]; readonly beats?: Found } | undefined>;
   /** All that is heard of a project, or nothing where that is nothing, or another was asked for since. */
   mix(project: Project): Promise<Stereo | undefined>;
   /** The same as a file is to hold it, if there is any, with the files that could not be read, and whether it can be written here. */
@@ -118,7 +119,8 @@ export function createSound(failed: (media: readonly string[]) => void, louder: 
     },
     async beats(media, lasts) {
       const answer = await ask({ type: 'beats', id: ++ids, media, lasts });
-      return answer.type === 'beaten' && answer.heard ? (answer.found ?? 'none') : undefined;
+      if (answer.type !== 'beaten' || !answer.heard) return undefined;
+      return { turns: answer.turns ?? [], ...(answer.found ? { beats: answer.found } : {}) };
     },
     async mix(project) {
       const heard = heardIn(project);
