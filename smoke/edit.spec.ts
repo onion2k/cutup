@@ -207,7 +207,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await details(page).getByRole('button', { name: 'Pick another' }).click();
   await expect(details(page)).toBeHidden();
   await expect(page.locator('#for')).toHaveText('Leaves into Bricks');
-  await expect(page.locator('#picks').getByRole('button')).toHaveCount(68);
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(80);
   // They are in groups, and one is found by its name, or by that of its group.
   const seen = page.locator('#picks').locator('button, h3, p').filter({ visible: true });
   await page.getByRole('textbox', { name: 'Find a transition' }).focus();
@@ -216,7 +216,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await page.keyboard.type('x');
   await expect(seen).toHaveText(['None is called that.']);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#picks').getByRole('button')).toHaveCount(68);
+  await expect(page.locator('#picks').getByRole('button')).toHaveCount(80);
   await expect(page.locator('#picks h3').filter({ visible: true })).toHaveCount(8);
   // Each has the picture of its own, whatever the order.
   const drawn = (name: string) =>
