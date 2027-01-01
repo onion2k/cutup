@@ -192,7 +192,7 @@ export function setPart(project: Project, id: string, kind: 'hook' | 'chapter' |
  * With a title that says how the script went on after its hook do so still, where the hook is another by now. Its own words
  * would be read again right after they were said. One that somebody has written says something else, and is left alone.
  */
-function titledAfter(before: Project, next: Project): Project {
+export function titledAfter(before: Project, next: Project): Project {
   const says = ({ script }: Project) => beginning(script?.filter(({ part }) => part !== 'hook'));
   const [was, now] = [says(before), says(next)];
   if (!was || !now || was === now || now.length > LONGEST_TITLE) return next;

@@ -8,7 +8,9 @@ import { spokenIn } from '../core/silences';
 import { lengthOf, type Project } from '../core/project';
 import { isMusic, missing } from '../core/tools';
 import { nextStep, stepsOf, type Step } from '../core/steps';
+import { drawnOf } from './checking';
 import { button, group, heading } from './rows';
+import type { Worth } from './worth';
 
 export interface Guiding {
   show(): void;
@@ -24,6 +26,8 @@ export interface Does {
   readonly sounds: () => void;
   readonly even: () => void;
   readonly prompter: () => void;
+  /** Has what only a picture of it tells looked at too. */
+  readonly look: () => Promise<unknown>;
 }
 
 const NAMES: Readonly<Record<Step['id'], string>> = {
@@ -43,11 +47,13 @@ const PLACES: Readonly<Record<Step['id'], string>> = {
   captions: 'Opens the captions',
   save: 'Opens what there is to choose before it is exported',
 };
+/** How long nothing is to have changed before the checks are done again, in milliseconds. */
+const CALM = 250;
 const write = (to: HTMLElement, words: string) => {
   if (to.textContent !== words) to.textContent = words;
 };
 
-export function createGuiding(project: () => Project, does: Does): Guiding {
+export function createGuiding(project: () => Project, does: Does, worth: Worth): Guiding {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const [start, title, about, choices, more] = [find('start'), find('start-title'), find('start-about'), find('start-choices'), find('start-more')]; // prettier-ignore
   const next = find<HTMLButtonElement>('next');
@@ -113,7 +119,21 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
       const better = document.createElement('div');
       better.className = 'part';
       better.append(heading('Enhance video'), group(cards, silences, music, sounds, even));
-      element.append(better);
+      const checks = document.createElement('div');
+      checks.className = 'part';
+      const found = worth.list();
+      const look = button('Look at the picture too', () => {
+        look.disabled = true;
+        void does.look().finally(() => {
+          look.disabled = false;
+          show(project());
+        });
+      });
+      look.title = 'Draws each shot, and looks for captions that lie over a picture and for black round one';
+      checks.append(heading('Checks', 'What is worth a look before you export it. None of it has to be done.'), found.element, look); // prettier-ignore
+      checks.setAttribute('role', 'group');
+      checks.setAttribute('aria-label', 'Checks');
+      element.append(checks, better);
       const rows = new Map<string, { readonly row: HTMLElement; readonly state: HTMLElement; readonly press: HTMLButtonElement }>(); // prettier-ignore
       const make = (id: Step['id']) => {
         const [row, state] = [document.createElement('li'), document.createElement('span')];
@@ -126,32 +146,43 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
         rows.set(id, { row, state, press });
         return rows.get(id)!;
       };
-      return {
-        element,
-        show(now) {
-          const steps = stepsOf(now);
-          const after = nextStep(now).id;
-          steps.forEach(({ id, done, state: words }, i) => {
-            const { row, state, press } = rows.get(id) ?? make(id);
-            row.className = done ? 'done' : '';
-            press.classList.toggle('strong', id === after);
-            write(state, done ? `Done. ${words}` : words);
-            if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
-          });
-          for (const [id, { row }] of rows) if (!steps.some((one) => one.id === id)) row.remove();
-          rows.get('save')!.press.disabled = !lengthOf(now);
-          silences.hidden = !spokenIn(now).length;
-          music.hidden = now.layers.some(({ items }) => items.some((one) => isMusic(now, one)));
-          even.hidden = !!now.evened || evenable(now).length < 2;
-          const none = missing(now);
-          cards.hidden = !none.length;
-          write(
-            cards,
-            none.length > 1 ? 'Add title and credits' : `Add ${none[0] === 'title' ? 'a title' : 'credits'}`,
-          );
-          better.hidden = !lengthOf(now) || (silences.hidden && music.hidden && even.hidden && cards.hidden);
-        },
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let checked: Project | undefined;
+      let drawn: ReturnType<typeof drawnOf>;
+      let lost = 0;
+      const check = () => {
+        checked = project();
+        [drawn, lost] = [drawnOf(checked), worth.lost(checked)];
+        found.show(checked, drawn);
+        look.hidden = !!drawn;
       };
+      const show = (now: Project) => {
+        const steps = stepsOf(now);
+        const after = nextStep(now).id;
+        steps.forEach(({ id, done, state: words }, i) => {
+          const { row, state, press } = rows.get(id) ?? make(id);
+          row.className = done ? 'done' : '';
+          press.classList.toggle('strong', id === after);
+          write(state, done ? `Done. ${words}` : words);
+          if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+        });
+        for (const [id, { row }] of rows) if (!steps.some((one) => one.id === id)) row.remove();
+        rows.get('save')!.press.disabled = !lengthOf(now);
+        silences.hidden = !spokenIn(now).length;
+        music.hidden = now.layers.some(({ items }) => items.some((one) => isMusic(now, one)));
+        even.hidden = !!now.evened || evenable(now).length < 2;
+        const none = missing(now);
+        cards.hidden = !none.length;
+        write(cards, none.length > 1 ? 'Add title and credits' : `Add ${none[0] === 'title' ? 'a title' : 'credits'}`);
+        better.hidden = !lengthOf(now) || (silences.hidden && music.hidden && even.hidden && cards.hidden);
+        checks.hidden = !lengthOf(now);
+        if (checks.hidden) return;
+        // All of the video is gone through for it, which is not to be done with each letter that is typed.
+        clearTimeout(timer);
+        if (!checked) check();
+        else if (now !== checked || drawnOf(now) !== drawn || worth.lost(now) !== lost) timer = setTimeout(check, CALM);
+      };
+      return { element, show };
     },
   };
 }

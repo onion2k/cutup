@@ -1,10 +1,21 @@
 /** What is said before a video is saved, on projects laid out by hand. */
 import { describe, expect, it } from 'vitest';
-import { checksOf, drawnChecks, gapsIn, hushesIn, leftOut, momentsOf } from '../src/core/checks';
+import {
+  checksOf,
+  drawnChecks,
+  fineOf,
+  gapsIn,
+  hushesIn,
+  inWords,
+  leftOut,
+  momentsOf,
+  trimmed,
+} from '../src/core/checks';
 import { add, change, idOf } from '../src/core/edits';
 import { addShot } from '../src/core/script';
-import { PARTS, USUAL_PLACE, type Item, type Project } from '../src/core/project';
-import { addPart, spare } from '../src/core/plan';
+import { lengthOf, PARTS, USUAL_PLACE, type Item, type Project } from '../src/core/project';
+import { letBe, lookAgain } from '../src/core/letting';
+import { addPart, setPart, spare } from '../src/core/plan';
 import { film, setShot } from '../src/core/shots';
 import { longStills } from '../src/core/stills';
 import { files, laid, PICTURES, SOUNDS } from './scene';
@@ -22,8 +33,8 @@ describe('what is worth a look before it is saved', () => {
     const over = add(laid([0, 100]).project, SOUNDS, { media: song }, 0);
     expect(gapsIn(over)).toEqual([{ from: 100, to: 1800 }]);
     expect(checksOf(over)).toEqual([
-      { words: 'It has no hook, which says the most surprising thing first.', to: 'hook' },
-      { words: 'The picture is black for 56.7 s.', at: 100 },
+      { id: 'black', kind: 'warning', much: 1700, words: 'The picture is black for 56.7 s.', at: 100, ends: 1800 },
+      { id: 'hook', kind: 'suggestion', much: 0, words: 'It has no hook, which says the most surprising thing first.', to: 'hook' }, // prettier-ignore
     ]);
   });
   it('is a shot that is nowhere in it, and that nothing is heard', () => {
@@ -32,8 +43,8 @@ describe('what is worth a look before it is saved', () => {
     const filmed = film(three, idOf(one), long);
     expect(leftOut(filmed)).toEqual([2, 4]);
     expect(words(filmed)).toEqual([
-      'It has no hook, which says the most surprising thing first.',
       'Shots 2 and 4 of the script are not in it.',
+      'No shot is marked as the hook. Use your opening shot as the hook?',
       'There are no captions, for whoever watches with no sound.',
     ]);
     const quiet = add(project, PICTURES, { media: long });
@@ -59,11 +70,17 @@ describe('what is worth a look before it is saved', () => {
     });
     // The voice ends at 60, and 45 frames are let go.
     expect(hushesIn(spoken(105))).toEqual([]);
-    expect(hushesIn(spoken(106))).toEqual([{ from: 60, to: 106 }]);
+    expect(hushesIn(spoken(106))).toEqual([{ from: 60, to: 106, id: 'n900' }]);
+    // A quarter of a second of it is left at each end, and the voice is as it was.
+    const cut = trimmed(spoken(150));
+    expect(hushesIn(cut)).toEqual([]);
+    expect(lengthOf(cut)).toBe(75);
+    expect(cut.layers[1]!.items[0]).toMatchObject({ at: 0, lasts: 60 });
+    expect(trimmed(spoken(105))).toEqual(spoken(105));
     expect(words(spoken(150))).toContain('Nothing is heard for 3.0 s in a shot that is spoken.');
     const music = { id: 'n902', at: 60, lasts: 90, what: { kind: 'sound', media: song, from: 0, speed: 100 }, ...REST } as const; // prettier-ignore
     expect(hushesIn(spoken(150, music))).toEqual([]);
-    expect(hushesIn(spoken(150, { ...music, volume: 0 }))).toEqual([{ from: 60, to: 150 }]);
+    expect(hushesIn(spoken(150, { ...music, volume: 0 }))).toEqual([{ from: 60, to: 150, id: 'n900' }]);
     // Its picture ends before its words do, which is said by its number.
     expect(words(spoken(30))).toEqual(['Only the background is seen for 1.0 s in shot 1.', 'There are no captions, for whoever watches with no sound.']); // prettier-ignore
     // Less than half a second of that would be a flash, and stays black.
@@ -78,7 +95,11 @@ describe('what is worth a look before it is saved', () => {
     expect(words(laid([0, 449]).project)).not.toContain(none);
     expect(words(laid([0, 450]).project)).toContain(none);
     const plain = laid([0, 450], [450, 500]).project;
-    expect(checksOf(plain)[0]).toEqual({ words: none, to: 'hook' });
+    expect(checksOf(plain).find(({ id }) => id === 'hook')).toMatchObject({
+      kind: 'suggestion',
+      words: none,
+      to: 'hook',
+    });
     expect(words(spare(plain, 'hook', true))).not.toContain(none);
     // One that is written and not filmed is said once, as a shot that is not in it.
     const written = addPart(plain, 'hook', 'Guess what.');
@@ -86,7 +107,46 @@ describe('what is worth a look before it is saved', () => {
     expect(words(written)).not.toContain(none);
     const hooked = (ends: number) => { const { project, ids } = laid([0, ends], [ends, 500]); const hook = addPart(project, 'hook', 'Guess what.'); const more = addPart(hook, 'chapter', 'It is so.'); return setShot(setShot(more, ids[0]!, idOf(hook)), ids[1]!, idOf(more)); }; // prettier-ignore
     expect(words(hooked(314)).join()).not.toMatch(/hook/);
-    expect(checksOf(hooked(315))[0]).toEqual({ words: 'The hook takes 11 s. Best is about 8 seconds.', at: 0 });
+    expect(checksOf(hooked(315)).find(({ id }) => id === 'long-hook')).toMatchObject({
+      kind: 'suggestion',
+      words: 'The hook takes 11 s. Best is about 8 seconds.',
+      at: 0,
+      ends: 315,
+    });
+  });
+
+  it('asks for the opening shot as the hook, and no more once it is that', () => {
+    const { project, ids } = laid([0, 400], [400, 500]);
+    const one = addShot(project, { says: 'One.' });
+    const two = addShot(one, { says: 'Two.' });
+    const filmed = setShot(setShot(two, ids[0]!, idOf(one)), ids[1]!, idOf(two));
+    expect(words(filmed)).toContain('No shot is marked as the hook. Use your opening shot as the hook?');
+    expect(words(setPart(filmed, idOf(one), 'hook')).join()).not.toContain('marked');
+  });
+  it('is an error where a file is not here, which cannot be let be', () => {
+    const quiet = add(project, PICTURES, { media: long });
+    const gone = (from: Project) => checksOf(from, (id) => id !== long);
+    expect(gone(quiet)).toMatchObject([{ id: 'missing', kind: 'error', to: 'files' }]);
+    expect(gone(letBe(quiet, 'missing', 9))).toHaveLength(1);
+    // One that is in none of it is not missed.
+    expect(gone(project)).toEqual([]);
+    expect(fineOf(quiet).join()).toContain('files are here');
+    expect(fineOf(quiet, () => false).join()).not.toContain('files are here');
+  });
+  it('says no more of what was let be, until there is more of it', () => {
+    const black = laid([0, 100], [130, 200]).project;
+    const [found] = checksOf(black);
+    expect(found).toMatchObject({ id: 'black', much: 30 });
+    expect(inWords(found!)).toBe('Warning, at 3.33 s: The picture is black for 1.0 s.');
+    const left = letBe(black, 'black', 30);
+    expect(words(left).join()).not.toContain('black');
+    // It is no better than it was for that.
+    expect(fineOf(left).join()).not.toContain('all the way');
+    expect(words({ ...laid([0, 100], [131, 200]).project, letBe: left.letBe! }).join()).toContain('black');
+    expect(letBe(left, 'black', 20)).toBe(left);
+    expect(letBe(left, 'black', 40).letBe).toEqual([{ check: 'black', much: 40 }]);
+    expect(lookAgain(left)).toEqual(black);
+    expect(lookAgain(black)).toBe(black);
   });
 
   describe('is what stands still for long', () => {
@@ -141,10 +201,10 @@ describe('what is worth a look before it is saved', () => {
     const some = full.map((_, i) => i < 10);
     const at = (caption: boolean[], alone = some, all = full) => ({ at: 7, all, alone, caption });
     expect(drawnChecks([at(full.map((_, i) => i >= 10))])).toEqual([]);
-    expect(drawnChecks([at(full.map((_, i) => i >= 8 && i < 12))])).toEqual([{ words: 'The captions lie over the picture.', at: 7 }]); // prettier-ignore
+    expect(drawnChecks([at(full.map((_, i) => i >= 8 && i < 12))])).toMatchObject([{ kind: 'warning', words: 'The captions lie over the picture.', at: 7 }]); // prettier-ignore
     // One that fills the frame is meant to have them on it.
     expect(drawnChecks([at(some, full)])).toEqual([]);
-    expect(drawnChecks([{ at: 3, all: some, alone: some }, { at: 9, all: some, alone: some }])).toEqual([{ words: 'There is black round the picture 2 times, as nothing covers all of the frame.', at: 3 }]); // prettier-ignore
+    expect(drawnChecks([{ at: 3, all: some, alone: some }, { at: 9, all: some, alone: some }])).toMatchObject([{ kind: 'warning', words: 'There is black round the picture 2 times, as nothing covers all of the frame.', at: 3 }]); // prettier-ignore
     // One dot in twenty is let go.
     expect(drawnChecks([{ at: 3, all: full.map((_, i) => (i ? yes : no)), alone: full }])).toEqual([]);
   });
