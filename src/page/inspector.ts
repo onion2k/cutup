@@ -26,6 +26,7 @@ import {
   type Project,
   type Shot,
 } from '../core/project';
+import { REVEAL } from '../core/panes';
 import { comingOf, effectAt, movementOf } from '../core/motion';
 import { fitOf, placeIn } from '../core/shapes';
 import { settingsAt, valueAt } from '../core/varying';
@@ -40,6 +41,7 @@ import type { Beating } from './beating';
 import type { Hushing } from './hushing';
 import type { Planning } from './planning';
 import type { Pointing } from './pointing';
+import type { Layouts } from './layouts';
 import type { Zooming } from './zooming';
 import type { Shaping } from './shaping';
 import type { Tools } from './tools';
@@ -79,6 +81,7 @@ export function createInspector(
     planning,
     pointing,
     zooming,
+    layouts,
     muting,
     frame,
     pick,
@@ -102,6 +105,7 @@ export function createInspector(
     planning: Planning;
     pointing: Pointing;
     zooming: Zooming;
+    layouts: Layouts;
     muting: { has(layer: string): boolean; toggle(layer: string): void };
     frame: () => number;
   },
@@ -206,6 +210,7 @@ export function createInspector(
       };
       if (!title) row(choiceRow('In the frame', waysToLie(what.kind === 'video' || empty === 'video'), lay), (from) => fitOf(what, placeIn(now(from), from.frame).fit)); // prettier-ignore
     }
+    if (!sound) layouts.rows(id, add, away, row, (show) => refresh.push(show));
     if (!sound) {
       const by = shaping.rows(id, now);
       add(...by.all);
@@ -365,10 +370,13 @@ export function createInspector(
       pointing.rows(id, at, add, row, (show) => refresh.push(show));
       const settings = (from: Project) => settingsAt(all(from)[at]!.settings, intoOf(now(from)));
       if (shader.settings.length) {
+        // How far it is shown is what this one is there for, and is set beside its points.
+        const [near, rest] = its.id === REVEAL ? [shader.settings.slice(0, 1), shader.settings.slice(1)] : [[], shader.settings]; // prettier-ignore
+        for (const setting of near) showSetting(setting, settings, (changes) => write({ settings: changes }, Object.keys(changes).join())); // prettier-ignore
         away(
           name,
           () => {
-            for (const setting of shader.settings)
+            for (const setting of rest)
             showSetting(setting, settings, (changes) => write({ settings: changes }, Object.keys(changes).join(), setting.kind === 'switch' || setting.kind === 'direction')); // prettier-ignore
           },
           String(at),

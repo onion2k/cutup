@@ -154,6 +154,12 @@ describe('another layout', () => {
     const back = layOut(next, id, 'beside');
     expect(shownAt(back, 10)).toEqual(shownAt(project, 10));
   });
+  it('before and after has both cover the frame, or the edges of one would go on where the other is not', () => {
+    const { project, id } = clip();
+    const next = layOut({ ...project, layers: project.layers.map((one) => ({ ...one, items: one.items.map((its) => ({ ...its, fit: 'fill' as const })) })) }, id, 'reveal'); // prettier-ignore
+    expect(membersOf(next, id).map(({ fit }) => fit)).toEqual(['cover', 'cover']);
+    expect(membersOf(layOut(next, id, 'none'), id).map(({ fit }) => fit)).toEqual(['fill']);
+  });
 });
 
 describe('the layers', () => {

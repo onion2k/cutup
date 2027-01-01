@@ -466,3 +466,33 @@ describe('an empty place', () => {
     expect(refused(project, { do: 'speed', id: a, speed: 2 })).toBe(`${a} is an empty place, and has no speed. Its length is set by length.`); // prettier-ignore
   });
 });
+
+describe('a layout', () => {
+  it('is asked for by its name, told of with what is empty, filled, and taken away again', () => {
+    const { project, a } = two();
+    const { project: next, said } = done(project, { do: 'layout', id: a, layout: 'beside' });
+    const place = next.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'empty')!.id;
+    expect(said).toBe(`${a}, ${place} are in the picture together, as beside. Still empty: ${place}.`);
+    const told = JSON.stringify(telling(next));
+    expect(told).toContain(`"layout":"beside","shares_the_frame_with":["${place}"],"pane":{"left":0,"right":0.5,"top":0,"bottom":1}`); // prettier-ignore
+    expect(done(next, { do: 'layout', id: place, layout: 'beside' }).said).toBe(`${place} lies so already, so nothing was changed.`); // prettier-ignore
+    expect(done(next, { do: 'layout', id: place, layout: 'none' }).said).toBe('There is one clip in the picture there.'); // prettier-ignore
+    const filled = done(next, { do: 'fill', id: place, file: image }).project;
+    expect(refused(filled, { do: 'layout', id: a, layout: 'none' })).toBe('There are 2 clips in this layout. Delete one of them first.'); // prettier-ignore
+    expect(refused(project, { do: 'layout', id: a, layout: 'five' })).toContain('five');
+  });
+  it('has its sides moved, two that meet together, whichever of them is said first', () => {
+    const { project, a } = two();
+    const next = done(project, { do: 'layout', id: a, layout: 'beside' }).project;
+    const { project: wider, said } = done(next, { do: 'pane', id: a, right: 0.7 });
+    expect(said).toBe(`${a} goes from 0 to 0.7 across and from 0 to 1 down in wide.`);
+    expect(wider.layers.flatMap(({ items }) => items.map(({ panes }) => panes?.wide.x))).toContain(0.7);
+    const small = done(project, { do: 'layout', id: a, layout: 'corner' }).project;
+    const place = small.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'empty')!.id;
+    for (const [left, right] of [[0.05, 0.3], [0.5, 0.99]] as const)
+      expect(item(done(small, { do: 'pane', id: place, left, right }).project, place).panes!.wide).toMatchObject({ x: left, wide: right - left }); // prettier-ignore
+    expect(done(next, { do: 'pane', id: a, right: 0.5 }).said).toContain('already, so nothing was changed.');
+    expect(refused(project, { do: 'pane', id: a, left: 0 })).toBe(`${a} is in no layout with parts. Ask for one by layout first.`); // prettier-ignore
+    expect(refused(next, { do: 'pane', id: a })).toBe('Say where a side is to be: left, right, top or bottom.');
+  });
+});

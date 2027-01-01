@@ -63,6 +63,7 @@ import { createMuting } from './muting';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
+import { createLayouts } from './layouts';
 import { createLining } from './lining';
 import { beatsFrom } from '../core/onbeat';
 import { turnsFrom } from '../core/onturn';
@@ -378,12 +379,13 @@ const lining = createLining(editor, done);
 const toMusic = createToMusic(editor, done);
 const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem(), lineUp: () => lining(false) });
 const pointing = createPointing(editor, { frame, go, say, tell });
+const layouts = createLayouts(editor, { pick: (place) => pick(place), again: () => handles.show(), say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
   pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
-  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, frame },
+  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, layouts, frame },
   shelve(id) {
     const item = findItem(editor.project, id)?.item;
     const of = item && 'media' in item.what ? item.what.media : undefined;
@@ -415,7 +417,12 @@ const inspector = createInspector(editor, {
     },
   },
 });
-const handles = createHandles(editor, { frame, plays: () => plays() || zooming.on, place: shaping.place });
+const handles = createHandles(editor, {
+  frame,
+  plays: () => plays() || zooming.on,
+  place: shaping.place,
+  inside: layouts.inside,
+});
 const pick = (place: string) => {
   wanted = place;
   input.click();
