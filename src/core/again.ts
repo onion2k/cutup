@@ -82,7 +82,7 @@ export function again(project: Project, keeps: Keeps): Project {
       else {
         const [before, last] = [items[i - 1], all.at(-1)];
         if (before && last && goesOn(before, item)) all[all.length - 1] = lasting(last, endOf(item) - last.at);
-        else all.push({ ...without(item, 'fades'), what: { kind: 'empty', of: what.kind === 'image' ? 'image' : 'video' } }); // prettier-ignore
+        else all.push({ ...without(item, 'fades', 'zooms'), what: { kind: 'empty', of: what.kind === 'image' ? 'image' : 'video' } }); // prettier-ignore
       }
     });
     return all;

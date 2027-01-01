@@ -2806,6 +2806,17 @@ button.head[aria-pressed='true'] {
 #timeline .item [data-mark].on::before {
   background: var(--ink);
 }
+/* A zoom is a bar over its marks of movement, with ends of its own. */
+#timeline .item [data-zoom] {
+  position: absolute;
+  bottom: 21px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink);
+  background: color-mix(in srgb, var(--ground) 80%, transparent);
+  cursor: grab;
+  pointer-events: auto;
+}
 #timeline .item [data-edge='start'] {
   left: 0;
 }
@@ -2813,10 +2824,10 @@ button.head[aria-pressed='true'] {
   right: 0;
 }
 /* All of its width can be taken hold of, and a third of it is seen. */
-#timeline .item[aria-pressed='true'] [data-edge='start'] {
+#timeline .item[aria-pressed='true'] > [data-edge='start'] {
   border-left: 3px solid var(--ink);
 }
-#timeline .item[aria-pressed='true'] [data-edge='end'] {
+#timeline .item[aria-pressed='true'] > [data-edge='end'] {
   border-right: 3px solid var(--ink);
 }
 #timeline .captions {
@@ -2968,14 +2979,16 @@ button.head[aria-pressed='true'] {
 #handles .box:focus-visible {
   outline: 4px solid #000000;
 }
-#handles .grip {
+#handles .grip,
+#drawing .grip {
   position: absolute;
   width: 24px;
   height: 24px;
   margin: -12px;
   cursor: nwse-resize;
 }
-#handles .grip::before {
+#handles .grip::before,
+#drawing .grip::before {
   content: '';
   position: absolute;
   inset: 6px;
@@ -2987,6 +3000,63 @@ button.head[aria-pressed='true'] {
 }
 #handles .turn::before {
   border-radius: 50%;
+}
+
+.zooms {
+  display: grid;
+  gap: var(--gap);
+}
+/* A box that is drawn on a clip, over the picture. All that is not in it is darker. */
+#drawing {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+#drawing:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+#drawing .on,
+#drawing .box {
+  position: absolute;
+  box-sizing: border-box;
+}
+#drawing .box {
+  outline: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 3px #000000,
+    0 0 0 9999px rgb(0 0 0 / 55%);
+  cursor: move;
+}
+#drawing .bar {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 4px 4px 4px 12px;
+  transform: translateX(-50%);
+  background: var(--ground);
+  color: var(--ink);
+  pointer-events: none;
+}
+/* Out of the way of a box that is in the upper half. */
+#drawing .bar.low {
+  top: auto;
+  bottom: 8px;
+}
+#drawing .bar button {
+  pointer-events: auto;
+}
+#drawing [hidden] {
+  display: none;
 }
 
 /* The page a pack is made on, over all the rest. */
@@ -3581,13 +3651,15 @@ button.head[aria-pressed='true'] {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
   #making .piece .grip,
-  #handles .grip {
+  #handles .grip,
+  #drawing .grip {
     width: 44px;
     height: 44px;
     margin: -22px;
   }
   #making .piece .grip::before,
-  #handles .grip::before {
+  #handles .grip::before,
+  #drawing .grip::before {
     inset: 15px;
   }
 }

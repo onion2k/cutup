@@ -48,6 +48,9 @@ pinned to a version whose browser is on this machine.
     What goes all through an item, whatever that comes to last, says so by `ends` at its last point, and `lasting` in `edits.ts` stretches it.
   - `motion.ts`: how an item moves and its effects change: what is ready-made, points of one's own, and `placedAt` and `effectAt`, by which the page sets
     all of it for the moment the line is at. **All that varies in a track, its place with how solid it is or one effect, has its points at the same moments.**
+  - `moments.ts`: what an item has for a while, `{ id, at, lasts }` by the frames of the item, as points are. `varied` in `edits.ts` has them go along with every edit, by `carried`, so **no edit has to know of them.** One may lie outside its item after a trim.
+  - `spots.ts`: a spot of a clip, a place in its own picture from 0 to 1, and where that is in the frame, by `laidIn`. **The preview, the passes, zooms and what is pressed all go by this one sum.** It can lay a clip in a part of the frame, by a `Pane`, as if that were all of it.
+  - `zoom.ts`: a clip that goes in to a part of itself for a while, `zooms` of an item, each a moment with a box in spots. Where that puts the picture is worked out for each frame by `zoomedAt`, over where it is anyway, and `shown` in `at.ts` alone asks it. How many times larger it is then is `larger` of what is shown.
   - `grading.ts`: the colours of a whole video: one look over all of it, which a pack can say, and clips evened out. No item says any of it: `gradingOf` works it out, after the item's own
     effects, as settings of the one shader `Grade`. Cards have none of it, nor has an item that is `ungraded`. A look is kept as its settings and not by a name, so those that are ready-made can be changed.
     `toneOf` measures how light a clip is and which way its colours lean, by the same sums as the shader, and that is kept as `tone` of the file. `baked` puts all of it on the items, for the picture of a project.
@@ -181,6 +184,8 @@ pinned to a version whose browser is on this machine.
   and only to itself: what `netlify.toml` says for a page on the web stays as it is. A new server has to be started for a change to any of it.
 - `assistants/` has the guide by which an assistant makes a video, and how it is set up. A tool that is renamed is renamed there too.
 - `src/page/` is the page.
+  - `drawing.ts`: a box drawn on the picture, by the mouse, a finger or the keyboard, fetched as it is wanted. It knows nothing of what the box is for.
+    `zooming.ts`: that for zooms, their rows in the details, and `plain`, by which the preview has the clip without its zooms meanwhile. Nothing of that is in the project. Their bars in the timeline are in `timeline.ts`, by `hold`, which captions are dragged by too.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
   - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It can also say that a file has loaded before there is any picture to give, and asking for one then throws, so a player is `ready` once it has told of its first. It goes by itself and is steered, so it can be
@@ -327,6 +332,7 @@ wrote it, and is never written again.
 - **Files:** one that turns out shorter than it was, whose last frame is held; taken away while it is shown; the same twice; no sound.
 - **Speed:** a very short item, which could go past the end of its file; one all spent in transitions; two points that come to one frame.
 - **Points:** outside the item; minus nought, which is saved as nought.
+- **Zooms:** a box at an edge, past it, of no size, or larger than what is seen; a clip that is turned, small, whole, covering, or whose edges go on round it; in a transition; on a still, which then moves; over a slow zoom; cut in the glide; one right after another, or over it, which is refused; so fast that it is a frame long; a file of another form in its place; its box open as it is undone, trimmed away, played, or as something else is chosen.
 - **Reading:** a newer version; anything at all in any place; an id twice; `__proto__`; three at once.
 - **Music:** longer than the picture, or shorter; with nothing to see yet; beside voices; a second one; no sound layer; in one lot with the clips.
 - **Sound:** a jump in volume; a file that ends partway; faster, where what is too high is left out; louder than can be held.
@@ -493,6 +499,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The colours of cards are changed in their pack alone.
 - How far a ready-made movement goes at first is a guess. One of a thing that is ten times as large as the frame cannot get larger, and is points from then on. Something turned past half way round between two points turns back the
   other way. Points of volume have no control, and marks on the timeline are not dragged by a finger.
+- That a zoom glides for 0.7 s, goes in no more than six times, goes straight to one that is less than a second away and is 3 s long at first are guesses, as is that a file looks soft at over twice its own dots. Nobody has judged one by eye in a real screen recording. What one costs on a graphics card has not been measured: a clip is drawn as often as before, only larger. Its bar in the timeline is dragged by a mouse alone; a finger has the rows.
 - The green screen has been tried on made pictures alone, and on nothing filmed. Pixelate hides nothing for sure at less than full strength, and blocks of 1% may be read.
 - The ready-made looks and the evening out have been tried on made clips and still photos alone, and on nothing filmed. How far a clip is put right, and at what distance it is another kind of picture (3 stops), are guesses. Evening goes by the middle of
   each clip, as one number for all of it: one whose light changes partway is not followed. What a look costs on a graphics card has not been measured, with one more pass for each item in sight, or two with evening.

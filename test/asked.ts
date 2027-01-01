@@ -117,6 +117,14 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
     const shots = Array.from({ length: between(random, 0, 4) }, () => inputFor(project, does, its.is === 'list' ? its.of : {}, random)); // prettier-ignore
     return { shots: shots.sort((a, b) => rank(a) - rank(b)) };
   }
+  const gone = items.flatMap(({ id, zooms = [] }) => zooms.map((one) => ({ id, zoom: one.id })));
+  if (does === 'remove_zoom' && gone.length) return oneOf(random, gone);
+  const into = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+  if (does === 'zoom' && into.length) {
+    if (gone.length && random() < 0.4) return oneOf(random, gone);
+    const { id, at, lasts } = oneOf(random, into);
+    return { id, zoom: undefined, at: (at + random() * (lasts - 1)) / 30, left: random(), top: random(), wide: 0.3, high: 0.4 }; // prettier-ignore
+  }
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
     const one = oneOf(random, captions);

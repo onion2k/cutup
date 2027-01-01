@@ -20,7 +20,7 @@ export interface Tools {
 
 export function createTools(
   editor: Editor,
-  { frame, say, tell, silences }: { frame: () => number; say: (words: string) => void; tell: (words: string) => void; silences: () => void }, // prettier-ignore
+  { frame, say, tell, silences, zoom }: { frame: () => number; say: (words: string) => void; tell: (words: string) => void; silences: () => void; zoom: (id: string | undefined) => void }, // prettier-ignore
 ): Tools {
   /** The item that is chosen, or the picture in front under the line. */
   const target = (project: Project) => {
@@ -97,6 +97,7 @@ export function createTools(
         a: () => tools.soundApart(),
         q: silences,
         u: () => tools.under(),
+        z: () => zoom(target(editor.project)),
       }[key.toLowerCase()];
       by?.();
       return !!by;

@@ -7,6 +7,7 @@ import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silen
 import { addSound, punch, setFades, setUnder, soundApart, withMusic, missing } from '../src/core/tools';
 import { withTitles } from '../src/core/shots';
 import type { Item, Project } from '../src/core/project';
+import { addZoom, removeZoom, setZoom } from '../src/core/zoom';
 import { longer, MOVING, useMotion } from './moving';
 import { between, oneOf, type Random } from './random';
 import { heardAt, onAt } from './rules';
@@ -53,7 +54,53 @@ export const TOOLS = [
   'allCome',
   'captionsCome',
   'lengthen',
+  'zoom',
+  'changeZoom',
+  'removeZoom',
 ];
+
+/** A box, mostly in the picture, and now and then of no size or past its edges. */
+const boxed = (random: Random) => oneOf(random, [[random() * 0.8, random() * 0.8, random() * 0.5, random() * 0.5], [random() - 0.3, random() - 0.3, 1, 1], [0.5, 0.5, 0.3, 0.3], [0, 0, 1, random()], [0.5, 0.5, 0, 0.5]] as const); // prettier-ignore
+/** Whether nothing was changed but the zooms of one item, and those of no other. */
+const butZooms = (before: Project, after: Project, id: string) => {
+  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, zooms: undefined } : one)) })); // prettier-ignore
+  return JSON.stringify(rest(before)) === JSON.stringify(rest(after)) ? undefined : 'more was changed than its zooms';
+};
+function newZoom(project: Project, { id, at, lasts, zooms = [] }: Item, random: Random): Done {
+  const line = at + between(random, -5, lasts + 5);
+  const next = addZoom(project, id, line, boxed(random));
+  const check = () => {
+    const now = all(next).find((one) => one.id === id)!.zooms!;
+    const made = now.find((one) => !zooms.some((its) => its.id === one.id));
+    if (now.length !== zooms.length + 1 || !made || !same(now.filter((one) => one !== made), zooms)) return 'not one more zoom'; // prettier-ignore
+    const into = line - at;
+    if (made.at > into || made.at < 0 || made.at + made.lasts > lasts || made.lasts < 15 || made.lasts > 90) return 'it is there for no time that it can be'; // prettier-ignore
+    return butZooms(project, next, id);
+  };
+  return { name: `zoom on ${id} at ${line}`, next, check };
+}
+function changeZooms(project: Project, { id, at, lasts, zooms }: Item, random: Random): Done {
+  const was = oneOf(random, zooms!);
+  const now = (next: Project) => all(next).find((one) => one.id === id)!.zooms ?? [];
+  const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
+  const check = (next: Project) =>
+    same(others(now(next)), others(zooms!)) ? butZooms(project, next, id) : 'another was changed';
+  if (random() < 0.4) {
+    const next = removeZoom(project, id, was.id);
+    return { name: `removeZoom ${was.id} of ${id}`, next, check: () => (now(next).length === zooms!.length - 1 ? check(next) : 'it is still there') }; // prettier-ignore
+  }
+  const to = at + between(random, -30, lasts + 30);
+  const by = oneOf(random, [{ at: to }, { from: to }, { to }, { box: boxed(random) }, { at: NaN }]);
+  const next = setZoom(project, id, was.id, by);
+  return { name: `changeZoom ${was.id} of ${id} ${JSON.stringify(by)}`, next, check: () => {
+    const its = now(next).find((one) => one.id === was.id)!;
+    if ('at' in by && its.lasts !== was.lasts) return 'it is not as long as it was';
+    if ('from' in by && its.at + its.lasts !== was.at + was.lasts) return 'its end was moved';
+    if ('to' in by && its.at !== was.at) return 'its start was moved';
+    if (!('box' in by) && !same(its.box, was.box)) return 'its box was changed';
+    return check(next);
+  } }; // prettier-ignore
+}
 
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   if (random() < 0.5) return useMotion(project, items, random);
@@ -64,6 +111,8 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
+  const into = items.filter(({ zooms }) => zooms);
+  if (into.length && random() < 0.6) return changeZooms(project, oneOf(random, into), random);
   switch (
     oneOf(random, [
       ...TOOLS.filter((name) => !MOVING.includes(name)),
@@ -75,8 +124,17 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       'comes',
       'lengthen',
       'punch',
+      'zoom',
+      'zoom',
     ])
   ) {
+    case 'zoom':
+    case 'changeZoom':
+    case 'removeZoom': {
+      const pictures = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+      const one = oneOf(random, pictures.length && random() < 0.95 ? pictures : items);
+      return one.zooms && random() < 0.5 ? changeZooms(project, one, random) : newZoom(project, one, random);
+    }
     case 'moveAll': {
       const far = between(random, -200, 200);
       const next = moveAll(project, ids, far, layer);

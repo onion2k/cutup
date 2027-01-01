@@ -16,6 +16,7 @@ import { stepsOf } from '../src/core/steps';
 import { addSound, punch, withMusic } from '../src/core/tools';
 import { ME, voiced } from '../src/core/voice';
 import { begunFrom, waits } from '../src/page/anew';
+import { addZoom } from '../src/core/zoom';
 import { broken, frozen } from './rules';
 
 const ALL = { music: true, clips: true, pictures: true, words: true };
@@ -103,6 +104,18 @@ describe('a video that is started from another', () => {
     const two = add(said, layer.id, { media: song }, 70);
     expect(items(two, layer.id)[1]!.transition).toBeDefined();
     expect(items(fine(again(fine(two), USUALLY)), layer.id).map(({ at, transition }) => [at, transition])).toEqual([[70, undefined]]); // prettier-ignore
+  });
+
+  it('has no zoom in an empty place, and those of a clip that is kept', () => {
+    const { project, one } = scene();
+    const clip = items(project).find(({ shot }) => shot === one)!;
+    const near = fine(addZoom(project, clip.id, clip.at + 30, [0.5, 0.25, 0.25, 0.5]));
+    const zooms = (its: Project) => items(its).find(({ shot }) => shot === one)!.zooms;
+    expect(zooms(near)).toHaveLength(1);
+    expect(zooms(fine(again(near, USUALLY)))).toBeUndefined();
+    expect(zooms(fine(again(near, ALL)))).toEqual(zooms(near));
+    const begun = again(near, USUALLY);
+    expect(addZoom(begun, clip.id, clip.at + 30, [0.5, 0.25, 0.25, 0.5])).toBe(begun);
   });
 
   it('has one place for the pieces of one clip, and two where another is between them', () => {

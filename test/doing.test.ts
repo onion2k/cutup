@@ -177,6 +177,28 @@ describe('how it looks', () => {
     expect(told).toBe(`${a} has 2 points, at 0 s, 1 s.`);
     expect(item(done(own, { do: 'remove_point', id: a, at: 0 }).project, a).place.x).toMatchObject([{ at: 30 }]);
   });
+  it('has a part of a picture gone in to, and says by which id that is changed', () => {
+    const { project, a } = two();
+    const box = { left: 0.5, top: 0.25, wide: 0.25, high: 0.5 };
+    const { project: next, said } = done(project, { do: 'zoom', id: a, at: 0.5, seconds: 1, ...box });
+    const [{ id: zoom } = { id: '' }] = item(next, a).zooms!;
+    expect(item(next, a).zooms).toEqual([{ id: zoom, at: 15, lasts: 30, box: [0.5, 0.25, 0.25, 0.5] }]);
+    expect(said).toBe(`${a} is gone in to from 0.5 to 1.5 s, by the zoom ${zoom}: 0.5, 0.25, 0.25, 0.5.`);
+    expect(JSON.stringify(telling(next))).toContain(`"zooms":[{"id":"${zoom}","from":0.5,"to":1.5,"box":[0.5,0.25,0.25,0.5]}]`); // prettier-ignore
+    const { project: more } = done(next, { do: 'zoom', id: a, zoom, at: 0.2, left: 0 });
+    expect(item(more, a).zooms).toMatchObject([{ id: zoom, at: 6, lasts: 30, box: [0, 0.25, 0.25, 0.5] }]);
+    expect(done(next, { do: 'zoom', id: a, zoom, left: 0.5 }).said).toBe(`${zoom} is so already, so nothing was changed.`); // prettier-ignore
+    expect(item(done(next, { do: 'remove_zoom', id: a, zoom }).project, a).zooms).toBeUndefined();
+    expect(refused(next, { do: 'zoom', id: a, at: 1, ...box })).toBe(`${a} has the zoom ${zoom} there already.`);
+    expect(refused(project, { do: 'zoom', id: a, ...box })).toBe('Say when it begins, by at.');
+    expect(refused(project, { do: 'zoom', id: a, at: 0 })).toBe('Say where the box is: left, top, wide and high.');
+    expect(refused(project, { do: 'zoom', id: a, at: 0, ...box, left: 1 })).toMatch('next to nothing of the picture');
+    expect(refused(next, { do: 'remove_zoom', id: a, zoom: 'n99' })).toMatch(
+      `There is no zoom on ${a} by the id "n99".`,
+    );
+    const { project: card } = done(project, { do: 'card', card: 'title', text: 'Hello' });
+    expect(refused(card, { do: 'zoom', id: card.layers[1]!.items[0]!.id, at: 0, ...box })).toMatch('is a card');
+  });
 });
 
 describe('cards', () => {

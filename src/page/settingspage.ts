@@ -25,6 +25,7 @@ const KEYS = [
   ['[ and ]', 'Begin or end at the line'],
   ['P', 'Punch in at the line, and with Shift out again'],
   ['K', 'Put a point of movement at the line, or take it out'],
+  ['Z', 'Draw a part of the picture to zoom in on from the line on, or change the one there'],
   ['A', 'Take the sound off a video'],
   ['B', 'Go to where the music next changes, or to its next beat where those are shown, and with Shift back'],
   ['U', 'Have a sound layer go quieter under speech'],

@@ -33,6 +33,7 @@ import {
   MOST_ITEMS,
   MOST_LAYERS,
   MOST_SHOTS,
+  MOST_ZOOMS,
   overlapAt,
   SPEEDS,
   suits,
@@ -55,6 +56,8 @@ import { fittedSaid, fitToMusic, REACHES, USUAL_WISH } from './onmusic';
 import { unheard } from './onbeat';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
 import { valueAt } from './varying';
+import { momentAt } from './moments';
+import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
 
 /** A transition or an effect, as far as what can be set of it goes. A shader is one of these. */
 export interface Choice {
@@ -654,6 +657,49 @@ export const DOINGS = {
       const into = framesOf(at) - item.at;
       if (!all.some((one) => one.at === into)) refuse(`${id} has no point at ${at} s. It has: ${listed(all.map((one) => `${seconds(item.at + one.at)} s`))}.`); // prettier-ignore
       return { project: removePoint(project, id, 'place', into), said: `The point of ${id} at ${at} s is out.` };
+    },
+  ),
+  zoom: doing(
+    'Goes in to a part of an image or a video for a while, and out again. The box is in parts of the picture itself, from 0 to 1, and is right in every shape',
+    {
+      id: ID,
+      zoom: { is: 'text', words: 'The id of one it has already, to change that' },
+      at: at('When it begins, needed for a new one'),
+      seconds: { is: 'seconds', words: 'How long it takes with the way there and back, 3 if left out' },
+      left: { is: 'number', least: 0, most: 1, words: 'The left edge of the box' }, // prettier-ignore
+      top: { is: 'number', least: 0, most: 1, words: 'Its top edge' },
+      wide: { is: 'number', least: 0.02, most: 1, words: 'Its width' },
+      high: { is: 'number', least: 0.02, most: 1, words: 'Its height' },
+    },
+    (project, { id, zoom, at, seconds: lasts, left, top, wide, high }) => {
+      const { item } = pictureIn(project, id, 'has nothing to go in to');
+      if (!canZoom(item)) refuse(`${id} is a card, which there is no going in to.`);
+      const zooms = item.zooms ?? [];
+      const was = zoom === undefined ? undefined : (zooms.find((one) => one.id === zoom) ?? wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id))); // prettier-ignore
+      const sides = [left ?? was?.box[0], top ?? was?.box[1], wide ?? was?.box[2], high ?? was?.box[3]];
+      const box = sides.every((one) => one !== undefined) ? (sides as [number, number, number, number]) : refuse('Say where the box is: left, top, wide and high.'); // prettier-ignore
+      if (!was && at === undefined) refuse('Say when it begins, by at.');
+      const line = at === undefined ? undefined : momentIn(item, at);
+      if (!was && zooms.length >= MOST_ZOOMS) refuse(`${id} can have no more than ${MOST_ZOOMS}.`);
+      const there = was ? undefined : momentAt(zooms, line! - item.at);
+      if (there) refuse(`${id} has the zoom ${there.id} there already.`);
+      const begun = was ? setZoom(project, id, was.id, { box, ...(line === undefined ? {} : { at: line }) }) : addZoom(project, id, line!, box); // prettier-ignore
+      if (!was && begun === project) refuse('The box has next to nothing of the picture in it, or there is less than half a second for it there.'); // prettier-ignore
+      const its_ = was?.id ?? edits.idOf(begun);
+      const now = (from: Project) => its(from, id).zooms!.find((one) => one.id === its_)!;
+      const next = lasts === undefined ? begun : setZoom(begun, id, its_, { to: item.at + now(begun).at + framesOf(lasts) }); // prettier-ignore
+      if (next === project) return already(project, `${its_} is so`);
+      const { at: from, lasts: long, box: on } = now(next);
+      return { project: next, said: `${id} is gone in to from ${seconds(item.at + from)} to ${seconds(item.at + from + long)} s, by the zoom ${its_}: ${on.join(', ')}.` }; // prettier-ignore
+    },
+  ),
+  remove_zoom: doing(
+    'Takes a zoom out',
+    { id: ID, zoom: { is: 'text', words: 'Which it is', needed: true } },
+    (project, { id, zoom }) => {
+      const zooms = zoomsOf(itemIn(project, id).item);
+      if (!zooms.some((one) => one.id === zoom)) wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id)); // prettier-ignore
+      return { project: removeZoom(project, id, zoom), said: `${zoom} is out of ${id}.` };
     },
   ),
   words_come: doing(
