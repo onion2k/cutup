@@ -1,6 +1,6 @@
 # A script fitted to the plan, and the checks beside the video
 
-State: building, part 3 of 4.
+State: landed on main at d309f0e, 2027-01-01.
 
 What came of a review of the editor: a script that was written without a thought to the plan fell into one chapter, and was then
 said to have no hook, no chapters and no close. And what is worth a look was only said as a video was saved, all of it alike.
@@ -12,6 +12,6 @@ said to have no hook, no chapters and no close. And what is worth a look was onl
       missing file can be let be, by `core/letting.ts`, which is kept with the project, until there is more of it. `test/checks.test.ts`.
 - [x] 3. **The list beside the video.** `page/worth.ts`: in the details while nothing is chosen, and again as a video is saved, with what is
       all right, and a button that plays from two seconds before to two seconds after. `smoke/worth.spec.ts`.
-- [ ] 4. The pass.
+- [x] 4. The pass.
 
 Out of scope: a view of its own for the checks; a check of what the words mean; changing the plan by the script.
