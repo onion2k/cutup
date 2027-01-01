@@ -1,3 +1,11 @@
+Cutup, copyright (C) 2026-2027 Chris Neale.
+
+Cutup is free software: you can redistribute it and/or modify it under the terms of version 3 of the GNU General Public License, as published by the
+Free Software Foundation. It is distributed in the hope that it will be useful, but without any warranty, without even the implied warranty of
+merchantability or fitness for a particular purpose. The licence is in gpl-3.0.txt beside this file, and the source is at https://github.com/onion2k/cutup.
+
+What you make with Cutup is yours. What is below was made by others, and keeps its own licence.
+
 Cutup uses transitions from gl-transitions, https://github.com/gl-transitions/gl-transitions, at its commit 938f483.
 
 Bar of light: LightWipe, by gre

@@ -16,3 +16,11 @@ What was posted is written down in a journal, which is offered each video as it 
 An assistant such as Claude Code can do all of this for you while you watch, as `assistants/README.md` says.
 Projects are kept in the browser by themselves, each listed with its picture and its pack and with an address of its own, and go out and in as one file. To run it: `npm install`, then
 `npm run dev`. `plans/mvp.md` says what comes next, and `AGENTS.md` how it is changed.
+
+## Licence
+
+Copyright (C) 2026-2027 Chris Neale.
+
+Cutup is free software under version 3 of the GNU General Public License, and comes with no warranty: `LICENSE` has all of it. You may use it, change it and
+pass it on, and whoever gives out a version of it gives out its source under the same licence. What you make with it is yours. What is in it by others
+keeps its own licence, and `public/licences.txt` says what and whose.

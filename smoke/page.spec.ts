@@ -130,3 +130,20 @@ test('on the page of settings, what each key does has more room than its name', 
     expect(found.over, `at ${width}`).toBe(0);
   }
 });
+
+test('the list of projects says what licence this is under, and what it links to on this page is there', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Projects' }).click();
+  const list = page.getByRole('dialog', { name: 'Projects' });
+  await expect(list.getByRole('link', { name: 'source' })).toHaveAttribute('href', 'https://github.com/onion2k/cutup');
+  const texts = [
+    ['GNU GPL 3.0', 'GNU GENERAL PUBLIC LICENSE'],
+    ['others made parts of it', 'copyright (C) 2026-2027 Chris Neale'],
+  ] as const;
+  for (const [name, says] of texts) {
+    // Read and not gone to, as a browser asks for an icon for a page of plain text, which has none.
+    const to = await list.getByRole('link', { name }).getAttribute('href');
+    expect(await (await page.request.get(to!)).text()).toContain(says);
+  }
+});
