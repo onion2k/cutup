@@ -318,14 +318,18 @@
                 <button type="button" data-kind="image" aria-pressed="false">Pictures</button>
                 <button type="button" data-kind="sound" aria-pressed="false">Sound</button>
               </div>
-              <label class="button"
-                >Put files in the library<input
-                  id="library-files"
-                  type="file"
-                  accept="image/*,video/*,audio/*,.cutupclips"
-                  multiple
-              /></label>
-              <button type="button" data-sounds>Create sounds</button>
+              <div id="folders" class="choices" role="group" aria-label="Folder"></div>
+              <div id="folder-form" hidden></div>
+              <div class="choices">
+                <label class="button"
+                  >Put files in the library<input
+                    id="library-files"
+                    type="file"
+                    accept="image/*,video/*,audio/*,.cutupclips"
+                    multiple
+                /></label>
+                <button type="button" data-sounds>Create sounds</button>
+              </div>
               <p id="library-said" role="status"></p>
               <ul id="library-clips" aria-label="Library"></ul>
               <button id="library-more" type="button" hidden>Show more</button>

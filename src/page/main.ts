@@ -14,7 +14,9 @@ import {
   type FrameId,
   type Media,
   type Project,
+  type Span,
 } from '../core/project';
+import { partShown } from '../core/library';
 import { comingOf, wayOf, isThroughout } from '../core/appearing';
 import { setEvened } from '../core/grading';
 import { captionsIn } from '../core/captions';
@@ -365,6 +367,12 @@ const inspector = createInspector(editor, {
   small: (id) => small.includes(id),
   muting: { has: (id) => muting.has(id), toggle: mute },
   ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, frame },
+  shelve(id) {
+    const item = findItem(editor.project, id)?.item;
+    const of = item && 'media' in item.what ? item.what.media : undefined;
+    const media = editor.project.media.find((one) => one.id === of);
+    if (item && media) shelve(media, partShown(item, media));
+  },
   more: {
     pictures: () => packs?.pictures() ?? [],
     take: async (id) => packs?.take(id),
@@ -397,11 +405,13 @@ const saver = createSaver({
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), ending),
 });
 const guide = createGuide(() => editor.project);
-const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media), (media) => {
+const bin = createBin(editor, timeline, thumbs, say, (media) => !!packs?.lists(media), (media) => shelve(media), (media) => sound.loud(media, framesOf(media))); // prettier-ignore
+/** Keeps a file, or part of one, in the library. */
+function shelve(media: Media, part?: Span): void {
   withLibrary()
-    .then((library) => library.keep(media))
+    .then((library) => library.keep(media, part))
     .then(tell, noLibrary);
-}, (media) => sound.loud(media, framesOf(media))); // prettier-ignore
+}
 const faces = createFaces({
   ...{ project: () => editor.project, fileOf },
   busy: () => plays() || saver.on || editor.busy,
@@ -453,7 +463,7 @@ let shelved: Promise<Library> | undefined;
 const withLibrary = (): Promise<Library> =>
   (shelved ??= Promise.all([import('./library'), withPacks()]).then(([{ createLibrary }, packs]) => {
     library = createLibrary({
-      ...{ store, editor, packs, fileOf, ready, say, busy: plays },
+      ...{ store, editor, packs, fileOf, ready, say, timeline, busy: plays },
       keeping: () => keeping,
       forget(id) {
         sound.close(id);

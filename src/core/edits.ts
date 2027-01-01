@@ -45,6 +45,7 @@ import {
   type Place,
   type Project,
   type What,
+  type Span,
 } from './project';
 import { fitted, shifted, stretched, through, type Varying } from './varying';
 
@@ -300,7 +301,8 @@ export function moveLayer(project: Project, id: string, to: number): Project {
 // Items.
 
 /** What part of a file to begin with, or a title. */
-export type Given = { readonly media: string } | Pick<Title, 'text' | 'style' | 'picture' | 'appears' | 'leaves'>;
+export type Given =
+  { readonly media: string; readonly part?: Span } | Pick<Title, 'text' | 'style' | 'picture' | 'appears' | 'leaves'>;
 
 function whatOf(project: Project, given: Given, kind: Layer['kind']): What | undefined {
   if (!('media' in given)) {
@@ -310,10 +312,12 @@ function whatOf(project: Project, given: Given, kind: Layer['kind']): What | und
   const media = project.media.find(({ id }) => id === given.media);
   if (!media) return undefined;
   if (kind === 'sound')
-    return media.heard ? { kind: 'sound', media: media.id, from: 0, speed: SPEEDS.usual } : undefined;
+    return media.heard
+      ? { kind: 'sound', media: media.id, from: given.part?.from ?? 0, speed: SPEEDS.usual }
+      : undefined;
   if (media.kind === 'sound' || media.kind === 'font') return undefined;
   if (media.kind === 'image') return { kind: 'image', media: media.id };
-  return { kind: 'video', media: media.id, from: 0, speed: SPEEDS.usual };
+  return { kind: 'video', media: media.id, from: given.part?.from ?? 0, speed: SPEEDS.usual };
 }
 
 /**
@@ -341,6 +345,8 @@ export function add(project: Project, layerId: string, given: Given, at?: number
   let lasts = Math.min(
     footageOf(what, project.media),
     what.kind === 'image' || what.kind === 'title' ? STILL : LONGEST,
+    // Of a part no more than that, though there is more of its file to be had after.
+    'speed' in what && 'media' in given && given.part ? Math.floor((given.part.to - given.part.from) / what.speed) : LONGEST, // prettier-ignore
   );
   let from = whole(at ?? 0, 0, LONGEST - 1);
   if (at === undefined && last) {

@@ -3,7 +3,17 @@ import { heardIn, type Heard } from './at';
 import { cardsIn } from './cards';
 import { add, addCard, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
 import { fading } from './fades';
-import { endOf, LONGEST_FADE, overlapAt, RATE, type Item, type Layer, type Place, type Project } from './project';
+import {
+  endOf,
+  LONGEST_FADE,
+  overlapAt,
+  RATE,
+  type Item,
+  type Layer,
+  type Place,
+  type Project,
+  type Span,
+} from './project';
 import type { Varying } from './varying';
 
 /** Whether there is any sound in what an item shows. */
@@ -106,15 +116,16 @@ export const isMusic = ({ media }: Project, { what }: Item): boolean => {
  * Puts a sound file on the timeline. The first that comes to a video with something to see is taken for its music: it is on a
  * layer by itself from the start, ends with the picture, and makes way for speech. Any other goes after what there is.
  */
-export function addSound(project: Project, media: string): Project {
+export function addSound(project: Project, media: string, part?: Span): Project {
+  const given = { media, ...(part ? { part } : {}) };
   const sounds = project.layers.filter(({ kind }) => kind === 'sound');
   const pictures = project.layers.filter(({ kind }) => kind === 'picture');
   const ends = Math.max(0, ...pictures.flatMap(({ items }) => items.slice(-1).map(endOf)));
   const from = sounds.some(({ items }) => !items.length) ? project : addLayer(project, 'sound');
   const layer = from.layers.find(({ kind, items }) => kind === 'sound' && !items.length);
   if (!ends || !layer || sounds.some(({ items }) => items.some((one) => isMusic(project, one))))
-    return sounds[0] ? add(project, sounds[0].id, { media }) : project;
-  const next = add(from, layer.id, { media }, 0);
+    return sounds[0] ? add(project, sounds[0].id, given) : project;
+  const next = add(from, layer.id, given, 0);
   if (next === from) return project;
   const [item] = next.layers.find(({ id }) => id === layer.id)!.items;
   const cut = item!.lasts > ends ? put(next, { [layer.id]: [{ ...item!, lasts: ends }] }) : next;

@@ -11,7 +11,18 @@ import { BACKDROP, cardOf, cardsIn, LATER } from '../core/cards';
 import { checksOf, inWords } from '../core/checks';
 import { setFrame } from '../core/edits';
 import { DOINGS, doAll, MOST_ASKED, type Known } from '../core/doing';
-import { endOf, FRAMES, lengthOf, MOST_SHOTS, PAUSES, RATE, TEMPO, type FrameId, type Project } from '../core/project';
+import {
+  endOf,
+  FRAMES,
+  lengthOf,
+  MOST_SHOTS,
+  PARTS,
+  PAUSES,
+  RATE,
+  TEMPO,
+  type FrameId,
+  type Project,
+} from '../core/project';
 import { filesThatSpeak } from '../core/fromspeech';
 import { COLOURS, isColour, offered, packOf } from '../core/pack';
 import { differs, framesOf, nameOf, seconds, telling } from '../core/telling';
@@ -191,7 +202,7 @@ export function createAssistant({
     return all.find((one) => one.id === name) ?? all.find((one) => one.name === name) ?? refuse(`There is no pack ${shown(name)} here. There is: ${listed(all.map((one) => one.name))}.`); // prettier-ignore
   };
   /** Whether it is a file of the pack that is on, or one of the library, and what either is known by. */
-  const clips = async (find: string) => (await (await library()).all()).filter(({ media, name, words }) => media.kind !== 'font' && `${name} ${words}`.toLowerCase().includes(find)); // prettier-ignore
+  const clips = async (find: string) => (await (await library()).all()).filter(({ media, name, words, folder }) => media.kind !== 'font' && `${name} ${words} ${folder ?? ''}`.toLowerCase().includes(find)); // prettier-ignore
 
   /** One after another, each once what the last began is over. */
   let before: Promise<unknown> = Promise.resolve();
@@ -261,7 +272,7 @@ export function createAssistant({
           }), // prettier-ignore
           transitions: () => looks(TRANSITIONS, only.transitions, find),
           effects: () => looks(EFFECTS, only.effects, find),
-          clips: async () => (await clips(find)).map(({ file, name, words, media, packs }) => ({ id: file.key, name, kind: media.kind, ...(words ? { words } : {}), ...(packs.length ? { packs: packs.map((one) => one.name) } : {}) })), // prettier-ignore
+          clips: async () => (await clips(find)).map(({ file, name, words, media, packs, folder, part }) => ({ id: file.key, name, kind: media.kind, ...(words ? { words } : {}), ...(folder ? { folder } : {}), ...(part ? { from: part.from / PARTS / RATE, to: part.to / PARTS / RATE } : {}), ...(packs.length ? { packs: packs.map((one) => one.name) } : {}) })), // prettier-ignore
           edits: () => Object.entries(DOINGS).flatMap(([name, { words, takes }]) => (name.includes(find) ? [{ do: name, does: words, takes: taken(takes) }] : [])), // prettier-ignore
         };
         const its = await all[of]();

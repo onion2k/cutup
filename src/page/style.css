@@ -888,31 +888,46 @@ details[open]::details-content {
 }
 #library:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 #library > label:first-child {
   display: grid;
   gap: 4px;
 }
-#library > .button,
 #library-more {
   justify-self: start;
 }
 /* Or its input, which nobody sees, would make the page as long as the panel is scrolled. */
-#library > .button {
+#library .button {
   position: relative;
 }
 #library-said:empty,
 #library-clips:empty {
   display: none;
 }
-#library-clips canvas {
-  cursor: default;
+/* One is over a folder that it would be put in. */
+#folders .over {
+  border-color: var(--ink);
+  background: var(--tint);
+}
+#folders button {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#folder-form:not([hidden]),
+#library-clips .part {
+  display: grid;
+  gap: 8px;
+}
+#library-clips canvas:active {
+  cursor: grabbing;
 }
 #library-clips .soft {
   overflow-wrap: anywhere;
 }
-#library-clips :is(video, audio, .words) {
+#library-clips :is(video, audio, .words, .part) {
   grid-column: 1 / -1;
   width: 100%;
 }

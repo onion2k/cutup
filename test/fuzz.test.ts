@@ -533,12 +533,17 @@ function edit(project: Project, random: Random): Done {
     if (layer && random() < 0.1) {
       // From the library: a file by an id that was given out before, and on a layer in the same step.
       const id = `n${project.made + between(random, 1, 3)}`;
-      const has = edits.addMediaAs(project, { kind: 'video', name: 'clip', lasts: between(random, 100, 60_000), width: 160, height: 96, heard: true }, id); // prettier-ignore
-      const next = has === project ? project : edits.add(has, layer.id, { media: id });
+      // All of it, or a part that is a frame at least.
+      const long = between(random, 100, 60_000);
+      const has = edits.addMediaAs(project, { kind: 'video', name: 'clip', lasts: long, width: 160, height: 96, heard: true }, id); // prettier-ignore
+      const starts = between(random, 0, long - 100);
+      const part = random() < 0.5 ? { from: starts, to: between(random, starts + 100, long) } : undefined;
+      const next = has === project ? project : edits.add(has, layer.id, { media: id, ...(part ? { part } : {}) });
       const check = () => {
         if (next === project || next === has) return undefined;
         const [one, ...more] = all(next).filter((its) => !items.some((other) => other.id === its.id));
         if (more.length || !one || !('media' in one.what) || one.what.media !== id) return 'it is not what came';
+        if (part && 'from' in one.what && (one.what.from !== part.from || one.lasts * 100 > part.to - part.from)) return 'it is not that part'; // prettier-ignore
         return next.media.length === project.media.length + 1 ? undefined : 'not one file more';
       };
       return { name: `clip ${id} on ${layer.id}`, next: next === has ? project : next, check };

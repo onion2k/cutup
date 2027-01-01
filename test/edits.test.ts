@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { seenAt } from '../src/core/at';
 import * as edits from '../src/core/edits';
 import { type Project } from '../src/core/project';
+import { addSound } from '../src/core/tools';
 import { files, laid, line, PICTURES, SOUNDS } from './scene';
 
 const { add, addCard, idOf, move, remove, setJoin, setLength, setSpeed, split, trimEnd, trimStart } = edits;
@@ -50,6 +51,25 @@ describe('files put on a layer', () => {
     expect(line(late)).toBe('8900-9000');
     // There is no room left for another.
     expect(add(late, PICTURES, { media: long }, 9000)).toBe(late);
+  });
+});
+
+describe('part of a file put on a layer', () => {
+  const given = (media: string) => ({ media, part: { from: 3000, to: 7550 } });
+  it('is that part alone, in whole frames, with the rest of the file still to be had', () => {
+    const { project, long } = files();
+    const next = add(project, PICTURES, given(long), 0);
+    const item = its(next, idOf(next));
+    expect([item.at, item.lasts, item.what]).toEqual([0, 45, { kind: 'video', media: long, from: 3000, speed: 100 }]);
+    expect(its(trimEnd(next, item.id, 200), item.id).lasts).toBe(200);
+  });
+  it('is so of a sound, also as music under a picture', () => {
+    const { project, song, image } = files();
+    const alone = add(project, SOUNDS, given(song));
+    expect(its(alone, idOf(alone))).toMatchObject({ lasts: 45, what: { from: 3000 } });
+    const under = addSound(add(project, PICTURES, { media: image }), song, given(song).part);
+    const items = under.layers.filter(({ kind }) => kind === 'sound').flatMap(({ items }) => items);
+    expect(items).toMatchObject([{ at: 0, lasts: 45, what: { media: song, from: 3000 } }]);
   });
 });
 

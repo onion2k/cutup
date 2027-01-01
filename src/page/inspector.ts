@@ -69,6 +69,7 @@ export function createInspector(
     small,
     more,
     clipboard,
+    shelve,
     tools,
     hushing,
     beating,
@@ -86,6 +87,8 @@ export function createInspector(
     /** What the pack has for cards. */
     more: Parameters<typeof cardRows>[6];
     clipboard: Clipboard;
+    /** Keeps what of its file an item shows in the library. */
+    shelve: (item: string) => void;
     tools: Tools;
     hushing: Hushing;
     beating: Beating;
@@ -279,6 +282,11 @@ export function createInspector(
     look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
     refresh.push(() => (look.disabled = !clipboard.full));
     add(look);
+    if ('media' in what) {
+      const keeps = button('Keep in the library', () => shelve(id));
+      keeps.title = still ? 'For any other video' : 'This part of its file, for any other video';
+      add(keeps);
+    }
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
   };
 
