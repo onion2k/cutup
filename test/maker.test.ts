@@ -1,19 +1,21 @@
 /** The server that makes sounds: whom it answers, and how it is with a model that fails. What stands in for that is a script. */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answering, createModel, isOurs, makerAt } from '../build/maker';
+import { answering, createModel, hears, isOurs, makerAt, WITH_SOUND } from '../build/maker';
 
 let server: Server;
 let model: ReturnType<typeof createModel>;
 let port = 0;
+let can = true;
 beforeEach(async () => {
   model = createModel(makerAt('smoke/maker.mjs')!);
-  const answer = answering(model);
+  can = true;
+  const answer = answering(model, () => can);
   server = createServer((asked, response) => void answer(asked, response, () => response.end('next')));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   port = (server.address() as AddressInfo).port;
@@ -23,7 +25,7 @@ afterEach(() => {
   server.close();
 });
 /** By node's own means, as `fetch` sets some of these headers itself. */
-const ask = (body: string | undefined, headers: Record<string, string> = {}, path = '/maker') =>
+const ask = (body: string | Buffer | undefined, headers: Record<string, string> = {}, path = '/maker') =>
   new Promise<{ status: number; type: string; body: Buffer }>((resolve, reject) => {
     const own = { host: `localhost:${port}`, origin: `http://localhost:${port}`, 'content-type': 'application/json' };
     const asked = request(
@@ -96,7 +98,7 @@ describe('what makes sounds', () => {
     expect([none, made]).toEqual([undefined, 1]);
   });
   it('answers the page of Cutup on this computer and nobody else', async () => {
-    expect((await ask(undefined)).body.toString()).toBe('{"maker":true}');
+    expect((await ask(undefined)).body.toString()).toBe('{"maker":true,"hears":true}');
     const odd: Record<string, string>[] = [
       { origin: 'https://elsewhere.example' },
       { origin: 'null' },
@@ -119,7 +121,38 @@ describe('what makes sounds', () => {
     for (const body of ['', '{', 'null', wish('x', { seconds: 1e9 }), wish('x'.repeat(9000))])
       expect((await ask(body)).status).toBe(400);
     expect((await ask(undefined, {}, '/makers')).body.toString()).toBe('next');
-    expect((await ask(undefined, {}, '/maker?x')).body.toString()).toBe('{"maker":true}');
+    expect((await ask(undefined, {}, '/maker?x')).body.toString()).toBe('{"maker":true,"hears":true}');
+  });
+  describe('with a sound to go by', () => {
+    const SOUND = Buffer.from('RIFF, a sound\nof two lines');
+    const base = { way: 'like', far: 0.6 };
+    const sent = (says: string, sound: Buffer, more: object = { base }, type = WITH_SOUND) =>
+      ask(Buffer.concat([Buffer.from(`${wish(says, more)}\n`), sound]), { 'content-type': type });
+    it('hands it on as it came, and leaves nothing of it', async () => {
+      const { status, body } = await sent('echo', SOUND);
+      expect([status, body.toString()]).toEqual([200, SOUND.toString()]);
+    });
+    it('refuses one without the other, one that is too large, and what no page of ours sends', async () => {
+      expect((await sent('echo', SOUND, {})).status).toBe(400);
+      expect((await sent('echo', Buffer.alloc(0))).status).toBe(400);
+      expect((await ask(wish('echo', { base }))).status).toBe(400);
+      expect((await sent('echo', Buffer.alloc(60_010_000))).status).toBe(400);
+      expect((await ask(Buffer.alloc(9000, 'x'), { 'content-type': WITH_SOUND })).status).toBe(400);
+      expect((await sent('echo', SOUND, { base }, 'application/x-other')).status).toBe(403);
+    });
+    it('says so where the part that hears is not here, and makes all else', async () => {
+      can = false;
+      expect((await ask(undefined)).body.toString()).toBe('{"maker":true,"hears":false}');
+      expect((await sent('echo', SOUND)).status).toBe(501);
+      expect((await ask(wish('a door'))).status).toBe(200);
+      const at = mkdtempSync(join(tmpdir(), 'maker-test-'));
+      const its = join(at, 'optimized', 'mlx', 'models', 'mlx');
+      expect(hears(['python', 'maker.py', at])).toBe(false);
+      mkdirSync(its, { recursive: true });
+      writeFileSync(join(its, 'same_l_encoder_f32.npz'), '');
+      expect(hears(['python', 'maker.py', at])).toBe(true);
+      rmSync(at, { recursive: true });
+    });
   });
   it('is not there where nothing is, or where that is wished', () => {
     expect(makerAt('none')).toBeUndefined();

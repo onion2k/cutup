@@ -3193,6 +3193,34 @@ button.head[aria-pressed='true'] {
 #sounding .wave[hidden] {
   display: none;
 }
+#sounding .wave.drawn {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#sounding .marked {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px solid;
+  border-width: 0 2px;
+  background: color-mix(in srgb, currentcolor 22%, transparent);
+  pointer-events: none;
+}
+#sounding .marked[hidden],
+#sounding .redoing[hidden],
+#sounding .asked[hidden] {
+  display: none;
+}
+#sounding .redoing,
+#sounding .asked {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+#sounding .asked {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
 #sounding .wave svg {
   display: block;
   width: 100%;

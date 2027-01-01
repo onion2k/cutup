@@ -14,7 +14,11 @@ export interface Pacing {
   /** What was heard in it, or nothing where it could not be read. */
   heard(its: Heard | undefined): void;
   show(pace: PaceId): void;
+  /** Marks a part of it, in seconds, which can be drawn with a mouse or a finger where somebody is to be told of it. */
+  mark(part: readonly [from: number, to: number] | undefined, drawn?: (from: number, to: number) => void): void;
 }
+/** How far a press goes before it is a drag, in pixels. */
+const DRAG = 4;
 /** As many strokes as it is drawn with, and how high it is, by which all of it is drawn to any size. */
 const [STROKES, HIGH] = [240, 100];
 
@@ -26,11 +30,13 @@ export function createPacing(player: HTMLAudioElement, first: PaceId): Pacing {
     return one;
   };
   const [element, wave, flags, line, words] = [made('div', 'pacing'), made('div', 'wave'), made('div', 'flags'), made('div', 'line'), made('p', 'soft')]; // prettier-ignore
+  const marked = made('div', 'marked');
   const svg = drawn('svg', '');
   svg.setAttribute('preserveAspectRatio', 'none');
   const [bands, now, sound, beats, turns] = [drawn('path', 'bands'), drawn('path', 'now'), drawn('path', 'loud'), drawn('path', 'beats'), drawn('path', 'turns')]; // prettier-ignore
   svg.append(bands, now, sound, beats, turns);
-  wave.append(svg, flags, line);
+  marked.hidden = true;
+  wave.append(svg, marked, flags, line);
   wave.setAttribute('role', 'img');
   wave.hidden = true;
   words.textContent = 'Listening for its changes and its beat…';
@@ -56,9 +62,36 @@ export function createPacing(player: HTMLAudioElement, first: PaceId): Pacing {
     if (!player.paused && element.isConnected) requestAnimationFrame(go);
   };
   for (const one of ['play', 'pause', 'seeked', 'ended']) player.addEventListener(one, go);
-  wave.addEventListener('click', ({ clientX }) => {
+  const timeAt = (x: number) => {
     const { left, width } = wave.getBoundingClientRect();
-    player.currentTime = Math.max(0, Math.min(1, (clientX - left) / width)) * whole();
+    return Math.max(0, Math.min(1, (x - left) / width)) * whole();
+  };
+  let part: readonly [number, number] | undefined;
+  let drawing: ((from: number, to: number) => void) | undefined;
+  /** Where the press began, and whether it has become a drag, after which it is no click. */
+  let pressed: number | undefined;
+  let dragged = false;
+  wave.addEventListener('pointerdown', (event) => {
+    dragged = false;
+    if (!drawing || event.button) return;
+    pressed = event.clientX;
+    wave.setPointerCapture(event.pointerId);
+  });
+  wave.addEventListener('pointermove', ({ clientX }) => {
+    if (pressed === undefined || !drawing) return;
+    dragged ||= Math.abs(clientX - pressed) >= DRAG;
+    if (dragged) drawing(timeAt(Math.min(pressed, clientX)), timeAt(Math.max(pressed, clientX)));
+  });
+  for (const one of ['pointerup', 'pointercancel']) wave.addEventListener(one, () => (pressed = undefined));
+  const showPart = () => {
+    marked.hidden = !part || !its;
+    if (!part || !its) return;
+    marked.style.left = `${(100 * part[0]) / whole()}%`;
+    marked.style.width = `${(100 * (Math.min(whole(), part[1]) - part[0])) / whole()}%`;
+  };
+  wave.addEventListener('click', ({ clientX }) => {
+    if (dragged) return;
+    player.currentTime = timeAt(clientX);
     void player.play().catch(() => undefined);
   });
 
@@ -101,6 +134,12 @@ export function createPacing(player: HTMLAudioElement, first: PaceId): Pacing {
         }),
       );
       show();
+      showPart();
+    },
+    mark(to, drawn) {
+      [part, drawing] = [to, drawn];
+      wave.classList.toggle('drawn', !!drawn);
+      showPart();
     },
     show(to) {
       pace = to;
