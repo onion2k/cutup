@@ -1,6 +1,6 @@
 # How words come
 
-State: building, part 11 of 11.
+State: landed on main at d52c830, 2027-01-01.
 
 Agreed 2026-12-31. Facts hold on `7722637`. The words of any card, and of captions, can come on in one of several ways, by the letter, by the word or all at once. Without one they are there at once, as they were.
 
