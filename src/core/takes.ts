@@ -27,10 +27,69 @@ export interface Wish {
   readonly says: string;
   readonly seconds: number;
   readonly seed: number;
+  /** What is done with the sound that is sent along with it. Without one it is made from its words alone. */
+  readonly base?: Base;
+}
+/** What can be done with a take, each in seconds of it: a part made again, going on from a moment, or others that are like it. */
+export type Base =
+  | { readonly way: 'redo'; readonly from: number; readonly to: number }
+  | { readonly way: 'longer'; readonly from: number }
+  | { readonly way: 'like'; readonly far: number };
+export type Way = Base['way'];
+export const WAYS: Readonly<Record<Way, string>> = {
+  redo: 'Redo a part',
+  longer: 'Make longer',
+  like: 'More like this',
+};
+/** The least of a sound that is made again or added, in seconds. */
+export const LEAST_PART = 1;
+/** How far from a take another is, as the model has it: nought would be the same again, and 1 has nothing of it. */
+export const FARS: readonly (readonly [far: number, words: string])[] = [
+  [0.4, 'Close to it'],
+  [0.6, 'Some way off'],
+  [0.8, 'Far off'],
+];
+const [NEAREST, FARTHEST] = [0.1, 1];
+/** How much of its end is made again where a take goes on, as it mostly comes to an end there, in seconds. */
+const ENDING = 8;
+
+/** What can be done with a take that lasts so many seconds. An effect is too short for the other two. */
+export function waysOf(make: Making, lasts: number): readonly Way[] {
+  if (make === 'effect') return ['like'];
+  const ways: Way[] = lasts >= 2 * LEAST_PART ? ['redo'] : [];
+  if (lasts + LEAST_PART <= MAKES.music.most) ways.push('longer');
+  return [...ways, 'like'];
+}
+/** What each begins with, for a take that lasts so many seconds: of a part, the third quarter of it. */
+export function usualBase(way: Way, lasts: number): Base {
+  const tenth = (at: number) => Math.floor(at * 10) / 10;
+  if (way === 'like') return { way, far: FARS[1]![0] };
+  if (way === 'longer') return { way, from: tenth(Math.max(lasts / 2, lasts - ENDING)) };
+  const from = tenth(lasts / 2);
+  return { way, from, to: Math.min(tenth(lasts), Math.max(from + LEAST_PART, tenth(lasts * 0.75))) };
+}
+/** What a take came from, for whoever reads it. */
+export function baseSaid(base: Base, name: string): string {
+  if (base.way === 'redo') return `${name}, with ${base.from.toFixed(1)} to ${base.to.toFixed(1)} s made again.`;
+  if (base.way === 'longer') return `${name}, going on from ${base.from.toFixed(1)} s.`;
+  const nearest = FARS.reduce((a, b) => (Math.abs(b[0] - base.far) < Math.abs(a[0] - base.far) ? b : a));
+  return `Like ${name}, ${nearest[1].toLowerCase()}.`;
+}
+function baseFrom(value: unknown, make: Making, seconds: number): Base | { readonly refused: string } {
+  const { way, from, to, far } = loose(value) ?? {};
+  const within = (at: unknown, least: number, most: number): at is number => typeof at === 'number' && at >= least && at <= most; // prettier-ignore
+  if (way === 'like')
+    return within(far, NEAREST, FARTHEST) ? { way, far } : { refused: 'It does not say how far off it is to be.' };
+  if (way !== 'redo' && way !== 'longer') return { refused: 'What is to be done with the sound is not known.' };
+  if (make !== 'music') return { refused: 'That can be done with music alone.' };
+  if (!within(from, 0, seconds - LEAST_PART)) return { refused: 'It begins nowhere in the sound.' };
+  if (way === 'longer') return { way, from };
+  // A tenth and a tenth are not always two.
+  return within(to, from + LEAST_PART - 1e-6, seconds) ? { way, from, to } : { refused: 'It ends nowhere in the sound, or too soon.' }; // prettier-ignore
 }
 /** What was asked for by anyone at all, or why it is refused. */
 export function wishFrom(value: unknown): Wish | { readonly refused: string } {
-  const { make, says, seconds, seed } = loose(value) ?? {};
+  const { make, says, seconds, seed, base } = loose(value) ?? {};
   if (typeof make !== 'string' || !Object.hasOwn(MAKES, make)) return { refused: 'It is neither music nor an effect.' };
   const { least, most } = MAKES[make as Making];
   const words = (typeof says === 'string' ? says.slice(0, LONGEST_WISH) : '').replace(/\s+/g, ' ').trim();
@@ -39,7 +98,10 @@ export function wishFrom(value: unknown): Wish | { readonly refused: string } {
     return { refused: `It is to last from ${least} to ${most} seconds.` };
   if (!Number.isInteger(seed) || (seed as number) < 0 || (seed as number) >= MOST_SEED)
     return { refused: 'Its seed is no whole number that can be had.' };
-  return { make: make as Making, says: words, seconds: seconds as number, seed: seed as number };
+  const wish = { make: make as Making, says: words, seconds: seconds as number, seed: seed as number };
+  if (base === undefined) return wish;
+  const its = baseFrom(base, wish.make, wish.seconds);
+  return 'refused' in its ? its : { ...wish, base: its };
 }
 
 /** A way to begin: what it is called, and how it is to sound, which is there to be changed. */

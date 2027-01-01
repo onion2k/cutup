@@ -147,6 +147,147 @@ test('music that cannot be read says so, and an effect has nothing of it', async
   await expect(takes(page).first().locator('.pacing')).toHaveCount(0);
 });
 
+interface Sent {
+  readonly base?: unknown;
+  readonly seconds: number;
+  readonly says: string;
+  /** How many bytes of sound came after the wish. */
+  readonly sound: number;
+}
+/** What is sent from now on, asked of the page itself, as no browser tells of a file that is sent. */
+const sent = async (page: Page) => {
+  const all: Sent[] = [];
+  await page.exposeFunction('wasSent', (one: Sent) => void all.push(one));
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (to, how) => {
+      if (how?.method === 'POST') {
+        const bytes = new Uint8Array(await new Response(how.body).arrayBuffer());
+        const ends = bytes.indexOf(10);
+        const wish = JSON.parse(new TextDecoder().decode(ends < 0 ? bytes : bytes.subarray(0, ends))) as object;
+        (window as unknown as { wasSent: (one: object) => void }).wasSent({ ...wish, sound: ends < 0 ? 0 : bytes.length - ends - 1 }); // prettier-ignore
+      }
+      return real(to, how);
+    };
+  });
+  return all;
+};
+const fill = async (row: Locator, to: string) => {
+  await row.fill(to);
+  await row.press('Tab');
+};
+
+test('a part of a take is made again, marked on its picture, and the take stays', async ({ page }) => {
+  await makes(page, PARTS);
+  const all = await sent(page);
+  await begin(page);
+  await create(page);
+  const first = takes(page).last();
+  const wave = first.getByRole('img', { name: /^How it would be cut/ });
+  await expect(wave).toBeVisible();
+  await expect(wave.locator('.marked')).toBeHidden();
+  await first.getByRole('button', { name: 'Redo a part' }).click();
+  await expect(wave.locator('.marked')).toBeVisible();
+  const box = async () => (await wave.boundingBox())!;
+  const from = first.getByRole('spinbutton', { name: 'From' });
+  const to = first.getByRole('spinbutton', { name: 'To', exact: true });
+  expect([await from.inputValue(), await to.inputValue()]).toEqual(['10', '15']);
+  // Drawn from right to left, which comes to the same.
+  await wave.scrollIntoViewIfNeeded();
+  const { x, y, width } = await box();
+  await page.mouse.move(x + width * 0.4, y + 20);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.2, y + 30, { steps: 4 });
+  await page.mouse.up();
+  expect(Math.abs(Number(await from.inputValue()) - 4)).toBeLessThan(0.15);
+  expect(Math.abs(Number(await to.inputValue()) - 8)).toBeLessThan(0.15);
+  // That was no press, which would have played it.
+  expect(await first.locator('audio').evaluate((one: HTMLAudioElement) => [one.paused, one.currentTime])).toEqual([true, 0]); // prettier-ignore
+  await fill(from, '5');
+  await fill(to, '5.2');
+  // The other makes way, as less than a second cannot be made.
+  expect([await from.inputValue(), await to.inputValue()]).toEqual(['4.2', '5.2']);
+  const mark = (await wave.locator('.marked').boundingBox())!;
+  expect(Math.abs((mark.x - (await box()).x) / width - 0.21)).toBeLessThan(0.01);
+  await first.getByLabel('How it is to sound').fill('a drum break');
+  await first.getByRole('button', { name: 'Create 2 takes' }).click();
+  await expect(takes(page)).toHaveCount(3);
+  await expect(takes(page).first()).toContainText('Parts 1, with 4.2 to 5.2 s made again. a drum break');
+  await expect(takes(page).first().getByLabel('Name', { exact: true })).toHaveValue('Parts 3');
+  expect(all.slice(1)).toEqual([1, 2].map(() => expect.objectContaining({ base: { way: 'redo', from: 4.2, to: 5.2 }, seconds: 20, says: 'a drum break', sound: PARTS.length }) as unknown)); // prettier-ignore
+  // It lies open still, for another try, and one that is opened beneath another take closes it.
+  await expect(wave.locator('.marked')).toBeVisible();
+  await takes(page).first().getByRole('button', { name: 'Make longer' }).click();
+  await expect(wave.locator('.marked')).toBeHidden();
+});
+
+test('a take is made longer, and others like it, with what an effect is for', async ({ page }) => {
+  const all = await sent(page);
+  await begin(page);
+  const on = sounds(page);
+  await on.getByLabel('How it is to sound').fill('slow piano');
+  await fill(on.getByRole('spinbutton', { name: 'Length' }), '12');
+  await fill(on.getByRole('spinbutton', { name: 'Takes' }), '1');
+  await on.getByRole('button', { name: 'Create 1 take' }).click();
+  const music = takes(page).last();
+  await music.getByRole('button', { name: 'Make longer' }).click();
+  await fill(music.getByRole('spinbutton', { name: 'Go on from' }), '9.5');
+  await fill(music.getByRole('spinbutton', { name: 'New length' }), '20');
+  await fill(music.getByRole('spinbutton', { name: 'Takes' }), '1');
+  await music.getByRole('button', { name: 'Create 1 take' }).click();
+  await expect(takes(page)).toHaveCount(2);
+  await expect(takes(page).first()).toContainText('Slow piano 1, going on from 9.5 s. slow piano');
+  await expect.poll(() => takes(page).first().locator('audio').evaluate((one: HTMLAudioElement) => Math.round(one.duration))).toBe(20); // prettier-ignore
+
+  await on.getByRole('button', { name: 'Effect' }).click();
+  await on.getByLabel('Start from').selectOption('Pop');
+  await on.getByRole('button', { name: 'Create 1 take' }).first().click(); // prettier-ignore
+  await expect(takes(page)).toHaveCount(3);
+  const pop = takes(page).first();
+  await expect(pop.getByRole('button', { name: 'Redo a part' })).toHaveCount(0);
+  await pop.getByRole('button', { name: 'More like this' }).click();
+  await pop.getByLabel('How far off').selectOption('Close to it');
+  await pop.getByRole('button', { name: 'Create 2 takes' }).click();
+  await expect(takes(page)).toHaveCount(5);
+  await expect(takes(page).first()).toContainText('Like Pop 1, close to it.');
+  expect(all.map(({ base, seconds, sound }) => [base, seconds, sound > 1000])).toEqual([
+    [undefined, 12, false],
+    [{ way: 'longer', from: 9.5 }, 20, true],
+    [undefined, 1, false],
+    [{ way: 'like', far: 0.4 }, expect.any(Number), true],
+    [{ way: 'like', far: 0.4 }, expect.any(Number), true],
+  ]);
+  // It is for the same transitions as the one it came from.
+  await takes(page).first().getByRole('button', { name: 'Keep in the library' }).click();
+  await expect(said(page)).toHaveText(/is in the library\.$/);
+  await on.getByRole('button', { name: 'Back to editing' }).click();
+  await expect(page.locator('#library-clips')).toContainText('for Pop');
+});
+
+test('what goes on from a take can be stopped there, and is not offered where nothing hears it', async ({ page }) => {
+  await begin(page);
+  const on = sounds(page);
+  await on.getByLabel('How it is to sound').fill('slow');
+  await fill(on.getByRole('spinbutton', { name: 'Takes' }), '1');
+  await on.getByRole('button', { name: 'Create 1 take' }).click();
+  await expect(takes(page)).toHaveCount(1);
+  const mine = takes(page).first();
+  await mine.getByRole('button', { name: 'More like this' }).click();
+  await mine.getByRole('button', { name: 'Create 2 takes' }).click();
+  await mine.getByRole('button', { name: 'Stop' }).click();
+  await expect(mine.getByRole('button', { name: 'Create 2 takes' })).toBeEnabled();
+  await expect(takes(page)).toHaveCount(1);
+  await expect(on.getByText('same_l_encoder_f32.npz')).toBeHidden();
+  // As of a server whose model lacks that part.
+  await page.route('**/maker', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { maker: true, hears: false } }) : route.continue())); // prettier-ignore
+  await page.reload();
+  await begin(page);
+  await create(page);
+  await expect(takes(page)).toHaveCount(1);
+  await expect(on.getByText('same_l_encoder_f32.npz')).toBeVisible();
+  await expect(takes(page).getByRole('button', { name: 'More like this' })).toBeHidden();
+});
+
 test('it can be stopped, says what went wrong, and goes on', async ({ page, wrong }) => {
   await begin(page);
   const on = sounds(page);
@@ -224,6 +365,9 @@ for (const [width, height] of [
     await on.getByLabel('Start from').selectOption('Bright');
     await on.getByRole('button', { name: 'Create 3 takes' }).click();
     await expect(takes(page)).toHaveCount(3);
+    await takes(page).first().getByRole('button', { name: 'Redo a part' }).click();
+    await expect(takes(page).first().locator('.marked')).toBeVisible();
+    if (process.env.SHOTS) await takes(page).first().scrollIntoViewIfNeeded();
     if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/sounds-${width}.png`, await page.screenshot());
     expect(await on.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
   });

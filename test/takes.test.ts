@@ -2,7 +2,19 @@
 import { describe, expect, it } from 'vitest';
 import { CUE_IDS } from '../src/core/cues';
 import { MOMENTS } from '../src/core/mix';
-import { hitOf, IDEAS, LONGEST_WISH, MAKES, MOST_SEED, takeName, wishFrom } from '../src/core/takes';
+import {
+  baseSaid,
+  FARS,
+  hitOf,
+  IDEAS,
+  LONGEST_WISH,
+  MAKES,
+  MOST_SEED,
+  takeName,
+  usualBase,
+  waysOf,
+  wishFrom,
+} from '../src/core/takes';
 
 const WISH = { make: 'effect', says: ' A  door\nshuts ', seconds: 3, seed: 7 };
 
@@ -28,6 +40,57 @@ describe('what is asked for', () => {
       for (const { says, seconds = MAKES[make].usual } of IDEAS[make])
         expect(wishFrom({ make, says, seconds, seed: 0 })).toEqual({ make, says, seconds, seed: 0 });
     expect(IDEAS.effect.map(({ of }) => of)).toEqual(CUE_IDS);
+  });
+});
+
+describe('going on from a take', () => {
+  const music = { make: 'music', says: 'x', seconds: 30, seed: 1 };
+  const asked = (base: unknown, more = {}) => wishFrom({ ...music, ...more, base });
+  it('is read with what it says and nothing else', () => {
+    expect(asked({ way: 'redo', from: 4, to: 8.5, far: 1, of: '/etc/passwd' })).toEqual({ ...music, base: { way: 'redo', from: 4, to: 8.5 } }); // prettier-ignore
+    expect(asked({ way: 'longer', from: 22, to: 3 })).toEqual({ ...music, base: { way: 'longer', from: 22 } });
+    expect(asked({ way: 'like', far: 0.6 }, { make: 'effect', seconds: 3 })).toMatchObject({ base: { way: 'like', far: 0.6 } }); // prettier-ignore
+  });
+  it('is refused where it is nowhere in the sound, too short, or not of music', () => {
+    const odd = [
+      ...[null, 3, 'redo', {}, { way: 'toString' }, { way: 'redo' }, { way: 'redo', from: 4 }],
+      ...[
+        { way: 'redo', from: -1, to: 4 },
+        { way: 'redo', from: 4, to: 4.9 },
+        { way: 'redo', from: 8, to: 4 },
+      ],
+      ...[
+        { way: 'redo', from: 28, to: 30.1 },
+        { way: 'redo', from: NaN, to: 4 },
+        { way: 'redo', from: '1', to: 4 },
+      ],
+      ...[{ way: 'longer', from: 29.5 }, { way: 'longer' }, { way: 'like' }],
+      ...[
+        { way: 'like', far: 0 },
+        { way: 'like', far: 1.1 },
+        { way: 'like', far: NaN },
+      ],
+    ];
+    for (const base of odd) expect(asked(base), JSON.stringify(base)).toHaveProperty('refused');
+    expect(asked({ way: 'redo', from: 1, to: 2 }, { make: 'effect', seconds: 3 })).toHaveProperty('refused');
+    // 1.1 and 1 are a hair more than 2.1.
+    expect(asked({ way: 'redo', from: 1.1, to: 2.1 })).not.toHaveProperty('refused');
+  });
+  it('is offered where there is room for it, and begins with what can be asked', () => {
+    expect([waysOf('effect', 3), waysOf('music', 60), waysOf('music', 179.5), waysOf('music', 1.5)]).toEqual([['like'], ['redo', 'longer', 'like'], ['redo', 'like'], ['longer', 'like']]); // prettier-ignore
+    expect(usualBase('redo', 60)).toEqual({ way: 'redo', from: 30, to: 45 });
+    expect(usualBase('longer', 60)).toEqual({ way: 'longer', from: 52 });
+    expect(usualBase('longer', 10)).toEqual({ way: 'longer', from: 5 });
+    for (let lasts = 2; lasts < 180; lasts += 0.37)
+      for (const way of waysOf('music', lasts)) {
+        const seconds = way === 'longer' ? Math.ceil(lasts + 1) : Math.ceil(lasts);
+        expect(wishFrom({ ...music, seconds: Math.max(10, Math.min(180, seconds)), base: usualBase(way, lasts) }), `${way} ${lasts}`).not.toHaveProperty('refused'); // prettier-ignore
+      }
+  });
+  it('says what it came from', () => {
+    expect(baseSaid({ way: 'redo', from: 4, to: 8.5 }, 'Bright 1')).toBe('Bright 1, with 4.0 to 8.5 s made again.');
+    expect(baseSaid({ way: 'longer', from: 52 }, 'Bright 1')).toBe('Bright 1, going on from 52.0 s.');
+    expect(FARS.map(([far]) => baseSaid({ way: 'like', far }, 'Pop 2'))).toEqual(['Like Pop 2, close to it.', 'Like Pop 2, some way off.', 'Like Pop 2, far off.']); // prettier-ignore
   });
 });
 

@@ -8,7 +8,7 @@
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,8 +18,10 @@ import { wishFrom, type Wish } from '../src/core/takes';
 
 /** Where it is asked, beside the page. */
 export const ASKED = '/maker';
-/** The most that a question can be, in bytes. */
-const LONGEST = 8_000;
+/** The most that a question can be, in bytes, and the sound that comes after it, which is three minutes as large as we make them. */
+const [LONGEST, LARGEST] = [8_000, 60_000_000];
+/** What a question is that has a sound after it: a line of text, and then the file. A page elsewhere would have to ask to send it. */
+export const WITH_SOUND = 'application/x-cutup-sound';
 /** How long what runs the model waits for more, and how long one take can need. */
 const [IDLE, PATIENCE] = [5 * 60_000, 10 * 60_000];
 
@@ -32,6 +34,12 @@ export function makerAt(said = process.env.CUTUP_SOUNDS): readonly [command: str
   return existsSync(python) ? [python, '-u', resolve('build/maker.py'), place] : undefined;
 }
 
+/** Whether what runs the model can go by a sound: that takes a part of it which came later than the rest. */
+export function hears([, ...args]: readonly string[]): boolean {
+  const place = args.at(-1)!;
+  return /\.mjs$/.test(place) || existsSync(join(place, 'optimized', 'mlx', 'models', 'mlx', 'same_l_encoder_f32.npz'));
+}
+
 /** Whether it is the page itself that asks, and not another site that is open in the same browser, or somebody elsewhere. */
 export function isOurs({ headers, method, socket }: Pick<IncomingMessage, 'headers' | 'method' | 'socket'>): boolean {
   const { host = '', origin } = headers;
@@ -41,7 +49,7 @@ export function isOurs({ headers, method, socket }: Pick<IncomingMessage, 'heade
   const site = headers['sec-fetch-site'];
   if (site !== undefined && site !== 'same-origin') return false;
   if (method === 'GET') return origin === undefined || origin === `http://${host}`;
-  return origin === `http://${host}` && /^application\/json\b/.test(headers['content-type'] ?? '');
+  return origin === `http://${host}` && /^application\/(json|x-cutup-sound)\b/.test(headers['content-type'] ?? '');
 }
 
 /** The model, which is begun as it is first asked and let go of once nobody has asked for a while. One take is made at a time. */
@@ -91,11 +99,13 @@ export function createModel([command, ...args]: readonly [string, ...string[]], 
     });
     return (child = mine);
   };
-  const one = async (wish: Wish): Promise<Buffer> => {
+  const one = async (wish: Wish, sound?: Buffer): Promise<Buffer> => {
     clearTimeout(rest);
     const its = begin();
     const to = join(folder!, `${++made}.wav`);
+    const of = sound && `${to}.of`;
     try {
+      if (of) await writeFile(of, sound);
       const told = await new Promise<{ done?: boolean; wrong?: string }>((resolve) => {
         const slow = setTimeout(() => {
           stop();
@@ -105,13 +115,13 @@ export function createModel([command, ...args]: readonly [string, ...string[]], 
           clearTimeout(slow);
           resolve(of);
         };
-        its.stdin!.write(`${JSON.stringify({ ...wish, to })}\n`);
+        its.stdin!.write(`${JSON.stringify({ ...wish, to, of })}\n`);
       });
       answer = undefined;
       if (!told.done) throw new Error(told.wrong ?? 'The model gave nothing.');
       return await readFile(await smaller(to));
     } finally {
-      for (const path of [to, `${to}.mp3`]) rmSync(path, { force: true });
+      for (const path of [to, `${to}.mp3`, `${to}.of`]) rmSync(path, { force: true });
       if (child) {
         rest = setTimeout(stop, idle);
         rest.unref();
@@ -121,8 +131,8 @@ export function createModel([command, ...args]: readonly [string, ...string[]], 
   return {
     stop,
     /** Makes one after those that were asked for before it, unless nobody waits for it any more by then. */
-    make(wish: Wish, wanted: () => boolean): Promise<Buffer | undefined> {
-      const mine = last.then(() => (wanted() ? one(wish) : undefined));
+    make(wish: Wish, wanted: () => boolean, sound?: Buffer): Promise<Buffer | undefined> {
+      const mine = last.then(() => (wanted() ? one(wish, sound) : undefined));
       last = mine.catch(() => undefined);
       return mine;
     },
@@ -144,23 +154,29 @@ async function smaller(path: string): Promise<string> {
   return path;
 }
 
-async function bodyOf(request: IncomingMessage): Promise<unknown> {
+/** What was asked, and the sound that came with it, or nothing of what is no question. */
+async function bodyOf(request: IncomingMessage): Promise<{ readonly wish?: unknown; readonly sound?: Buffer }> {
+  const has = request.headers['content-type']!.startsWith(WITH_SOUND);
   const parts: Buffer[] = [];
   let length = 0;
   for await (const part of request as AsyncIterable<Buffer>) {
     length += part.length;
-    if (length > LONGEST) return undefined;
+    if (length > LONGEST + (has ? LARGEST : 0)) return {};
     parts.push(part);
   }
+  const all = Buffer.concat(parts);
+  const ends = has ? all.indexOf('\n') : all.length;
+  if (ends < 0 || ends > LONGEST) return {};
   try {
-    return JSON.parse(Buffer.concat(parts).toString()) as unknown;
+    const wish = JSON.parse(all.subarray(0, ends).toString()) as unknown;
+    return has ? { wish, sound: all.subarray(ends + 1) } : { wish };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 /** Answers at `ASKED`, and leaves all else to whoever is next. */
-export function answering(model: Pick<ReturnType<typeof createModel>, 'make'>) {
+export function answering(model: Pick<ReturnType<typeof createModel>, 'make'>, can: () => boolean) {
   return async (request: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> => {
     if (request.url?.split('?')[0] !== ASKED) return next();
     const say = (status: number, of: object) => {
@@ -168,14 +184,17 @@ export function answering(model: Pick<ReturnType<typeof createModel>, 'make'>) {
       response.end(JSON.stringify(of));
     };
     if (!isOurs(request)) return say(403, { wrong: 'Only the page of Cutup on this computer can ask.' });
-    if (request.method === 'GET') return say(200, { maker: true });
+    if (request.method === 'GET') return say(200, { maker: true, hears: can() });
     if (request.method !== 'POST') return say(405, { wrong: 'It is asked by POST.' });
-    const wish = wishFrom(await bodyOf(request));
+    const { wish: said, sound: of } = await bodyOf(request);
+    const wish = wishFrom(said);
     if ('refused' in wish) return say(400, { wrong: wish.refused });
+    if (!wish.base !== !of?.length) return say(400, { wrong: 'A sound goes with what is to be done with it.' });
+    if (of && !can()) return say(501, { wrong: 'The part of the model that hears is not on this computer.' });
     let here = true;
     response.on('close', () => (here = false));
     try {
-      const sound = await model.make(wish, () => here);
+      const sound = await model.make(wish, () => here, of);
       if (!sound || !here) return;
       const type = sound.subarray(0, 4).toString('latin1') === 'RIFF' ? 'audio/wav' : 'audio/mpeg';
       response.writeHead(200, { 'Content-Type': type, 'Content-Length': sound.length, 'Cache-Control': 'no-store' });
@@ -195,7 +214,7 @@ export function maker(): Plugin {
   }) => {
     if (!at) return;
     const model = createModel(at);
-    server.middlewares.use(answering(model));
+    server.middlewares.use(answering(model, () => hears(at)));
     process.once('exit', model.stop);
     // Each can come twice, as npx hands on what the terminal sent to both, so it is listened for to the end.
     process.on('SIGTERM', model.stop);
