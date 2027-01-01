@@ -333,6 +333,10 @@ describe('the words of the one before', () => {
     expect(title(titledAfter(next, late))).toBe('');
     const typed = changeShot(late, one, { says: 'A new one. It is.' });
     expect(title(titledAfter(late, typed))).toBe('A new one');
+    // Where no title is to say it, it is the very same project, or it would be a step back that does nothing.
+    const bare = addShot(files().project, { says: 'One.' });
+    const other = changeShot(bare, idOf(bare), { says: 'Two.' });
+    expect(titledAfter(bare, other)).toBe(other);
     // One that somebody has left empty, over a script that was there, stays so.
     const own = setTitle(project, items(project)[0]!.id, { text: '' });
     expect(titledAfter(own, changeShot(own, one, { says: 'Other.' }))).toEqual(changeShot(own, one, { says: 'Other.' })); // prettier-ignore

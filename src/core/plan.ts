@@ -200,10 +200,10 @@ export function titledAfter(before: Project, next: Project): Project {
     return beginning(waits < 0 ? all : all.slice(0, waits));
   });
   if (!now || was === now || now.length > LONGEST_TITLE) return next;
+  const says = ({ what }: Item) => isTitleOf(what, 'title') && what.kind === 'title' && what.text === was;
+  if (!next.layers.some(({ items }) => items.some(says))) return next;
   const retitled = (item: Item): Item =>
-    isTitleOf(item.what, 'title') && item.what.kind === 'title' && item.what.text === was
-      ? { ...item, what: { ...item.what, text: now } }
-      : item;
+    says(item) && item.what.kind === 'title' ? { ...item, what: { ...item.what, text: now } } : item;
   return { ...next, layers: next.layers.map((layer) => ({ ...layer, items: layer.items.map(retitled) })) };
 }
 
