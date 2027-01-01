@@ -138,6 +138,10 @@ test('music is not cut by it, and it says where there is no room', async ({ page
   await take();
   await expect(press(page, 'Record again, shot 1')).toBeVisible();
   expect((await heard(page)).map((items) => items.map(({ shot }) => !!shot))).toEqual([[false], [true]]);
+  // Among the files it has a place of its own, and the music stays on show.
+  const kinds = page.locator('#sorts').getByRole('button', { includeHidden: true });
+  await expect(kinds.filter({ hasText: 'Voices' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#bin li:not([hidden]) .name')).toHaveText(['sound.mp4']);
 
   const layers = [1, 2].map((id) => ({ id: `n${id}`, kind: 'sound', items: [{ id: `n${id + 2}`, at: 0, lasts: 9, what: { kind: 'sound', media: song } }] })); // prettier-ignore
   await page.evaluate((layers) => {

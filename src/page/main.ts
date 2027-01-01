@@ -646,6 +646,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
     }
   }
   editor.settle(OPEN);
+  bin.came(ids!);
   return { ids: ids!, wrong: wrong!.join(' ') };
 }
 
