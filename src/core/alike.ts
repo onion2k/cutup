@@ -120,7 +120,8 @@ export function alike(project: Project, packed: Packed, ready: Ready, { joins }:
     if (got.full) [cut, full] = [looks, true];
     // Where a voice is waited for, lining up has the last word.
     const next = lined ? sameAs(cut, lineUp(got.next, { cards: false })) : got.next;
-    if (next === cut || got.full) break;
+    // What is seen stays where it was, as a voice holds it there, so what goes along with it is not to be moved either.
+    if (next === cut || got.full || JSON.stringify(pictures(next)) === JSON.stringify(pictures(cut))) break;
     cut = next;
   }
   const next = withMusic(looks, cut);
