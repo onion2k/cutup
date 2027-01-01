@@ -32,19 +32,11 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-**The limit has been 1,000 KB since 1 January 2027,** on the owner's word, so there is room for all six and the sums below, made for 750, hold nothing back any more. What each part may weigh stays as something to aim at.
-
-It stands at 717.7 KB of 750, measured at b4b3d5c. The gate counts everything, so fetching the looks only when they are wanted would make the page open sooner and not make any room.
-
-Zoom and the post came out larger than was guessed, at up to 7 KB and 4.2 KB. With those, and 4 KB for starting from a video, 17.1 KB are left for the other three. They are guessed at 12 KB and have 14 KB at most, which leaves some 3 KB over. So all six fit, as long as nothing else of any size goes to main meanwhile. It is measured again before each part is begun.
-
-If they do not fit, the first place to look is the fonts of the looks, which are 274 KB of it. Made anew without their hints, and with the letters of western Europe alone, they came to 21 KB less. That was only weighed: nobody has looked at what it does to the letters, and a look that has been given out is not to change.
-
-Each part has a most, below. **One that goes over it stops and says so,** before anything is taken out or the limit is asked about.
+The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Most, in KB gzipped | 4 | 7 | 6 | 3 | 5 | 4.2 |
+| Expected, in KB gzipped | 4 | 7 | 6 | 3 | 5 | 4.2 |
 
 ## How it is built
 
@@ -54,7 +46,7 @@ Each part has a most, below. **One that goes over it stops and says so,** before
 - **Each part** gives the fuzzer what a user can do, adds what must always hold to `test/rules.ts`, adds its edits to `doing.ts`, is told of in `telling.ts` and in `assistants/`, and adds its lines to `AGENTS.md`, _What is not held_ among them.
 - **New controls:** what is used often is in the details, folded where it is long, and the rest is on the page of settings. Quiet, but each thing with an edge of its own.
 
-Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 comes after 1, 2 and 3. Parts 5 and 6 come after 4, at once. Part 8 comes last.
+Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 and 6 are built side by side, and begin before 1 and 2 have landed with what needs neither: in 4 `LAYOUTS`, the box a clip is cut by and `Reveal.glsl`, and in 6 rough.js and the lines made by it. What they share with zoom, which is `moments.ts`, `spots.ts` and `drawing.ts`, comes from its branch, by a merge, and is not written again. Part 5 comes after 4, as a frame lies in a pane. Part 8 comes last.
 
 ## Parts, in order
 
