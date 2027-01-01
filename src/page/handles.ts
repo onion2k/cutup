@@ -27,8 +27,9 @@ export const picturesIn = (project: Project, frame: number): { readonly shown: S
     // A card is as large as the frame.
     const size = what.kind === 'title' ? FRAMES[project.frame] : file;
     const sizes = new Map(size ? [[sourceOf(shown)!, size]] : []);
-    const [pass] = passesFor([{ layer: '', one: shown }], sizes, FRAMES[project.frame]);
-    return pass?.kind === 'place' ? [{ shown, pass }] : [];
+    // Its effects and the look of the video come before it is laid.
+    const pass = passesFor([{ layer: '', one: shown }], sizes, FRAMES[project.frame]).find((one) => one.kind === 'place'); // prettier-ignore
+    return pass ? [{ shown, pass }] : [];
   });
 };
 

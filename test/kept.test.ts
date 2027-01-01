@@ -184,7 +184,6 @@ describe('what is kept', () => {
     expect(all).toContain('1.json');
     // The second was the first to have a picture.
     const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
-    // The first to have a zoom.
     const [sounds, pictures] = with2.project.layers as [Layer, Layer];
     const [film, ...rest] = pictures.items;
     const zooms = [{ id: 'n9', at: 30, lasts: 90, box: [0.5, 0.25, 0.25, 0.5] }] as const;
@@ -192,9 +191,9 @@ describe('what is kept', () => {
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,
-      '3.json': with3,
       // The first to have words for its post.
       'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
+      'zoom.json': with3,
     };
     expect(all.sort()).toEqual(Object.keys(ever).sort());
     for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: ever[name], problems: [] }); // prettier-ignore
