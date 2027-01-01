@@ -1,12 +1,14 @@
 // Writes words.txt again: every word that the dictionaries of misaki have, and how a British voice is asked for it where that is
-// not as the American list has it. It wants the network, and curl.
+// not as the American list has it. And received.txt: how those of Britain have them, for voices that were taught by those. It wants the network, and curl.
 //   node src/voices/british/build.mjs
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stdout } from 'node:process';
-import { asked, isVowel, ownOf, soundsIn } from './sounds.ts';
+import { setEspeak } from '../mesm/frontend/espeak_chain.mjs';
+import { g2p, useFullLexicon } from '../mesm/frontend/misaki_lite.mjs';
+import { asked, asReceived, isVowel, ownOf, soundsIn } from './sounds.ts';
 
 const FROM = 'https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data';
 const SUMS = {
@@ -18,9 +20,11 @@ const SUMS = {
 const fetched = (name) => {
   const text = execFileSync('curl', ['-sSfL', `${FROM}/${name}.json`], { maxBuffer: 1e8 });
   if (createHash('sha256').update(text).digest('hex') !== SUMS[name]) throw new Error(`${name} is not as it was.`);
-  return new Map(Object.entries(JSON.parse(text)).map(([word, said]) => [word, said?.DEFAULT ?? said]));
+  return new Map(Object.entries(JSON.parse(text)));
 };
-const [british, more, american, rest] = Object.keys(SUMS).map(fetched);
+const [whole, ...others] = Object.keys(SUMS).map(fetched);
+const plain = (all) => new Map([...all].map(([word, said]) => [word, said?.DEFAULT ?? said]));
+const [british, more, american, rest] = [whole, ...others].map(plain);
 
 /** The sounds of an American word, where a vowel and the `ɹ` after it are one, but before another vowel. */
 function americanIn(word) {
@@ -160,6 +164,13 @@ const OURS = new Map([
   ['mall', undefined],
   ['ai', undefined],
 ]);
+const RECEIVED = new Map([
+  ['Z', 'zˈɛd'],
+  ['mall', 'mˈɔːl'],
+  ['malls', undefined],
+  ['houses', 'hˈWzɪz'],
+  ['ai', undefined],
+]);
 
 const usual = (word) => american.get(word) ?? rest.get(word);
 const lines = [];
@@ -183,3 +194,26 @@ for (const word of [...new Set([british, more, american, rest].flatMap((one) => 
 }
 writeFileSync(join(import.meta.dirname, 'words.txt'), lines.join('\n'));
 stdout.write(`${lines.length} words, ${many} of them said otherwise.\n`);
+
+// What is made from a word by an ending is left out where the list makes the same of it.
+const all = new Map([...new Map([...more, ...british, ...RECEIVED])].filter(([, said]) => said));
+let hidden;
+const get = (word) => (word === hidden ? undefined : all.get(word));
+useFullLexicon({ get, raw: get, has: (word) => get(word) !== undefined }, { get: () => undefined, has: () => false });
+// What it cannot make is no word at all.
+setEspeak(() => Promise.resolve({ phonemize: () => Promise.resolve('') }));
+const own = [];
+for (const [word, said] of [...all].sort(([one], [other]) => (one < other ? -1 : 1))) {
+  // "Used" is asked for by itself.
+  const stem = word !== 'used' && /^[a-z']{3,}$/.test(word) && /(?:s|d|ing)$/.test(word) && stemOf(word);
+  if (stem) {
+    // The second list has "asking" with the vowel of "cat", which the word it is made from does not.
+    if (!british.has(word) && /ɑː/.test(all.get(stem)) && /a/.test(said) && !/ɑː/.test(said)) continue;
+    hidden = word;
+    if (asReceived(await g2p(word)) === said) continue;
+  }
+  const last = whole.get(word)?.None;
+  own.push([word, said, ...(last ? [last] : [])].join('\t'));
+}
+writeFileSync(join(import.meta.dirname, 'received.txt'), own.join('\n'));
+stdout.write(`${own.length} words as Britons have them.\n`);

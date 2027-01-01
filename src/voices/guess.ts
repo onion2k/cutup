@@ -1,9 +1,9 @@
 /**
- * How a Briton would say a word that no list has, as eSpeak NG works it out from its letters. It is fetched only once there is
+ * How a Briton would say a word that no list has, as a dictionary would have it, as eSpeak NG works it out from its letters. It is fetched only once there is
  * such a word, runs here, and is asked for no sound.
  */
 import { bytesOf } from './bytes';
-import { asked, fromEspeak } from './british/sounds';
+import { fromEspeak } from './british/sounds';
 import create from './espeak/espeak.mjs';
 import engine from './espeak/espeak.wasm?bytes';
 
@@ -21,6 +21,6 @@ export async function open(): Promise<(word: string) => string> {
       if (its) said.push(new TextDecoder().decode(espeak.HEAPU8.slice(its, espeak.HEAPU8.indexOf(0, its))));
     }
     espeak._free(at);
-    return asked(fromEspeak(said.join(' ')), word);
+    return fromEspeak(said.join(' '));
   };
 }

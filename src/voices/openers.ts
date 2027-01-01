@@ -29,6 +29,10 @@ const full =
   (gain: number, like: VoiceId, voice: () => Promise<{ readonly default: string }>) =>
   (progress?: (part: number) => void) =>
     import('./full').then(({ open }) => open(voice(), OPENERS[like](), gain, progress));
+/** Those that Kokoro says, which tells that too, and when each word is said. */
+const kokoro =
+  (gain: number, voice: () => Promise<{ readonly default: string }>) => (progress?: (part: number) => void) =>
+    import('./kokoro').then(({ open }) => open(voice(), gain, progress));
 export const OPENERS: Readonly<Record<VoiceId, (progress?: (part: number) => void) => Promise<Reader>>> = {
   heart: () => import('./heart').then(({ open }) => open()),
   wren: phonon(1.4, () => import('virtual:voice/wren')),
@@ -56,5 +60,9 @@ export const OPENERS: Readonly<Record<VoiceId, (progress?: (part: number) => voi
   'alfie-full': full(1.08, 'edwin', () => import('virtual:voice/alfie-full')),
   'hugh-full': full(1.11, 'hugh', () => import('virtual:voice/hugh-full')),
   'edwin-full': full(0.91, 'edwin', () => import('virtual:voice/edwin-full')),
+  emma: kokoro(1, () => import('virtual:voice/emma')),
+  lily: kokoro(1.07, () => import('virtual:voice/lily')),
+  lewis: kokoro(1.43, () => import('virtual:voice/lewis')),
+  fable: kokoro(1.43, () => import('virtual:voice/fable')),
   'teddy-full': full(1.3, 'edwin', () => import('virtual:voice/teddy-full')),
 };

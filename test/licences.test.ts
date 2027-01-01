@@ -10,6 +10,20 @@ it('the notices of what runs the full voices are those of the version that is us
   expect(readFileSync('public/licences.txt', 'utf8')).toContain(`phonon-tts ${version},`);
 });
 
+it('the notices of what runs Kokoro are those of the version that is used, with where the source of Eigen is', () => {
+  const its = JSON.parse(readFileSync('node_modules/onnxruntime-web/package.json', 'utf8')) as { version: string };
+  const all = readFileSync('public/licences.txt', 'utf8');
+  expect(all).toContain(`onnxruntime-web ${its.version},`);
+  expect(all).toContain('https://github.com/eigen-mirror/eigen/tree/');
+  const notices = readFileSync('public/onnxruntime.txt', 'utf8');
+  expect(notices).toMatch(new RegExp(`^ONNX Runtime ${its.version.replaceAll('.', '\\.')}\n`));
+  expect(notices).toContain('Mozilla Public License Version 2.0');
+  // The package does not bring them, so these are from the source of that version, and are fetched again with another.
+  expect(createHash('sha256').update(notices).digest('hex')).toBe(
+    '967c57a99046cfe9ca4f43dd05c6ea5f9dc6747e19296507b5b003046bcaa9be',
+  );
+});
+
 it('says everywhere that it is under the GPL 3.0, and has the whole of it', () => {
   const whole = readFileSync('LICENSE', 'utf8');
   // As the Free Software Foundation has it, to the letter, as nothing in it may be changed.

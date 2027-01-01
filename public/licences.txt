@@ -120,6 +120,14 @@ What phonon-tts is made from is under the MIT, Apache 2.0, Unicode v3 and zlib l
 
 They are made voices. None is to be used to pass for a real person, or to mislead whoever listens about who is speaking.
 
+Emma, Lily, Lewis and Fable are said by Kokoro itself, by hexgrad, under the Apache License 2.0, as it was made ready by onnx-community, at its
+commit dd4401a: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped
+The list of how words are said that they go by is from the dictionaries of misaki, at its commit fba1236, put together here.
+
+onnxruntime-web 1.31.1, which runs it, is by Microsoft, copyright Microsoft Corporation, under the MIT License: https://github.com/microsoft/onnxruntime
+That licence and those of all it may be made from are in onnxruntime.txt beside this file. Eigen, which is part of it, is under the Mozilla Public
+License 2.0, which is in there too. Its source is at https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33 and nothing of it is changed here.
+
 The fonts of the looks that come with Cutup are under the Apache License 2.0, as they came but with the letters of western Europe alone:
 
 Ultra and Syncopate, copyright 2010 Brian J. Bonislawsky, Astigmatic
