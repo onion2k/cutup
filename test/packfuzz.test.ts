@@ -3,7 +3,7 @@
  * back on, opened again as it was written, and put on a project. A failing seed says its number and does it again.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { briefFor, readAnswer } from '../src/core/brief';
 import { cardOf, saidBy, type Card, type Title } from '../src/core/cards';
 import { wear } from '../src/core/dress';
@@ -17,10 +17,11 @@ import * as packing from '../src/core/packing';
 import { newProject, USUAL_TRANSITION } from '../src/core/project';
 import { readPack, writePack } from '../src/core/reading';
 import { LOOKS } from '../src/looks/looks';
-import { between, oneOf, randomFrom, type Random } from './random';
+import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { broken, brokenLook, frozen } from './rules';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
+vi.setConfig({ testTimeout: timeFor(first, last) });
 const STEPS = 40;
 const WORDS = ['', 'Two days', 'a\nb', 'x'.repeat(700), '\u{1F600}'.repeat(300), 'שלום'];
 const INKS = ['paper', 'ink', 'accent', 'second', 'subject', 'red' as Colour] as const;

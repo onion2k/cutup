@@ -32,7 +32,7 @@ import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
-import { createEditor } from './editor';
+import { createEditor, OPEN } from './editor';
 import { look, Unreadable } from './files';
 import { createFaces } from './face';
 import { createGuide } from './guide';
@@ -74,6 +74,7 @@ const [play, time, status, said] = [find<HTMLButtonElement>('play'), find('time'
 const input = find<HTMLInputElement>('files');
 const shape = find<HTMLSelectElement>('frame');
 
+const OPENING = 'Opening…';
 /** What everyone is to see, and what only someone who cannot see it has to be told. */
 const tell = (words: string) => {
   status.textContent = words;
@@ -622,7 +623,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
         const media = next.media.find((one) => one.id === id);
         if (!media) return from;
         return after ? (after(next, media) ?? from) : next;
-      }, { doing: 'open' }); // prettier-ignore
+      }, { doing: OPEN }); // prettier-ignore
       if (!done) throw new Unreadable(`There is no room for ${file.name}.`);
       keeping?.add(id, file);
       ids!.push(id);
@@ -632,7 +633,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
       wrong!.push(error instanceof Unreadable ? error.message : `${file.name} could not be opened.`);
     }
   }
-  editor.settle();
+  editor.settle(OPEN);
   return { ids: ids!, wrong: wrong!.join(' ') };
 }
 
@@ -654,7 +655,7 @@ function bring(all: readonly File[]): void {
     return;
   }
   opening = opening.then(async () => {
-    tell('Opening…');
+    tell(OPENING);
     const first = !lengthOf(editor.project);
     // Sounds come last, as music is as long as the picture.
     const sounds = all.filter(({ type }) => type.startsWith('audio/'));
@@ -674,11 +675,9 @@ function bring(all: readonly File[]): void {
       }
       return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
-    tell(
-      [wrong, filmed.length ? `${filmed.join(', ')}. Undo takes ${filmed.length > 1 ? 'them' : 'it'} out again.` : '']
-        .filter(Boolean)
-        .join(' '),
-    );
+    const words = [wrong, filmed.length ? `${filmed.join(', ')}. Undo takes ${filmed.length > 1 ? 'them' : 'it'} out again.` : ''].filter(Boolean).join(' '); // prettier-ignore
+    // A pack that came with them may have been put on meanwhile, and what was said of that is not to go unread.
+    if (words || status.textContent === OPENING) tell(words);
     if (first) timeline.fit();
   });
 }
@@ -791,7 +790,8 @@ window.addEventListener('beforeunload', (event) => {
 });
 document.addEventListener('visibilitychange', () => void keeping?.flush());
 window.addEventListener('pagehide', () => void keeping?.flush());
-new ResizeObserver(([entry]) => stage.resize(Math.round(entry!.contentRect.width * devicePixelRatio))).observe(canvas);
+const fit = (width: number) => stage.resize(Math.round(width * devicePixelRatio));
+new ResizeObserver(([entry]) => fit(entry!.contentRect.width)).observe(canvas);
 
 /** Has a new project begin in the shape, with the pack and by the voice of the last one, or as it is where those are not to be had. */
 async function begin(): Promise<void> {
@@ -828,6 +828,8 @@ async function start(): Promise<void> {
   } finally {
     app.inert = false;
   }
+  // It is told of its size only as the page is next drawn, and would draw all of it in full until then.
+  fit(canvas.getBoundingClientRect().width);
   // One that it has on already.
   later();
   faces.changed();

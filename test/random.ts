@@ -16,3 +16,6 @@ export function randomFrom(seed: number): Random {
 export const between = (random: Random, least: number, most: number) =>
   least + Math.floor(random() * (most - least + 1));
 export const oneOf = <T>(random: Random, all: readonly T[]): T => all[Math.floor(random() * all.length)]!;
+
+/** How long so many seeds may take before they are called stuck, in milliseconds. A busy machine takes several times as long as a quiet one, and that is no fault found. */
+export const timeFor = (first: number, last: number): number => Math.max(60_000, (last - first + 1) * 250);

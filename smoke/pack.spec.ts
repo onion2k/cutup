@@ -235,6 +235,46 @@ test('one that is damaged, newer or short of something is named, and what there 
   await expect(status(page)).toHaveText('Field guide is on. blocks.ttf is not in it. Unheard is not known here.');
 });
 
+test('what is said of a pack stays there as the files that came with it are opened after it', async ({ page }) => {
+  // The picture takes until it is let go on.
+  await page.evaluate(() => {
+    const waits = new Promise<void>((done) => Object.assign(window, { goOn: done }));
+    const its = HTMLImageElement.prototype as unknown as { decode: (this: void) => Promise<void> };
+    its.decode = new Proxy(its.decode, {
+      apply: (decode, image) => waits.then(() => Reflect.apply(decode, image, []) as Promise<void>),
+    });
+  });
+  const bricks = { name: 'mine.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(BRICKS) };
+  await page.getByLabel('Add files').setInputFiles([await packed(), bricks]);
+  await expect(status(page)).toHaveText('Field guide is on.');
+  await page.evaluate(() => (window as unknown as { goOn: () => void }).goOn());
+  await expect.poll(async () => (await project(page)).media.map(({ name }) => name)).toContain('mine.svg');
+  await expect(page.locator('.item')).toHaveCount(1);
+  await expect(status(page)).toHaveText('Field guide is on.');
+});
+
+test('what is shown again meanwhile takes neither the keyboard from a button nor a question away', async ({ page }) => {
+  await wear(page);
+  await page.locator('#wearing').click();
+  const dialog = page.getByRole('dialog', { name: 'Packs' });
+  // All of the page is shown again with each change, and also as a picture comes that was being made.
+  const change = () => page.evaluate(() => void window.cutup.editor.edit((project) => ({ ...project })));
+  const exports = dialog.getByRole('button', { name: 'Export Field guide' });
+  await exports.focus();
+  await change();
+  await expect(exports).toBeFocused();
+  await dialog.getByRole('button', { name: 'Delete Field guide' }).click();
+  await change();
+  await expect(dialog.getByRole('button', { name: 'Keep Field guide' })).toBeFocused();
+  // Opened again, nothing is asked any more.
+  await page.locator('#packs-close').click();
+  await page.locator('#wearing').click();
+  await expect(dialog.getByRole('button', { name: 'Delete Field guide', exact: true })).toBeVisible();
+  // What is so no longer is shown, and the other way round.
+  await dialog.getByRole('button', { name: 'Take off Field guide' }).click();
+  await expect(dialog.getByRole('button', { name: 'Use Field guide' })).toBeVisible();
+});
+
 test('it is taken off, and deleted for good, with videos made by it as they were', async ({ page }) => {
   await wear(page);
   await cards(page).filter({ hasText: 'Title' }).click();

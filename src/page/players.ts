@@ -33,6 +33,12 @@ const MOST_BEGINS = 0.2;
  * picture for a third of a second if its speed is changed as it begins.
  */
 const SETTLES = 0.4;
+/**
+ * How long a picture is waited for after a player says that it has come to its place, in milliseconds: on a page that is in
+ * sight, where its coming is told, and on one that is not, where it never is, and can only be looked for.
+ */
+const LATEST = 1000;
+const LATEST_UNSEEN = 50;
 /** Sent to its very end some show nothing. */
 const BEFORE_END = 0.002;
 
@@ -55,6 +61,17 @@ export interface Player {
 /** How long players here take to begin. It is much the same for all. */
 let begins = BEGINS;
 
+/** Lets all else go first. Not by a timer, which a page that is out of sight has only once a second. */
+const turn = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(undefined);
+  });
+
 function createPlayer(media: string, file: Blob): Player {
   const player = document.createElement('video');
   player.muted = true;
@@ -71,12 +88,15 @@ function createPlayer(media: string, file: Blob): Player {
   player.src = url;
 
   let fresh = false;
+  /** How many pictures it has been told of. */
+  let came = 0;
   let [sent, lead, apart] = [0, 0, 0];
   /** When it was last told to play, and from where, and whether it has been seen to go since. */
   let set = { when: -Infinity, from: 0, seen: true };
   const next = (now: number, { mediaTime }: { mediaTime: number }) => {
     if (closed) return;
     fresh = true;
+    came++;
     if (!set.seen && mediaTime > set.from) {
       const took = (now - set.when) / 1000 - (player.currentTime - set.from) / player.playbackRate;
       begins += (Math.max(0, Math.min(MOST_BEGINS, took)) - begins) / 4;
@@ -90,6 +110,22 @@ function createPlayer(media: string, file: Blob): Player {
     if (sent) lead = Math.min(MOST_LEAD, (performance.now() - sent) / 1000);
   });
   const placeFor = (seconds: number) => Math.max(0, Math.min(player.duration - BEFORE_END, seconds));
+  /** When in its file the picture is from that it gives just now. */
+  const shows = (): number => {
+    if (player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return -1;
+    const frame = new VideoFrame(player);
+    frame.close();
+    return frame.timestamp;
+  };
+  /**
+   * Waits for the picture itself. Chrome can say that it has come to a place a moment before it has the picture there, and
+   * gives the one before until then. Another than it `was` is the right one, and the same may be, where both places are in it.
+   */
+  const pictured = async (was: number, before: number) => {
+    const unseen = document.hidden;
+    const until = performance.now() + (unseen ? LATEST_UNSEEN : LATEST);
+    while (!closed && came === before && shows() === was && performance.now() < until) await turn();
+  };
   /** One after another: a player sent on before it has come to a place says only once that it is there. */
   let holding: Promise<unknown> = Promise.resolve();
 
@@ -104,9 +140,11 @@ function createPlayer(media: string, file: Blob): Player {
         const place = placeFor(seconds);
         if (Math.abs(player.currentTime - place) < 1e-4) return;
         const seeked = heard(player, 'seeked');
+        const [was, before] = [shows(), came];
         sent = 0;
         player.currentTime = place;
         await seeked;
+        await pictured(was, before);
       });
       holding = there.catch(() => {});
       return there;

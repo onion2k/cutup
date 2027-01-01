@@ -3,7 +3,7 @@
  * further. One that fails says its seed and its edits, and does the same again.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { heardIn, layersAt, seenAt } from '../src/core/at';
 import { stillsIn } from '../src/core/stills';
 import { captionAt } from '../src/core/captions';
@@ -22,7 +22,7 @@ import * as scripts from '../src/core/script';
 import { film, lineUp, setShot, voicedInLine } from '../src/core/shots';
 import { readProject, writeProject } from '../src/core/reading';
 import type { Varying } from '../src/core/varying';
-import { between, oneOf, randomFrom, type Random } from './random';
+import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { setAloud, toReadAgain } from '../src/core/aloud';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
@@ -32,6 +32,7 @@ import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
+vi.setConfig({ testTimeout: timeFor(first, last) });
 const STEPS = 60;
 
 const all = (project: Project) => project.layers.flatMap(({ items }) => items);

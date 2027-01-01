@@ -3,18 +3,19 @@
  * is refused in words, and all of it can be told. A failing seed says its number and does it again, as in `fuzz.test.ts`.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { DOINGS, doAll } from '../src/core/doing';
 import { addMedia } from '../src/core/edits';
 import { readProject, writeProject } from '../src/core/reading';
 import { withMusic } from '../src/core/tools';
 import { differs, telling } from '../src/core/telling';
 import { askFor, KNOWN, nonsense } from './asked';
-import { between, oneOf, randomFrom } from './random';
+import { between, oneOf, randomFrom, timeFor } from './random';
 import { broken, frozen } from './rules';
 import { files } from './scene';
 
 const [first, last = first] = (process.env.FUZZ_SEEDS ?? '1-150').split('-').map(Number) as [number, number?];
+vi.setConfig({ testTimeout: timeFor(first, last) });
 const STEPS = 60;
 
 it(`does what an assistant asks for, or says why not, from seeds ${first} to ${last}`, () => {
@@ -63,4 +64,4 @@ it(`does what an assistant asks for, or says why not, from seeds ${first} to ${l
       expect(made.get(id) ?? 0, id).toBeGreaterThan(5);
       expect(refused.get(id) ?? 0, `${id}, refused`).toBeGreaterThan(0);
     }
-}, 240_000);
+});
