@@ -32,6 +32,8 @@ export interface VoiceRow {
 export interface Voicing {
   /** Of one shot. */
   row(id: string): VoiceRow;
+  /** What there is of it, in a word or two, or nothing. */
+  sign(shot: Shot): string;
   /** Shows whether there is anything left to read. */
   show(): void;
 }
@@ -150,6 +152,10 @@ export function createVoicing(
   });
 
   return {
+    sign(shot) {
+      const voice = voiceOf(editor.project, shot.id)?.media.voice;
+      return voice ? `Voice${otherwise(shot, voice)}` : '';
+    },
     row(id) {
       const element = document.createElement('div');
       [element.className, element.role] = ['voice', 'group'];

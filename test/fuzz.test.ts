@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import { heardIn, layersAt, seenAt } from '../src/core/at';
 import { stillsIn } from '../src/core/stills';
-import { captionAt } from '../src/core/captions';
+import { captionsIn, captionAt } from '../src/core/captions';
 import { faceOf } from '../src/core/face';
 import * as edits from '../src/core/edits';
 import { did, historyOf, redone, undone } from '../src/core/history';
@@ -32,7 +32,8 @@ import { CUE_IDS, cuesHeard, NO_CUE, putCue, setCue, setCues } from '../src/core
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
-import { backedAt, broken, frozen, heardAt, lies, onAt, saidAt, sourceAt } from './rules';
+import { woven } from '../src/core/weaving';
+import { backedAt, broken, frozen, heardAt, lies, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
@@ -758,7 +759,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       else {
         made.set(kind, (made.get(kind) ?? 0) + 1);
         frozen(next);
-        const wrong = broken(next)[0] ?? check?.();
+        const wrong = broken(next)[0] ?? unwoven(next, woven(next), captionsIn(next).length) ?? check?.();
         if (wrong) fail(wrong);
         for (let i = 0; i < 4; i++) {
           const near = all(next).length ? endOf(oneOf(random, all(next))) - between(random, 0, 40) : 0;

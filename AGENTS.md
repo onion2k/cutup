@@ -78,6 +78,7 @@ pinned to a version whose browser is on this machine.
     made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are kept as `words` of the file.
   - `following.ts`: captions that go by the words as they are said: the ways there are, and which word of one is said at a frame. `words` of a file has when each word in it is said, for a voice that
     reads and any speech that was listened to, by `putWords`. A caption's words are matched to those, and what is not known is shared out by its letters. `follows` of a project goes before that of its pack, and `none` is one.
+  - `weaving.ts`: the script and the captions as one thing, by `woven`: under each sentence of a shot the captions that say it, by their words, and those of no shot by their time. Nothing of it is saved.
   - `sitting.ts`: where captions are: how their lines lie, and how far down they are. One goes by its own `sits`, then by that of the project, then by its pack, whose `across` is how lines
     lie and whose card is how far down. `sat` moves that card. With nothing said they are centred, near the bottom.
     `heights` of a project puts all of them at any height, by itself in each shape, until a place is chosen by name. **The first line of every caption is at the same height,** however many there are.
@@ -202,7 +203,8 @@ pinned to a version whose browser is on this machine.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
   - `packmaker.ts`: the page a pack is made on, fetched as it is wanted, with an undo of its own. `cardmaker.ts`: the cards on it, drawn on the page by `createDrawer`
     of `draw/card.ts`. `bench.ts`: what the two share. Nothing there is kept before Keep is pressed.
-  - `scripting.ts`: the script's panel, fetched once it is opened. The row that has the keyboard, or is dragged, is never moved in the page: the others go
+  - `scripting.ts`: the script and the captions in one panel, fetched once it is opened: what is said hangs off a line at the left and its captions off one at the right, or either alone, by `see` and the switch at the top, which
+    the browser remembers. What is said in a shot is in as many boxes as captions part it into, and `said` is all of them as one. A shot is not cut into others while it is typed in. What is said now is marked by `at`, and kept in sight as it plays unless that is off. The row that has the keyboard, or is dragged, is never moved in the page: the others go
     round it. All there is to do with a shot is on show for the one that is worked on, the row that is `on`. `prompter.ts`: the script in large type, going by itself, to be read from while filming.
     `voicing.ts`: what is heard for a shot, under its words. `recording.ts`: the microphone. `voices.ts`: the voices there are. One that is `past` is offered no more, and goes on reading where it was chosen. `aloud.ts`: the rows that choose one, how fast it reads and where it stops, and the button to hear it, all on the page of settings. `reading.ts` and
     `reading.worker.ts`: have one read, a sentence at a time.
@@ -210,7 +212,7 @@ pinned to a version whose browser is on this machine.
     `hearing.ts` and `hearing.worker.ts`: have the words of sound heard, a stretch at a time. All of the page asks `theHearing`, as one takes half a gigabyte.
     `lining.ts`: what is asked before the video is lined up, wherever that is pressed.
     `filming.ts`: what was filmed for a shot, files dropped on it, and the button that lines the video up.
-  - `captioning.ts`: the captions' panel, made as the script's is. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer. How all of them look is on the page of settings.
+  - `captioning.ts`: the row of each caption, which `scripting.ts` puts where it belongs, by `rows`, and what is done with all of them, under the list. It also has what is said written down, by `hearing.ts`, on the project as it is once that is done. They are timed by the line in the timeline, or dragged on their own row there, which is no layer. How all of them look is on the page of settings.
   - `store.ts`: where projects are kept: each in IndexedDB, with a copy of its files in the browser's own file system. A tab holds a lock on the
     project it has open. Files that no project names are let go of as the first tab opens, and not before, as undoing may want one.
     Another version kept them for a day with their files in the database, beside the project. `settle` moves those as one is opened or copied, and `test/beside/` has one of each.
@@ -398,6 +400,7 @@ wrote it, and is never written again.
   at another speed; a take that is silent, or whose loudness is not known; more words than time; no sound in the file; two people at once; begun twice; undone as one is typed.
 - **Writing down what is said:** no words; music or a hum alone; captions there already, typed or begun; a clip cut, moved or taken out meanwhile; stopped as it is fetched, or as it listens; a sentence
   over a place that was cut; one file twice; a voice of ours beside a clip; longer than can be heard at once; more captions than a file can have; the model not to be had.
+- **The script and captions woven together:** no captions; a shot of one sentence; one caption over two sentences, or two in one; words that were put right by hand; a caption in no shot; no script at all; typed in, cut or joined where captions part it; a shot dragged as it is open; recorded as another is worked on; led to what is not on show; what is remembered damaged.
 - **Clips by the script:** none; a shot filmed twice, never, or gone since; pieces of one clip; a clip of no shot, before the first or after another; a voice longer than its
   picture, or with none; music on the layer of the voices; past five minutes; a card taken out; a hook before the title; pressed twice; a shot that goes as its file opens.
 - **An assistant:** a drag or typing as it asks; something changed between two of its calls, or in the middle of one; a call before the last is over; a refusal half way through a list; an id that is gone;

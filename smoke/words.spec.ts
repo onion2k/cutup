@@ -150,7 +150,7 @@ test('credits are put in rolling, typed, given more time and undone', async ({ p
   expect((await its()).lasts).toBe(lasts);
 
   // The captions have none of those that go on throughout.
-  await page.getByRole('tab', { name: 'Captions' }).click();
+  await page.getByRole('tab', { name: 'Script' }).click();
   await expect(page.locator('#settings-captions').getByLabel('Text animation').locator('option[value=roll]')).toHaveCount(0); // prettier-ignore
 });
 
@@ -240,8 +240,8 @@ test('captions come as their panel says, and the file is as the preview', async 
     const what = { kind: 'video', media, from: 0, speed: 100 };
     return window.cutup.load({ version: 1, frame: 'wide', made: 999, media: files.map((one) => ({ ...one, captions })), layers: [{ id: 'n900', kind: 'picture', items: [{ id: 'n101', at: 0, lasts: 60, what }] }] }); // prettier-ignore
   }, media);
-  await page.getByRole('tab', { name: 'Captions' }).click();
-  const panel = page.locator('#captions-panel');
+  await page.getByRole('tab', { name: 'Script' }).click();
+  const panel = page.locator('#script-panel');
   const looks = page.getByRole('button', { name: 'How they look' });
   await looks.click();
   const way = settings(page).getByLabel('Text animation');

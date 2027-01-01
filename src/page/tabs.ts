@@ -1,6 +1,6 @@
 /** One panel at a time. At a desk the details have a place of their own, and are there beside whichever is chosen. */
 export interface Tabs {
-  go(tab: 'files' | 'script' | 'captions' | 'details'): void;
+  go(tab: 'files' | 'script' | 'details'): void;
 }
 /** `turned` is told once another is in sight, and `lead` which side somebody is led to, as that may be hidden. */
 export function createTabs(turned: () => void, lead: (side: 'left' | 'right') => void): Tabs {

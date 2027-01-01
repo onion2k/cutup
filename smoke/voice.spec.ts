@@ -22,7 +22,8 @@ const heard = async (page: Page) => {
   const { layers, media } = await project(page);
   return layers.filter(({ kind }) => kind === 'sound').map(({ items }) => items.map(({ at, lasts, shot, what }) => ({ at, lasts, shot, file: 'media' in what ? media.find(({ id }) => id === what.media) : undefined }))); // prettier-ignore
 };
-const state = (page: Page, shot: number) => page.getByRole('group', { name: `Voice of shot ${shot}`, exact: true });
+const state = (page: Page, shot: number) =>
+  page.getByRole('group', { name: `Voice of shot ${shot}`, exact: true, includeHidden: true });
 
 test.use({
   viewport: { width: 1280, height: 800 },
@@ -237,7 +238,9 @@ test('reading is called off, and says what the voice cannot', async ({ page }) =
 test('what is left to read is what no clip says, and it comes where its shot does', async ({ page }) => {
   await write(page, 'Hello there.', 'Goodbye.');
   await page.getByLabel('Add a clip for shot 1').setInputFiles('smoke/clips/heard.mp4');
-  await expect(page.getByRole('group', { name: 'Clips of shot 1', exact: true })).toContainText('heard');
+  await expect(page.getByRole('group', { name: 'Clips of shot 1', exact: true, includeHidden: true })).toContainText(
+    'heard',
+  );
   await press(page, 'Generate missing voiceovers').click();
   await to(page, 2);
   await expect(press(page, 'Record again, shot 2')).toBeVisible({ timeout: 20_000 });
@@ -456,7 +459,7 @@ test('a video that is laid out stays together as its voice is read again slower'
     const sooner = now.layers.map((layer) => ({ ...layer, items: layer.kind === 'picture' ? [] : layer.items.map((one) => ({ ...one, at: one.at - first })) })); // prettier-ignore
     void window.cutup.load({ ...now, layers: sooner });
   });
-  await page.getByRole('tab', { name: 'Captions' }).click();
+  await page.getByRole('tab', { name: 'Script' }).click();
   await press(page, 'Begin from the script').click();
   await page.getByLabel('Add files').setInputFiles([
     { name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(LEAVES) },

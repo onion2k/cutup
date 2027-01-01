@@ -1,7 +1,7 @@
 /** The script: written, put in order, undone, kept and exported, and read from in large type, as somebody does it. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, late, project, test } from './app';
+import { expect, go, late, project, test } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -42,7 +42,7 @@ test('it is typed from the first shot to the last without the mouse', async ({ p
   expect(await sees(page)).toEqual(['Me at a desk', '', '']);
   // Eight words, and two stops of 0.4 s.
   await expect(page.locator('#script-about')).toContainText('About 4 seconds to say. That is a guess');
-  await expect(page.locator('#shots .shot').first()).toContainText('about 3 seconds');
+  await expect(page.locator('#shots .shot').first()).toContainText('about 3 s');
 
   // Cut in the middle and joined again, with the keyboard where it was.
   await box(page, 'Narration', 2).focus();
@@ -276,3 +276,152 @@ for (const [width, height, scheme] of [
     await page.getByRole('region', { name: 'The script' }).click();
     await expect(page.getByRole('button', { name: 'Hold' })).toBeVisible();
   });
+
+test.describe('with a voice and captions', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const view = (page: Page, name: string) =>
+    page.getByRole('group', { name: 'What to see' }).getByRole('button', { name, exact: true });
+  const words = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
+  /** Two shots, the first of two sentences, each of which has a caption of its own, with a clip for each. */
+  async function weave(page: Page): Promise<void> {
+    await tab(page);
+    const file = { name: 'heard.mp4', mimeType: 'video/mp4', buffer: readFileSync('smoke/clips/heard.mp4') };
+    await page.getByRole('button', { name: 'Add a shot' }).click();
+    await page.keyboard.type('This is the first of them. And this one comes after it.');
+    await page.getByLabel('Add a clip for shot 1').setInputFiles([file]);
+    await page.getByRole('button', { name: 'Begin from the script' }).click();
+    await expect(words(page, 'Caption 2')).toBeVisible();
+  }
+  /** What is on show in the list, from the top, a letter for each thing. */
+  const order = (page: Page) =>
+    page
+      .locator('#shots .en:visible')
+      .evaluateAll((all) => all.map((one) => (one.classList.contains('caption') ? 'c' : 's')).join(''));
+
+  test('each caption is under the sentence it says, and either of the two can be seen alone', async ({ page }) => {
+    await weave(page);
+    await expect.poll(() => order(page)).toBe('scsc');
+    await expect(words(page, 'Narration of shot 1')).toHaveValue('This is the first of them.');
+    await expect(words(page, 'Narration of shot 1, part 2')).toHaveValue('And this one comes after it.');
+    // What is said is at the left, and its caption at the right.
+    const [left, right] = [(await words(page, 'Narration of shot 1').boundingBox())!, (await words(page, 'Caption 1').boundingBox())!]; // prettier-ignore
+    expect(right.x + right.width).toBeGreaterThan(left.x + left.width);
+    expect(left.x).toBeLessThan(right.x);
+
+    await view(page, 'Script').click();
+    await expect.poll(() => order(page)).toBe('s');
+    await expect(words(page, 'Narration of shot 1')).toHaveValue('This is the first of them. And this one comes after it.'); // prettier-ignore
+    await expect(page.getByRole('button', { name: 'Delete all captions' })).toBeHidden();
+    await view(page, 'Captions').click();
+    await expect.poll(() => order(page)).toBe('cc');
+    await expect(page.getByRole('button', { name: 'Add a shot' })).toBeHidden();
+    await expect(view(page, 'Captions')).toHaveAttribute('aria-pressed', 'true');
+    // The browser remembers it, and whoever is led to the other has both.
+    await page.evaluate(() => window.cutup.keeping.flush());
+    await page.reload();
+    await tab(page);
+    await expect.poll(() => order(page)).toBe('cc');
+    await view(page, 'Script').click();
+    await page.locator('#rows .caption').first().click();
+    await expect(view(page, 'Both')).toHaveAttribute('aria-pressed', 'true');
+    await expect(words(page, 'Caption 1')).toBeVisible();
+  });
+
+  test('either part of a shot is typed in as if it were one, and keeps the keyboard', async ({ page }) => {
+    await weave(page);
+    const second = words(page, 'Narration of shot 1, part 2');
+    await second.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' So. Is this.');
+    await expect(second).toBeFocused();
+    expect(await says(page)).toEqual(['This is the first of them. And this one comes after it. So. Is this.']);
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press('Backspace');
+    const first = words(page, 'Narration of shot 1');
+    await expect(first).toBeFocused();
+    await page.keyboard.type('!');
+    expect(await says(page)).toEqual(['This is the first of them.! And this one comes after it. So. Is this.']);
+    await page.keyboard.press('Backspace');
+    // Enter in the second begins a shot with what comes after it there.
+    await second.focus();
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press('Enter');
+    expect(await says(page)).toEqual(['This is the first of them.', 'And this one comes after it. So. Is this.']);
+    await expect(words(page, 'Narration of shot 2')).toBeFocused();
+    await page.keyboard.press('Backspace');
+    expect(await says(page)).toEqual(['This is the first of them. And this one comes after it. So. Is this.']);
+  });
+
+  test('what is said now is marked, an entry goes to its moment, and a shot is marked with all that is its own', async ({
+    page,
+  }) => {
+    await weave(page);
+    const at = () => page.evaluate(() => Math.round(window.cutup.playing.seconds * 30));
+    await words(page, 'Narration of shot 1, part 2').click();
+    const then = await at();
+    expect(then).toBeGreaterThan(0);
+    await expect(page.locator('#shots .says.now textarea')).toHaveAttribute(
+      'aria-label',
+      'Narration of shot 1, part 2',
+    );
+    await expect(page.locator('#shots .shot[aria-current]')).toHaveCount(1);
+    await words(page, 'Caption 1').click();
+    expect(await at()).toBeLessThan(then);
+    await expect(page.locator('#shots .says.now textarea')).toHaveAttribute('aria-label', 'Narration of shot 1');
+    await expect(page.locator('#shots .caption[aria-current] textarea')).toHaveAttribute('aria-label', 'Caption 1');
+    const marked = page.locator('#rows .item.worked');
+    const { layers } = await project(page);
+    expect(await marked.count()).toBe(layers.flatMap(({ items }) => items.filter(({ shot }) => shot)).length);
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await expect(marked).toHaveCount(0);
+  });
+
+  test('a shot says what it has, is opened and closed, and is found by what is chosen of it', async ({ page }) => {
+    await weave(page);
+    for (let i = 0; i < 8; i++) {
+      await page.getByRole('button', { name: 'Add a shot' }).click();
+      await page.keyboard.type('And more.');
+    }
+    const first = page.locator('#shots .shot').first();
+    await expect(first.locator('.there')).toHaveText('ClipCaptions');
+    await expect(first).not.toBeInViewport();
+    const its = (await project(page)).layers.flatMap(({ items }) => items).find(({ shot }) => shot)!.id;
+    await page.evaluate((id) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      window.cutup.editor.choose({ kind: 'item', id });
+    }, its);
+    await expect(first).toBeInViewport();
+    await expect(first).toHaveClass(/chosen/);
+    const opens = page.getByRole('button', { name: 'All there is to do with shot 1' });
+    await expect(opens).toHaveAttribute('aria-expanded', 'false');
+    await opens.click();
+    await expect(opens).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByLabel('Add a clip for shot 1')).toBeAttached();
+    await opens.click();
+    await expect(opens).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('what is said stays in sight as it plays, unless that is turned off', async ({ page }) => {
+    await weave(page);
+    const panel = page.locator('#script-panel');
+    const line = page.locator('#shots .says').first();
+    const plays = async () => {
+      await go(page, 0);
+      await panel.evaluate((one) => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        one.scrollTop = one.scrollHeight;
+      });
+      await expect(line).not.toBeInViewport();
+      await page.evaluate(() => window.cutup.playing.play());
+      await expect(page.locator('#shots .says.now textarea')).toHaveAttribute('aria-label', 'Narration of shot 1, part 2', { timeout: 20_000 }); // prettier-ignore
+      await page.evaluate(() => window.cutup.playing.pause());
+    };
+    const follow = page.getByRole('button', { name: 'Follow the video' });
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    await plays();
+    await expect(page.locator('#shots .says.now')).toBeInViewport();
+    await follow.click();
+    await plays();
+    await expect(page.locator('#shots .says.now')).not.toBeInViewport();
+  });
+});
