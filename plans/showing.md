@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: parked, written 2027-01-01 and waiting for a go-ahead.
+State: agreed 2027-01-01.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
