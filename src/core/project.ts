@@ -82,9 +82,18 @@ export interface Media {
   readonly words?: readonly Caption[];
   /** Of a video, how light it is and which way its colours lean, once that was measured. See `grading.ts`. */
   readonly tone?: Tone;
+  /** Of music, where its beats are, once it was listened to for them. See `onbeat.ts`. */
+  readonly beats?: Beats;
   /** Of a sound that is heard by itself as a shot or a card comes. See `cues.ts`. */
   readonly cue?: Cue;
 }
+/** Where in a file each beat is, in hundredths of a frame and in order, and which of them is the first of a bar. None means that none are clear. */
+export interface Beats {
+  readonly at: readonly number[];
+  readonly bar: number;
+}
+/** In one file: some half an hour of them. */
+export const MOST_BEATS = 5000;
 /** Which kind of effect a sound is, where in it, in hundredths of a frame, is what is to fall on the cut, and how loud it is played, in hundredths. */
 export interface Cue {
   readonly of: string;

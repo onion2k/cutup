@@ -69,7 +69,8 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       ...TOOLS.filter((name) => !MOVING.includes(name)),
       'look',
       'look',
-      'apart',
+      // Few items are videos that are heard, with room for their sound on a layer of its own.
+      ...['apart', 'apart', 'apart'],
       'comes',
       'comes',
       'lengthen',

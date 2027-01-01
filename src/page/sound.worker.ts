@@ -3,6 +3,7 @@ import type { SoundTrack } from '../clipkit/mp4';
 import { canEncode, decodedSound, reelOf, soundTrack } from '../clipkit/sound';
 import type { SoundReel } from '../clipkit/mp4read';
 import type { Heard } from '../core/at';
+import { AROUND, beatsOf, joined, onsetsOf, STEPS, type Found, type Onsets } from '../core/beats';
 import { evening } from '../core/loudness';
 import { mixing, MOMENTS, type Sound, type Stereo } from '../core/mix';
 import { asSpeech } from '../clipkit/stereo';
@@ -36,6 +37,8 @@ export type ToSound =
       readonly from: number;
       readonly to: number;
     }
+  /** Where the beats of a file are that lasts so many seconds. */
+  | { readonly type: 'beats'; readonly id: number; readonly media: string; readonly lasts: number }
   /** Only the newest is gone on with. */
   | { readonly type: 'mix'; readonly id: number; readonly frames: number; readonly heard: readonly Heard[] }
   /** The same as its file is to hold it, which nothing but a `stop` by its id calls off. */
@@ -57,6 +60,8 @@ export type FromSound =
     }
   /** Nothing where it could not be read. */
   | { readonly type: 'spoken'; readonly id: number; readonly sound?: Float32Array<ArrayBuffer> }
+  /** Whether it could be listened to, and nothing found where none are clear. */
+  | { readonly type: 'beaten'; readonly id: number; readonly heard: boolean; readonly found?: Found }
   /** Nothing where there is nothing to hear or another took its place, and the files that could not be read after all. */
   | { readonly type: 'mixed'; readonly id: number; readonly mix?: Stereo; readonly failed: readonly string[] }
   | {
@@ -164,6 +169,26 @@ async function speech(id: number, media: string, from: number, to: number): Prom
   scope.postMessage({ type: 'spoken', id, ...(said ? { sound: said } : {}) }, said ? [said.buffer] : []);
 }
 
+/** How much of a file is listened to at once for its beats, in seconds, and how much of one at most: as many as can be kept. */
+const STRETCH = 10;
+const LISTENS = 30 * 60;
+async function beats(id: number, media: string, lasts: number): Promise<void> {
+  const parts: Onsets[] = [];
+  const ends = Math.min(lasts, LISTENS);
+  for (let from = 0; from < ends; from += STRETCH) {
+    const its = files.get(media);
+    const to = Math.min(ends, from + STRETCH);
+    const sound = its?.reel
+      ? await decodedSound(its.file, its.reel, Math.max(0, from - AROUND), to + AROUND)
+      : its?.whole;
+    if (!sound) return scope.postMessage({ type: 'beaten', id, heard: false });
+    parts.push(onsetsOf(asSpeech(sound, from - AROUND, to + AROUND), Math.floor((to - from) * STEPS)));
+    await pause();
+  }
+  const found = beatsOf(joined(parts));
+  scope.postMessage({ type: 'beaten', id, heard: true, ...(found ? { found } : {}) });
+}
+
 async function handle(message: ToSound): Promise<void> {
   switch (message.type) {
     case 'open': {
@@ -191,6 +216,9 @@ async function handle(message: ToSound): Promise<void> {
     case 'speech':
       await speech(message.id, message.media, message.from, message.to);
       return;
+    case 'beats':
+      await beats(message.id, message.media, message.lasts);
+      return;
     case 'mix':
       await mix(message.id, message.frames, message.heard);
       return;
@@ -207,6 +235,7 @@ scope.onmessage = ({ data }) => {
     console.error(error);
     if (data.type === 'open') scope.postMessage({ type: 'opened', id: data.id, hears: 'none' });
     if (data.type === 'speech') scope.postMessage({ type: 'spoken', id: data.id });
+    if (data.type === 'beats') scope.postMessage({ type: 'beaten', id: data.id, heard: false });
     if (data.type === 'mix') scope.postMessage({ type: 'mixed', id: data.id, failed: [] });
     // Said as a refusal, as a file without the sound it ought to have is not to pass for a whole one.
     if (data.type === 'track') scope.postMessage({ type: 'untracked', id: data.id });

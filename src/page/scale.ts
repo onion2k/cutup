@@ -1,4 +1,5 @@
 /** The sums of the timeline: frames as they are on the screen, the marks along it, and what an edge catches on. */
+import { BAR, ROUND, type Beat } from '../core/onbeat';
 import { endOf, RATE, type Project } from '../core/project';
 
 /** How near an edge has to come to another to be caught by it, in pixels. */
@@ -60,6 +61,28 @@ export function caught(ends: readonly number[], edges: readonly number[], within
       if (Math.abs(by) <= within && (best === undefined || Math.abs(by) < Math.abs(best))) best = by;
     }
   return best ?? 0;
+}
+
+/** How far apart beats are at least for them to be marked, in pixels, which leaves room to put something between two. */
+const BEATS = 16;
+/** How near one has to come to a beat at most, in pixels. An edge is caught from farther off. */
+const FALLS = 6;
+/** Those beats that are marked, which are all that anything is caught by: only the first of each bar, or of each four, where all would be too close. */
+export function beatsShown(beats: readonly Beat[], scale: number): readonly Beat[] {
+  if (beats.length < 2) return beats;
+  const apart = ((beats.at(-1)!.at - beats[0]!.at) / (beats.length - 1)) * scale;
+  const each = [1, BAR, ROUND].find((many) => many * apart >= BEATS);
+  return each ? beats.filter((one) => one.each >= each) : [];
+}
+/** How much farther to go for one of `ends` to be on an edge, or else on a beat, which would leave a gap of a frame or two beside an edge. */
+export function caughtOn(
+  ends: readonly number[],
+  edges: readonly number[],
+  beats: readonly number[],
+  scale: number,
+): number {
+  const near = ends.some((end) => edges.some((edge) => Math.abs(edge - end) <= CATCHES / scale));
+  return near ? caught(ends, edges, CATCHES / scale) : caught(ends, beats, FALLS / scale);
 }
 
 /** How wide what an item is trimmed by is at each of its ends, as the style has it, and half of a mark beside it. */
