@@ -2384,7 +2384,8 @@ button.head[aria-pressed='true'] {
 }
 
 /* The page a pack is made on, over all the rest. */
-#making {
+#making,
+#sounding {
   width: 100vw;
   max-width: none;
   height: 100dvh;
@@ -2392,7 +2393,8 @@ button.head[aria-pressed='true'] {
   border: 0;
   border-radius: 0;
 }
-#making[open] {
+#making[open],
+#sounding[open] {
   align-content: start;
 }
 #making .top {
@@ -2407,7 +2409,8 @@ button.head[aria-pressed='true'] {
 #making .top .choices {
   flex: none;
 }
-#making .status:empty {
+#making .status:empty,
+#sounding .status:empty {
   display: none;
 }
 #making .set,
@@ -2532,7 +2535,51 @@ button.head[aria-pressed='true'] {
   height: 96px;
   background: var(--item);
 }
+/* The page that sounds are made on: what is asked for, and beside it what came of that. */
+#sounding .both {
+  display: grid;
+  gap: 32px 48px;
+  align-items: start;
+}
+#sounding form > fieldset {
+  display: grid;
+  gap: 16px;
+}
+#sounding progress {
+  width: 100%;
+}
+#sounding section,
+#sounding ol {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+#sounding ol {
+  padding: 0;
+  list-style: none;
+}
+#sounding ol:empty {
+  display: none;
+}
+#sounding li {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--corner);
+}
+#sounding audio {
+  width: 100%;
+}
 @media (min-width: 900px) {
+  #sounding .both {
+    grid-template-columns: minmax(300px, 420px) minmax(0, 720px);
+  }
+  #sounding form {
+    position: sticky;
+    top: 64px;
+  }
   #making .look {
     grid-template-columns: 480px minmax(0, 1fr);
   }

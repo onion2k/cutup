@@ -32,6 +32,8 @@ export interface Library {
   show(): void;
   /** Keeps a file of the project, and gives what there is to say of that. */
   keep(media: Media): Promise<string>;
+  /** Keeps one that no project has, by what it is called and is found by, and gives what there is to say of that. */
+  put(media: Omit<Media, 'id'>, file: Blob, its: Pick<Clip, 'name' | 'words'>): Promise<string>;
   /** The sounds in it that are for transitions and titles, by their names. */
   effects(): Promise<readonly Found<KeptFile>[]>;
   /**
@@ -241,7 +243,12 @@ export function createLibrary({
   };
 
   /** Has a file be in the library, and says so. `had` is where it lies already. */
-  const take = async (media: Omit<Media, 'id'>, file: Blob, had?: KeptFile): Promise<string> => {
+  const take = async (
+    media: Omit<Media, 'id'>,
+    file: Blob,
+    had?: KeptFile,
+    called = { name: '', words: '' },
+  ): Promise<string> => {
     if (!store) return NO_STORE;
     await read();
     const same = sameAs(all, media, had ?? { key: '', size: file.size });
@@ -251,7 +258,11 @@ export function createLibrary({
     let its: KeptFile | undefined;
     try {
       its = there ?? (await store.keep(file));
-      const clip = clipOf(crypto.randomUUID(), Date.now(), media);
+      const clip = {
+        ...clipOf(crypto.randomUUID(), Date.now(), media),
+        name: tidied(called.name),
+        words: tidied(called.words),
+      };
       await store.clips.write({ id: clip.id, clip, files: { file: its } });
       clips.set(clip.id, { clip, file: its });
     } catch (error) {
@@ -548,6 +559,12 @@ export function createLibrary({
         const file = fileOf(media.id);
         if (!file) return `${media.name} is not here.`;
         return take(media, file, await keeping()?.copyOf(media.id));
+      }),
+    put: (media, file, called) =>
+      after(async () => {
+        const said = await take(media, file, undefined, called);
+        renewed();
+        return said;
       }),
     async effects() {
       await after(read);

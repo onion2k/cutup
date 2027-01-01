@@ -1,0 +1,97 @@
+/** The server that makes sounds: whom it answers, and how it is with a model that fails. What stands in for that is a script. */
+import { existsSync } from 'node:fs';
+import { createServer, request, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { answering, createModel, isOurs, makerAt } from '../build/maker';
+
+let server: Server;
+let model: ReturnType<typeof createModel>;
+let port = 0;
+beforeEach(async () => {
+  model = createModel(makerAt('smoke/maker.mjs')!);
+  const answer = answering(model);
+  server = createServer((asked, response) => void answer(asked, response, () => response.end('next')));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  port = (server.address() as AddressInfo).port;
+});
+afterEach(() => {
+  model.stop();
+  server.close();
+});
+/** By node's own means, as `fetch` sets some of these headers itself. */
+const ask = (body: string | undefined, headers: Record<string, string> = {}, path = '/maker') =>
+  new Promise<{ status: number; type: string; body: Buffer }>((resolve, reject) => {
+    const own = { host: `localhost:${port}`, origin: `http://localhost:${port}`, 'content-type': 'application/json' };
+    const asked = request(
+      { host: '127.0.0.1', port, path, method: body === undefined ? 'GET' : 'POST', headers: { ...own, ...headers } },
+      (answer) => {
+        // prettier-ignore
+        const parts: Buffer[] = [];
+        answer.on('data', (part: Buffer) => parts.push(part));
+        answer.on('end', () => resolve({ status: answer.statusCode!, type: answer.headers['content-type'] ?? '', body: Buffer.concat(parts) })); // prettier-ignore
+      },
+    );
+    asked.on('error', reject);
+    asked.end(body);
+  });
+const wish = (says: string, more = {}) => JSON.stringify({ make: 'effect', says, seconds: 1, seed: 1, ...more });
+
+describe('what makes sounds', () => {
+  it('gives a file of sound for each take, in the order they were asked for', async () => {
+    const all = await Promise.all([ask(wish('slow')), ask(wish('a door')), ask(wish('a bell', { seed: 2 }))]);
+    for (const { status, type, body } of all) {
+      expect(status).toBe(200);
+      expect(type).toMatch(/^audio\/(mpeg|wav)$/);
+      expect(body.length).toBeGreaterThan(5000);
+    }
+    expect(all[1].body.equals(all[2].body)).toBe(false);
+  });
+  it('says what is wrong, and goes on with the next, also where the model stopped', async () => {
+    for (const says of ['broken', 'gone']) {
+      const { status, body } = await ask(wish(says));
+      expect(status).toBe(500);
+      expect(JSON.parse(body.toString())).toHaveProperty('wrong');
+      expect((await ask(wish('a door'))).status).toBe(200);
+    }
+  });
+  it('makes nothing for whoever has gone', async () => {
+    let made = 0;
+    const slow = model.make({ make: 'effect', says: 'slow', seconds: 1, seed: 1 }, () => true).then(() => made++);
+    const none = await model.make({ make: 'effect', says: 'a door', seconds: 1, seed: 1 }, () => false);
+    await slow;
+    expect([none, made]).toEqual([undefined, 1]);
+  });
+  it('answers the page of Cutup on this computer and nobody else', async () => {
+    expect((await ask(undefined)).body.toString()).toBe('{"maker":true}');
+    const odd: Record<string, string>[] = [
+      { origin: 'https://elsewhere.example' },
+      { origin: 'null' },
+      { origin: `http://localhost:${port + 1}` },
+      // A name of somebody else's that leads to this computer.
+      { host: 'elsewhere.example', origin: 'http://elsewhere.example' },
+      { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-site': 'same-site' },
+    ];
+    for (const headers of odd) {
+      expect((await ask(wish('a door'), headers)).status, JSON.stringify(headers)).toBe(403);
+      expect((await ask(undefined, headers)).status, JSON.stringify(headers)).toBe(403);
+    }
+    // What a form on another page can send without asking first.
+    expect((await ask(wish('a door'), { 'content-type': 'text/plain' })).status).toBe(403);
+    const from = (remoteAddress: string) => isOurs({ headers: { host: 'localhost:1' }, method: 'GET', socket: { remoteAddress } as never }); // prettier-ignore
+    expect([from('::1'), from('::ffff:127.0.0.1'), from('192.168.0.7'), from('')]).toEqual([true, true, false, false]);
+  });
+  it('refuses what is no question of ours, and leaves all other addresses alone', async () => {
+    for (const body of ['', '{', 'null', wish('x', { seconds: 1e9 }), wish('x'.repeat(9000))])
+      expect((await ask(body)).status).toBe(400);
+    expect((await ask(undefined, {}, '/makers')).body.toString()).toBe('next');
+    expect((await ask(undefined, {}, '/maker?x')).body.toString()).toBe('{"maker":true}');
+  });
+  it('is not there where nothing is, or where that is wished', () => {
+    expect(makerAt('none')).toBeUndefined();
+    expect(makerAt('/nowhere/at/all')).toBeUndefined();
+    expect(makerAt('/nowhere/at/all.mjs')).toBeUndefined();
+    expect(existsSync('build/maker.py')).toBe(true);
+  });
+});
