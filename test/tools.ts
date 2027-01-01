@@ -3,7 +3,8 @@ import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
 import { appearAlike, enoughOf, lengthen, setAppears, setCaptionsAppear, setLeaves, trimEnd } from '../src/core/edits';
 import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silences';
-import { addSound, punch, setFades, setUnder, soundApart, withMusic, addCards, missing } from '../src/core/tools';
+import { addSound, punch, setFades, setUnder, soundApart, withMusic, missing } from '../src/core/tools';
+import { withTitles } from '../src/core/shots';
 import type { Item, Project } from '../src/core/project';
 import { longer, MOVING, useMotion } from './moving';
 import { between, oneOf, type Random } from './random';
@@ -207,7 +208,7 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       return { name: `${kind}${goes ? ' leaving' : ''} ${one?.id} ${JSON.stringify(changes)}`, next, check };
     }
     case 'bothCards': {
-      const next = addCards(project);
+      const next = withTitles(project);
       const check = () =>
         next === project || missing(next).length < missing(project).length ? undefined : 'a card did not come';
       return { name: 'bothCards', next, check };

@@ -53,6 +53,44 @@ test('shows all of a video before there is any, and has the hook written where i
   await expect(page.locator('#shots .its-part:visible')).toHaveText([/^Hook/, /^The how/]);
 });
 
+test('leads from one part to the next, and has all of it read aloud with nothing filmed', async ({ page }) => {
+  const write = async (says: string, adds: string) => {
+    await details(page).locator('textarea').fill(says);
+    await details(page).getByRole('button', { name: adds }).click();
+  };
+  const next = (name: string) => details(page).getByRole('button', { name: `Next: ${name}` });
+  await place(page, 'hook').click();
+  await write('Nobody saw it.', 'Add the hook');
+  await next('chapter 1').click();
+  await expect(details(page).getByLabel('What you say in the chapter')).toBeFocused();
+  await write('Here is how.', 'Add this chapter');
+  await next('chapter 2').click();
+  await write('And why.', 'Add this chapter');
+  await next('close').click();
+  await write('Would you?', 'Add the close');
+  await expect(details(page).getByRole('button', { name: /^Next/ })).toHaveCount(0);
+  // One by itself from its part, which brings the title after it and the credits.
+  await part(page, 'Hook').click();
+  await details(page).getByRole('button', { name: 'Read it aloud' }).click();
+  await expect(part(page, 'Hook')).toHaveAttribute('aria-label', /^Hook, from/, { timeout: 20_000 });
+  await expect.poll(async () => (await order(page)).join()).toBe('title,credits');
+  await page.evaluate(() => window.cutup.editor.choose(undefined));
+  await details(page).getByRole('button', { name: 'Read the rest aloud' }).click();
+  const heard = async () => (await project(page)).layers.find(({ kind }) => kind === 'sound')!.items;
+  await expect.poll(async () => (await heard()).length, { timeout: 20_000 }).toBe(4);
+  const [title, credits] = (await project(page)).layers.find(({ kind }) => kind === 'picture')!.items;
+  const voices = await heard();
+  // What is called is said of after the hook, and who made it after all that is said.
+  expect(title!.what).toMatchObject({ style: 'title', text: 'Here is how' });
+  expect(title!.at).toBeGreaterThanOrEqual(voices[0]!.at + voices[0]!.lasts);
+  expect(voices[1]!.at).toBe(title!.at + title!.lasts);
+  expect(credits!.at).toBeGreaterThanOrEqual(voices[3]!.at + voices[3]!.lasts);
+  expect((await names(page)).slice(0, 2)).toEqual(['Hook', 'Title']);
+  // Nothing has to be filmed for it any more.
+  await expect(page.locator('#step-clips')).toHaveText('Not needed, as a voice says it all');
+  await expect(details(page).getByRole('button', { name: 'Add captions' })).toHaveClass(/strong/);
+});
+
 test('has a hook begun in a ready-made way, by filling in its blanks', async ({ page }) => {
   await part(page, 'Hook').click();
   const [begin, says, adds] = [details(page).getByLabel('Begin with'), details(page).getByLabel('What you say in the hook'), details(page).getByRole('button', { name: 'Add the hook' })]; // prettier-ignore

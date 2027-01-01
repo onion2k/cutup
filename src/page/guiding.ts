@@ -67,8 +67,9 @@ export function createGuiding(project: () => Project, does: Does): Guiding {
     } else {
       title.textContent = 'Now add your clips';
       about.textContent = `Choose them all at once. They go on your ${many === 1 ? 'shot' : `${many} shots`} in the order of their names, with a title before them and credits after.`; // prettier-ignore
-      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
-      more.textContent = 'Not filmed yet? The teleprompter shows your words in large type while you film.';
+      choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Have it read aloud', () => does.step('voice')), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
+      more.textContent =
+        'Not filmed yet? The teleprompter shows your words in large type while you film. Or a voice reads them, over the background of your look.';
     }
   };
 

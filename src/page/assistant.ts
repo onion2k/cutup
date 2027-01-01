@@ -341,7 +341,7 @@ export function createAssistant({
         shots.length ? does(shots.map((one) => ({ do: 'film', ...one }))) : refuse('Say which, by shots.'),
     ),
     read_aloud: tool(
-      'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English. How it reads is kept for the whole project',
+      'Has a voice read every shot that nothing is heard in yet, or whose words were changed since. It reads English. In a video with nothing in it yet it brings a title and credits, as a film does. How it reads is kept for the whole project',
       {
         voice: { is: 'choice', of: VOICES.map(({ id }) => id), words: `Whose voice: ${VOICES.map((one) => `${one.id} is ${one.like}${'full' in one ? '' : `, of the ${one.who}`}`).join('; ')}. Those that end in -full sound the most like somebody, and take several times as long` }, // prettier-ignore
         speed: { is: 'number', least: TEMPO.least / 100, most: TEMPO.most / 100, words: 'How fast, 1 being as the voice is by itself' }, // prettier-ignore
