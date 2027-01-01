@@ -102,6 +102,14 @@ So are the other voices of mesm-tts, from the same place and commit and under th
 Phonon-31m-en, by Gradium, for Wren: https://huggingface.co/gradium/phonon-31m-en
 phonon-voices, by Gradium, for Everly, Hadley, Miles, Trevor, Bryony, Maeve, Edwin and Hugh: https://huggingface.co/gradium/phonon-voices
 
+How Britons say a word is from the dictionaries of misaki too, at its commit fba1236, and is changed to be in the letters that the voices know.
+
+How a British voice says a word that is in none of them is worked out by eSpeak NG 1.52.0, copyright 2005-2015 Jonathan Duddington,
+2007 Gilles Casse, 2010 Nicolas Pitre, 2013-2017, 2020 Reece H. Dunn, 2018-2022 Juho Hiltunen and 2022 Ulrich Müller. It is free software
+under the GNU General Public License, version 3 or any later one, which is in gpl-3.0.txt beside this file, and comes with no warranty. Its
+source is at https://github.com/espeak-ng/espeak-ng/tree/4870adfa25b1a32b4361592f1be8a40337c58d6c, and what it is built here with, which
+changes nothing of it but leaves out what makes sound, is at https://github.com/onion2k/cutup/tree/main/src/voices/espeak.
+
 The full voices are said by Phonon itself, by Gradium, and are under the Apache License 2.0 too:
 
 Phonon-31m-en, its model, at its commit a924866: https://huggingface.co/gradium/phonon-31m-en

@@ -4,7 +4,7 @@
  */
 import { bytesOf } from './bytes';
 import { KINDS, NAME, ROW, type Engine } from './engine';
-import { readerOf } from './english';
+import { american, british, readerOf } from './english';
 import engineWasm from './mesm/engine/pdn.wasm?bytes';
 import type { Reader } from './openers';
 
@@ -82,8 +82,9 @@ async function openEngine(model: Uint8Array, wasm: Uint8Array<ArrayBuffer>): Pro
   };
 }
 
-export const open = (model: Promise<{ readonly default: string }>, gain: number): Promise<Reader> =>
+export const open = (model: Promise<{ readonly default: string }>, gain: number, isBritish = false): Promise<Reader> =>
   readerOf(
     Promise.all([model.then((its) => bytesOf(its.default)), bytesOf(engineWasm)]).then(([voice, wasm]) => openEngine(voice, wasm)), // prettier-ignore
     gain,
+    isBritish ? british : american,
   );

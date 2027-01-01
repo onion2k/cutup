@@ -20,8 +20,10 @@ export interface Heard {
   readonly to: number;
 }
 /** Those that are not kept with the code, each with how many times as loud it is to be, by which all are as loud as Heart. */
-const phonon = (gain: number, model: () => Promise<{ readonly default: string }>) => () =>
-  import('./phonon').then(({ open }) => open(model(), gain));
+const phonon =
+  (gain: number, model: () => Promise<{ readonly default: string }>, isBritish = false) =>
+  () =>
+    import('./phonon').then(({ open }) => open(model(), gain, isBritish));
 /** Those that one large model says, which tells how much of it has come, from 0 to 1. Each has a small voice to time its words by. */
 const full =
   (gain: number, like: VoiceId, voice: () => Promise<{ readonly default: string }>) =>
@@ -34,10 +36,10 @@ export const OPENERS: Readonly<Record<VoiceId, (progress?: (part: number) => voi
   hadley: phonon(1.32, () => import('virtual:voice/hadley')),
   miles: phonon(1.33, () => import('virtual:voice/miles')),
   trevor: phonon(1.15, () => import('virtual:voice/trevor')),
-  bryony: phonon(1.2, () => import('virtual:voice/bryony')),
-  maeve: phonon(1.23, () => import('virtual:voice/maeve')),
-  edwin: phonon(1, () => import('virtual:voice/edwin')),
-  hugh: phonon(1, () => import('virtual:voice/hugh')),
+  bryony: phonon(1.2, () => import('virtual:voice/bryony'), true),
+  maeve: phonon(1.23, () => import('virtual:voice/maeve'), true),
+  edwin: phonon(1, () => import('virtual:voice/edwin'), true),
+  hugh: phonon(1, () => import('virtual:voice/hugh'), true),
   'hadley-full': full(1.24, 'hadley', () => import('virtual:voice/hadley-full')),
   'harper-full': full(1.24, 'hadley', () => import('virtual:voice/harper-full')),
   'easton-full': full(1.23, 'miles', () => import('virtual:voice/easton-full')),
