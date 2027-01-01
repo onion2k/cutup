@@ -33,6 +33,7 @@ import { TRANSITIONS, transitionBy } from '../draw/transitions';
 import type { Setting } from '../draw/shader';
 import { idsOf, isOn, itemName, joinBy, layerBeside, layerName, listed } from './choosing';
 import { cardRows } from './carding';
+import type { Choice } from './choosers';
 import type { Clipboard } from './clipboard';
 import type { Hushing } from './hushing';
 import type { Planning } from './planning';
@@ -74,7 +75,7 @@ export function createInspector(
     pointing,
     frame,
   }: {
-    open: (tab: 'transitions' | 'effects') => void;
+    open: (choice: Choice) => void;
     say: (words: string) => void;
     /** Whether the words of a card are smaller than they are meant to be read at. */
     small: (id: string) => boolean;
@@ -133,6 +134,15 @@ export function createInspector(
     one.dataset.settings = to;
     return one;
   };
+  /** Opens what there is to choose from, and is where the keyboard comes back to. */
+  const opens = (choice: Choice, words: string, first = () => {}) => {
+    const one = button(words, () => {
+      first();
+      open(choice);
+    });
+    one.dataset.opens = choice;
+    return one;
+  };
   /** A row, and how it finds what it is to show. */
   const row = <T>({ element, show }: Row<T>, value: (project: Project) => T) => {
     // prettier-ignore
@@ -187,15 +197,16 @@ export function createInspector(
     }
     if (!sound) showCue(id);
     const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
-    if (before && !sound && endOf(before) <= now(project).at)
-      add(button('Add a transition before it', () => {
-        editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
+    if (before && !sound) {
+      const cut = endOf(before) <= now(project).at;
+      add(opens('transitions', cut ? 'Add a transition before it' : 'Change the transition before it', () => {
+        if (cut) editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
         editor.choose({ kind: 'join', id });
-        open('transitions');
       })); // prettier-ignore
+    }
     if (!sound) {
       now(project).effects.forEach((_, at) => showEffect(project, id, at));
-      add(button('Add an effect', () => open('effects')));
+      add(opens('effects', 'Add an effect'));
     }
     if (!sound) {
       const moving = folded('Movement', 'move', () => {
@@ -405,7 +416,7 @@ export function createInspector(
       }
     add(
       group(
-        ...(sound ? [] : [button('Pick another', () => open('transitions'))]),
+        ...(sound ? [] : [opens('transitions', 'Pick another')]),
         button('Remove', () => {
           editor.edit((from) => setJoin(from, id, 0), { choose: () => ({ kind: 'item', id }) });
           say('A cut, with no transition');

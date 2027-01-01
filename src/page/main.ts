@@ -33,6 +33,7 @@ import { createBin } from './bin';
 import type { Captioning } from './captioning';
 import { createCardButtons } from './carding';
 import { createCueing } from './cueing';
+import { type Choice, createChoosers } from './choosers';
 import { createClipboard } from './clipboard';
 import { createDresser } from './dresser';
 import { createSides } from './divider';
@@ -184,8 +185,6 @@ const timeline = createTimeline({
 const sides = createSides();
 const tabs = createTabs(
   () => {
-    picker.show();
-    dresser.show();
     withScript();
     withCaptions();
   },
@@ -194,6 +193,14 @@ const tabs = createTabs(
 const around = { editor, thumbs, previews: createPreviews(), frame, go, plays, say };
 const picker = createPicker(around);
 const dresser = createDresser(around);
+const choosers = createChoosers(
+  editor,
+  () => {
+    picker.show();
+    dresser.show();
+  },
+  () => tabs.go('details'),
+);
 const clipboard = createClipboard(editor, { frame, go, say, changed: () => later() });
 const shaping = createShaping(editor, { fileOf, frame, plays, say, tell });
 /** Puts in the title and the credits, or whichever is not there. */
@@ -289,7 +296,7 @@ const make = (id: string, by: 'film' | 'voice') => {
 const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem() });
 const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
-  ...{ open: (tab: 'transitions' | 'effects') => tabs.go(tab), say },
+  ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
   ...{ clipboard, tools, hushing, shaping, guiding, planning, pointing, frame },
   more: {
@@ -537,6 +544,7 @@ function show(): void {
   library?.show();
   showCards();
   bin.show();
+  choosers.show();
   picker.show();
   dresser.show();
   scripting?.show();

@@ -422,8 +422,8 @@ main {
   background: var(--ink);
 }
 @media (min-width: 900px) {
-  .no-left :is(.tabs, #files-panel, #script-panel, #captions-panel, #transitions-panel, #effects-panel),
-  .no-right #details-panel {
+  .no-left :is(.tabs, #files-panel, #script-panel, #captions-panel),
+  .no-right :is(#details-panel, .chooser) {
     display: none;
   }
 }
@@ -560,32 +560,59 @@ header .side {
 }
 #files-panel,
 #script-panel,
-#captions-panel,
-#transitions-panel,
-#effects-panel {
+#captions-panel {
   grid-area: 1 / 1;
   margin-top: calc(var(--control) + 8px);
 }
 #files-panel,
 #script-panel,
 #captions-panel,
-#transitions-panel,
-#effects-panel,
+.chooser,
 #details-panel {
   min-height: 0;
   overflow: auto;
   padding: 12px;
 }
-#details-panel {
+#details-panel,
+.chooser {
   grid-area: 1 / 3;
   padding-top: 16px;
 }
-#panels:is([data-tab='script'], [data-tab='captions'], [data-tab='transitions'], [data-tab='effects']) #files-panel,
+#panels:is([data-tab='script'], [data-tab='captions']) #files-panel,
 #panels:not([data-tab='script']) #script-panel,
 #panels:not([data-tab='captions']) #captions-panel,
-#panels:not([data-tab='transitions']) #transitions-panel,
-#panels:not([data-tab='effects']) #effects-panel {
+#panels[data-choosing] #details-panel,
+#panels:not([data-choosing='transitions']) #transitions-panel,
+#panels:not([data-choosing='effects']) #effects-panel {
   display: none;
+}
+/* The way back stays in sight, however far down somebody looks. */
+.chooser {
+  padding-top: 0;
+}
+.chooser .head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  margin: 0 -12px;
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--ground);
+}
+.chooser .back {
+  justify-self: start;
+  margin-bottom: 4px;
+}
+.chooser .back::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 0 3px;
+  border: solid currentcolor;
+  border-width: 0 0 1px 1px;
+  transform: rotate(45deg);
 }
 
 summary {
@@ -760,7 +787,7 @@ details[open]::details-content {
   #bin button {
     padding: 0 6px;
   }
-  :is(#transitions-panel, #effects-panel) .grid {
+  .chooser .grid {
     grid-template-columns: repeat(auto-fill, minmax(max(108px, 30%), 1fr));
   }
 }
@@ -1675,7 +1702,7 @@ dd {
   margin-top: 12px;
 }
 #effects-panel > [data-settings] {
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
 
 /* The plan: a line for each part, with what goes in it under its name. */
@@ -2660,8 +2687,7 @@ button.head[aria-pressed='true'] {
   #files-panel,
   #script-panel,
   #captions-panel,
-  #transitions-panel,
-  #effects-panel,
+  .chooser,
   #details-panel {
     margin: 0;
     padding: 12px;
@@ -2670,9 +2696,7 @@ button.head[aria-pressed='true'] {
   #panels:not([data-tab='files']) #files-panel,
   #panels:not([data-tab='script']) #script-panel,
   #panels:not([data-tab='captions']) #captions-panel,
-  #panels:not([data-tab='transitions']) #transitions-panel,
-  #panels:not([data-tab='effects']) #effects-panel,
-  #panels:not([data-tab='details']) #details-panel {
+  #panels:not([data-tab='details']) :is(#details-panel, .chooser) {
     display: none;
   }
   #script-panel a,
