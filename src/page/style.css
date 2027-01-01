@@ -1040,9 +1040,13 @@ details[open]::details-content {
 
 /* The script and the captions: time goes down the panel, with what is said along one side, and the captions along the other. */
 #script-panel {
-  /* How far in the lines are, for when each is said, and how far in from there what hangs off them is. */
-  --rail: 41px;
-  --in: 62px;
+  /* There are three lines: what is on the screen, at `--line-at`, what is said, at `--rail`, and the captions, 10px from the right.
+     `--in` is how far in the words are, and `--out` how far from the right the captions end. */
+  --line-at: 50px;
+  --seen: 64px;
+  --rail: 76px;
+  --in: 90px;
+  --out: 24px;
   overflow-x: hidden;
 }
 .views,
@@ -1070,10 +1074,16 @@ details[open]::details-content {
   background: var(--item);
 }
 .sides {
+  display: grid;
+  grid-template-columns: var(--in) 1fr auto;
   margin-top: 12px;
-  font-weight: 500;
+  color: var(--soft);
+  font-size: 0.75rem;
 }
-#script-panel:not([data-on='both']) .sides,
+#script-panel[data-on='script'] .sides :nth-child(3),
+#script-panel[data-on='captions'] .sides :nth-child(2) {
+  visibility: hidden;
+}
 #script-panel.none .sides,
 #shots:empty {
   display: none;
@@ -1083,32 +1093,21 @@ details[open]::details-content {
   isolation: isolate;
   list-style: none;
   padding: 4px 0;
-}
-#shots::before,
-#shots::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: -1;
-  width: 2px;
-  background: var(--rule);
-}
-#shots::before {
-  left: var(--rail);
-}
-#shots::after {
-  right: var(--rail);
-}
-#script-panel[data-on='script'] #shots::after,
-#script-panel[data-on='captions'] #shots::before {
-  display: none;
+  /* The three lines. */
+  --script: var(--rule);
+  --captions: var(--rule);
+  background:
+    linear-gradient(var(--edge), var(--edge)) calc(var(--line-at) - 1px) 0 / 2px 100%,
+    linear-gradient(var(--script), var(--script)) var(--rail) 0 / 2px 100%,
+    linear-gradient(var(--captions), var(--captions)) right 9px top 0 / 2px 100%;
+  background-repeat: no-repeat;
 }
 #script-panel[data-on='script'] #shots {
-  --far: 4px;
+  --captions: transparent;
+  --out: 4px;
 }
 #script-panel[data-on='captions'] #shots {
-  --near: 4px;
+  --script: transparent;
 }
 #shots li {
   display: grid;
@@ -1122,18 +1121,15 @@ details[open]::details-content {
   gap: 6px;
   padding: 2px 0;
 }
-#shots .its-part,
+#shots .planned > .its-part,
 #shots .top,
 #shots .rest {
-  margin-left: var(--near, var(--in));
-  margin-right: var(--far, var(--in));
-}
-#shots .shot > .its-part {
-  margin-top: 12px;
+  margin-left: var(--in);
+  margin-right: var(--out);
 }
 #shots .top {
   display: flex;
-  flex-wrap: wrap;
+  margin-top: 8px;
   align-items: center;
   gap: 2px 4px;
 }
@@ -1156,24 +1152,35 @@ details[open]::details-content {
 #shots .top .opens {
   padding: 0 6px;
 }
-#shots .top canvas {
-  width: 52px;
-  height: 30px;
-  object-fit: contain;
-  border-radius: 4px;
-  background: var(--night);
+/* The part that it begins is beside its name. How long that is goes to a second line, out of sight, where there is no room. */
+#shots .top .its-part {
+  flex: 0 1 auto;
+  align-content: start;
+  height: var(--control);
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  line-height: calc(var(--control) - 2px);
+}
+#shots .top .its-part span {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#shots .top .its-part .hint {
+  display: none;
+}
+#shots .top .space {
+  min-width: 0;
 }
 #shots .there {
-  display: flex;
-  margin-left: 4px;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  color: var(--soft);
-}
-#shots .there span {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  color: var(--soft);
+  white-space: nowrap;
 }
 #shots .there svg {
   width: 14px;
@@ -1219,105 +1226,254 @@ details[open]::details-content {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
-#script-panel[data-on='captions'] #shots :is(.says, .rest, .planned, .top :not(h3, canvas)) {
+#script-panel[data-on='captions'] #shots :is(.says, .rest, .planned:not([data-there]), .top > :not(h3)) {
   display: none;
 }
 
-/* One thing that is said, on a line of its own, with a knot on the line at its side and a thread from there. */
+/* What is on the screen stands at the left, for as many lines as are said meanwhile, and the words beside it. */
 .weave,
-.loose {
+#shots .loose,
+#shots .planned[data-there] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: var(--seen) minmax(0, 1fr);
+  gap: 4px 0;
 }
+.seen-now {
+  grid-column: 1;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.sight {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: calc(var(--line-at) + 12px);
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  color: var(--soft);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.sight .sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+}
+.sight .sign svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.5;
+}
+/* What lies over another is smaller, as it is not what the video goes on with. */
+.sight.over-it .sign {
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  border-style: dashed;
+}
+/* The time of the words that it comes after is over it. */
+.seen-now.after {
+  padding-top: 28px;
+}
+/* When it comes, and under that for how long. All times are in this one column, so that they can be gone down by. */
+.times {
+  display: grid;
+  justify-items: end;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.times span {
+  display: flex;
+  align-items: center;
+  color: var(--soft);
+}
+.times svg {
+  width: 11px;
+  height: 11px;
+}
+/* The transition by which it comes, over it on the line. */
+.sight.by {
+  margin-top: 20px;
+}
+.weave > .seen-now:first-child > .sight.by:first-child {
+  margin-top: 0;
+}
+.sight > svg {
+  position: absolute;
+  top: -18px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  background: var(--ground);
+  color: var(--edge);
+}
+.sight:hover .sign {
+  border-color: var(--ink);
+}
+.sight.now .sign {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+.sight.now .times {
+  font-weight: 600;
+}
+#shots .loose > p,
+#shots .planned[data-there] > .its-part {
+  grid-column: 2;
+  align-self: end;
+  margin: 0 var(--out) 0 calc(var(--in) - var(--seen));
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+#shots .planned[data-there] .hint {
+  display: none;
+}
+
+/* What is said is plain words, with a round knot on its line, and a caption a small label, with a square one on the other. */
 .en {
   --knot: var(--edge);
+  grid-column: 2;
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 6px;
-  padding-left: var(--near, var(--in));
-  padding-right: var(--far, calc(var(--in) + 28px));
   scroll-margin: 90px;
 }
-.en.caption {
-  justify-items: end;
-  padding-left: var(--near, calc(var(--in) + 28px));
-  padding-right: var(--far, var(--in));
+.en.says {
+  display: flex;
+  align-items: start;
+  gap: 2px;
+  margin-right: var(--out);
+  padding-left: calc(var(--in) - var(--seen) - 7px);
 }
-.en::before,
-.en::after {
+.en.says::before {
   content: '';
   position: absolute;
-  left: calc(var(--rail) + 1px);
-  top: 14px;
-  width: calc(var(--in) - var(--rail));
-  height: 2px;
-  background: var(--knot);
-}
-.en::after {
-  left: calc(var(--rail) - 4px);
-  top: 10px;
+  left: calc(var(--rail) - var(--seen) - 4px);
+  top: 9px;
   width: 10px;
   height: 10px;
   border: 2px solid var(--knot);
   border-radius: 50%;
   background: var(--ground);
 }
-.en.caption::before {
-  left: auto;
-  right: calc(var(--rail) + 1px);
-}
-.en.caption::after {
-  left: auto;
-  right: calc(var(--rail) - 4px);
-}
 .en .when {
-  position: absolute;
-  left: 0;
-  width: calc(var(--rail) - 6px);
-  padding: 0;
+  min-height: 24px;
   color: var(--soft);
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
-.en.caption .when {
-  left: auto;
-  right: 0;
+.en.says .when {
+  position: absolute;
+  left: calc(-1 * var(--seen));
+  top: 2px;
+  width: 34px;
+  padding: 0;
+  border: 0;
+  justify-content: flex-end;
+  color: var(--ink);
+}
+.en.says.now .when {
+  font-weight: 600;
+}
+/* What comes on the screen with it says when. */
+.en.says.timed .when {
+  visibility: hidden;
 }
 /* As wide and as tall as what is in it, or as all there is in a browser that cannot do that. */
 .en textarea {
   field-sizing: content;
   width: auto;
-  min-width: 90px;
+  min-width: 24px;
   max-width: 100%;
-  min-height: var(--control);
-  padding: 5px 10px;
-  border-color: var(--edge);
-  background: var(--tint);
   resize: none;
 }
-.en.caption textarea {
-  border-color: var(--rule);
-  background: var(--ground);
+.en.says textarea {
+  flex: 0 1 auto;
+  min-width: 100px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 0.875rem;
 }
-.en textarea:is(:hover, :focus) {
+.en.says textarea:is(:hover, :focus) {
   border-color: var(--edge);
+  background: var(--tint);
+}
+.en.caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  gap: 6px;
+  margin-right: var(--out);
+  padding-left: 40px;
+}
+.en.caption textarea {
+  min-height: 24px;
+  padding: 2px 9px;
+  border-color: transparent;
+  border-radius: 5px;
+  background: var(--item);
+  font-size: 0.75rem;
+}
+.en.caption textarea:is(:hover, :focus) {
+  border-color: var(--edge);
+}
+/* When it is said is read out, and said as the mouse is over it. What is to be seen is its knot, and the thread to that. */
+.en.caption .when {
+  position: absolute;
+  right: -24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  font-size: 0;
+}
+.en.caption .when::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 14px;
+  height: 2px;
+  background: var(--knot);
+}
+.en.caption .when::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--knot);
 }
 /* What is said now. */
 .en.now,
 .en[aria-current] {
   --knot: var(--ink);
 }
-:is(.en.now, .en[aria-current])::after {
+.en.says.now::before {
   background: var(--ink);
 }
-:is(.en.now, .en[aria-current]) textarea {
-  border-color: var(--ink);
-  background: var(--item);
+.en.says.now textarea {
+  font-weight: 600;
 }
-:is(.en.now, .en[aria-current]) .when {
-  color: var(--ink);
+.en.caption[aria-current] textarea {
+  background: var(--ink);
+  color: var(--ground);
 }
 .caption .choices,
 .caption .row {
@@ -1329,7 +1485,10 @@ details[open]::details-content {
   padding: 0 8px;
 }
 @supports not (field-sizing: content) {
-  .en textarea {
+  .en.says textarea {
+    flex: 1;
+  }
+  .en.caption textarea {
     width: 100%;
   }
 }
@@ -3154,19 +3313,62 @@ button.head[aria-pressed='true'] {
     display: none;
   }
   #script-panel {
-    --rail: 42px;
-    --in: 56px;
+    --line-at: 48px;
+    --seen: 62px;
+    --rail: 72px;
+    --in: 88px;
   }
+  .sight,
+  #shots .planned[data-there] > .its-part {
+    min-height: 44px;
+  }
+  #shots .top .its-part {
+    min-width: 44px;
+  }
+  /* The tick says it where there is no room for the word. */
   #shots .there {
-    order: 1;
-    flex-basis: 100%;
-    margin: 0;
+    font-size: 0;
   }
-  .en::before {
-    top: 21px;
+  .en.says textarea {
+    font-size: 1rem;
   }
-  .en::after {
+  .en.caption textarea {
+    font-size: 1rem;
+  }
+  .en.says textarea,
+  .en.caption textarea,
+  .en .when {
+    min-height: 44px;
+  }
+  .en.says textarea {
+    padding-top: 9px;
+  }
+  .en.caption textarea {
+    padding-top: 10px;
+  }
+  .en.says::before {
     top: 17px;
+  }
+  .en.says .when {
+    top: 0;
+    width: 44px;
+    padding-right: 10px;
+  }
+  .en.caption .when {
+    width: 44px;
+    height: 44px;
+  }
+  .en.caption .when::before {
+    left: 18px;
+  }
+  #shots .top .icon {
+    width: 44px;
+  }
+  #shots .top .handle {
+    margin-left: -14px;
+  }
+  #shots .top > .icon:last-child {
+    margin-right: -14px;
   }
   #script-panel a,
   #transitions-panel a {
