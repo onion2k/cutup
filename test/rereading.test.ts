@@ -67,6 +67,16 @@ describe('a voice that says the same again', () => {
     // The voice before it is gone.
     expect(next.media).toHaveLength(project.media.length);
   });
+  it('slower, leaves a gap after a clip that has no more to show and is as slow as can be', () => {
+    const all = files();
+    let project = addShot(all.project, { says: SAYS });
+    const shot = idOf(project);
+    project = add(project, PICTURES, { media: all.short }, 0);
+    project = setSpeed(project, last(project), 25);
+    project = read(project, shot, 240);
+    expect(line(project)).toBe('0-240');
+    expect(line(good(read(project, shot, 300)))).toBe('0-240');
+  });
   it('faster, has it be over sooner', () => {
     const { project, shot, video } = finished();
     const next = good(read(project, shot, 50));
