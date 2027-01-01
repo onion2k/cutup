@@ -122,6 +122,11 @@ export interface Tone {
   /** Towards magenta, or below nought towards green. */
   readonly tint?: number;
 }
+/** Some of a file: from where in it, and up to where, in hundredths of a frame. */
+export interface Span {
+  readonly from: number;
+  readonly to: number;
+}
 /** From where in its file it is seen, and up to where, in hundredths of a frame. */
 export interface Caption {
   readonly says: string;

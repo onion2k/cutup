@@ -117,7 +117,7 @@ pinned to a version whose browser is on this machine.
     `leaves` is how they go, by the same ways turned about, in `pieceAt`, and a way with `keeps` goes round and round, piece by piece. A pack can have both for a card, in its start.
   - `going.ts`: the ways of a card to move for as long as it is there, by how much of it is over: across, up as credits do, along in one line, a part at a time.
     A card that is cut has how long it was, in `whole`, and goes on in both. It also says how long one has to be to be read. `listing.ts`: who did what, a line each, as credits.
-  - `library.ts`: a clip that is kept for any video, the one list of those and of the clips of all packs, and what a search finds in it. A clip is persisted
+  - `library.ts`: a clip that is kept for any video, the one list of those and of the clips of all packs, and what a search finds in it. `part` of one is what of its file it is, and `folder` is a name alone: there is a folder for as long as a clip says so. A clip is persisted
     as a project is.
   - `journal.ts`: what was posted, where and when, and its numbers on each day they were read. Persisted as a project is. It lies in the browser and in a file, so **what
     is kept is always joined, by `join`, and never written over**: of each thing the later one is taken, and what is deleted leaves its id for good.
@@ -241,7 +241,7 @@ pinned to a version whose browser is on this machine.
   - `packs.ts`: the list of packs and the clips of the one that is on, fetched once one is wanted. `packstore.ts`: where they are kept, in a database of
     their own, as the clips of the library are in another, with their files among those of the projects. **Whatever lets go of files has to count those of packs and
     of the library too.**
-  - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. A clip that a project has already is known by where its
+  - `library.ts`: the library, as a view of the panel of files, fetched once it is opened or something is kept. **A row is known by its clip, by `keyOf`, and not by its file,** as two parts can be of one. One that is dragged has its file fetched once it is over the timeline. A clip that a project has already is known by where its
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
     A file of clips, `.cutupclips`, goes in by `unpack`, which turns the sounds of transitions on where there are any in it.
   - `cueing.ts`: the sounds of transitions and titles on the page of settings, and what fetches those that a video needs out of the library. They go in by `amend`, which is no step back. The list of files leaves them out.
@@ -374,6 +374,9 @@ wrote it, and is never written again.
   system takes.
 - **Packs:** none; with a transition or a card not known here; newer; short of a file; older than the one that is kept; deleted while a project has it on;
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
+- **Folders of the library:** none; one with nothing in it, which a reload forgets; its last clip taken out while it is open; its name in another case, or that of another folder; a clip of a pack, which is kept as it is put in one.
+- **Part of a clip:** all of it, which is none; the same part twice; two of one file, one of them taken out; its end before its start; of a sound that comes with transitions; what an item shows at another speed.
+- **Dragging out of the library:** let go of, or called off, before its file is there; over a layer that is not for it; where there is no room; onto a folder; its file in the video already, or in the pack that is on; its file gone.
 - **The library:** none; nothing found; one twice, by where it lies or by all that is known of it; called something else since; in several packs; a pack brought or deleted while it is
   on show; a font; its file gone; no room in the project, or on its layer; out of the library while a video has it; from a newer version; over 60, which are listed a part at a time.
 - **The journal:** nothing in it; offered a video that is there already, or was deleted there, or as another is half written; loaded again right after something was typed; no room; no number known, or one of three; `1.2K`; a link that says a time that cannot be; a post still to come; the clock set back, or ahead in the file; changed in two tabs, or
@@ -530,6 +533,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - What goes on round a video in a shape unlike its own is as good as its edges are plain: of anything filmed it is a glow. That a tenth of one can be cut off is by the usual margin for words, and a guess. A clip made for tall is small in wide, where only one made for that is large. What it costs on a graphics card has not been measured.
 - The background of a shot with nothing filmed stands still and is cut to and from. It is the same for all of them, and is changed in the title card of the pack alone.
 - Where a clip is shorter than the voice of its shot the background is seen for the rest, or black for less than half a second.
+- A clip is dragged out of the library by a mouse alone. Where a part begins and ends is pressed as it plays, and cannot be typed.
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.

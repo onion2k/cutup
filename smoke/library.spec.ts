@@ -24,6 +24,8 @@ type Files = Parameters<ReturnType<Page['getByLabel']>['setInputFiles']>[0];
 const add = (page: Page, files: Files) => page.getByLabel('Add files').setInputFiles(files);
 const view = (page: Page) => page.locator('#library');
 const said = (page: Page) => view(page).getByRole('status');
+/** The timeline is beside the library only where there is room. */
+const wide = (page: Page) => page.setViewportSize({ width: 1280, height: 800 });
 const status = (page: Page) => page.locator('#status');
 const rows = (page: Page) => view(page).getByRole('listitem');
 const names = (page: Page) => rows(page).locator('.name');
@@ -247,6 +249,269 @@ test('one is played where it is found, and one at a time', async ({ page }) => {
   await expect(player).toHaveCount(0);
 });
 
+const folders = (page: Page) => view(page).getByRole('group', { name: 'Folder' }).getByRole('button');
+const folder = (page: Page, name: RegExp | string) => view(page).getByRole('group', { name: 'Folder' }).getByRole('button', { name }); // prettier-ignore
+const create = async (page: Page, name: string) => {
+  await press(page, 'New folder');
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+};
+/** Drags the picture of one to the middle of something, or to a place on it, and holds it there. */
+const dragTo = async (page: Page, name: string, to: ReturnType<Page['locator']>, across = 0.5) => {
+  const from = (await rows(page).filter({ has: page.locator('.name').getByText(name, { exact: true }) }).locator('canvas').boundingBox())!; // prettier-ignore
+  const there = (await to.boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 30);
+  await page.mouse.move(there.x + there.width * across, there.y + there.height / 2, { steps: 4 });
+};
+/** The layer of a new project that is for pictures, and the one for sound. */
+const lane = (page: Page, id: 'n2' | 'n1') => page.locator(`[data-layer="${id}"]`).first();
+
+test('folders are made, filled, called something else and taken away, and no clip with them', async ({ page }) => {
+  await wide(page);
+  await library(page);
+  await put(page, picture('leaves.svg', LEAVES));
+  await expect(names(page)).toHaveText(['leaves.svg']);
+  await expect(folders(page)).toHaveText(['New folder']);
+  await create(page, 'Garden');
+  await expect(folder(page, 'Garden, 0 clips')).toBeFocused();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(said(page)).toHaveText(/^Nothing is in Garden yet/);
+  // What is put in the library goes in the one that is open.
+  await put(page, picture('bricks.svg', BRICKS));
+  await expect(names(page)).toHaveText(['bricks.svg']);
+  await expect(folder(page, 'Garden, 1 clip')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'All clips');
+  await expect(names(page)).toHaveText(['bricks.svg', 'leaves.svg']);
+
+  // By the mouse, and then by the keyboard alone, where its case is no other folder.
+  await dragTo(page, 'leaves.svg', folder(page, /^Garden/));
+  await expect(folder(page, /^Garden/)).toHaveClass('over');
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('leaves.svg is in Garden.');
+  await expect(folder(page, 'Garden, 2 clips')).toBeVisible();
+  expect(await items(page)).toEqual([]);
+  await press(page, 'Edit leaves.svg');
+  await view(page).getByRole('combobox', { name: 'Folder' }).fill('Office');
+  await page.keyboard.press('Enter');
+  await expect(said(page)).toHaveText('leaves.svg is in Office.');
+  await expect(folders(page)).toHaveText(['All clips', 'Garden 1', 'Office 1', 'New folder']);
+  await press(page, 'Edit bricks.svg');
+  await view(page).getByRole('combobox', { name: 'Folder' }).fill('office');
+  await page.keyboard.press('Enter');
+  await expect(said(page)).toHaveText('bricks.svg is in Office.');
+
+  await again(page);
+  await library(page);
+  // One with nothing in it was never kept.
+  await expect(folders(page)).toHaveText(['All clips', 'Office 2', 'New folder']);
+  await box(page).fill('office');
+  await expect(names(page)).toHaveText(['bricks.svg', 'leaves.svg']);
+  await box(page).fill('');
+  await folder(page, /^Office/).click();
+  await press(page, 'Edit the folder Office');
+  await page.keyboard.type('Work');
+  await page.keyboard.press('Enter');
+  await expect(said(page)).toHaveText('Office is Work now.');
+  await expect(folder(page, 'Work, 2 clips')).toBeFocused();
+  // The last one taken out leaves it open.
+  for (const name of ['bricks.svg', 'leaves.svg']) {
+    await press(page, `Edit ${name}`);
+    await view(page).getByRole('combobox', { name: 'Folder' }).fill('');
+    await page.keyboard.press('Enter');
+    await expect(rows(page).filter({ hasText: name })).toHaveCount(0);
+  }
+  await expect(folder(page, 'Work, 0 clips')).toHaveAttribute('aria-pressed', 'true');
+  await put(page, film('sound.mp4'));
+  await expect(names(page)).toHaveText(['sound.mp4']);
+  await press(page, 'Edit the folder Work');
+  await press(page, 'Remove the folder Work');
+  await press(page, 'Remove the folder Work, and keep its clips');
+  await expect(said(page)).toHaveText('Work is gone. 1 clip of it is still in the library.');
+  await expect(names(page)).toHaveText(['sound.mp4', 'bricks.svg', 'leaves.svg']);
+  await expect(folders(page)).toHaveText(['New folder']);
+  await press(page, 'New folder');
+  await page.keyboard.press('Enter');
+  await expect(said(page)).toHaveText('A folder has to be called something.');
+  await page.keyboard.press('Escape');
+  await expect(view(page).getByRole('textbox', { name: 'Name of the folder' })).toHaveCount(0);
+});
+
+test('part of a clip is kept as it is played, and only that part is put in and played', async ({ page }) => {
+  await library(page);
+  await create(page, 'Talks');
+  await put(page, film('thirty.mp4'));
+  await press(page, 'Play thirty.mp4');
+  const player = view(page).locator('video');
+  const to = (seconds: number) =>
+    player.evaluate(async (one: HTMLVideoElement, at) => {
+      one.pause();
+      const done = new Promise((done) => one.addEventListener('seeked', done, { once: true }));
+      one.currentTime = at;
+      await done;
+    }, seconds);
+  await expect.poll(() => player.evaluate((one: HTMLVideoElement) => one.readyState)).toBeGreaterThan(1);
+  const saves = page.getByRole('button', { name: 'Save this part of thirty.mp4 in the library' });
+  await expect(saves).toBeDisabled();
+  await to(1);
+  await press(page, 'Start the part of thirty.mp4 here');
+  await to(2);
+  await press(page, 'End the part of thirty.mp4 here');
+  await expect(view(page).locator('.part .soft')).toHaveText('0:01.0 to 0:02.0, 1.0 s');
+  await saves.click();
+  await expect(said(page)).toHaveText('thirty.mp4, 0:01.0 to 0:02.0 is in the library.');
+  // It is no copy, it is in the same folder, and it waits for a name.
+  expect(await files(page)).toBe(1);
+  await expect(folder(page, 'Talks, 2 clips')).toBeVisible();
+  await expect(rows(page).first().locator('.soft')).toHaveText('1.0 s of 3.0 s, wide');
+  await expect(view(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('The point');
+  await page.keyboard.press('Enter');
+  await expect(names(page)).toHaveText(['The point', 'thirty.mp4']);
+
+  await press(page, 'Play The point');
+  // It goes from its own beginning to its own end, and no farther.
+  await expect.poll(() => player.evaluate((one: HTMLVideoElement) => one.paused && one.currentTime > 1.5)).toBe(true);
+  expect(await player.evaluate((one: HTMLVideoElement) => one.currentTime)).toBeLessThan(2.3);
+  await press(page, 'Add The point to the timeline');
+  await expect.poll(async () => (await items(page)).length).toBe(1);
+  expect((await items(page))[0]).toMatchObject({ lasts: 30, what: { from: 3000 } });
+  await press(page, 'Add thirty.mp4 to the timeline');
+  await expect.poll(async () => (await items(page)).length).toBe(2);
+  // Both are of one file, which goes by its own name.
+  expect((await project(page)).media.map(({ name }) => name)).toEqual(['thirty.mp4']);
+  await page.evaluate(() => window.cutup.go(0));
+  // Its file stays for as long as a part of it is there, and goes with that.
+  await press(page, 'Edit thirty.mp4');
+  await press(page, 'Take thirty.mp4 out of the library');
+  await press(page, 'Take thirty.mp4 out of the library for good');
+  await expect(names(page)).toHaveText(['The point']);
+  await leave(page);
+  await again(page);
+  expect(await files(page)).toBe(1);
+  await library(page);
+  await expect(names(page)).toHaveText(['The point']);
+});
+
+test('what an item shows of its file is kept from its details', async ({ page }) => {
+  await add(page, 'smoke/clips/thirty.mp4');
+  await expect.poll(async () => (await items(page)).length).toBe(1);
+  await page.evaluate(() => window.cutup.go(45));
+  await page.locator('.item').first().click();
+  await page.keyboard.press('s');
+  await expect.poll(async () => (await items(page)).length).toBe(2);
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.locator('.item').nth(1).click();
+  await press(page, 'Keep in the library');
+  await expect(status(page)).toHaveText('thirty.mp4, 0:01.5 to 0:03.0 is in the library.');
+  await press(page, 'Keep in the library');
+  await expect(status(page)).toHaveText('thirty.mp4, 0:01.5 to 0:03.0 is in the library already.');
+  expect(await files(page)).toBe(1);
+});
+
+test('one is dragged onto the timeline, in one step, or is let go of', async ({ page }) => {
+  await wide(page);
+  await library(page);
+  await put(page, [picture('leaves.svg', LEAVES), film('thirty.mp4'), film('sound.mp4')]);
+  await expect(rows(page)).toHaveCount(3);
+  const track = lane(page, 'n2');
+  await dragTo(page, 'thirty.mp4', track, 0.3);
+  await expect(page.locator('.item')).toHaveCount(1);
+  const [there] = await items(page);
+  expect([there!.what.kind, there!.lasts, there!.at > 0]).toEqual(['video', 90, true]);
+  // It goes along, and is gone as the mouse leaves.
+  const where = (await box(page).boundingBox())!;
+  await page.mouse.move(where.x + 5, where.y + 5);
+  await expect(page.locator('.item')).toHaveCount(0);
+  const back = (await track.boundingBox())!;
+  await page.mouse.move(back.x + back.width * 0.5, back.y + back.height / 2);
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('thirty.mp4 is on the timeline.');
+  await expect(page.locator('.item[aria-pressed="true"], .item.chosen, .item[aria-selected="true"]')).toHaveCount(1);
+  await press(page, 'Undo');
+  expect([(await project(page)).media, await items(page)]).toEqual([[], []]);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+
+  // It is let go of as the list is made again under it.
+  await dragTo(page, 'leaves.svg', track);
+  await expect(page.locator('.item')).toHaveCount(1);
+  await box(page).evaluate((one) => one.dispatchEvent(new Event('input')));
+  await expect(page.locator('.item')).toHaveCount(0);
+  await page.mouse.up();
+  // Escape lets go of it, and so does a place that is no layer for it.
+  await dragTo(page, 'leaves.svg', track);
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.item')).toHaveCount(0);
+  await page.mouse.up();
+  await dragTo(page, 'sound.mp4', track);
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('sound.mp4 goes on a sound layer.');
+  expect([(await project(page)).media, await items(page)]).toEqual([[], []]);
+  await dragTo(page, 'sound.mp4', lane(page, 'n1'));
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.mouse.up();
+  expect((await items(page))[0]!.what.kind).toBe('sound');
+  // And its file came with it, for as long as the project is.
+  await again(page);
+  await expect(status(page)).toHaveText('');
+  expect((await items(page)).length).toBe(1);
+});
+
+test('one that is let go of before its file is there still goes where it was put', async ({ page }) => {
+  await wide(page);
+  await library(page);
+  await put(page, film('thirty.mp4'));
+  await expect(rows(page)).toHaveCount(1);
+  await page.evaluate(() => {
+    const own = Object.getOwnPropertyDescriptor(FileSystemFileHandle.prototype, 'getFile')!.value as (this: FileSystemFileHandle) => Promise<File>; // prettier-ignore
+    let go = () => {};
+    const until = new Promise<void>((done) => (go = done));
+    Object.assign(window, { go });
+    FileSystemFileHandle.prototype.getFile = async function () {
+      await until;
+      return own.call(this);
+    };
+  });
+  const track = lane(page, 'n2');
+  await dragTo(page, 'thirty.mp4', track, 0.3);
+  await page.mouse.up();
+  expect(await items(page)).toEqual([]);
+  // One that was called off meanwhile is not there after all.
+  await dragTo(page, 'thirty.mp4', track, 0.8);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.evaluate(() => (window as unknown as { go(): void }).go());
+  await expect(said(page)).toHaveText('thirty.mp4 is on the timeline.');
+  await expect(page.locator('.item')).toHaveCount(1);
+  expect((await project(page)).media).toHaveLength(1);
+  await press(page, 'Undo');
+  expect([(await project(page)).media, await items(page)]).toEqual([[], []]);
+});
+
+test('one of the pack that is on is dragged as its own, and kept as it is put in a folder', async ({ page }) => {
+  await wide(page);
+  await add(page, await pack('one', 'Field guide', LEAVES));
+  await expect(status(page)).toHaveText('Field guide is on.');
+  await library(page);
+  await create(page, 'Garden');
+  await press(page, 'All clips');
+  await dragTo(page, 'one.svg', lane(page, 'n2'));
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.mouse.up();
+  const { pack: on, media } = await project(page);
+  expect(on!.from!.files).toEqual({ n2: media.find(({ name }) => name === 'one.svg')!.id });
+  await dragTo(page, 'one.svg', folder(page, /^Garden/));
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('one.svg is in Garden.');
+  await folder(page, 'Garden, 1 clip').click();
+  await expect(rows(page).locator('.soft')).toHaveText('Picture, wide. In Field guide');
+  await expect(page.getByRole('button', { name: 'Edit one.svg' })).toBeVisible();
+});
+
 test('what is gone, or cannot be added, is said', async ({ page }) => {
   await library(page);
   await put(page, [picture('leaves.svg', LEAVES), picture('bricks.svg', BRICKS)]);
@@ -326,6 +591,17 @@ for (const [width, height, scheme] of [
     };
     await expect(rows(page).last().locator('canvas')).toBeAttached();
     await check('all');
+    for (const name of ['Garden', 'A folder with a long name that says all there is in it', 'Talks']) await create(page, name); // prettier-ignore
+    await put(page, film('thirty.mp4'));
+    await expect(rows(page)).toHaveCount(1);
+    await press(page, 'Play thirty.mp4');
+    await expect(view(page).locator('.part')).toBeVisible();
+    if (width >= 900) await expect(view(page).locator('.part')).toBeInViewport({ ratio: 0.98 });
+    await check('folder');
+    await press(page, 'Edit the folder Talks');
+    await check('rename');
+    await press(page, 'Cancel');
+    await press(page, 'All clips');
     await press(page, 'Edit sound.mp4');
     await press(page, 'Play sting.mp4');
     await expect(view(page).locator('video')).toHaveCount(1);

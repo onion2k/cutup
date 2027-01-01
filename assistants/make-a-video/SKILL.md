@@ -29,7 +29,7 @@ async () => (await window.cutup.assistant()).call('state', {});
 Call `files`. Take a snapshot of the page, and upload to the field “Files for the assistant” by its uid with `upload_file`, whose `filePaths` is a list. Then call `files` again, which says the ids they have now. Only files in the folder you were started in can be handed over.
 
 - A pack is a `.cutuppack` file and goes the same way. It is on the open project at once, and is kept for later ones.
-- Clips that are in the pack or the library are in `choices` with `{ of: 'clips' }`, and are brought by their ids with `files`.
+- Clips that are in the pack or the library are in `choices` with `{ of: 'clips' }`, and are brought by their ids with `files`. One with `from` and `to` is that part of its file, in seconds: all of the file is brought, and is to be trimmed to it.
 - `files` with `{ plain: 'paper' }` makes a picture of one colour, for behind others.
 
 ## First

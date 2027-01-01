@@ -2,9 +2,25 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addMedia, addMediaAs } from '../src/core/edits';
-import { clipOf, gather, readClip, sameAs, seek, shapeOf, tidied, type Clip, type Found } from '../src/core/library';
+import {
+  calledOf,
+  clipOf,
+  folderLike,
+  foldersIn,
+  gather,
+  lyingAs,
+  partOf,
+  partShown,
+  readClip,
+  sameAs,
+  seek,
+  shapeOf,
+  tidied,
+  type Clip,
+  type Found,
+} from '../src/core/library';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
-import { MOST_MEDIA, newProject, type Media } from '../src/core/project';
+import { MOST_MEDIA, newProject, type Item, type Media } from '../src/core/project';
 import { keptFile, keysOf } from '../src/page/kept';
 import { between, oneOf, randomFrom } from './random';
 
@@ -105,6 +121,76 @@ describe('a search', () => {
   });
 });
 
+describe('part of a clip', () => {
+  const WHOLE = { clip: mine('a', 1, WALK, { folder: 'Town' }), file: lies('walk') };
+  const PART = { clip: clipOf('b', 2, WALK, { from: 1000, to: 2500 }), file: lies('walk') };
+  const both = gather([WHOLE, PART], []);
+  it('goes by where in its file it is, until it is called something', () => {
+    expect(names(both)).toEqual(['IMG_1.mov, 0:00.3 to 0:00.8', 'IMG_1.mov']);
+    const late = { from: 180_000, to: 370_500 };
+    expect(calledOf(clipOf('c', 1, { ...WALK, lasts: 400_000 }, late))).toBe('IMG_1.mov, 1:00.0 to 2:03.5');
+    expect(calledOf({ ...PART.clip, name: 'Wave' })).toBe('Wave');
+  });
+  it('is another clip than its file, and than another part, but lies where that does', () => {
+    const same = (part?: { from: number; to: number }) => sameAs(both, WALK, lies('walk'), part)?.clip;
+    expect([same(), same({ from: 1000, to: 2500 }), same({ from: 1000, to: 2600 }), same({ from: 900, to: 2500 })]).toEqual(['a', 'b', undefined, undefined]); // prettier-ignore
+    expect(lyingAs(both.slice(0, 1), WALK, { key: '', size: lies('walk').size })).toEqual(lies('walk'));
+    expect(lyingAs(both, STING, { key: '', size: 1 })).toBeUndefined();
+    // A pack has all of a file, so that is no account of a part of it.
+    const packs = [{ pack: pack('p', 'P', { id: 'n1', ...WALK }), files: { n1: lies('walk') } }];
+    expect(gather([PART], packs).map(({ clip, packs }) => [clip, packs.length])).toEqual([['b', 0], [undefined, 1]]); // prettier-ignore
+  });
+  it('is of a film or a sound, in it, a frame at least, and not all of it', () => {
+    const at = (from: unknown, to: unknown, media = WALK) => partOf(media, from, to);
+    expect(at(0, 8900)).toEqual({ from: 0, to: 8900 });
+    expect(at(100, 200, SONG)).toEqual({ from: 100, to: 200 });
+    for (const [from, to] of [
+      [0, 9000],
+      [99, 8901],
+      [-1, 500],
+      [0, 9001],
+      [500, 599],
+      [500, 400],
+      [0.5, 700],
+      ['0', 700],
+      [0, undefined],
+    ])
+      // prettier-ignore
+      expect(at(from, to), `${from} ${to}`).toBeUndefined();
+    expect(at(0, 100, { ...LOGO, lasts: 9000 })).toBeUndefined();
+  });
+  it('is what an item shows of its file, at any speed', () => {
+    const item = (lasts: number, what: object) => ({ lasts, what: { kind: 'video', media: 'n1', ...what } }) as unknown as Item; // prettier-ignore
+    expect(partShown(item(30, { from: 1000, speed: 100 }), WALK)).toEqual({ from: 1000, to: 4000 });
+    expect(partShown(item(30, { from: 1000, speed: 200 }), WALK)).toEqual({ from: 1000, to: 7000 });
+    expect(partShown(item(90, { from: 0, speed: 100 }), WALK)).toBeUndefined();
+    // At half its speed it holds its last frame a little longer than there is file.
+    expect(partShown(item(161, { from: 1000, speed: 50 }), WALK)).toEqual({ from: 1000, to: 9000 });
+    expect(partShown({ lasts: 30, what: { kind: 'image', media: 'n1' } } as unknown as Item, LOGO)).toBeUndefined();
+  });
+  it('is no sound that comes with transitions, though its file is', () => {
+    const cue = { of: 'whoosh', hit: 1, gain: 50 } as const;
+    expect(clipOf('a', 1, { ...SONG, cue }).media.cue).toEqual(cue);
+    expect(clipOf('a', 1, { ...SONG, cue }, { from: 0, to: 500 }).media).toEqual(SONG);
+  });
+});
+
+describe('folders', () => {
+  const at = (id: string, folder?: string) => ({ clip: mine(id, 1, LOGO, folder ? { folder } : {}), file: lies(id) });
+  const some = gather([at('aa', 'Town 10'), at('bbb', 'Town 9'), at('cccc', 'Town 9'), at('ddddd')], []);
+  it('are those that clips are in, by their names', () => {
+    expect(foldersIn(some)).toEqual([{ name: 'Town 9', many: 2 }, { name: 'Town 10', many: 1 }]); // prettier-ignore
+    expect(foldersIn([])).toEqual([]);
+  });
+  it('are searched by name as well', () => expect(seek(some, 'town')).toHaveLength(3));
+  it('are one, however somebody types it', () => {
+    expect(folderLike(['Café', 'Town'], '  cafe ')).toBe('Café');
+    expect(folderLike(['Café'], 'Cafés')).toBe('Cafés');
+    expect(folderLike(['Café'], '  ')).toBe('');
+    expect(folderLike([], 'x'.repeat(70))).toBe('x'.repeat(60));
+  });
+});
+
 describe('a clip as it is kept', () => {
   it('is what a file is, with its captions and not its shot', () => {
     const captions = [{ says: 'Hello', from: 0, to: 100 }];
@@ -133,6 +219,23 @@ describe('a clip as it is kept', () => {
     expect(read({ added: 'x', name: 7, words: null, odd: 1 })).toEqual({ ...whole, added: 0 });
     expect(read({ name: ' a\n b ', words: `${'x'.repeat(199)}\u{1F600}` })).toEqual({ ...whole, name: 'a b', words: 'x'.repeat(199) }); // prettier-ignore
   });
+  it('keeps its folder and its part, and leaves out what is no such thing', () => {
+    const whole = mine('a', 5, WALK);
+    const read = (more: object) => readClip({ ...whole, ...more });
+    const good = { folder: 'Town', part: { from: 100, to: 500 } };
+    expect(read(good)).toEqual({ ...whole, ...good });
+    for (const wrong of [
+      { folder: 7 },
+      { folder: '  ' },
+      { part: 7 },
+      { part: { from: 0 } },
+      { part: { from: 0, to: 9001 } },
+      { part: { from: 0, to: 9000 } },
+    ])
+      // prettier-ignore
+      expect(read(wrong), JSON.stringify(wrong)).toEqual(whole);
+    expect(read({ folder: ` ${'x'.repeat(59)} y` })!.folder).toBe('x'.repeat(59));
+  });
   it('has words of one line, with no half of a letter', () => {
     expect(tidied(' two \n days ')).toBe('two days');
     expect(tidied('\u{1F600}'.repeat(300))).toBe('\u{1F600}'.repeat(100));
@@ -140,11 +243,18 @@ describe('a clip as it is kept', () => {
   });
   it('is read as it was by each version there was', () => {
     const all = readdirSync('test/clips');
-    expect(all).toEqual(['1.json', '2.json']);
+    expect(all).toEqual(['1.json', '2.json', '3.json']);
     const kept = JSON.parse(readFileSync('test/clips/1.json', 'utf8')) as { clip: unknown; files: { file: unknown } };
     expect(readClip(kept.clip)).toEqual({
       ...{ version: 1, id: '5f0c', added: 1798662000000, name: 'Office walk', words: 'b-roll desk' },
       media: { ...WALK, captions: [{ says: 'Good morning', from: 0, to: 4500 }] },
+    });
+    const third = JSON.parse(readFileSync('test/clips/3.json', 'utf8')) as { clip: unknown };
+    expect(readClip(third.clip)).toMatchObject({
+      id: 'b7',
+      name: '',
+      folder: 'Office',
+      part: { from: 3000, to: 6000 },
     });
     expect(keptFile(kept.files.file)).toEqual({ key: 'c0ffee', type: 'video/quicktime', size: 123456 });
     expect(keysOf(kept)).toEqual(['c0ffee']);
