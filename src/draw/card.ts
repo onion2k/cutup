@@ -101,6 +101,8 @@ const HOW: Readonly<Record<Font, { readonly else: string; readonly weight: numbe
 const MEASURED = 100;
 /** Round words on a block of their own, in pixels. */
 const PAD = 20;
+/** How much less each of the blurs that letters can have is than the one before. */
+const SOFTER = 0.6;
 const EDGE = 6;
 /** Whether what is read from right to left comes first in it. */
 const FROM_RIGHT = /^[^\p{L}]*[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
@@ -119,7 +121,8 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     });
     if (!card.ground && !said.length) return { small: false, draw: () => undefined };
     const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d')!;
+    /** What all is drawn with, which for letters that are blurred together is that of a canvas of their own. */
+    let context = canvas.getContext('2d')!;
     const { colours } = pack;
     const ground = () => {
       if (!card.ground) return;
@@ -335,6 +338,33 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
       }
       return run.pieces.all;
     };
+    /** Pieces that are as blurred as each other, blurred as one, as a blur for each letter takes many times as long. */
+    const softly = (
+      run: Run,
+      way: string,
+      blur: number,
+      all: readonly (readonly [Piece, Parameters<typeof piece>[3]])[],
+    ) => {
+      const { high, right, colour } = run;
+      const lefts = all.map(([, { begins, wide }]) => begins - (right ? wide : 0));
+      const tops = all.map(([, { top }]) => top);
+      const [x, y] = [Math.min(...lefts) - high, Math.min(...tops) - high].map(Math.floor) as [number, number];
+      const w = Math.ceil(Math.max(...all.map(([, { wide }], i) => lefts[i]! + wide)) + high) - x;
+      const h = Math.ceil(Math.max(...tops) + 2 * high) - y;
+      const main = context;
+      aside ??= new OffscreenCanvas(width, height).getContext('2d')!;
+      context = aside;
+      context.clearRect(0, 0, width, height);
+      run.ready();
+      context.fillStyle = colour;
+      for (const [its, at] of all) piece(run, way, its, at);
+      context = main;
+      context.save();
+      context.filter = `blur(${(blur * high).toFixed(2)}px)`;
+      context.drawImage(aside.canvas, x, y, w, h, x, y, w, h);
+      context.restore();
+    };
+    let aside: OffscreenCanvasRenderingContext2D | undefined;
     /** The bar of colour that words come out of, over as much of their line as letters take up. */
     const barred = (run: Run, { bar }: Pose, [x, y, w, h]: readonly [number, number, number, number]) => {
       if (!bar || bar[1] <= bar[0]) return;
@@ -397,6 +427,7 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         posed(pose, run, middle, () => context.fillRect(...block.at));
       }
       context.fillStyle = colour;
+      const soft = new Map<number, (readonly [Piece, Parameters<typeof piece>[3]])[]>();
       let nth = 0;
       lines.forEach(({ text, x, y, top, wide }, i) => {
         /** By how much a line that is wider than its room is pressed together. */
@@ -408,9 +439,21 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
           const begins = x + (right ? -from : from) * pressed;
           if (all && !way?.behind)
             posed(all, run, middle, () => context.fillText(its.turn < 1 ? (way?.says?.(text, its.turn, i) ?? text) : text, begins, y, wide * pressed)); // prettier-ignore
-          else piece(run, id, its, { text, begins, wide: wide * pressed, top, y });
+          else {
+            const at = { text, begins, wide: wide * pressed, top, y };
+            const { blur } = its.pose;
+            // One of less than half a dot is as good as sharp.
+            if (blur * run.high < 0.5) piece(run, id, { ...its, pose: { ...its.pose, blur: 0 } }, at);
+            else {
+              // To the nearest of a few, as no eye can tell.
+              const step = SOFTER ** Math.round(Math.log(blur) / Math.log(SOFTER));
+              const all = soft.get(step) ?? [];
+              soft.set(step, [...all, [{ ...its, pose: { ...its.pose, blur: 0 } }, at]]);
+            }
+          }
         }
       });
+      for (const [blur, all] of soft) softly(run, id, blur, all);
       if (all && !way?.behind) barred(run, all, middle);
     };
 
