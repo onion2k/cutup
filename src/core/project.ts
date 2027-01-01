@@ -188,7 +188,9 @@ export type What =
       readonly appears?: Appearing;
       /** How they leave, where they are not there to the end. `gone` of it is how much is still to come after the item. */
       readonly leaves?: Appearing;
-    };
+    }
+  /** A place on a picture layer that waits for a file, and what was there: a clip or a picture. It is never seen. See `again.ts`. */
+  | { readonly kind: 'empty'; readonly of: 'video' | 'image' };
 
 /** How words come on. `appearing.ts` has which ways there are, and one that is not known is as none. */
 export interface Appearing {
@@ -325,10 +327,12 @@ export interface Shot {
   readonly part?: 'hook' | 'close';
   /** That a chapter begins with it, and what that is called, which can be nothing. The first in no hook begins one anyway. */
   readonly chapter?: string;
+  /** What was said here in the video that this one began as, until it says something of its own. */
+  readonly like?: string;
 }
 
 /** Everything that is looked for before a video is saved. An id is kept once given out, as what was let be goes by it. `checks.ts` has what each says. */
-export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured'] as const; // prettier-ignore
+export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured', 'empty-place'] as const; // prettier-ignore
 export type CheckId = (typeof CHECKS)[number];
 /** One of them that somebody has let be, and how much there was of it then: so many times, or so many seconds. */
 export interface LetBe {
@@ -421,7 +425,7 @@ export const suits = (what: What, kind: Layer['kind']): boolean => (what.kind ==
 
 /** How many frames there are of its file from where it begins, or no end of them. */
 export function footageOf(what: What, media: readonly Media[]): number {
-  if (what.kind === 'image' || what.kind === 'title') return Infinity;
+  if (!('speed' in what)) return Infinity;
   const lasts = media.find(({ id }) => id === what.media)?.lasts ?? 0;
   return Math.max(0, Math.floor((lasts - what.from) / what.speed));
 }

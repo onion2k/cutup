@@ -32,8 +32,8 @@ export function liesIn(
   return fit === 'cover' || kind !== 'video' || seen >= 1 - MOST_CUT - 1e-9 ? 'cover' : 'around';
 }
 /** What was chosen of how it lies, by the names it is chosen by. An image that is to fill the frame covers it. */
-export const fitOf = ({ kind }: What, fit: Fit | undefined): Fit | 'whole' =>
-  fit === 'fill' && kind !== 'video' ? 'cover' : (fit ?? 'whole');
+export const fitOf = (what: What, fit: Fit | undefined): Fit | 'whole' =>
+  fit === 'fill' && ('of' in what ? what.of : what.kind) !== 'video' ? 'cover' : (fit ?? 'whole');
 
 /** Whether it lies in this shape by itself. */
 export const isAlone = ({ shapes }: Item, frame: FrameId): boolean => shapes?.[frame] !== undefined;

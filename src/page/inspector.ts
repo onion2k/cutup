@@ -83,6 +83,7 @@ export function createInspector(
     marking,
     muting,
     frame,
+    pick,
   }: {
     open: (choice: Choice) => void;
     say: (words: string) => void;
@@ -98,6 +99,8 @@ export function createInspector(
     beating: Beating;
     shaping: Shaping;
     guiding: Pick<Guiding, 'panel'>;
+    /** Asks for the file that goes in an empty place. */
+    pick: (place: string) => void;
     planning: Planning;
     pointing: Pointing;
     zooming: Zooming;
@@ -191,14 +194,20 @@ export function createInspector(
     const setsLength = () =>
       row(numberRow('Length', { ...seconds, least: seconds.step, most: LONGEST / RATE, set: (to) => editor.edit((from) => setLength(from, id, Math.round(to * RATE)), { doing: `${id} length` }) }), (from) => now(from).lasts / RATE); // prettier-ignore
     // What is not over by itself is there for as long as somebody says.
-    const still = what.kind === 'image' || !!title;
+    const empty = what.kind === 'empty' && what.of;
+    if (empty) {
+      const one = button(empty === 'image' ? 'Add a picture' : 'Add a clip', () => pick(id));
+      one.className = 'strong';
+      add(one);
+    }
+    const still = what.kind === 'image' || !!title || !!empty;
     if (still) setsLength();
     if (!sound) {
       // It goes on filling the frame in every other shape, so it is said of the item and not worked out as a size. A card always does.
       const lay = (fit: 'whole' | Fit) => {
         editor.edit((from) => shaping.lay(from, id, fit));
       };
-      if (!title) row(choiceRow('In the frame', waysToLie(what.kind === 'video'), lay), (from) => fitOf(what, placeIn(now(from), from.frame).fit)); // prettier-ignore
+      if (!title) row(choiceRow('In the frame', waysToLie(what.kind === 'video' || empty === 'video'), lay), (from) => fitOf(what, placeIn(now(from), from.frame).fit)); // prettier-ignore
     }
     if (!sound) {
       const by = shaping.rows(id, now);
@@ -230,7 +239,7 @@ export function createInspector(
     if (!sound) {
       const moving = folded('Movement', 'move', () => {
         pointing.rows(id, 'place', add, row, (show) => refresh.push(show));
-        if (!title) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
+        if (!title && !empty) add(group(button('Punch in', () => tools.punch('in')), button('Punch out', () => tools.punch('out')))); // prettier-ignore
       });
       // What moves already is not hidden away, nor what a key has just made move.
       let still = true;
@@ -509,7 +518,7 @@ export function createInspector(
       // All that it is made of but not what its rows show for themselves.
       const beside = found?.items[found.i - 1];
       const count = project.layers.map(({ id, items }) => (id === chosen?.id ? items.length : '')).join(' ');
-      const key = JSON.stringify([chosen, hushing.on, found && [found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, layerName(project, found.layer.id), beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen?.kind === 'part' && planning.key(project, chosen.id)]); // prettier-ignore
+      const key = JSON.stringify([chosen, hushing.on, found && [found.item.what.kind, found.item.transition?.id, found.item.effects.map(({ id }) => id), found.layer.id, layerName(project, found.layer.id), beside?.id, !!beside && endOf(beside) > found.item.at], project.layers.length, !!project.script, count, found?.item.what.kind === 'title' && cardOf(found.item.what, project.pack), chosen?.kind === 'part' && planning.key(project, chosen.id)]); // prettier-ignore
       if (key !== made) {
         made = key;
         const [was, many] = [worn, found?.item.effects.length ?? 0];

@@ -100,6 +100,7 @@
             <div id="picture">
               <canvas id="stage" width="1920" height="1080" role="img" aria-label="Your video"></canvas>
               <div id="handles"></div>
+              <div id="waiting" role="group" aria-label="Empty place" hidden></div>
               <div id="start" role="group" aria-labelledby="start-title" hidden>
                 <h2 id="start-title"></h2>
                 <p id="start-about"></p>
@@ -524,6 +525,19 @@
         <button id="backup" type="button" class="strong">Download a backup</button>
         <button id="saved-all" type="button">All projects</button>
       </div>
+    </dialog>
+    <dialog id="anew" aria-labelledby="anew-title">
+      <div class="top">
+        <h2 id="anew-title">Start from this video</h2>
+        <button id="anew-close" type="button">Close</button>
+      </div>
+      <p id="anew-of"></p>
+      <p>
+        The new one has the same format, pack, cards, layout and timing, with an empty place for each clip that is not
+        kept.
+      </p>
+      <div id="anew-keeps"></div>
+      <button id="anew-go" type="button" class="strong">Start</button>
     </dialog>
     <dialog id="lining" aria-labelledby="lining-title">
       <div class="top">

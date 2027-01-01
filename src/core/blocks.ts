@@ -83,7 +83,7 @@ const whatIsLeft = (project: Project, all: Copied): Copied =>
   all.flatMap((one) => {
     const { what } = one.item;
     const there = (media: string | undefined) => project.media.some(({ id }) => id === media);
-    if (what.kind !== 'title') return there(what.media) ? [one] : [];
+    if (what.kind !== 'title') return !('media' in what) || there(what.media) ? [one] : [];
     if (!what.picture || there(what.picture)) return [one];
     return [{ ...one, item: { ...one.item, what: unpictured(what) } }];
   });

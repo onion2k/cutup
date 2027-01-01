@@ -22,9 +22,14 @@ const covers = ({ what }: Shown, pack: Project['pack']) => what.kind === 'title'
 /** Nothing for a project with nothing to see in it. */
 export function faceOf(project: Project): Face | undefined {
   const length = lengthOf(project);
-  // Only where something has come whole, or gone, can there be anything to see that was not there before.
+  // Only where something has come whole, which out of an empty place is at once, or gone, can there be anything to see that was not there before.
   const frames = project.layers.flatMap(({ kind, items }) =>
-    kind === 'picture' ? items.flatMap((item, i) => [item.at + overlapAt(items, i), endOf(item)]) : [],
+    kind === 'picture'
+      ? items.flatMap((item, i) => [
+          item.at + (items[i - 1]?.what.kind === 'empty' ? 0 : overlapAt(items, i)),
+          endOf(item),
+        ])
+      : [],
   );
   const inOrder = [...new Set(frames)].filter((frame) => frame < length).sort((a, b) => a - b);
   let clear, under, card: number | undefined;

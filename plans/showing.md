@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: building, part 1 of 8.
+State: building, part 4 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -32,7 +32,7 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below.
+The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below. Part 6 took 7.6 KB and not 5, as the drawing, the rows and the edits of an assistant are in it too, and rough.js is 1.7 of it.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 
 
 ## Parts, in order
 
-- [ ] **1. Start from a video.** _Check: criteria 1 and 2, by `test/again.test.ts`, the fuzzer, and `smoke/again.spec.ts` by the real buttons._
+- [x] **1. Start from a video.** _Check: criteria 1 and 2, by `test/again.test.ts`, the fuzzer, and `smoke/again.spec.ts` by the real buttons._
 - [x] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
 - [x] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
 - [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._

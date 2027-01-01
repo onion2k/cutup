@@ -1,0 +1,57 @@
+{
+  "id": "a",
+  "name": "The next walk",
+  "changed": 5,
+  "project": {
+    "version": 1,
+    "frame": "wide",
+    "made": 10,
+    "media": [
+      { "kind": "image", "name": "image", "lasts": 0, "width": 1920, "height": 1080, "heard": false, "id": "n5" },
+      { "kind": "sound", "name": "sound", "lasts": 180000, "width": 1920, "height": 1080, "heard": true, "id": "n6" }
+    ],
+    "layers": [
+      { "id": "n1", "kind": "sound", "items": [] },
+      {
+        "id": "n2",
+        "kind": "picture",
+        "items": [
+          {
+            "id": "n7",
+            "at": 0,
+            "lasts": 300,
+            "what": { "kind": "empty", "of": "video" },
+            "place": { "x": 0.5, "y": 0.5, "size": 1, "turn": 0 },
+            "opacity": 1,
+            "volume": 1,
+            "effects": [],
+            "shot": "n9"
+          },
+          {
+            "id": "n8",
+            "at": 270,
+            "lasts": 120,
+            "what": { "kind": "image", "media": "n5" },
+            "place": { "x": 0.5, "y": 0.5, "size": 1, "turn": 0 },
+            "opacity": 1,
+            "volume": 1,
+            "effects": [],
+            "transition": { "id": "Fade", "settings": {} }
+          },
+          {
+            "id": "n10",
+            "at": 390,
+            "lasts": 90,
+            "what": { "kind": "empty", "of": "image" },
+            "place": { "x": 0.5, "y": 0.5, "size": 1, "turn": 0 },
+            "opacity": 1,
+            "volume": 1,
+            "effects": []
+          }
+        ]
+      }
+    ],
+    "script": [{ "id": "n9", "says": "", "sees": "The gate", "like": "We began at the gate." }]
+  },
+  "files": {}
+}

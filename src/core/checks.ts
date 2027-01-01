@@ -8,7 +8,7 @@
  */
 import { cuesHeard } from './cues';
 import { heardIn, layersAt, captionShown, type Seen } from './at';
-import { backdropsIn, emptyIn, type Stretch } from './backdrop';
+import { backdropsIn, emptyIn, isWaiting, placesIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { cardOf, filesOfCards } from './cards';
 import { isOffered } from './fitting';
@@ -139,7 +139,7 @@ export function momentsOf(project: Project): readonly Moment[] {
   const captions = captionsIn(project);
   const moments = project.layers.flatMap(({ kind, items }) =>
     items.flatMap((item, i): Moment[] => {
-      if (kind !== 'picture' || item.what.kind === 'title') return [];
+      if (kind !== 'picture' || item.what.kind === 'title' || item.what.kind === 'empty') return [];
       const [from, to] = [item.at + overlapAt(items, i), endOf(item) - overlapAt(items, i + 1)];
       if (to <= from) return [];
       const said = captions.find(({ at, ends }) => at < to && ends > from);
@@ -235,13 +235,15 @@ function allOf(project: Project, has: (media: string) => boolean = () => true): 
     return [{ id, kind, much, words: all.length === 1 ? `${words} for ${lasts}${where}.` : `${words} ${all.length} times${whereAll}, for ${lasts} at most.`, at: longest.from, ends: longest.to }]; // prettier-ignore
   };
   const [gaps, stills] = [gapsIn(project), longStills(project)];
-  const backed = backdropsIn(project);
+  const places = placesIn(project);
+  const backed = backdropsIn(project).filter((one) => !isWaiting(places, one));
   const [over, plain] = [gaps, backed].map((all) => heardOver(project, all)) as [number[], number[]];
   const uneven = unmeasured(project);
   const silent = lengthOf(project) > 0 && isSilent(project);
   const one = (id: CheckId, kind: Kind, much: number, words: string, to?: Check['to']): Check => ({ id, kind, much, words, ...(to ? { to } : {}) }); // prettier-ignore
   return [
     ...(lost.length ? [one('missing', 'error', lost.length, `${quoted(lost)} ${lost.length > 1 ? 'are' : 'is'} not here, and would be missing from the video.`, 'files')] : []), // prettier-ignore
+    ...(places[0] ? [{ id: 'empty-place' as const, kind: 'error' as const, much: places.length, words: `${places.length === 1 ? 'A place is' : `${places.length} places are`} still empty, with only the background to see.`, at: places[0].at, ends: endOf(places[0]) }] : []), // prettier-ignore
     ...(out.length ? [one('shots', 'warning', out.length, out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `S${listed(out).slice(1)} of the script are not in it.`, 'script')] : []), // prettier-ignore
     ...drawnFromText(project),
     ...said('black', 'warning', gaps, 'The picture is black', over.length ? ` in ${listed(over)}` : ''),
@@ -270,7 +272,7 @@ export function fineOf(project: Project, has: (media: string) => boolean = () =>
     ...(shots.length && !found.has('shots') ? [`${all(shots.length, 'shot')} in the video`] : []),
     ...(shots.length && !unread(project).length ? ['Every shot is heard'] : []),
     ...(captions ? [`${captions} caption${captions === 1 ? '' : 's'}`] : []),
-    ...(!found.has('black') ? ['There is something to see all the way through'] : []),
+    ...(!found.has('black') && !found.has('empty-place') ? ['There is something to see all the way through'] : []),
     ...(!found.has('silent') && !found.has('hush') ? ['Nothing falls silent for long'] : []),
     ...(planOf(project).some(({ kind, spans }) => kind === 'hook' && spans.length) ? ['It begins with a hook'] : []),
   ];

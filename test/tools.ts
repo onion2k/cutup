@@ -89,7 +89,7 @@ function changeZooms(project: Project, { id, at, lasts, zooms }: Item, random: R
   const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
   const check = (next: Project) =>
     same(others(now(next)), others(zooms!)) ? butZooms(project, next, id) : 'another was changed';
-  if (random() < 0.25) {
+  if (random() < 0.4) {
     const next = removeZoom(project, id, was.id);
     return { name: `removeZoom ${was.id} of ${id}`, next, check: () => (now(next).length === zooms!.length - 1 ? check(next) : 'it is still there') }; // prettier-ignore
   }
@@ -136,7 +136,7 @@ function changeMarks(project: Project, { id, at, lasts, marks }: Item, random: R
   const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
   const check = (next: Project) =>
     same(others(now(next)), others(marks!)) ? butMarks(project, next, id) : 'another was changed';
-  if (random() < 0.25) {
+  if (random() < 0.4) {
     const next = removeMark(project, id, was.id);
     return { name: `removeMark ${was.id} of ${id}`, next, check: () => (now(next).length === marks!.length - 1 ? check(next) : 'it is still there') }; // prettier-ignore
   }
@@ -164,9 +164,9 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
   const into = items.filter(({ zooms }) => zooms);
-  if (into.length && random() < 0.4) return changeZooms(project, oneOf(random, into), random);
+  if (into.length && random() < 0.5) return changeZooms(project, oneOf(random, into), random);
   const on = items.filter(({ marks }) => marks);
-  if (on.length && random() < 0.3) return changeMarks(project, oneOf(random, on), random);
+  if (on.length && random() < 0.45) return changeMarks(project, oneOf(random, on), random);
   switch (
     oneOf(random, [
       ...TOOLS.filter((name) => !MOVING.includes(name)),
@@ -178,6 +178,8 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       'comes',
       'lengthen',
       'punch',
+      'zoom',
+      'zoom',
     ])
   ) {
     case 'zoom':

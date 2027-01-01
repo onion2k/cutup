@@ -2,7 +2,7 @@
  * The timeline: a row for each layer, with what is on it, the times along the top and the line where it stands. It is
  * dragged by a pointer and worked by the keyboard, and all that comes of either goes through the editor.
  */
-import { backdropsIn } from '../core/backdrop';
+import { backdropsIn, isWaiting, placesIn } from '../core/backdrop';
 import { mainOf, stretches, type Stretch } from '../core/shots';
 import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
@@ -382,7 +382,10 @@ export function createTimeline(around: Around): Timeline {
     const words = itemName(project, item);
     const nth = numberOf(project, items, i);
     name(one, { kind: 'item', id: item.id }, `${words}, ${item.what.kind}, from ${spoken(item.at)}, lasts ${lasting(item.lasts)}${nth < 0 ? '' : `, shot ${nth + 1}`}`); // prettier-ignore
-    one.querySelector('.name')!.textContent = words;
+    const empty = item.what.kind === 'empty';
+    one.classList.toggle('empty', empty);
+    const shot = empty && project.script?.[nth];
+    one.querySelector('.name')!.textContent = (shot && (shot.says || shot.like || shot.sees)) || words;
     const goesOn = nth >= 0 && items[i - 1]?.shot === item.shot;
     one.querySelector('.nth')!.textContent = nth < 0 || goesOn ? '' : String(nth + 1);
     one.title = nth < 0 ? words : `Shot ${nth + 1}: ${words}`;
@@ -487,19 +490,23 @@ export function createTimeline(around: Around): Timeline {
     ruler.setAttribute('aria-valuetext', `${spoken(frame)}, of ${spoken(length)}`);
   };
 
-  /** Where the picture is the background of the pack, as nothing was filmed. There is nothing to press: a clip takes its place. */
-  const showBackdrops = (project: Project) =>
-    backdropsIn(project).map(({ from, to }, i) => {
-      const one = element(`backdrop ${i}`, () => {
-        const made = document.createElement('div');
-        made.className = 'backdrop';
-        made.textContent = 'Background';
-        return made;
+  /** Where the picture is the background of the pack, as nothing was filmed. There is nothing to press: a clip takes its place. An empty place says so itself. */
+  const showBackdrops = (project: Project) => {
+    const places = placesIn(project);
+    return backdropsIn(project)
+      .filter((one) => !isWaiting(places, one))
+      .map(({ from, to }, i) => {
+        const one = element(`backdrop ${i}`, () => {
+          const made = document.createElement('div');
+          made.className = 'backdrop';
+          made.textContent = 'Background';
+          return made;
+        });
+        one.style.left = `${from * scale}px`;
+        one.style.width = `${(to - from) * scale}px`;
+        return one;
       });
-      one.style.left = `${from * scale}px`;
-      one.style.width = `${(to - from) * scale}px`;
-      return one;
-    });
+  };
 
   /** Every other shot lies on another ground, on all layers, so that what belongs together is seen to. */
   const showBands = (all: readonly Stretch[]) => {

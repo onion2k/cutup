@@ -16,7 +16,7 @@ import { alike } from '../src/core/alike';
 import { takeFile, takeOff, wear } from '../src/core/dress';
 import { USUAL_PACK, type Packed } from '../src/core/pack';
 import { lookFrom } from '../src/core/look';
-import { lengthOf, newProject, type Effect, type Item, type Project, type Shot } from '../src/core/project';
+import { lengthOf, newProject, overlapAt, type Effect, type Item, type Project, type Shot } from '../src/core/project';
 import { outlineOf } from '../src/core/outline';
 import * as posts from '../src/core/post';
 import * as plan from '../src/core/plan';
@@ -37,6 +37,8 @@ import * as turns from '../src/core/onturn';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
+import { again } from '../src/core/again';
+import { fill, firstEmpty } from '../src/core/shots';
 import { woven } from '../src/core/weaving';
 import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
@@ -115,7 +117,10 @@ function together(project: Project, random: Random): Done {
     let [looks, cuts] = [0, 0];
     for (const [l, layer] of project.layers.entries()) {
       const now = next.layers[l]!.items;
-      const [music, still] = [layer.under !== undefined, (one: Item) => lined && one.what.kind === 'image'];
+      const [music, still] = [
+        layer.under !== undefined,
+        (one: Item) => lined && (one.what.kind === 'image' || isEmpty(one)),
+      ];
       const bare = (one: Item) => ({ ...one, at: 0, transition: 0, lasts: music || still(one) ? 0 : one.lasts });
       const whole = [...layer.items].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((one) => bare(still(one) ? asLong(one, now.find(({ id }) => id === one.id)?.lasts ?? one.lasts) : one)); // prettier-ignore
       if (!isDeepStrictEqual([...now].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map(bare), whole)) return `something on ${layer.id} is another`; // prettier-ignore
@@ -231,7 +236,10 @@ function speak(project: Project, random: Random): Done {
       if (there.items.length !== old.items.length) return 'it is not in as many pieces';
       // One that is over another waits, or it would be over before that is.
       const { items, i, item: first } = edits.findItem(next, there.items[0]!.id)!;
-      const waits = i > 0 && first.at > old.items[0]!.at && endOf(items[i - 1]!) === endOf(first);
+      // So does one that came over a sound which is longer now, by which it is over that for just as long as it was.
+      const was = edits.findItem(file, old.items[0]!.id)!;
+      const over = i > 0 && overlapAt(items, i) === overlapAt(was.items, was.i);
+      const waits = i > 0 && first.at > old.items[0]!.at && (endOf(items[i - 1]!) === endOf(first) || (over && overlapAt(items, i) > 0)); // prettier-ignore
       if (first.at !== old.items[0]!.at && !lined && !waits) return 'it begins at another time';
       if ((there.media.captions?.length ?? 0) !== (old.media.captions?.length ?? 0)) return 'captions are gone';
       if (!same(all(next).map(({ id }) => id).sort(), all(file).map(({ id }) => id).sort())) return 'something is gone, or new'; // prettier-ignore
@@ -256,7 +264,7 @@ function speak(project: Project, random: Random): Done {
     );
     if (beside.length) return 'something is heard over it';
     const was = new Set(voiceOf(project, id)?.items.map((one) => one.id));
-    const rest = (from: Project) => all(from).filter((other) => other.id !== one!.id && !was.has(other.id)).sort((a, b) => (inLine ? Number(a.id.slice(1)) - Number(b.id.slice(1)) : 0)).map(({ id, lasts, what }) => [id, inLine && what.kind === 'image' ? 0 : lasts, what]); // prettier-ignore
+    const rest = (from: Project) => all(from).filter((other) => other.id !== one!.id && !was.has(other.id)).sort((a, b) => (inLine ? Number(a.id.slice(1)) - Number(b.id.slice(1)) : 0)).map(({ id, lasts, what }) => [id, inLine && (what.kind === 'image' || what.kind === 'empty') ? 0 : lasts, what]); // prettier-ignore
     if (inLine && lined && lineUp(next, { cards: false }) !== next) return 'it is not lined up any more';
     if (!same(rest(project), rest(next))) return 'something else was changed';
     // What waited for the voice before this one waits no longer.
@@ -329,22 +337,29 @@ function shoot(project: Project, random: Random): Done {
     const place = (one: Item) => script.findIndex((shot) => shot.id === one.shot);
     // Where any were on more than one layer, it is the first of those that is put in order.
     const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
+    // Of several of its shot any may take it.
+    const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one) && !all(next).some((its) => its.id === one.id && isEmpty(its))) : undefined; // prettier-ignore
+    // One that goes in a place leaves a video as somebody laid it out.
+    const isLaid = waits && lineUp(project, { cards: false }) !== project;
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
     const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
-    if (title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
+    if (!isLaid && title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
-    if (places.some((at, i) => i && at < places[i - 1]!)) return `the shots are in the order ${places.join()}`;
-    const [was, is] = [all(project), all(next)];
+    if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
+      return `the shots are in the order ${places.join()}`;
+    // A place for it takes the file, by a check of its own.
+    const [was, is] = [all(project).filter((one) => one !== waits), all(next).filter((one) => one.id !== waits?.id)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
       const still = (its: Item) => ({ ...its, at: 0, transition: 0 });
       // An image is held for longer where it has to be, and goes on moving all the while.
-      const lasts = one.what.kind === 'image' ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
+      const lasts = one.what.kind === 'image' || isEmpty(one) ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
       if (!now || !isDeepStrictEqual(still(now), still(longer(one, lasts)))) return `${one.id} was changed`;
     }
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
-    if (more.filter((one) => one.what.kind !== 'title').length !== (films ? 1 : 0)) return 'not one more';
+    if (more.filter((one) => one.what.kind !== 'title').length !== (films && !waits ? 1 : 0)) return 'not one more';
     if (more.some((one) => one.what.kind === 'title') && (films ? project.layers.some((one) => one.kind === 'picture' && one.items.length) : !cards)) return 'cards came that nobody asked for'; // prettier-ignore
+    if (isLaid) return undefined;
     return lineUp(next, { cards: false }) === next ? undefined : 'it is not lined up yet';
   };
   return { name: `${films ? 'film' : 'lineUp'} ${id}`, next, check };
@@ -532,6 +547,54 @@ function fittedTo(from: Project, random: Random): Done {
   return { name: 'toMusic', next, check };
 }
 
+const isEmpty = ({ what }: Item) => what.kind === 'empty';
+/** A video begun as this one was, in which nothing that goes is anywhere, and all that stays is when it was. */
+function begun(project: Project, random: Random): Done {
+  const keeps = { music: random() < 0.8, clips: random() < 0.6, pictures: random() < 0.6, words: random() < 0.5 };
+  const next = again(project, keeps);
+  const check = () => {
+    const files = Object.values(project.pack?.from?.files ?? {});
+    const kept = next.media.filter(({ id }) => !files.includes(id));
+    if (kept.some(({ kind, voice, cue }) => voice || (kind === 'video' && !keeps.clips) || (kind === 'sound' && !cue && !keeps.music))) return 'a file is there that was to go'; // prettier-ignore
+    if (next.media.some(({ captions, words, tone }) => captions || words || tone)) return 'what was said in a file is there still'; // prettier-ignore
+    if (next.post) return 'it has the post of the other';
+    if (!keeps.words && next.script?.some(({ says }) => says.trim())) return 'it says what the other did';
+    if (!same(next.script?.map(({ id, sees }) => [id, sees]), project.script?.map(({ id, sees }) => [id, sees]))) return 'its shots are others'; // prettier-ignore
+    const pictures = (one: Project) => one.layers.filter(({ kind }) => kind === 'picture');
+    const ends = (one: Project) => Math.max(0, ...pictures(one).flatMap(({ items }) => items.map(endOf)));
+    if (ends(next) < ends(project)) return 'it is shorter than it was';
+    for (const [i, { items }] of pictures(project).entries())
+      for (const { at, lasts, what } of items)
+        for (const frame of [at, at + lasts - 1]) {
+          const there = pictures(next)[i]!.items.find((one) => one.at <= frame && frame < endOf(one));
+          if (!there) return `nothing is there at ${frame}`;
+          if (what.kind === 'title' && !pictures(next)[i]!.items.some((one) => one.what.kind === 'title' && one.at === at && one.lasts === lasts)) return 'a card is gone'; // prettier-ignore
+        }
+    return undefined;
+  };
+  return { name: 'again', next, check };
+}
+/** A file put where an empty place is, by which nothing else is changed, and nothing comes later than it did but where a voice is waited for. */
+function filled(project: Project, random: Random): Done {
+  const place = random() < 0.7 ? firstEmpty(project)! : oneOf(random, all(project).filter(isEmpty));
+  const { id } = project.media.length ? oneOf(random, project.media) : { id: 'n9999' };
+  const next = fill(project, place.id, id);
+  const check = () => {
+    if (next === project) return undefined;
+    const its = all(next).find((one) => one.id === place.id)!;
+    if (!('media' in its.what) || its.what.media !== id || its.lasts > place.lasts)
+      return 'it is not what is there now';
+    if (all(next).filter(isEmpty).length !== all(project).filter(isEmpty).length - 1) return 'not one place less';
+    for (const one of all(project)) {
+      const now = all(next).find((other) => other.id === one.id);
+      if (one.id === place.id) continue;
+      if (!now || !same(now.what, one.what) || (now.lasts !== one.lasts && !isEmpty(one) && one.what.kind !== 'image')) return `${one.id} was changed`; // prettier-ignore
+    }
+    return undefined;
+  };
+  return { name: 'fill', next, check };
+}
+
 /** Writes the post, or has it go by the script again, by which nothing else is changed, and says nothing that nobody did. */
 function postedTo(project: Project, random: Random): Done {
   const place = oneOf(random, ['linkedin', 'youtube'] as const);
@@ -559,7 +622,10 @@ function postedTo(project: Project, random: Random): Done {
 
 function edit(project: Project, random: Random): Done {
   if (random() < 0.01) return postedTo(project, random);
-  if (random() < 0.05) return fittedTo(project, random);
+  if (random() < 0.012) return begun(project, random);
+  if (random() < 0.15 && firstEmpty(project)) return filled(project, random);
+  // Without music it has nothing to go by, and few have any.
+  if (random() < (all(project).some((one) => isMusic(project, one)) ? 0.15 : 0.03)) return fittedTo(project, random);
   if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
@@ -668,7 +734,7 @@ function edit(project: Project, random: Random): Done {
       check: () => {
         if (next === project) return undefined;
         if (all(next).length !== items.length + 1) return 'it is not in two';
-        const held = item.what.kind === 'image' || item.what.kind === 'title';
+        const held = item.what.kind === 'image' || isEmpty(item) || item.what.kind === 'title';
         for (let frame = Math.max(0, item.at - 3); frame < endOf(item) + 3; frame++) {
           if (!same(onAt(project, frame), onAt(next, frame))) return `it can be seen at ${frame}`;
           if (!same(heardAt(project, frame), heardAt(next, frame))) return `it can be heard at ${frame}`;
@@ -825,7 +891,9 @@ function shows(project: Project, frame: number): string | undefined {
   const stands = now.length > 0 && now.every((one) => one && !('speed' in one.what) && !one.effects.length && !one.arriving) && same(now, next); // prettier-ignore
   const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms ?? its(one!.item).marks); }); // prettier-ignore
   if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
-  const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
+  // Of an empty place nothing is seen, nor of becoming it.
+  const without = (on: string) => on.split(' becomes ').filter((one) => one !== 'empty').join(' becomes '); // prettier-ignore
+  const pictures = onAt(project, frame).map(without).filter((on, i) => on && project.layers[i]!.kind === 'picture'); // prettier-ignore
   const every = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
   const gone = every.map(({ item, place }) => missed(project, its(item), frame, place));
   const wrong = gone.find(Boolean);
@@ -871,7 +939,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
         if (heardIn(next).some(({ from, lasts, comes, goes, gone, left }) => from < 0 || lasts < 1 || gone > comes || left > goes)) fail('it is heard wrongly'); // prettier-ignore
         // It is known by a picture just where there is one to be had, and that is as it is in the video.
         const face = faceOf(next);
-        if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.length)) fail('it has a picture of nothing, or none'); // prettier-ignore
+        if (!face !== !next.layers.some(({ kind, items }) => kind === 'picture' && items.some((one) => !isEmpty(one)))) fail('it has a picture of nothing, or none'); // prettier-ignore
         const still = {
           ...next,
           layers: next.layers.map((layer) => ({ ...layer, items: layer.items.map(edits.atRest) })),
@@ -960,6 +1028,8 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'lineUp',
       ...['beats-found', 'beats-twice', 'beats-half', 'beats-later', 'beats-more', 'beats-fewer'],
       'toMusic',
+      'again',
+      'fill',
       'colour-grade',
       'colour-evened',
       'colour-measured',

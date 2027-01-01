@@ -2,6 +2,7 @@
  * An assistant that asks for anything at all, over and over: whatever comes of it is a project by every rule, whatever does not
  * is refused in words, and all of it can be told. A failing seed says its number and does it again, as in `fuzz.test.ts`.
  */
+import { again, USUALLY } from '../src/core/again';
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import { putHeard } from '../src/core/onbeat';
@@ -64,6 +65,9 @@ it(`does what an assistant asks for, or says why not, from seeds ${first} to ${l
       project = frozen(next);
       // Now and then from the start again, or most of the time would be spent in a full one.
       if (random() < 0.01) project = frozen(oneOf(random, [sung(), project]));
+      // Or begun from this one, with the files there to fill its places.
+      if (random() < 0.01)
+        project = frozen({ ...again(project, { ...USUALLY, pictures: random() < 0.5 }), media: project.media });
     }
   }
   if (process.env.FUZZ_SAY) process.stderr.write(`${JSON.stringify(Object.fromEntries(made))}\n${JSON.stringify(Object.fromEntries(refused))}\n`); // prettier-ignore

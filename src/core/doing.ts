@@ -45,11 +45,11 @@ import {
   type Project,
   type Shot,
 } from './project';
-import { spare } from './plan';
+import { spare, titledAfter } from './plan';
 import { countOf, LONGEST_POST, POST_PLACES, postFor, putPost } from './post';
 import { asChapter, asPart } from './script';
 import { fitOf, placeIn } from './shapes';
-import { film, inOrder, lineUp, roomFor, setShot } from './shots';
+import { fill, film, firstEmpty, inOrder, lineUp, roomFor, setShot } from './shots';
 import { ACROSS, apartFrom, DOWN, gather, setCaptionSits, setHeight, setSits, sitsOf } from './sitting';
 import { cutAll, cuttable, silencesIn, spokenIn, USUAL_HUSH, withPair } from './silences';
 import { captionId, cut, fileOf, framesOf, nameOf, seconds } from './telling';
@@ -366,7 +366,7 @@ export const DOINGS = {
     },
     (project, { id, speed }) => {
       const { item, layer } = itemIn(project, id);
-      if (!('speed' in item.what)) return refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an image'}, and has no speed. Its length is set by length.`); // prettier-ignore
+      if (!('speed' in item.what)) return refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : item.what.kind === 'empty' ? 'an empty place' : 'an image'}, and has no speed. Its length is set by length.`); // prettier-ignore
       const to = Math.round(speed * 100);
       if (to === item.what.speed) return already(project, `${id} goes at ${to / 100}`);
       const next = edits.setSpeed(project, id, to);
@@ -395,7 +395,7 @@ export const DOINGS = {
     },
     (project, { id, at, way = 'in' }) => {
       const { item, layer } = pictureIn(project, id, 'has no picture');
-      if (item.what.kind === 'title') refuse(`${id} is a card, and only an image or a video can be gone in to.`);
+      if (item.what.kind === 'title' || item.what.kind === 'empty') refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an empty place'}, and only an image or a video can be gone in to.`); // prettier-ignore
       const frame = momentIn(item, at);
       const next = punch(project, id, frame, way === 'in' ? CLOSER : 1 / CLOSER);
       if (next === project) return layer.items.length >= MOST_ITEMS ? noRoom(layer) : refuse(`${id} cannot be cut at ${seconds(frame)} s, where it is becoming what is beside it, or is as large or as small as can be.`); // prettier-ignore
@@ -725,7 +725,8 @@ export const DOINGS = {
     },
     (project, { id, mark, kind, at, seconds: lasts, from_left, from_top, to_left, to_top, colour, line: wide }) => {
       const { item } = pictureIn(project, id, 'has nothing to point at');
-      if (!canMark(item)) refuse(`${id} is a card, which nothing is drawn on.`);
+      if (!canMark(item))
+        refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an empty place'}, which nothing is drawn on.`);
       const marks = item.marks ?? [];
       const was = mark === undefined ? undefined : (marks.find((one) => one.id === mark) ?? wrong(project, mark, `mark on ${id} by the id`, marks.map((one) => one.id))); // prettier-ignore
       const ends = [from_left ?? was?.from[0], from_top ?? was?.from[1], to_left ?? was?.to[0], to_top ?? was?.to[1]];
@@ -983,7 +984,12 @@ export const DOINGS = {
         if (its !== undefined && its !== 'chapter' && chapter !== undefined)
           refuse(`A chapter cannot begin in the ${its}.`);
         const begins = chapter ?? (part === undefined || part === 'chapter' ? was?.chapter : undefined);
-        const shot: Shot = { id: id ?? `n${++made}`, says: says ?? was?.says ?? '', sees: sees ?? was?.sees ?? '' };
+        const shot: Shot = {
+          id: id ?? `n${++made}`,
+          says: says ?? was?.says ?? '',
+          sees: sees ?? was?.sees ?? '',
+          ...(was?.like && !says ? { like: was.like } : {}),
+        };
         return asChapter(asPart(shot, its === 'chapter' ? undefined : its), begins);
       });
       const ranks = script.map(({ part }) => (part === 'hook' ? 0 : part === 'close' ? 2 : 1));
@@ -994,9 +1000,10 @@ export const DOINGS = {
       const left = everything(project).filter(({ shot }) => before.some(({ id }) => id === shot) && !had.has(shot!));
       const next: Project = { ...rest, made, ...(script.length ? { script } : {}) };
       return {
+        // A title that waits for the script says what it begins with now.
         project: SPARED.reduce(
           (so, one) => (script.some(({ part }) => part === one) ? spare(so, one, false) : so),
-          next,
+          titledAfter(project, next),
         ),
         said: `The script has ${script.length} shot${script.length === 1 ? '' : 's'}: ${listed(script.map(({ id }) => id), MOST_SHOTS)}.${left.length ? ` ${listed(left.map(({ id }) => id))} on the timeline ${left.length > 1 ? 'are' : 'is'} of a shot that is gone, and stays there.` : ''}`, // prettier-ignore
       };
@@ -1027,9 +1034,25 @@ export const DOINGS = {
       const next = film(project, shot, id);
       if (next === project)
         refuse(`There is no room for ${id} in the video, which can be ${seconds(LONGEST)} s at most.`);
-      const has = new Set(everything(project).map((one) => one.id));
-      const fresh = everything(next).filter((one) => !has.has(one.id));
+      const has = new Set(everything(project).flatMap((one) => (one.what.kind === 'empty' ? [] : [one.id])));
+      const fresh = everything(next).filter((one) => !has.has(one.id) && one.what.kind !== 'empty');
       return { project: next, said: fresh.map((one) => `${named(next, one)} is there ${spanOf(one)}.`).join(' ') };
+    },
+  ),
+  fill: doing(
+    'Puts a picture or a video in an empty place, as that is laid. What follows comes sooner if it is shorter',
+    {
+      id: { is: 'text', words: 'The id of the place. The first, if it is left out' },
+      file: { is: 'text', words: 'The id of a file', needed: true },
+    },
+    (project, { id = firstEmpty(project)?.id, file: media }) => {
+      if (id === undefined) return refuse('There is no empty place in it.');
+      const { item } = itemIn(project, id);
+      if (item.what.kind !== 'empty') refuse(`${id} is not empty.`);
+      const file = fileIn(project, media);
+      const next = fill(project, id, media);
+      if (next === project) refuse(`${media} is a ${file.kind}, and cannot be seen.`);
+      return { project: next, said: `${named(next, its(next, id))} is there ${spanOf(its(next, id))}.` };
     },
   ),
   of_shot: doing(

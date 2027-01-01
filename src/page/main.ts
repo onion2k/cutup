@@ -24,7 +24,8 @@ import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
 import { lengthAfter } from '../core/outcome';
-import { film, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
+import { placesIn, waitingAt } from '../core/backdrop';
+import { fill, film, firstEmpty, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
@@ -67,6 +68,7 @@ import { beatsFrom } from '../core/onbeat';
 import { turnsFrom } from '../core/onturn';
 import { createToMusic } from './tomusic';
 import { timeOf } from './times';
+import { createWaiting } from './waiting';
 import type { Posting } from './posting';
 import type { Scripting } from './scripting';
 import type { Sounding } from './sounding';
@@ -381,6 +383,7 @@ const pointing = createPointing(editor, { frame, go, say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
+  pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
   ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, marking, frame },
   shelve(id) {
@@ -420,6 +423,11 @@ const handles = createHandles(editor, {
   place: shaping.place,
   press: (id, at) => marking.press(id, at),
 });
+const pick = (place: string) => {
+  wanted = place;
+  input.click();
+};
+const waiting = createWaiting(editor, frame, pick);
 const saver = createSaver({
   ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
@@ -761,6 +769,7 @@ function moved(): void {
   timeline.at(frame(), playing.on);
   onclip.show();
   handles.show();
+  waiting.show();
   // As it plays nobody sets anything, and the rows wait.
   if (!playing.on) inspector.at();
   captioning?.at(frame(), playing.on);
@@ -845,7 +854,7 @@ async function open(all: readonly File[], after?: (project: Project, media: Medi
 
 let opening: Promise<unknown> = Promise.resolve();
 /** One lot after another, as each is lined up after the last. All of a lot is one step back. */
-function bring(all: readonly File[]): void {
+function bring(all: readonly File[], place?: string): void {
   if (!all.length) return;
   const pack = all.find(({ name }) => /\.cutuppack$/i.test(name));
   if (pack) {
@@ -876,8 +885,9 @@ function bring(all: readonly File[]): void {
     const sounds = all.filter(({ type }) => type.startsWith('audio/'));
     const others = all.filter((one) => !sounds.includes(one));
     // For the shots, as they were filmed, by the numbers that a camera or a phone gives them.
-    if (nextToFilm(editor.project)) others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const filmed: string[] = [];
+    if (nextToFilm(editor.project) || firstEmpty(editor.project))
+      others.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const [filmed, filled]: [string[], string[]] = [[], []];
     let scored = '';
     const { wrong } = await open([...others, ...sounds], (project, media) => {
       if (media.kind === 'font') return project;
@@ -890,6 +900,15 @@ function bring(all: readonly File[]): void {
         if (its?.under !== undefined && !project.layers.some(({ id, under }) => id === its.id && under !== undefined)) scored = media.name; // prettier-ignore
         return next;
       }
+      // Where it was dropped, and then wherever something is still to come.
+      const given = place === undefined ? undefined : findItem(project, place)?.item;
+      const empty = given?.what.kind === 'empty' ? given : firstEmpty(project);
+      if (empty) {
+        const next = fill(project, empty.id, media.id);
+        if (next === project) return undefined;
+        filled.push(`${media.name} is at ${timeOf(empty.at)}`);
+        return next;
+      }
       const shot = media.kind === 'video' ? nextToFilm(project) : undefined;
       if (shot) {
         const next = film(project, shot.id, media.id);
@@ -899,7 +918,8 @@ function bring(all: readonly File[]): void {
       }
       return add(project, project.layers.find((layer) => layer.kind === 'picture')!.id, { media: media.id });
     });
-    const did = [filmed.length ? `${filmed.join(', ')}.` : '', scored ? `${scored} is under the picture, ends with it, and goes quieter under speech.` : ''].filter(Boolean); // prettier-ignore
+    const left = placesIn(editor.project).length;
+    const did = [filled.length ? `${filled.join(', ')}, where it was empty.${left ? ` ${left} more to fill.` : ''}` : '', filmed.length ? `${filmed.join(', ')}.` : '', scored ? `${scored} is under the picture, ends with it, and goes quieter under speech.` : ''].filter(Boolean); // prettier-ignore
     const words = [wrong, ...did].filter(Boolean).join(' ');
     // A pack that came with them may have been put on meanwhile, and what was said of that is not to go unread.
     if (did.length) done(words);
@@ -908,10 +928,13 @@ function bring(all: readonly File[]): void {
   });
 }
 
+/** The place that a file is being chosen for. */
+let wanted: string | undefined;
 input.addEventListener('change', () => {
-  bring([...(input.files ?? [])]);
-  input.value = '';
+  bring([...(input.files ?? [])], wanted);
+  [input.value, wanted] = ['', undefined];
 });
+input.addEventListener('cancel', () => (wanted = undefined));
 const music = find<HTMLInputElement>('music');
 music.addEventListener('change', () => {
   bring([...(music.files ?? [])]);
@@ -920,7 +943,9 @@ music.addEventListener('change', () => {
 document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
   event.preventDefault();
-  bring([...(event.dataTransfer?.files ?? [])]);
+  const on = event.target as HTMLElement;
+  const place = on.closest('#picture') ? waitingAt(editor.project, frame())?.id : on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
+  bring([...(event.dataTransfer?.files ?? [])], place);
 });
 
 play.addEventListener('click', playPause);
