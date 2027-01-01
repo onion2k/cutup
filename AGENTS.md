@@ -394,6 +394,8 @@ anything else that uses the graphics card slows it. Work is the worker's own tim
 - **Audit threshold:** high and critical fail; moderate is reported; an exception is written with why, and looked at again within
   90 days.
 - **Allowed licences:** MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD, Unlicense, and Unicode-3.0 and Zlib, which parts of `phonon-tts` are under; anything else asked about by name.
+  As Cutup itself is under the GPL 3.0, GPL-3.0-only and GPL-3.0-or-later may be taken in too. GPL-2.0-only may not, as the two cannot be given out together.
+  Whatever of the GPL is given out with the page has a link to the source of that very version in `public/licences.txt`.
 - **Surviving mutants:** no mutation tool yet.
 - **Accepted findings:** none yet.
 
@@ -481,8 +483,9 @@ The rules are guardrails/GUARDRAILS.md's _Landing a change_. This project's answ
 - **What an agent may do without asking:** nothing
 - **Stale after:** 30 days
 
-It is at https://github.com/onion2k/cutup, which is public. There is no release, and it is not live anywhere.
+It is at https://github.com/onion2k/cutup, which is public, under the GPL 3.0 alone: `LICENSE`. There is no release, and it is not live anywhere.
 
 ## Who uses it
 
 Nothing. `src/clipkit/` came out of imgsvg2, which has its own copies: a fault found in either is looked for in the other.
+Code that anyone but the owner wrote here is under the GPL, and does not go into a project that is not.
