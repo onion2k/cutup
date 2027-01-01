@@ -198,3 +198,35 @@ test('music with no beat has none marked, and says so', async ({ page }) => {
   await expect(settings(page)).toContainText('No clear beat was found');
   await expect(settings(page).getByRole('button', { name: 'Twice as many' })).toBeHidden();
 });
+
+test('all cuts go to the changes by one button, which says first what it will do, and back by Undo', async ({
+  page,
+}) => {
+  await begin(page, CHANGES);
+  await on(page, 'Parts').click();
+  const fit = details(page).getByRole('button', { name: 'Fit cuts to the music' });
+  const asks = page.getByRole('dialog', { name: 'Fit cuts to the music' });
+  const go = asks.getByRole('button', { name: 'Move the cuts' });
+  // The pictures become each other at 105, by the middle of it, and the music changes at 180.
+  const { id } = await Bricks(page);
+  await page.evaluate((id) => {
+    const { editor } = window.cutup;
+    editor.edit((from) => ({ ...from, layers: from.layers.map((one) => ({ ...one, items: one.items.map((item) => (item.id === id ? { ...item, lasts: 240 } : item)) })) })); // prettier-ignore
+  }, id);
+  const was = await Bricks(page);
+  await fit.click();
+  await expect(asks.getByRole('status')).toContainText('1 cut has no change near enough');
+  await expect(go).toBeDisabled();
+  await asks.getByRole('spinbutton', { name: 'Move a cut by up to' }).fill('3');
+  await page.keyboard.press('Tab');
+  await expect(asks.getByRole('status')).toContainText('1 cut goes to a change in the music, by 2.5 s.');
+  await expect(asks.getByRole('checkbox')).toBeHidden();
+  await go.click();
+  await expect(asks).toBeHidden();
+  const is = await Bricks(page);
+  expect(Math.abs(is.at + 15 - 180)).toBeLessThanOrEqual(1);
+  expect(is.at + is.lasts).toBe(was.at + was.lasts);
+  await expect(page.locator('#status')).toContainText('1 cut went to a change in the music');
+  await page.locator('#told').getByRole('button', { name: 'Undo' }).click();
+  expect(await Bricks(page)).toEqual(was);
+});

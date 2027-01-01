@@ -30,6 +30,8 @@ import { between, oneOf, randomFrom, timeFor, type Random } from './random';
 import { setAloud, toReadAgain } from '../src/core/aloud';
 import { CUE_IDS, cuesHeard, NO_CUE, putCue, setCue, setCues } from '../src/core/cues';
 import * as beats from '../src/core/onbeat';
+import { isMusic } from '../src/core/tools';
+import { cutAt, fitToMusic, turnsIn } from '../src/core/onmusic';
 import * as turns from '../src/core/onturn';
 import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
@@ -498,7 +500,36 @@ function beaten(project: Project, random: Random): Done {
   return { name: `beats-${kind} ${file}`, next, check };
 }
 
+/** All cuts moved to where the music changes, by which the video stays as long as it is and no sound is moved. */
+function fittedTo(from: Project, random: Random): Done {
+  const wish = { reach: between(random, 3, 150), heard: random() < 0.5 };
+  // Marked here, as what was marked before is seldom near a cut.
+  const song = oneOf(random, [undefined, ...from.layers.flatMap(({ kind, items }) => (kind === 'sound' ? items.filter((one) => isMusic(from, one)) : []))]); // prettier-ignore
+  const marked = song && 'media' in song.what ? song.what.media : undefined;
+  const marks = (lasts: number) => turns.turnsFrom(Array.from({ length: 40 }, (_, i) => ({ at: i * (1 + random()) * 1.7, size: 2 })).sort((a, b) => a.at - b.at), lasts); // prettier-ignore
+  const project = { ...from, media: from.media.map((one) => (one.id === marked ? { ...one, turns: marks(one.lasts) } : one)) }; // prettier-ignore
+  const { project: done, moved, farthest } = fitToMusic(project, wish);
+  const next = moved ? done : from;
+  const check = () => {
+    if (!moved) return done === project ? undefined : 'nothing was moved, and it is another project';
+    if (farthest > wish.reach) return 'a cut was moved farther than was wanted';
+    if (lengthOf(next) !== lengthOf(project)) return 'the video is not as long as it was';
+    const turned = turnsIn(project);
+    let count = 0;
+    for (const [k, { kind, items }] of next.layers.entries()) {
+      const was = project.layers[k]!.items;
+      if (items.map(({ id }) => id).join() !== was.map(({ id }) => id).join()) return 'an item came or went';
+      if (kind === 'sound' && !same(items, was)) return 'a sound was moved';
+      const cuts = items.flatMap((_, i) => (i && endOf(was[i - 1]!) >= was[i]!.at ? [[cutAt(was, i), cutAt(items, i)] as const] : [])); // prettier-ignore
+      count = Math.max(count, cuts.filter(([from, to]) => from !== to && !turned.includes(from) && turned.includes(to)).length); // prettier-ignore
+    }
+    return count < moved ? `of ${moved} cuts ${count} are on a change` : undefined;
+  };
+  return { name: 'toMusic', next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  if (random() < 0.05) return fittedTo(project, random);
   if (random() < 0.03) return beaten(project, random);
   if (random() < 0.025) return coloured(project, random);
   if (random() < 0.008) return readBy(project, random);
@@ -885,6 +916,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'shotOf',
       'lineUp',
       ...['beats-found', 'beats-twice', 'beats-half', 'beats-later', 'beats-more', 'beats-fewer'],
+      'toMusic',
       'colour-grade',
       'colour-evened',
       'colour-measured',
