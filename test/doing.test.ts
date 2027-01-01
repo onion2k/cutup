@@ -177,6 +177,19 @@ describe('how it looks', () => {
     expect(told).toBe(`${a} has 2 points, at 0 s, 1 s.`);
     expect(item(done(own, { do: 'remove_point', id: a, at: 0 }).project, a).place.x).toMatchObject([{ at: 30 }]);
   });
+  it('has a frame round a picture, with an address or none', () => {
+    const { project, a } = two();
+    const { project: next, said } = done(project, { do: 'frame_round', id: a, frame: 'browser', address: ' a.example ' }); // prettier-ignore
+    expect([item(next, a).mount, said]).toEqual([{ kind: 'browser', says: 'a.example' }, `${a} has a frame round it: browser, a.example.`]); // prettier-ignore
+    expect(JSON.stringify(telling(next))).toContain('"frame_round_it":"browser","address":"a.example"');
+    expect(done(next, { do: 'frame_round', id: a, address: 'b.example' }).said).toMatch(/b\.example\.$/);
+    expect(done(next, { do: 'frame_round', id: a, frame: 'browser' }).said).toMatch(/so already/);
+    expect(done(next, { do: 'frame_round', id: a, frame: 'none' })).toMatchObject({ said: `${a} has no frame round it.` }); // prettier-ignore
+    expect(refused(next, { do: 'frame_round', id: a })).toBe('Say frame or address.');
+    expect(refused(project, { do: 'frame_round', id: a, frame: 'phone', address: 'x' })).toBe('Only a browser has an address.'); // prettier-ignore
+    expect(refused(project, { do: 'frame_round', id: a, address: 'x' })).toBe('Only a browser has an address.');
+    expect(refused(project, { do: 'frame_round', id: a, frame: 'laptop' })).toMatch(/plain, browser, phone/);
+  });
   it('has a part of a picture gone in to, and says by which id that is changed', () => {
     const { project, a } = two();
     const box = { left: 0.5, top: 0.25, wide: 0.25, high: 0.5 };

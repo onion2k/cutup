@@ -4,7 +4,8 @@
  * one of two aside, from which a transition makes one picture that is laid over in its turn.
  */
 import type { Seen, Shown } from '../core/at';
-import type { Look } from '../core/project';
+import { USUAL_TRANSITION, type Look } from '../core/project';
+import { nameOfMount, type Mounted } from '../core/mounts';
 import { hasRim } from '../core/panes';
 import { laidIn, type Pane, type Sides } from '../core/spots';
 
@@ -17,6 +18,8 @@ export interface Inside {
   readonly box: readonly [number, number, number, number];
   /** How round its corners are, and how wide a white edge is within it, in the same pixels. */
   readonly round?: number;
+  /** That those at the top are not, as something else goes on above them. */
+  readonly sharp?: true;
   readonly rim?: number;
 }
 export type Pass =
@@ -35,12 +38,16 @@ export type Pass =
       readonly around?: number;
       /** The box that it is cut off at, and nothing of it is beyond. */
       readonly inside?: Inside;
+      /** That it lies on what is in there already, and not in an empty one. The screen always has what is there. */
+      readonly over?: true;
     }
   /** A picture made the shot, upright and by itself, as large as it is laid, in pixels of the whole frame. */
   | { readonly kind: 'take'; readonly source: string; readonly width: number; readonly height: number }
   | { readonly kind: 'effect'; readonly look: Look; readonly strength: number; readonly seconds: number }
   /** Nothing at all in one of the two, as its item is not there to be drawn. */
   | { readonly kind: 'clear'; readonly to: Exclude<Target, 'screen'> }
+  /** All that is in one of the two made less solid, as one picture. */
+  | { readonly kind: 'fade'; readonly to: Exclude<Target, 'screen'>; readonly opacity: number }
   /** What is in `from` becoming what is in `to`, laid on the screen. */
   | { readonly kind: 'join'; readonly transition: Look; readonly progress: number };
 
@@ -55,13 +62,13 @@ const INSET = 0.8;
 const RIM = 0.004;
 /** Two that meet say the very same number of where they do, or a line of what is behind would be seen there at some sizes. */
 const exact = (value: number) => Math.round(value * 1000) / 1000;
-/** A pane as the box that what lies in it is cut off at. */
-export const insideOf = (pane: Pane, { width, height }: Size): Inside => ({
+/** A pane as the box that what lies in it is cut off at. What has a frame round it has no edge of its own. */
+export const insideOf = (pane: Pane, { width, height }: Size, mount?: Mounted): Inside => ({
   box: [pane.x * width, pane.y * height, (pane.x + pane.wide) * width, (pane.y + pane.high) * height].map(exact) as [number, number, number, number], // prettier-ignore
-  ...(hasRim(pane) ? { rim: Math.min(width, height) * RIM } : {}),
+  ...(mount ? { round: mount.round, ...(mount.sharp ? { sharp: true } : {}) } : hasRim(pane) ? { rim: Math.min(width, height) * RIM } : {}), // prettier-ignore
 });
 
-function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
+function laid(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
   const source = sourceOf(shown);
   const size = source === undefined ? undefined : sizes.get(source);
   if (source === undefined || !size || !size.width || !size.height) return [];
@@ -84,9 +91,36 @@ function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, fram
       turn,
       opacity,
       ...(around ? { around } : {}),
-      ...(pane ? { inside: insideOf(pane, frame) } : {}),
+      ...(pane ? { inside: insideOf(pane, frame, shown.mount) } : {}),
     },
   ];
+}
+
+/**
+ * One with what is round it: that first, the clip on it, and what of it lies over the clip. Where it is not wholly solid, or is
+ * becoming something else, all of it is put together first, or what is beneath the clip would be seen through it.
+ */
+function placed(shown: Shown, to: Target, sizes: ReadonlyMap<string, Size>, frame: Size): Pass[] {
+  const { mount, opacity } = shown;
+  if (!mount) return laid(shown, to, sizes, frame);
+  const aside = to === 'screen' && opacity < 1;
+  const onto = aside ? 'to' : to;
+  const clip = laid({ ...shown, opacity: 1 }, onto, sizes, frame);
+  if (!clip.length) return [];
+  const source = nameOfMount(mount);
+  const middle = [frame.width / 2, frame.height / 2] as const;
+  const whole = { kind: 'place', source, to: onto, middle, half: middle, turn: 0, opacity: 1 } as const;
+  const [x, y, w, h] = mount.over?.box ?? [0, 0, 0, 0];
+  const its = sizes.has(source);
+  const all: Pass[] = [
+    ...(its ? [whole] : []),
+    ...clip,
+    ...(its && mount.over ? [{ ...whole, inside: { box: [x, y, x + w, y + h], round: mount.over.round } } as const] : []), // prettier-ignore
+  ];
+  const first = all.findIndex(({ kind }) => kind === 'place');
+  const together = all.map((one, i): Pass => (one.kind === 'place' && onto !== 'screen' && i > first ? { ...one, over: true } : one)); // prettier-ignore
+  if (aside) return [...together, { kind: 'clear', to: 'from' }, { kind: 'join', transition: USUAL_TRANSITION, progress: opacity }]; // prettier-ignore
+  return opacity < 1 && onto !== 'screen' ? [...together, { kind: 'fade', to: onto, opacity }] : together;
 }
 
 /**

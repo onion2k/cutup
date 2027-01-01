@@ -18,6 +18,11 @@ describe('words in a box', () => {
     expect(layOut('  one   two ', room, wide).lines).toEqual(['one two']);
   });
 
+  it('stay in one line where they are to, smaller if need be, though two would be larger', () => {
+    // Thirteen letters are 195 wide at 30.
+    expect(layOut('one two three', { ...room, single: true }, wide)).toEqual({ lines: ['one two three'], size: 30, small: false });
+  }); // prettier-ignore
+
   it('are made smaller until all of them go in, and no smaller', () => {
     // Four lines of ten letters are 160 high at 40. At 33 one line holds twelve, and at 30 there are four of 30.
     const { lines, size } = layOut('aaaaaaaaa bbbbbbbbb ccccccccc ddddddddd', room, wide);

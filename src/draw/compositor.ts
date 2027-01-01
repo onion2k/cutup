@@ -56,12 +56,16 @@ void main() {
  */
 const INSIDE = `uniform vec4 inside;
 uniform float round_, rim;
-uniform bool cut;
+uniform bool cut, sharp;
 vec4 within_box(vec4 colour, float solid) {
   if (!cut) return colour;
   vec2 at = gl_FragCoord.xy;
   vec2 near = min(at - inside.xy, inside.zw - at);
   if (round_ > 0.0) {
+    if (sharp) {
+      if (near.y <= 0.0) return vec4(0.0);
+      near.y = at.y - inside.y;
+    }
     vec2 past = max(round_ - near, 0.0);
     return colour * clamp(round_ - length(past) + 0.5, 0.0, 1.0);
   }
@@ -269,9 +273,9 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
   const keyOf = ({ kind, id }: Pick<Shader, 'kind' | 'id'>) => `${kind} ${id}`;
   const first = () => [...looks.values()].find(({ shader }) => shader.kind === 'transition');
   /** A clear one to draw on, or the screen as it is, over which it is laid. */
-  const onto = (to: Target) => {
+  const onto = (to: Target, over = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to === 'screen' ? null : sides[to].buffer);
-    if (to === 'screen') gl.enable(gl.BLEND);
+    if (to === 'screen' || over) gl.enable(gl.BLEND);
     else {
       gl.disable(gl.BLEND);
       gl.clearColor(0, 0, 0, 0);
@@ -283,10 +287,10 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   };
 
-  function lay({ source, to, middle, half, turn, opacity, around, inside }: Pass & { kind: 'place' }): void {
+  function lay({ source, to, middle, half, turn, opacity, around, inside, over }: Pass & { kind: 'place' }): void {
     const made = source === SHOT ? shot : undefined;
     const picture = made ? undefined : pictures.get(source)!;
-    if (!around) onto(to);
+    if (!around) onto(to, over);
     bind(0, made ? made.now.texture : picture!.texture);
     // One far larger than it is seen is averaged down, or it would shimmer as it moves. A shot is as large as it is laid.
     const dot = frame.width / canvas.width;
@@ -312,7 +316,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.activeTexture(gl.TEXTURE0);
     rectangle({ ...its, around, grain, rough: true });
     outOf();
-    onto(to);
+    onto(to, over);
     bind(1, glow.texture);
     gl.activeTexture(gl.TEXTURE0);
     rectangle({ ...its, around, grain, cell: by * dot });
@@ -351,11 +355,12 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.uniform1i(program.at('quarter'), quarter);
     gl.uniform1i(program.at('cut'), Number(!!inside && !rough));
     if (inside && !rough) {
-      const { box, round = 0, rim = 0 } = inside;
+      const { box, round = 0, rim = 0, sharp = false } = inside;
       // By the canvas and not by `dot`, as its sides are rounded.
       const [left, top, right, bottom] = box.map((one, i) => (i % 2 ? (one / frame.height) * canvas.height : (one / frame.width) * canvas.width)) as [number, number, number, number]; // prettier-ignore
       gl.uniform4f(program.at('inside'), left, canvas.height - bottom, right, canvas.height - top);
       gl.uniform1f(program.at('round_'), round / dot);
+      gl.uniform1i(program.at('sharp'), Number(sharp));
       gl.uniform1f(program.at('rim'), rim && Math.max(1, rim / dot));
     }
     // Far enough to be past every edge of the frame, wherever it lies and however it is turned.
@@ -371,6 +376,16 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
       gl.uniform2f(program.at('canvas'), canvas.width, canvas.height);
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  /** Has what is in one of the two be less solid, all of it at once. */
+  function fade({ to, opacity }: Pass & { kind: 'fade' }): void {
+    onto(to, true);
+    gl.blendColor(0, 0, 0, opacity);
+    gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA);
+    bind(0, blank);
+    const half = [frame.width / 2, frame.height / 2] as const;
+    rectangle({ small: false, dot: 1, frame, middle: half, half, turn: 0, opacity: 1, quarter: 0 });
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   /** One of its own to draw in, all of it, with nothing under it. */
   const into = ({ buffer }: ReturnType<typeof aside>, { width, height }: Size) => {
@@ -522,6 +537,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
         else if (pass.kind === 'take') take(pass);
         else if (pass.kind === 'effect') effect(pass);
         else if (pass.kind === 'clear') onto(pass.to);
+        else if (pass.kind === 'fade') fade(pass);
         else join(pass);
       }
       for (const [key, room] of rooms) {

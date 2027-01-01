@@ -7,6 +7,8 @@ import { cardOf } from '../core/cards';
 import { CUE_IDS, CUES, isCue, NO_CUE, setCue, usualCue } from '../core/cues';
 import { setUngraded, takesGrade } from '../core/grading';
 import { usualIn } from '../core/pack';
+import { setAddress, setMount, whyNoMount } from '../core/mounting';
+import { MOUNTS } from '../core/mounts';
 import { findItem, move, moveLayer, remove, removeLayer, setJoin, setLayerName, setLength, setSpeed } from '../core/edits'; // prettier-ignore
 import { inOrder, setShot } from '../core/shots';
 import { canBeHeard, hasSound, setFades, setUnder, USUAL_UNDER } from '../core/tools';
@@ -14,6 +16,7 @@ import {
   endOf,
   LIMITS,
   LONGEST,
+  LONGEST_ADDRESS,
   LONGEST_FADE,
   LONGEST_LAYER_NAME,
   LONGEST_TRANSITION,
@@ -23,6 +26,7 @@ import {
   type Fit,
   type Item,
   type Look,
+  type MountKind,
   type Project,
   type Shot,
 } from '../core/project';
@@ -211,6 +215,7 @@ export function createInspector(
       if (!title) row(choiceRow('In the frame', waysToLie(what.kind === 'video' || empty === 'video'), lay), (from) => fitOf(what, placeIn(now(from), from.frame).fit)); // prettier-ignore
     }
     if (!sound) layouts.rows(id, add, away, row, (show) => refresh.push(show));
+    if (!sound && !title) showMount(id);
     if (!sound) {
       const by = shaping.rows(id, now);
       add(...by.all);
@@ -306,6 +311,22 @@ export function createInspector(
       add(keeps);
     }
     add(group(button('Delete', () => editor.edit((from) => remove(from, [id]))), button('Delete and close the gap', () => editor.edit((from) => remove(from, [id], true))))); // prettier-ignore
+  };
+
+  /** What is round a clip, and the address in that where it is a browser. */
+  const showMount = (id: string) => {
+    const mount = (from: Project) => findItem(from, id)!.item.mount;
+    const ways = [['none', 'None'], ...(Object.entries(MOUNTS) as [MountKind, string][])] as const;
+    row(choiceRow<MountKind | 'none'>('Frame round it', ways, (kind) => {
+      const why = whyNoMount(editor.project, id);
+      if (why) say(why);
+      else editor.edit((from) => setMount(from, id, kind));
+    }), (from) => mount(from)?.kind ?? 'none'); // prettier-ignore
+    const address = textRow('Address', { settle, set: (says) => editor.edit((from) => setAddress(from, id, says), { doing: `${id} address` }) }); // prettier-ignore
+    const box = address.element.querySelector('input')!;
+    [box.maxLength, box.placeholder] = [LONGEST_ADDRESS, 'example.com'];
+    row(address, (from) => (document.activeElement === box ? box.value : (mount(from)?.says ?? '')));
+    refresh.push((from) => (address.element.hidden = mount(from)?.kind !== 'browser'));
   };
 
   /** What is heard as one comes, which there is to choose only where such sounds are on. */

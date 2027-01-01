@@ -23,6 +23,8 @@ export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
 export const MOST_ZOOMS = 20;
 export const LONGEST_TEXT = 500;
+/** In the address of a browser that is round a clip. */
+export const LONGEST_ADDRESS = 80;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
 export const LONGEST_SAID = 2000;
@@ -272,6 +274,12 @@ export interface Pane {
   readonly high: number;
 }
 export type Panes = { readonly [shape in FrameId]: Pane };
+export type MountKind = 'plain' | 'browser' | 'phone';
+/** What is round a clip, in its part of the frame, and what stands in the address of a browser. See `mounts.ts`. */
+export interface Mount {
+  readonly kind: MountKind;
+  readonly says?: string;
+}
 
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
@@ -286,6 +294,8 @@ export interface Item {
   readonly shapes?: { readonly [key in FrameId]?: Own };
   /** The part of the frame that it is laid in as if that were all of it, one for each shape, and cut off at. See `panes.ts`. */
   readonly panes?: Panes;
+  /** What is round it there. One that has this has a part of the frame as well. */
+  readonly mount?: Mount;
   readonly opacity: Varying;
   readonly volume: Varying;
   readonly fades?: Fades;

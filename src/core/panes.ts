@@ -4,6 +4,7 @@
  * layout is on is not kept: it is told from where the parts are, so that one that was changed by hand is still what it is.
  */
 import { addLayer, findItem, fitFor, idOf, moveLayer, put, remove, without } from './edits';
+import { panesWith } from './mounts';
 import {
   endOf,
   FRAMES,
@@ -147,6 +148,8 @@ export function membersOf(project: Project, id: string): readonly Item[] {
 export function layoutOf(project: Project, id: string): LayoutId | 'none' | 'own' {
   const members = membersOf(project, id);
   const { frame } = project;
+  // One by itself in a frame is in a part of the picture for that alone.
+  if (members.length === 1 && members[0]!.mount) return 'none';
   if (!members.some(({ panes }) => panes)) return members.length > 1 ? 'reveal' : 'none';
   const same = (a: Pane, b: Pane) => near(a.x, b.x) && near(a.y, b.y) && near(a.wide, b.wide) && near(a.high, b.high);
   const is = (places: readonly Pane[]) => places.length === members.length && members.every(({ panes }, i) => same(panes![frame], places[i]!)); // prettier-ignore
@@ -160,15 +163,24 @@ const centred = (item: Item): Item =>
   [item.place, ...Object.values(item.shapes ?? {}).map(({ place }) => place)].some(isSmall)
     ? { ...without(item, 'shapes'), place: USUAL_PLACE }
     : item;
+/** With what is round it, which it has in the middle of the picture where it is in no layout, and which goes by the form of its file. */
+export function inFrame(project: Project, item: Item): Item {
+  if (!item.mount) return item;
+  const { what, mount, panes } = item;
+  const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;
+  const its = panesWith(mount.kind, file ?? { width: 0, height: 0 }, panes);
+  return { ...(panes ? item : centred(without(item, 'shapes'))), fit: 'cover', panes: its };
+}
 /**
  * An item in its part of the frame, which it covers, or in all of it, where it lies as one does that is new. Two that are
  * seen one after the other in one place both cover it, or the edges of one would go on round where the other is not.
  */
-function inPane(project: Project, item: Item, panes: Panes | 'all' | undefined, was: boolean): Item {
+export function inPane(project: Project, item: Item, panes: Panes | 'all' | undefined, was: boolean): Item {
   const effects = item.effects.filter(({ id }) => id !== REVEAL);
   const bare = { ...without(item, 'panes'), effects };
   if (panes === 'all') return bare.fit === 'fill' ? { ...bare, fit: 'cover' } : bare;
   if (panes) return { ...(item.panes ? bare : centred(bare)), fit: 'cover', panes };
+  if (item.mount) return inFrame(project, bare);
   if (!was) return bare;
   const fit = bare.fit === 'cover' ? fitFor(project, item.what.kind === 'empty' ? { kind: 'video', media: '', from: 0, speed: 100 } : item.what) : {}; // prettier-ignore
   return { ...(bare.fit === 'cover' ? without(bare, 'fit') : bare), ...fit };
@@ -220,6 +232,7 @@ function laying(project: Project, id: string, layout: LayoutId | 'none'): Laying
   const members = membersOf(project, id);
   if (!members.length) return { why: 'Only a clip or a picture can be in a layout.' };
   const many = manyIn(layout);
+  if (layout === 'reveal' && members.some(({ mount }) => mount)) return { why: 'One with a frame round it cannot be before and after. Take the frame off first.' }; // prettier-ignore
   // Places that are still empty go, the last of them first, and no file ever does.
   const spare = members.filter(({ what }) => what.kind === 'empty').sort((a, b) => Number(a.id === id) - Number(b.id === id) || members.indexOf(b) - members.indexOf(a)).slice(0, Math.max(0, members.length - many)); // prettier-ignore
   const stay = members.filter((one) => !spare.includes(one));
