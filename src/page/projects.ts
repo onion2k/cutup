@@ -3,6 +3,8 @@
  * nothing is left of the one before, whose files go by the same ids. Which one that is stands in the address once it is kept,
  * and is remembered by the tab.
  */
+import type { Keeps } from '../core/again';
+import { askAnew, begunFrom, waits } from './anew';
 import type { Project } from '../core/project';
 import { addressed, addressOf } from './address';
 import type { Journal, Written } from './journal';
@@ -38,6 +40,8 @@ export interface Projects {
   bring(file: File): void;
   /** Loads the page again with a new one, or says why it does not. */
   fresh(): Promise<string>;
+  /** Loads the page again with a new one that is begun as what is open was, or says why it does not. */
+  again(keeps: Keeps): Promise<string>;
   /** Has the one that is open be downloaded as a file, and says what that is called. */
   export(): Promise<string>;
   /** Has the one that is open be put in the journal, as it was saved and may be posted. */
@@ -170,6 +174,20 @@ export function createProjects({
     return !free;
   };
 
+  const startFrom = async (from: string, keeps: Keeps) => {
+    // Or it would be kept beside the others and not be gone to.
+    if (saving()) return go(from);
+    if (from === keeping.id) await keeping.flush();
+    const id = crypto.randomUUID();
+    let places = 0;
+    await store!.copy(from, (kept) => {
+      const its = begunFrom(kept, id, keeps);
+      places = its.places;
+      return its.kept;
+    });
+    if (!(await go(id, { note: waits(places) }))) await show();
+  };
+
   const row = (one: Listed): HTMLElement => {
     const { id, title, changed, lasts, refused } = one;
     const [held, name, about] = [document.createElement('li'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -200,6 +218,7 @@ export function createProjects({
         await show();
         say(`${title} was copied`);
       }))]), // prettier-ignore
+      ...(refused || !store ? [] : [press('Start from this', `Start a new video from ${title}`, () => askAnew(title, (keeps) => void does('Starting…', () => startFrom(id, keeps))))]), // prettier-ignore
       ...(own && !refused ? [press('Write the post', `Write the post for ${title}`, () => {
         dialog.close();
         write();
@@ -453,6 +472,12 @@ export function createProjects({
       void keeping.flush().then(show);
     },
     show: entitle,
+    async again(keeps) {
+      if (!store) return 'This browser keeps nothing, so there is nothing to start from.';
+      said.textContent = '';
+      await startFrom(keeping.id, keeps);
+      return said.textContent;
+    },
     fresh: async () => ((await goNew()) ? '' : said.textContent),
     async export() {
       await exported(keeping.id);

@@ -7,23 +7,29 @@ import { startOf, cardsIn, closingAt, CLOSING, isTitleOf } from './cards';
 import { add, addLayer, findItem, fitFor, joinOf, lasting, put, STILL, without } from './edits';
 import {
   endOf,
+  footageOf,
   LONGEST_TRANSITION,
   MOST_SHOTS,
   overlapAt,
+  PARTS,
   RATE,
+  SPEEDS,
   type Caption,
   type Item,
   type Layer,
   type Media,
   type Project,
   type Shot,
+  type Span,
   type Voice as Said,
+  type What,
 } from './project';
+import { placesIn } from './backdrop';
 import { putWords } from './following';
 import { readAgain } from './rereading';
 import { beginning, runs } from './script';
 import { addCards, canBeHeard, missing } from './tools';
-import { ME, QUIET, speaksItself, voiced } from './voice';
+import { isVoice, ME, QUIET, speaksItself, voiced } from './voice';
 
 /** A title that is longer than this would be a paragraph. */
 export const LONGEST_TITLE = 80;
@@ -299,10 +305,10 @@ function arranged(project: Project, main: Layer, items: readonly Item[]): Record
       Math.min(jointFor(project, before, one), Math.floor(Math.min(room, before.lasts / 2, one.lasts / 2))),
     );
   };
-  /** Holds the last picture up to a frame, if it is a still of the shot that is heard until then. */
+  /** Holds the last picture up to a frame, if it is a still of the shot that is heard until then, or a place for one of it. */
   const hold = (to: number) => {
     const still = done.at(-1);
-    if (still?.what.kind !== 'image' || shown !== said || endOf(still) >= to) return;
+    if (!still || !['image', 'empty'].includes(still.what.kind) || shown !== said || endOf(still) >= to) return;
     done[done.length - 1] = lasting(still, to - still.at);
   };
   let k = 0;
@@ -436,7 +442,7 @@ export function voicedInLine(
 /**
  * Puts a file on the timeline as what was filmed for a shot, after what there is of it already, and lines everything up. The
  * first there is brings the title card and the credits. One that is too long for the video is cut short. A sound is what the
- * shot says, in place of what it said before.
+ * shot says, in place of what it said before. Where there is an empty place for the shot, a picture goes in that.
  */
 export function film(project: Project, shot: string, media: string): Project {
   const its = project.script?.find(({ id }) => id === shot);
@@ -446,6 +452,8 @@ export function film(project: Project, shot: string, media: string): Project {
     const next = voiced(project, shot, media, { by: ME, parts: [{ says: its.says, ends: file.lasts }] });
     return next === project ? project : opened(project, lineUp(next, { cards: false }));
   }
+  const place = itemsOf(project, shot).find(({ what }) => what.kind === 'empty');
+  if (place) return fill(project, place.id, media);
   const there = mainOf(project) ? project : addLayer(project, 'picture');
   const main = mainOf(there)!;
   const [made, given] = loose(there, { media });
@@ -480,6 +488,46 @@ export function film(project: Project, shot: string, media: string): Project {
   }
   return best ?? project;
 }
+/** The place that a file goes to which comes with no word of where it is for. */
+export const firstEmpty = (project: Project): Item | undefined => placesIn(project)[0];
+/** The place that one lands on that is let go of over a layer. */
+export const placeOn = ({ layers }: Project, layer: string, frame: number): Item | undefined =>
+  layers.find(({ id }) => id === layer)?.items.find((one) => one.what.kind === 'empty' && one.at <= frame && frame < endOf(one)); // prettier-ignore
+/**
+ * Puts a file where an empty place is, as large, as changed and as long as that was. One that is shorter makes the place as
+ * short, and what comes after it is there so much sooner, with all that lies over it, unless the shot is still heard by then.
+ */
+export function fill(project: Project, id: string, media: string, part?: Span): Project {
+  const found = findItem(project, id);
+  const file = project.media.find((one) => one.id === media);
+  if (found?.item.what.kind !== 'empty' || (file?.kind !== 'video' && file?.kind !== 'image')) return project;
+  const { layer, items, i, item } = found;
+  const what: What = file.kind === 'image' ? { kind: 'image', media } : { kind: 'video', media, from: part?.from ?? 0, speed: SPEEDS.usual }; // prettier-ignore
+  const lasts = Math.min(item.lasts, file.kind === 'video' && part ? Math.floor((part.to - part.from) / PARTS) : footageOf(what, project.media)); // prettier-ignore
+  const [before, after] = [overlapAt(items, i), overlapAt(items, i + 1)];
+  // No more of it can be spent in transitions than there is, and that by which it comes goes first.
+  const [comes, goes] = [Math.min(before, lasts), Math.min(after, Math.max(0, lasts - before))];
+  const at = item.at + before - comes;
+  // How a clip lies is not said of a picture, which was whole for its own reasons.
+  const fit = found.item.what.of === 'image' && !item.fit ? fitFor(project, what) : {};
+  const one: Item = { ...lasting(item, lasts), ...fit, at, what };
+  const lined = lineUp(project, { cards: false }) === project;
+  const next = items[i + 1];
+  const said = project.layers.flatMap(({ items }) => items.filter((its) => its.shot === item.shot && isVoice(project, its))).map(endOf); // prettier-ignore
+  let by = 0;
+  if (next && layer === mainOf(project))
+    by = Math.max(0, Math.min(endOf(item) - endOf(one) - after + goes, next.at - Math.max(0, ...said)));
+  const changed: Record<string, readonly Item[]> = {
+    [layer.id]: [...items.slice(0, i), one, ...items.slice(i + 1).map((its) => (by ? { ...its, at: its.at - by } : its))], // prettier-ignore
+  };
+  for (const other of project.layers) {
+    if (!by || other === layer) continue;
+    const goesAlong = (its: Item) => its.at >= next!.at && (isPicture(other) || its.shot !== undefined || fileOf(project, its)?.kind === 'video'); // prettier-ignore
+    changed[other.id] = laid(other.items, new Map(other.items.filter(goesAlong).map((its) => [its, its.at - by])), () => false); // prettier-ignore
+  }
+  const done = put(project, changed);
+  return lined && done !== project ? lineUp(done, { cards: false }) : done;
+}
 /** A still that is there for less than this, in frames, is gone before anyone has looked at it. */
 const LEAST_STILL = 60;
 /** How long a still is there: as long as what is said, where that is known, or about as long as it takes to say. */
@@ -491,6 +539,10 @@ function stillFor(project: Project, shot: Shot): number {
 
 /** The first shot that nothing was filmed for, which is what a clip that comes with no word of where it goes is for. */
 export function nextToFilm(project: Project): Shot | undefined {
-  const filmed = new Set(project.layers.filter(isPicture).flatMap(({ items }) => items.map(({ shot }) => shot)));
+  const filmed = new Set(
+    project.layers
+      .filter(isPicture)
+      .flatMap(({ items }) => items.flatMap(({ shot, what }) => (what.kind === 'empty' ? [] : [shot]))),
+  );
   return project.script?.find((shot) => !filmed.has(shot.id) && (shot.says.trim() || shot.sees.trim()));
 }

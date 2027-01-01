@@ -4,6 +4,7 @@
  * opened, as another tab may have changed it.
  */
 import { add, addMediaAs, findItem, idOf } from '../core/edits';
+import { fill, firstEmpty, placeOn } from '../core/shots';
 import { takeFile } from '../core/dress';
 import { calledOf, clipOf, folderLike, foldersIn, gather, LONGEST_CLIP_WORDS, LONGEST_FOLDER, lyingAs, MOST_CLIPS, partOf, readClip, sameAs, seek, shapeOf, tidied, timesOf, type Clip, type Found } from '../core/library'; // prettier-ignore
 import { hadFrom } from '../core/pack';
@@ -317,11 +318,15 @@ export function createLibrary({
   const given = ({ part }: Its, media: string) => ({ media, ...(part ? { part } : {}) });
   /** Puts one at the end of the timeline, or as music under it. */
   const put = async (one: Its): Promise<string> => {
+    const empty = one.media.kind === 'sound' ? undefined : firstEmpty(editor.project);
     const onto = (from: Project, id: string) =>
-      one.media.kind === 'sound'
-        ? addSound(from, id, one.part)
-        : add(from, layerFor({ project: from, chosen: editor.chosen }, { ...one.media, id }), given(one, id));
-    if (!(await have(one, onto, (next) => ({ kind: 'item', id: idOf(next) })))) return `There is no room for ${one.name}.`; // prettier-ignore
+      empty
+        ? fill(from, empty.id, id, one.part)
+        : one.media.kind === 'sound'
+          ? addSound(from, id, one.part)
+          : add(from, layerFor({ project: from, chosen: editor.chosen }, { ...one.media, id }), given(one, id));
+    if (!(await have(one, onto, (next) => ({ kind: 'item', id: empty?.id ?? idOf(next) })))) return `There is no room for ${one.name}.`; // prettier-ignore
+    if (empty) return `${one.name} is where the first empty place was.`;
     // Music goes under all that is there.
     const at = editor.chosen?.kind === 'item' ? findItem(editor.project, editor.chosen.id)?.item.at : 0;
     return `${one.name} is at the ${one.media.kind === 'sound' && !at ? 'start' : 'end'} of the timeline.`;
@@ -694,7 +699,8 @@ export function createLibrary({
       if (!over || !its) return from;
       const has = its.fresh ? into(from, one, its.id) : from;
       if (its.fresh && has === from) return from;
-      const next = add(has, over.layer, given(one, its.id), timeline.near(over.frame, lasts));
+      place = placeOn(has, over.layer, over.frame)?.id;
+      const next = place === undefined ? add(has, over.layer, given(one, its.id), timeline.near(over.frame, lasts)) : fill(has, place, its.id, part); // prettier-ignore
       fits = next !== has;
       return fits ? next : from;
     };
@@ -702,7 +708,8 @@ export function createLibrary({
       if (!done && its?.fresh) forget(its.id);
       return done ? `${one.name} is on the timeline.` : over ? `There is no room for ${one.name} there.` : '';
     };
-    const chosen = (next: Project) => ({ kind: 'item', id: idOf(next) }) as const;
+    let place: string | undefined;
+    const chosen = (next: Project) => ({ kind: 'item', id: place ?? idOf(next) }) as const;
     const fetch = () => {
       if (asked) return;
       asked = true;

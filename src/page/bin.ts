@@ -1,10 +1,12 @@
 /** The files of the project: what each is, and ways to put one on the timeline, by a press or by dragging it there. */
-import { add, removeMedia } from '../core/edits';
+import { add, findItem, removeMedia } from '../core/edits';
 import { PARTS, type Media, type Project } from '../core/project';
+import { fill, firstEmpty, placeOn } from '../core/shots';
 import type { Drag, Editor } from './editor';
 import { button } from './rows';
 import { lasting } from './scale';
 import type { Thumbs } from './thumbs';
+import { timeOf } from './times';
 import type { Timeline } from './timeline';
 
 export interface Bin {
@@ -88,6 +90,12 @@ export function createBin(
   });
   choice.append(...buttons.map(({ one }) => one));
   const lastOf = (next: Project) => ({ kind: 'item', id: `n${next.made}` }) as const;
+  /** The empty place that is chosen, or the first there is, for what can be seen. */
+  const placeFor = ({ kind }: Media) => {
+    const { chosen, project } = editor;
+    const mine = chosen?.kind === 'item' ? findItem(project, chosen.id)?.item : undefined;
+    return kind === 'sound' ? undefined : mine?.what.kind === 'empty' ? mine : firstEmpty(project);
+  };
 
   const make = (media: Media): HTMLElement => {
     const [row, canvas, name, length] = [document.createElement('li'), document.createElement('canvas'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
@@ -98,9 +106,13 @@ export function createBin(
     const font = media.kind === 'font';
     length.textContent = font ? 'For cards' : media.kind === 'image' ? '' : lasting(media.lasts / PARTS);
     const put = button('Add', () => {
-      const layer = layerFor(editor, media);
-      const done = editor.edit((from) => add(from, layer, { media: media.id }), { choose: lastOf });
-      say(done ? `${media.name} is at the end` : `There is no room for ${media.name}.`);
+      const [layer, place] = [layerFor(editor, media), placeFor(media)];
+      const done = editor.edit((from) => (place ? fill(from, place.id, media.id) : add(from, layer, { media: media.id })), { choose: (next) => (place ? { kind: 'item', id: place.id } : lastOf(next)) }); // prettier-ignore
+      say(
+        done
+          ? `${media.name} is ${place ? `at ${timeOf(place.at)}, where it was empty` : 'at the end'}`
+          : `There is no room for ${media.name}.`,
+      );
     });
     put.setAttribute('aria-label', `Add ${media.name} to the timeline`);
     const away = button('Remove', () => {
@@ -126,17 +138,26 @@ export function createBin(
       const drag: Drag = editor.drag();
       const lasts = media.kind === 'image' ? 120 : Math.floor(media.lasts / PARTS);
       let there = false;
+      let place: string | undefined;
       const move = ({ clientX, clientY }: PointerEvent) => {
         const to = timeline.under(clientX, clientY);
         const layer = to && editor.project.layers.find(({ id }) => id === to.layer);
         there = !!layer && (layer.kind === 'sound' ? media.heard : media.kind !== 'sound');
-        drag.to((from) => (there ? add(from, to!.layer, { media: media.id }, timeline.near(to!.frame, lasts)) : from));
+        drag.to((from) => {
+          place = there ? placeOn(from, to!.layer, to!.frame)?.id : undefined;
+          return place !== undefined
+            ? fill(from, place, media.id)
+            : there
+              ? add(from, to!.layer, { media: media.id }, timeline.near(to!.frame, lasts))
+              : from;
+        });
       };
       const over = new AbortController();
       const stop = (how: 'end' | 'cancel') => () => {
         over.abort();
         drag[how]();
-        if (how === 'end' && there) editor.choose(lastOf(editor.project));
+        if (how === 'end' && there)
+          editor.choose(place === undefined ? lastOf(editor.project) : { kind: 'item', id: place });
       };
       const { signal } = over;
       canvas.addEventListener('pointermove', move, { signal });

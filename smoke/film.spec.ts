@@ -25,7 +25,7 @@ async function write(page: Page): Promise<void> {
 async function line(page: Page): Promise<string[]> {
   const { layers, media } = await project(page);
   const { items } = layers.find(({ kind }) => kind === 'picture')!;
-  return items.map(({ what }) => (what.kind === 'title' ? what.style : media.find(({ id }) => id === what.media)!.name)); // prettier-ignore
+  return items.map(({ what }) => (what.kind === 'title' ? what.style : 'media' in what ? media.find(({ id }) => id === what.media)!.name : what.kind)); // prettier-ignore
 }
 /** Files let go of over a shot, or held there. */
 async function drop(page: Page, i: number, names: string[], events = ['dragenter', 'dragover', 'drop']): Promise<void> {

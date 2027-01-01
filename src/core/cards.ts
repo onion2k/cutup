@@ -250,8 +250,12 @@ export function asked(lines: readonly Line[], words: Readonly<Record<string, unk
 export function filesOfCards(project: Project): readonly string[] {
   const titles = project.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'title' ? [what] : []))); // prettier-ignore
   if (project.media.some(({ captions }) => captions)) titles.push(captionCard('', project.pack));
-  // A voice may have nothing filmed for it, and what is behind it then has words too.
-  if (project.media.some(({ voice }) => voice)) titles.push({ kind: 'title', text: '', style: BACKDROP });
+  // A voice may have nothing filmed for it, or a place still be empty, and what is behind it then has words too.
+  if (
+    project.media.some(({ voice }) => voice) ||
+    project.layers.some(({ items }) => items.some(({ what }) => what.kind === 'empty'))
+  )
+    titles.push({ kind: 'title', text: '', style: BACKDROP });
   if (!titles.length) return [];
   return [...new Set([...Object.values(packOf(project).fonts), ...titles.flatMap(({ picture }) => picture ?? [])])];
 }

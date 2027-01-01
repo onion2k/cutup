@@ -1,5 +1,6 @@
 /** Each thing an assistant can ask for, with what comes of it worked out by hand, and the words for what cannot be. */
 import { describe, expect, it } from 'vitest';
+import { again, USUALLY } from '../src/core/again';
 import { given } from '../src/core/asking';
 import { captionsIn, putCaptions } from '../src/core/captions';
 import { doAll } from '../src/core/doing';
@@ -441,4 +442,27 @@ it('cuts go to where the music changes, once it was listened to', () => {
   expect(line(next)).toBe('0-130 130-200');
   expect(said).toMatch(/^1 cut goes to a change in the music, by 1\.0 s\./);
   expect(done(heard, { do: 'cuts_to_music', reach: 0.5 }).project).toBe(heard);
+});
+
+describe('an empty place', () => {
+  /** Two of them, for images, from 0 to 2 s and from 2 to 5 s, with the files there to fill them. */
+  const places = () => {
+    const { project, a, b } = two();
+    return { project: { ...again(project, USUALLY), media: project.media }, a, b };
+  };
+  it('is told of, and filled by its id, or the first where none is said', () => {
+    const { project, a, b } = places();
+    expect(JSON.stringify(telling(project))).toContain('"waits_for":"a picture"');
+    const first = done(project, { do: 'fill', file: long });
+    expect(first.said).toBe(`${a}, “video”, is there from 0 to 2 s.`);
+    expect([item(first.project, a).what.kind, item(first.project, b).what.kind]).toEqual(['video', 'empty']);
+    expect(item(done(project, { do: 'fill', id: b, file: image }).project, b).what).toEqual({ kind: 'image', media: image }); // prettier-ignore
+  });
+  it('cannot be filled twice, by a sound, or where there is none, nor made faster or gone in to', () => {
+    const { project, a } = places();
+    expect(refused(project, { do: 'fill', id: a, file: song })).toBe(`${song} is a sound, and cannot be seen.`);
+    expect(refused(project, { do: 'fill', id: a, file: image }, { do: 'fill', id: a, file: image })).toContain(`${a} is not empty.`); // prettier-ignore
+    expect(refused(two().project, { do: 'fill', file: image })).toBe('There is no empty place in it.');
+    expect(refused(project, { do: 'speed', id: a, speed: 2 })).toBe(`${a} is an empty place, and has no speed. Its length is set by length.`); // prettier-ignore
+  });
 });

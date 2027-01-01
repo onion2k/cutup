@@ -152,7 +152,11 @@ export function layersAt(project: Project, frame: number): Seen[] {
     if (!one) return [];
     const comes = overlapAt(items, i);
     const over = overlapAt(items, i + 1);
-    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project, comes, over) }];
+    const alone = (item: Item, comes: number, goes: number): Seen[] =>
+      item.what.kind === 'empty' ? [] : [{ layer, one: shown(item, frame, project, comes, goes) }];
+    if (!next?.transition || next.at > frame || next.what.kind === 'empty') return alone(one, comes, over);
+    // Nothing becomes an empty place, or comes out of one: what is beside it is there whole, and is cut to or from.
+    if (one.what.kind === 'empty') return alone(next, over, overlapAt(items, i + 2));
     const progress = (frame - next.at + 1) / (over + 1);
     const { transition } = next;
     return [

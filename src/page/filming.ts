@@ -169,7 +169,7 @@ export function createFilming(
           opens.hidden = !media.length;
           if (!files.hidden && listed !== media.map((one) => one.id).join()) list();
           // A voice has a row of its own.
-          const its = itemsOf(project, shot.id).filter(({ what }) => what.kind !== 'sound');
+          const its = itemsOf(project, shot.id).filter(({ what }) => what.kind !== 'sound' && what.kind !== 'empty');
           const words = (one: Item) => itemName(project, one);
           if (made === (made = JSON.stringify([i, its.map((one) => [one.id, words(one)])]))) return;
           all.replaceChildren(
