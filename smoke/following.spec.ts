@@ -135,7 +135,9 @@ test('a script is read aloud, and its captions follow the voice, by its own time
   await expect(panel.getByLabel('Text animation')).toBeHidden();
   await stop(page);
   // At "$4,000" there is a box of ink that is not there before its caption has begun to be said.
-  const at = Math.ceil(words![5]!.from / 100) + 3;
+  // It is said after the title, which came with the voice.
+  const [spoken] = (await project(page)).layers.find(({ kind }) => kind === 'sound')!.items;
+  const at = spoken!.at + Math.ceil(words![5]!.from / 100) + 3;
   const dark = async () => {
     const { data, width, height } = await page.evaluate(async () => {
       const { data, width, height } = await window.cutup.pixels();

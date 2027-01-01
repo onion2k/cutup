@@ -1,6 +1,6 @@
 /** The plan of a video: what each shot is for, where that is on the timeline, and what stays so whatever is done to the script. */
 import { describe, expect, it } from 'vitest';
-import { add, idOf } from '../src/core/edits';
+import { add, idOf, setTitle } from '../src/core/edits';
 import { addPart, joinChapter, planOf, setChapter, setPart, spare } from '../src/core/plan';
 import { newProject, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
@@ -149,6 +149,19 @@ describe('a plan on the timeline', () => {
     const hooked = addPart(written(bare, 'What it is. More.'), 'hook', 'A surprise.');
     const title = film(hooked, idAt(hooked, 1), image).layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!; // prettier-ignore
     expect(title.what).toMatchObject({ text: 'What it is' });
+  });
+  it('has the title say what comes after the hook, and not its words again, where nobody wrote another', () => {
+    const { project, image } = files();
+    const from = written(project, 'Look here. Now.', 'What it is. Yes.');
+    const first = film(from, idAt(from, 0), image);
+    const says = (now: Project) => now.layers.flatMap(({ items }) => items).flatMap(({ what }) => (what.kind === 'title' && what.style === 'title' ? [what.text] : [])).join(); // prettier-ignore
+    expect(says(first)).toBe('Look here');
+    const hooked = setPart(first, idAt(first, 0), 'hook');
+    expect(says(hooked)).toBe('What it is');
+    expect(says(setPart(hooked, idAt(hooked, 0), 'chapter'))).toBe('Look here');
+    const title = first.layers.flatMap(({ items }) => items).find(({ what }) => what.kind === 'title')!.id;
+    const mine = setTitle(first, title, { text: 'Mine' });
+    expect(says(setPart(mine, idAt(mine, 0), 'hook'))).toBe('Mine');
   });
   it('leaves alone what somebody has laid out otherwise', () => {
     const { project } = filmed();

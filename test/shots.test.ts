@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { add, addLayer, addMedia, change, findItem, idOf, move, remove, setJoin, setTransition, split } from '../src/core/edits'; // prettier-ignore
 import type { Item, Project } from '../src/core/project';
 import { addShot, beginning, changeShot, moveShot, removeShot } from '../src/core/script';
-import { film, itemsOf, lineUp, nextToFilm, setShot, voicedInLine } from '../src/core/shots';
+import { film, itemsOf, lineUp, nextToFilm, opened, setShot, voicedInLine, withTitles } from '../src/core/shots';
 import { soundApart } from '../src/core/tools';
 import { ME, unread, voiced } from '../src/core/voice';
 import { broken } from './rules';
@@ -288,6 +288,34 @@ describe('a voice', () => {
     const between = good(read(film(film(project, one, long), three, long), two, 1));
     expect(line(between, SOUNDS)).toBe('363-393');
     expect(line(between)).toBe('0-75 63-363 405-705 693-813');
+  });
+  it('is a video by itself: the first brings the title, after the hook, and the credits, after the last', () => {
+    const { project, long, one, two, three } = begun();
+    const script = project.script!.map((shot) => (shot.id === one ? { ...shot, part: 'hook' as const } : shot));
+    const from = { ...project, script };
+    const heard = (now: Project, shot: string, seconds: number) => opened(now, read(now, shot, seconds));
+    const first = good(heard(from, one, 2));
+    // Quiet for 12 frames after the hook, then the title for 75, and the credits after it.
+    expect(line(first, SOUNDS)).toBe('0-60');
+    expect(line(first)).toBe('72-147 117-237');
+    const all = good(heard(heard(first, two, 1), three, 1));
+    expect(line(all, SOUNDS)).toBe('0-60 147-177 189-219');
+    expect(line(all)).toBe('72-147 231-351');
+    expect(lineUp(all)).toBe(all);
+    // A clip goes with its voice, between the two.
+    expect(order(good(film(all, two, long)))).toBe(`title ${two} credits`);
+    // Not again once somebody has taken them out, but where they are asked for, and then where they were.
+    const plain = { ...all, layers: all.layers.map((its) => (its.id === PICTURES ? { ...its, items: [] } : its)) };
+    expect(line(heard(plain, three, 1))).toBe('');
+    expect(line(good(withTitles(plain)))).toBe('72-147 231-351');
+  });
+  it('is laid out by the script with nothing else to see than what begins and ends a video', () => {
+    const { project, image, one } = begun();
+    const heard = read(add(project, PICTURES, { media: image }, 0), one, 2);
+    expect(line(heard)).toBe('0-120');
+    expect(lineUp(heard)).toBe(heard);
+    // The credits are after what is said all the same.
+    expect(line(good(withTitles(heard)))).toMatch(/^0-/);
   });
   it('moves nothing about that somebody laid out by hand, but comes after what is shown before it all the same', () => {
     const { project, long, one, two } = begun();

@@ -76,6 +76,7 @@ pinned to a version whose browser is on this machine.
   - `shots.ts`: from the script to the timeline. **The `shot` of an item is the one link between them,** on any layer. `film` puts a file on for a shot and `lineUp`
     all of them in order, by one sum, `arranged`, so that lining up twice is as once. Voices, and what lies over a picture, go along.
     A shot that is heard is cut to and from other shots, and is brief to and from a card. `voicedInLine` keeps a video that is lined up so as a voice comes.
+    The first clip or voice brings the title and the credits, by `opened` for a voice, and `withTitles` puts in those that are missing. A script that is only read aloud is lined up too, as long as those cards are all there is to see.
   - `steps.ts`: the steps from nothing to a saved video, how each stands, and which is next, all worked out from the project alone. `checks.ts`: what is said
     before one is saved: black, silence, a shot that is not in it, words over a picture, nothing round one. What only a drawing tells is worked out there too,
     of moments that `checking.ts` in `src/page/` draws small, once on black and once on white.
@@ -289,7 +290,7 @@ wrote it, and is never written again.
 - **Fades:** longer than the item; cut in two inside one; beside a crossfade that is longer, or shorter; on an item that is trimmed or changed in speed.
 - **Leading on:** nothing at all; a script with no clip, or clips with no script; a shot that is still empty; more clips than shots; a take 10 beside a take 2; the clip of a shot taken out; a pack with no title.
 - **The plan:** nothing at all; clips and no script; a hook that is two shots, or all of the script; the first shot of a chapter taken out, moved or joined; a shot moved to before the hook, or after the close; one part in two stretches of the
-  video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; a box drawn from an empty place; a phone, where all of the video stays in sight.
+  video; a card in the middle of a chapter; a close, with credits there already; laid out otherwise than its script, which is not moved about; one it is to do without, and then has; nothing filmed, and all of it read aloud; a hook whose words the title says; a box drawn from an empty place; a phone, where all of the video stays in sight.
 - **A ready-made hook:** a blank left empty, or that ends in `?` or in dots, or has a `$` in it; one's own words typed first, which come back; the words changed by hand after, when the blanks go.
 - **The page of settings:** nothing chosen; what is chosen gone by undoing while it is open; opened from what is not there any more as it closes; Escape in a dialog over it; typed in and closed at once; a phone, where the way back has to be in sight; the graphics card drawing at another size.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
