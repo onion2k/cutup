@@ -186,6 +186,7 @@ pinned to a version whose browser is on this machine.
     `outlining.ts`: its rows in Settings. `scripting.ts` has the parts with no shot among the shots, so **a shot's row is found by `.shot`** and not by its place in the list. `planning.ts`: what the details have for a part of it.
   - `colouring.ts`: the rows for the colours of the whole video, on the page of settings. `wheels.ts`: a wheel of colours and a curve, as rows. `tones.ts`: has clips measured from the pictures of `thumbs.ts`
     once they are to be evened out. That goes in by `amend` of the editor, which is no step back, or undoing would only have it measured again.
+  - `muting.ts`: the layers that are not heard while one edits, which the browser remembers of one project. **Nothing of it is in the project,** and only `playing.ts` goes by it, by `withoutSound` in `tools.ts`, so a file that is exported has all of its sound, as Export says.
   - `clipboard.ts`: copy, paste and duplicate. `tools.ts`: the keys of the tools in the timeline. `hushing.ts`: the silences, shown on the item before they are cut.
   - `shaping.ts`: whether what is moved goes for the shape on show alone. `sizes.ts`: the row of all shapes, fetched as it is opened, drawn by a `stage.ts` of its own
     while nothing plays.
@@ -337,6 +338,7 @@ wrote it, and is never written again.
 - **Where the shots are:** no script; a shot in two places, or in pieces; one with a voice alone, or whose voice goes on after its picture; one over the next; nothing on the timeline.
 - **What can be undone beside the words that say it was done:** undone by the key instead; something else done since; something measured since, which nobody did; other words said meanwhile.
 - **Rows:** two layers of one name; a name of spaces, or too long; a layer moved behind the main one; folded, with what is on it chosen or drawn round; folded, and the window then made a phone's.
+- **Muted layers:** one that is moved, emptied or deleted, and brought back; the speech muted, when music no longer makes way; as it plays; another project; what is remembered damaged; a phone, which has no button.
 - **Silences:** at the start or the end; all of it; at another speed; in a transition, which is left alone; still being listened to; more pieces than a layer can have.
 - **Placing:** out of the frame; under another layer; turned past half way round; in a transition, where either of the two can be chosen.
 - **Saving:** changed, played or cancelled meanwhile; the graphics card lost; a file only a player can read; no H.264, or no AAC, encoder; one frame;

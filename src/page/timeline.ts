@@ -8,6 +8,7 @@ import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { allMarks, movePoints } from '../core/motion';
+import { hasSound } from '../core/tools';
 import { endOf, lengthOf, LONGEST, overlapAt, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
 import {
@@ -62,6 +63,9 @@ export interface Around extends Drawn {
   see(id: string): void;
   /** Goes to a part of the plan, or to what is to be done for there to be one. */
   part(id: string): void;
+  /** Whether a layer is not heard here, and has it so or not. */
+  isMuted(layer: string): boolean;
+  mute(layer: string): void;
   /** Goes on with a caption where captions are worked on. */
   caption(which: Which): void;
   /** Says what came of something to someone who does not see it. */
@@ -108,9 +112,9 @@ export function createTimeline(around: Around): Timeline {
   const isShut = (id: string) => shut.has(id) && canFold();
   const fronts = new Map<string, Front>();
   /** What stands before a row, which is folded and unfolded by what is there. */
-  const frontOf = (key: string, head: () => HTMLElement, press: () => void): Front => {
+  const frontOf = (key: string, head: () => HTMLElement, press: () => void, mute?: () => void): Front => {
     let front = fronts.get(key);
-    if (!front) fronts.set(key, (front = createFront(head(), press)));
+    if (!front) fronts.set(key, (front = createFront(head(), press, mute)));
     shown.set(key, front.element);
     return front;
   };
@@ -413,16 +417,17 @@ export function createTimeline(around: Around): Timeline {
       ...planned.row,
       ...showCaptions(project),
     ];
-    for (const { id, items } of listed(project)) {
+    for (const { id, kind, items } of listed(project)) {
       const words = layerName(project, id);
       const front = frontOf(`head ${id}`, () => button('head'), () => {
         if (!shut.delete(id)) shut.add(id);
         show();
-      }); // prettier-ignore
-      front.show(words, isShut(id));
+      }, () => around.mute(id)); // prettier-ignore
+      const muted = kind === 'sound' || hasSound(project, { items }) ? around.isMuted(id) : undefined;
+      front.show(words, isShut(id), muted);
       const head = front.element.firstElementChild as HTMLElement;
       head.textContent = head.title = words;
-      name(head, { kind: 'layer', id }, `${words}, layer`);
+      name(head, { kind: 'layer', id }, `${words}, layer${muted ? ', muted' : ''}`);
       const lane = element(`lane ${id}`, () => {
         const made = document.createElement('div');
         made.className = 'lane';
@@ -431,6 +436,7 @@ export function createTimeline(around: Around): Timeline {
       });
       lane.dataset.layer = id;
       lane.setAttribute('aria-label', words);
+      lane.classList.toggle('muted', !!muted);
       lane.classList.toggle('shut', isShut(id));
       const its = along({ id, items, kind: 'picture' });
       const behind = id === main ? showBackdrops(project) : [];
@@ -834,6 +840,7 @@ export function createTimeline(around: Around): Timeline {
       splitNow();
       focus();
     } else if (key === 'Delete' || key === 'Backspace') removeNow(shiftKey);
+    else if (key === 'm' || key === 'M') around.mute(layer.id);
     else if (key === ' ') around.playPause();
     else if (key === 'Enter') editor.choose(chosen);
     else if (own && around.tool(key, shiftKey)) focus();

@@ -2055,7 +2055,7 @@ dd {
   grid-area: 2 / 1 / 3 / -1;
   min-width: 0;
   border-top: 1px solid var(--rule);
-  --head: 112px;
+  --head: 132px;
   --lane: 52px;
   --shut: 18px;
   --band: var(--ground);
@@ -2193,7 +2193,7 @@ dd {
   flex: 1;
   min-width: 0;
 }
-.front .folds {
+.front :is(.folds, .mutes) {
   flex: none;
   width: 24px;
   min-width: 0;
@@ -2205,6 +2205,16 @@ dd {
 .front .folds svg {
   width: 14px;
   height: 14px;
+}
+/* What is not heard here is seen to be, without a look at the button. */
+.front .mutes[aria-pressed='true'] {
+  color: var(--ink);
+}
+.front.muted .head {
+  color: var(--soft);
+}
+#rows .lane.muted .item canvas {
+  opacity: 0.3;
 }
 .front.shut .folds svg {
   transform: rotate(-90deg);
@@ -3025,8 +3035,14 @@ button.head[aria-pressed='true'] {
   #timeline .item [data-mark]:not(.above) {
     height: 44px;
   }
-  .front .folds {
+  /* Nor has a phone room for the other, which is in the details of the layer. The name says it. */
+  .front :is(.folds, .mutes) {
     display: none;
+  }
+  .front.muted .head::after {
+    content: 'Muted';
+    display: block;
+    color: var(--soft);
   }
   #scroll {
     max-height: none;

@@ -1,6 +1,6 @@
 /** What the timeline says by itself: which shot is which, whose each row is, when it is, and how to go from one to the next. */
 import type { Page } from '@playwright/test';
-import { BRICKS, expect, item, LEAVES, open, project, test, video } from './app';
+import { BRICKS, expect, item, LEAVES, open, project, talk, test, video } from './app';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -148,4 +148,52 @@ test('what is done to all of a video can be undone beside the words that say so,
   await press(page, 'Add picture layer').click();
   await expect(back).toBeHidden();
   await expect(said).toBeEmpty();
+});
+
+test('a layer is muted while one edits, and is still in what is exported', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles([talk('5'.repeat(50))]);
+  await expect(page.locator('.item')).toHaveCount(1);
+  const loud = () => page.evaluate(() => !!window.cutup.playing.mix?.left.some((one) => Math.abs(one) > 0.01));
+  await expect.poll(loud).toBe(true);
+  const was = await project(page);
+  const mute = press(page, 'Mute Music');
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  // A layer with no sound has nothing to be muted.
+  await expect(press(page, 'Mute Main video')).toBeHidden();
+  const words = page.locator('#muted-said');
+  await press(page, 'Export video').click();
+  await expect(words).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#status')).toHaveText('Music is muted while you edit. The video you export still has it.');
+  await expect.poll(loud).toBe(false);
+  // It is nothing of the project, which is what is exported, and no step back.
+  expect(await project(page)).toEqual(was);
+  await press(page, 'Export video').click();
+  await expect(words).toHaveText('Muted here while you edit, but heard in the video: Music.');
+  await page.keyboard.press('Escape');
+
+  // It stays so as the page is loaded again, and is undone in the details, or by its key.
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Music, layer, muted' })).toBeVisible();
+  await page.getByRole('button', { name: 'Music, layer, muted' }).click();
+  const box = page.getByRole('checkbox', { name: 'Mute while you edit' });
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(loud).toBe(true);
+  await page.locator('.item').click();
+  await page.keyboard.press('m');
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(loud).toBe(false);
+
+  // A phone has the switch in the details alone, and the name says it.
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expect(mute).toBeHidden();
+  const after = page.locator('.front.muted .head').evaluate((one) => getComputedStyle(one, '::after').content);
+  expect(await after).toBe('"Muted"');
 });
