@@ -13,6 +13,9 @@ export interface Drag {
   /** Puts it back as it was. */
   cancel(): void;
 }
+/** What is being done as files come in, one after another. */
+export const OPEN = 'open';
+
 export interface Editor {
   readonly project: Project;
   readonly chosen: Chosen | undefined;
@@ -28,7 +31,11 @@ export interface Editor {
    * as it is given.
    */
   edit(change: (project: Project) => Project, more?: { doing?: string; alone?: boolean; choose?: (next: Project) => Chosen | undefined }): boolean; // prettier-ignore
-  settle(): void;
+  /**
+   * Ends a step of several changes, so that the next begins another. Files are one step until all of a lot are in, which alone
+   * is said by `OPEN`: somebody may leave a box, or have stopped typing, while the next of them is still being read.
+   */
+  settle(of?: typeof OPEN): void;
   /** Puts in what was found out of the project as it is, which nobody did, so that it is no step. Not while anything is dragged. */
   amend(change: (project: Project) => Project): void;
   /** An id that nothing else will be given, for what is to be known by it before it is in the project. */
@@ -104,8 +111,8 @@ export function createEditor(
       if (next !== history.now) set({ ...history, now: next });
     },
     reserve: () => `n${++made}`,
-    settle() {
-      if (history.doing === undefined) return;
+    settle(of) {
+      if (history.doing === undefined || (history.doing === OPEN) !== (of === OPEN)) return;
       history = settled(history);
       changed();
     },

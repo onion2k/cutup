@@ -87,6 +87,40 @@ test('a file that only a player can read has every frame in its place too', asyn
   expect(all).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
 
+test('a picture that comes only after its player says that it is there is waited for', async ({ page }) => {
+  // Chrome does so for one in some hundred, and here for all: until a new picture is told of, there is the one before.
+  await page.evaluate(() => {
+    const Real = window.VideoFrame;
+    const held = new WeakMap<HTMLVideoElement, VideoFrame>();
+    const place = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!;
+    Object.defineProperty(HTMLVideoElement.prototype, 'currentTime', {
+      ...place,
+      set(this: HTMLVideoElement, seconds: number) {
+        if (this.readyState >= 2 && !held.has(this)) {
+          held.set(this, new Real(this));
+          this.requestVideoFrameCallback(() => {
+            held.get(this)!.close();
+            held.delete(this);
+          });
+        }
+        place.set!.call(this, seconds);
+      },
+    });
+    window.VideoFrame = new Proxy(Real, {
+      construct: (_, [of, more]: [HTMLVideoElement, VideoFrameInit | undefined]) => new Real(held.get(of) ?? of, more),
+    });
+  });
+  const [webm] = (await open(page, 'thirty.webm')) as [string];
+  await lay(page, [item('n101', 0, 8, video(webm, 3000)), item('n102', 8, 8, video(webm, 500, 50))]);
+  const all: number[] = [];
+  for (let frame = 0; frame < 16; frame++) {
+    await go(page, frame);
+    all.push((await numbers(page, WHOLE)).numbers[0]!);
+  }
+  // At half the speed each is there twice, and the second has no other to wait for.
+  expect(all).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 5, 5, 6, 6, 7, 7, 8, 8]);
+});
+
 test('its sound is what is heard, within a hundredth of a second', async ({ page }) => {
   const [heard, leaves] = (await open(page, 'heard.mp4', LEAVES)) as [string, string];
   /** All there is to hear of the project once it is mixed. */
@@ -287,7 +321,14 @@ test('it goes on after the graphics card was taken away', async ({ page }) => {
 
 test('it fits under a size, which is remembered, and says what that takes', async ({ page }) => {
   const [leaves] = (await open(page, LEAVES)) as [string];
-  // Noise all over, of which this encoder takes twice what it is given, so that it is made again and smaller.
+  // Noise all over, of which an encoder may take twice what it is given. Here it is given four times that for the first file,
+  // as how well one keeps to it is its own affair, and then it is made again and smaller whichever there is.
+  await page.route(/assets\/draw\.worker-.*\.js/, async (route) => {
+    const response = await route.fetch();
+    const more = `{ const its = VideoEncoder.prototype, { configure } = its; let times = 4;
+      its.configure = function (how) { configure.call(this, { ...how, bitrate: how.bitrate * times }); times = 1; }; }`;
+    await route.fulfill({ response, body: `${more}\n${await response.text()}` });
+  });
   const noisy = { effects: [{ id: 'Grain', settings: {}, strength: 1 }] };
   await lay(page, [item('n101', 0, 90, { kind: 'image', media: leaves }, noisy)]);
   await button(page).click();
@@ -308,9 +349,12 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   const bytes = readFileSync(await (await coming).path());
   expect(bytes.length).toBeLessThanOrEqual(1e6);
   expect(bytes.length).toBeGreaterThan(2e5);
-  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is 854 by 480\.$/);
+  await expect(line(page)).toHaveText(/^Saved as picture\.mp4, \d+ KB\. To fit, its picture is \d+ by \d+\.$/);
+  const [width, height] = /(\d+) by (\d+)/.exec((await line(page).textContent())!)!.slice(1).map(Number) as [number, number]; // prettier-ignore
+  // Two thirds as high, or that once more.
+  expect([480, 360]).toContain(height);
   const id = await reopen(page, bytes);
-  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width: 854, height: 480, lasts: 9000 });
+  expect((await mediaOf(page)).find((one) => one.id === id)).toMatchObject({ width, height, lasts: 9000 });
 
   // Too long for it, and then a little less so.
   await lay(page, [item('n101', 0, 900, { kind: 'image', media: leaves })]);

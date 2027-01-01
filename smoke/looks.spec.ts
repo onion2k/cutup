@@ -126,3 +126,19 @@ test('a picture comes with its title card and is there after a reload, and so do
     expect.arrayContaining(['title', 'plaque']),
   );
 });
+
+test('once the page is ready it draws as large as it is shown, however late it is told of that', async ({ page }) => {
+  const size = () => page.evaluate(() => window.cutup.pixels().then(({ width, height }) => [width, height]));
+  await expect.poll(size).toEqual([420, 236]);
+  await page.addInitScript(() => {
+    // As on a busy machine, which draws the page for the first time only after all of it has begun.
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(tell: ResizeObserverCallback) {
+        super((...all) => setTimeout(() => tell(...all), 3000));
+      }
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  expect(await size()).toEqual([420, 236]);
+});

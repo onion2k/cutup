@@ -148,12 +148,12 @@ pinned to a version whose browser is on this machine.
 - `src/page/` is the page.
   - `playing.ts`: the one clock. The sound leads it, and the picture eases to that. `stage.ts`: has the worker show a moment, held or as it
     plays, and draws smaller where it cannot keep up. It is drawn once for each frame of the project, not of the screen.
-  - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. It goes by itself and is steered, so it can be
+  - `players.ts`: a `<video>` for each item whose file `clipkit` cannot read, such as a WebM. Chrome says that one has come to a place up to a frame before its picture is there, so `hold` waits for the picture. It goes by itself and is steered, so it can be
     a frame or two out as it plays. Held still, it is exact.
   - `sound.ts`, `sound.worker.ts`: what can be heard in a file, and the mix. `spans.ts`: which parts of which files that needs decoded.
   - `files.ts`: what a file is. `api.ts`: the test API. `main.ts`: brings all of it together; `show` there shows whatever changed.
   - `editor.ts`: the project as it is worked on, what is chosen in it, and the way back. **Every change goes through its `edit` or `drag`.**
-    `doing` makes many changes one step back, up to `settle`. An id that was undone is never given to another.
+    `doing` makes many changes one step back, up to `settle`. Files that come in together are one by `OPEN`, which no other `settle` ends. An id that was undone is never given to another.
   - `choosing.ts`: what can be chosen (items, a join, a layer: with several, `also` has all but the first), what it is called, and what is beside it. A join goes by the item it leads to.
   - `timeline.ts`: the rows, the dragging and the keys, with its sums in `scale.ts`. `strip.ts` draws on an item, for the part in sight alone,
     from `thumbs.ts`, small pictures made one at a time and not as it plays. How loud a file is comes from `sound.worker.ts`.
@@ -394,6 +394,12 @@ anything else that uses the graphics card slows it. Work is the worker's own tim
 - **Allowed licences:** MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD, Unlicense, and Unicode-3.0 and Zlib, which parts of `phonon-tts` are under; anything else asked about by name.
 - **Surviving mutants:** no mutation tool yet.
 - **Accepted findings:** none yet.
+
+## Tests that fail by chance
+
+A test that fails once is run again with more workers than there are processors, `npx playwright test --workers=10`, which brings most of it out. It has been one of these each time:
+pressing or typing before what is fetched or drawn is there; a picture of a project, or what is kept after 0.4 s, which come in their own time and change what is kept; a finger or a mouse near the
+edge of the timeline, which goes along for as long as it is held there; something that plays by itself and has not stopped. A test waits for the thing itself, and never for a time. A limit of time is only for what is stuck, and is generous.
 
 ## Done, here
 

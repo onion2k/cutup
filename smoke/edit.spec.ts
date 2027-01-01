@@ -553,9 +553,15 @@ test('a transition moves while it is pointed at, and for nobody who asked for le
     }
     return all.size;
   };
-  // Until it has been drawn at all.
-  const first = (await wipe.screenshot()).toString('base64');
-  await expect.poll(async () => (await wipe.screenshot()).toString('base64'), { timeout: 15_000 }).not.toBe(first); // prettier-ignore
+  // Until it is drawn of the two shots that it is between, which are green and red, and no more of the grey ones before them.
+  const both = () => wipe.evaluate((canvas: HTMLCanvasElement) => {
+    const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d')!;
+    copy.drawImage(canvas, 0, 0);
+    const { data } = copy.getImageData(0, 0, canvas.width, canvas.height);
+    const some = (is: (red: number, green: number) => boolean) => data.some((red, i) => i % 4 === 0 && is(red, data[i + 1]!));
+    return [some((red, green) => green > red + 60), some((red, green) => red > green + 60)];
+  }); // prettier-ignore
+  await expect.poll(both, { timeout: 60_000 }).toEqual([true, true]);
   expect(await looks(3)).toBe(1);
   await wipe.hover();
   expect(await looks(4)).toBe(1);
@@ -595,10 +601,11 @@ test.describe('by a finger', () => {
   test('the first touch chooses, and what is chosen is dragged', async ({ page }) => {
     await three(page);
     const client = await page.context().newCDPSession(page);
+    // By its start, as near the edge of the page the timeline goes along for as long as the finger is there.
     const swipe = async (by: number) => {
       const { x, y } = (await at(page, 'Ferns').boundingBox())!;
       const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', to?: number) =>
-        client.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x: x + 60 + to, y: y + 12 }] }); // prettier-ignore
+        client.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x: x + 20 + to, y: y + 12 }] }); // prettier-ignore
       await touch('touchStart', 0);
       for (let i = 1; i <= 6; i++) await touch('touchMove', (by * i) / 6);
       await touch('touchEnd');
