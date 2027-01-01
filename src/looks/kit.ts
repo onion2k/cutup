@@ -4,7 +4,7 @@
  */
 import { all, type Box, type Boxes, type Card, type Line, type Mark } from '../core/cards';
 import { READY, type Colour, type Font, type Packed } from '../core/pack';
-import type { Look, Media } from '../core/project';
+import type { By, Look, Media } from '../core/project';
 
 export interface Ready {
   readonly pack: Packed;
@@ -96,3 +96,15 @@ export const TEXTS = {
   ticker: 'What everybody ought to know, running along the top',
 };
 export const duotone = (dark: string, light: string): Look => ({ id: 'Duotone', settings: { ...inked('shadows', dark), ...inked('highlights', light) } }); // prettier-ignore
+/** How the words of each card come and leave, as a way each and for how many frames, for those that say it. */
+type Move = readonly [id: string, by: By, lasts: number];
+export const moving = (
+  cards: Packed['cards'],
+  moves: Readonly<Record<string, readonly [comes: Move, leaves?: Move]>>,
+): Packed['cards'] => {
+  const said = ([id, by, lasts]: Move) => ({ id, by, lasts });
+  return Object.fromEntries(Object.entries(cards ?? {}).map(([style, one]) => {
+    const [comes, leaves] = moves[style] ?? [];
+    return [style, { ...one, ...(comes ? { appears: said(comes) } : {}), ...(leaves ? { leaves: said(leaves) } : {}) }];
+  })); // prettier-ignore
+};

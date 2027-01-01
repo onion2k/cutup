@@ -1,6 +1,7 @@
 /** The looks that come with Cutup: that each is a whole pack, that nothing on its cards is hard to read, and what they need is here. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { canLeave, isThroughout, wayOf } from '../src/core/appearing';
 import { CARD_IDS, cardOf, type Box } from '../src/core/cards';
 import { wear } from '../src/core/dress';
 import { setPack } from '../src/core/edits';
@@ -19,7 +20,7 @@ const packs = LOOKS.map(({ pack }) => pack);
 const ready = ({ media }: Packed, from: number) => Object.fromEntries(media.map(({ id }, i) => [id, `n${from + i}`]));
 
 it('those there are go by ids that are kept once given out', () => {
-  expect(packs.map(({ from }) => [from.id, from.name])).toEqual([['ready-playbill', 'Playbill'], ['ready-blueprint', 'Blueprint'], ['ready-margin', 'Margin'], ['ready-front-page', 'Front page'], ['ready-receipt', 'Receipt'], ['ready-departures', 'Departures'], ['ready-comic', 'Comic'], ['ready-whiteboard', 'Whiteboard'], ['ready-silent-film', 'Silent film'], ['ready-groove', 'Groove'], ['ready-gallery', 'Gallery']]); // prettier-ignore
+  expect(packs.map(({ from }) => [from.id, from.name])).toEqual([['ready-playbill', 'Playbill'], ['ready-blueprint', 'Blueprint'], ['ready-margin', 'Margin'], ['ready-front-page', 'Front page'], ['ready-receipt', 'Receipt'], ['ready-departures', 'Departures'], ['ready-comic', 'Comic'], ['ready-whiteboard', 'Whiteboard'], ['ready-silent-film', 'Silent film'], ['ready-groove', 'Groove'], ['ready-gallery', 'Gallery'], ['ready-terminal', 'Terminal'], ['ready-neon', 'Neon'], ['ready-case-file', 'Case file'], ['ready-playground', 'Playground'], ['ready-keynote', 'Keynote']]); // prettier-ignore
 });
 
 describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pack) => {
@@ -66,6 +67,15 @@ describe.each(packs.map((pack) => [pack.from.name, pack] as const))('%s', (_, pa
     for (const shape of SHAPES) {
       const ends = Math.max(...strip.marks.map(({ at }) => at[shape][1] + at[shape][3]));
       expect(ends).toBeLessThanOrEqual(captions.lines[0]!.at[shape][1]);
+    }
+  });
+
+  it('has words that come and leave by ways there are, and are there for most of the time', () => {
+    for (const { appears, leaves } of Object.values(pack.cards!)) {
+      if (appears) expect(wayOf(appears.id), appears.id).toBeDefined();
+      if (leaves) expect(canLeave(leaves.id), leaves.id).toBe(true);
+      // A card is there for four seconds, and for longer where it has more to say.
+      if (!isThroughout(appears?.id ?? '')) expect((appears?.lasts ?? 0) + (leaves?.lasts ?? 0)).toBeLessThan(80);
     }
   });
 

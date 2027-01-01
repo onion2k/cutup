@@ -131,7 +131,7 @@ pinned to a version whose browser is on this machine.
     frame that stands alone for a time that is behind, or far on. `pixels.ts`: a frame made small, upright and read back; only its tests use it now.
   - `sound.ts`: part of a file's sound decoded, and a mix encoded. `stereo.ts`: left and right at 48,000 moments to a second. `speaker.ts`: plays a mix. `wav.ts`: writes sound of one channel.
 - `src/looks/` has the looks that come with Cutup, for whoever has no pack: `looks.ts` is all there are, each a pack, with one file each but for the first three. `kit.ts` has what they are put
-  together from, and `files.ts` their files: the fonts in `fonts/`, which come as those of voices do, and the pictures in `art/`, which are our own. One is kept among the packs as it is first put on, and is as any other from then on. Only `packs.ts` and `looks.ts` in `src/page/` know of them, so they
+  together from, and how their words move, by `moving`, and `files.ts` their files: the fonts in `fonts/`, which come as those of voices do, and the pictures in `art/`, which are our own. One is kept among the packs as it is first put on, and is as any other from then on. Only `packs.ts` and `looks.ts` in `src/page/` know of them, so they
   can be taken out again. What was typed on one goes along to the next pack, by `isReady` in `pack.ts`, as none of them says words of its own.
 - `src/voices/` has the voices that read a script. Only the worker asks for `openers.ts`, or the build would have them twice. `english.ts` is what they share: how words are said, and when each word was.
   `heart.ts` is the first, from the files in `mesm/`,

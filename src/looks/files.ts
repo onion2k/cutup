@@ -9,6 +9,7 @@ type Text = () => Promise<string>;
 const of = (file: Promise<{ readonly default: string }>) => file.then((one) => one.default);
 const FONTS: Readonly<Record<string, Text>> = {
   'Aclonica.woff2': () => of(import('./fonts/Aclonica.woff2?bytes')),
+  'Chewy.woff2': () => of(import('./fonts/Chewy.woff2?bytes')),
   'LuckiestGuy.woff2': () => of(import('./fonts/LuckiestGuy.woff2?bytes')),
   'PermanentMarker.woff2': () => of(import('./fonts/PermanentMarker.woff2?bytes')),
   'Redressed.woff2': () => of(import('./fonts/Redressed.woff2?bytes')),
@@ -17,9 +18,11 @@ const FONTS: Readonly<Record<string, Text>> = {
   'RobotoMono-Bold.woff2': () => of(import('./fonts/RobotoMono-Bold.woff2?bytes')),
   'RobotoMono-Medium.woff2': () => of(import('./fonts/RobotoMono-Medium.woff2?bytes')),
   'RobotoSlab-SemiBold.woff2': () => of(import('./fonts/RobotoSlab-SemiBold.woff2?bytes')),
+  'SpecialElite.woff2': () => of(import('./fonts/SpecialElite.woff2?bytes')),
   'Syncopate-Bold.woff2': () => of(import('./fonts/Syncopate-Bold.woff2?bytes')),
   'Tinos-Bold.woff2': () => of(import('./fonts/Tinos-Bold.woff2?bytes')),
   'Ultra.woff2': () => of(import('./fonts/Ultra.woff2?bytes')),
+  'Yellowtail.woff2': () => of(import('./fonts/Yellowtail.woff2?bytes')),
 };
 const ART = import.meta.glob<string>('./art/*.svg', { query: '?raw', import: 'default' });
 export const FONT_FILES: readonly string[] = Object.keys(FONTS);

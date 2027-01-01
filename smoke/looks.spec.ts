@@ -6,7 +6,7 @@ const start = (page: Page) => page.locator('#start');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Packs' });
 const looks = (page: Page) => dialog(page).getByRole('region', { name: 'Ready-made looks' }).getByRole('button');
 /** All there are, in the order they are offered. */
-const NAMES = ['Playbill', 'Blueprint', 'Margin', 'Front page', 'Receipt', 'Departures', 'Comic', 'Whiteboard', 'Silent film', 'Groove', 'Gallery']; // prettier-ignore
+const NAMES = ['Playbill', 'Blueprint', 'Margin', 'Front page', 'Receipt', 'Departures', 'Comic', 'Whiteboard', 'Silent film', 'Groove', 'Gallery', 'Terminal', 'Neon', 'Case file', 'Playground', 'Keynote']; // prettier-ignore
 const called = (names: readonly string[]) => names.map((name) => new RegExp(`^${name}`));
 const worn = (page: Page) => page.locator('#worn');
 /** How many colours there are in the picture of each, of which there is one where nothing is drawn. */

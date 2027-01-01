@@ -13,6 +13,11 @@ import { whiteboard } from './whiteboard';
 import { silent } from './silent';
 import { groove } from './groove';
 import { gallery } from './gallery';
+import { terminal } from './terminal';
+import { neon } from './neon';
+import { casefile } from './casefile';
+import { playground } from './playground';
+import { keynote } from './keynote';
 export type { Ready };
 
 // A poster off a printing press: fat letters in the middle, between bands of ink.
@@ -283,4 +288,9 @@ export const LOOKS: readonly Ready[] = [
   silent,
   groove,
   gallery,
+  terminal,
+  neon,
+  casefile,
+  playground,
+  keynote,
 ];
