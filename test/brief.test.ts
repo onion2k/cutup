@@ -118,6 +118,19 @@ describe('an answer', () => {
     ]);
     expect(next).toEqual({ ...pack, cards: { ...pack.cards, title: { text: 'New' } }, effects: [] });
   });
+  it('says how the words of a card come and leave, keeps what it does not say, and names what cannot be', () => {
+    const had = packing.setStart(pack, 'title', { appears: { id: 'pop' }, leaves: { id: 'wipe' } });
+    const title = (title: object) => {
+      const got = readAnswer(JSON.stringify({ cards: { title } }), had, known);
+      if (!('pack' in got)) throw new Error(got.refused);
+      const { appears, leaves } = got.pack.cards!.title!;
+      return [appears?.id, leaves?.id, got.problems];
+    };
+    expect(title({ text: 'x' })).toEqual(['pop', 'wipe', []]);
+    expect(title({ appears: null, leaves: { id: 'fade', by: 'all', lasts: 9 } })).toEqual([undefined, 'fade', []]);
+    expect(title({ appears: { id: 'explode' }, leaves: { id: 'bounce' } })).toEqual(['pop', 'wipe', ['How the words of the card title come on could not be read.', 'How the words of the card title leave could not be read.']]); // prettier-ignore
+    expect(briefFor(had, 'x', known)).toContain('"leaves":');
+  });
   it('leaves the look a card had where the new one is no good', () => {
     const had = { ...pack, cards: { title: { text: 'x', look: { ...cardOf({ style: 'title' }, undefined), name: 'Mine' } } } }; // prettier-ignore
     const got = readAnswer('{"cards":{"title":{"look":{}}}}', had, known);

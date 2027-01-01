@@ -3,7 +3,7 @@
  * tests all go by these two, so that they cannot differ.
  */
 import { backdropShown } from './backdrop';
-import { arrivingAt, comingOf, movingAt, type Arriving } from './appearing';
+import { arrivingAt, comingOf, leavingAt, movingAt, type Arriving } from './appearing';
 import { spokenAt } from './captions';
 import { captionCard } from './cards';
 import { followingAt, type Following } from './following';
@@ -69,14 +69,18 @@ function secondsInto(what: What, into: number, media: readonly Media[]): number 
   return Math.min(its, what.from + (into + 0.5) * what.speed) / (RATE * PARTS) + OVER;
 }
 
-/** `comes` is for how many frames it becomes what is seen, before which its words are not to be missed. */
-function shown(item: Item, frame: number, project: Project, comes: number): Shown {
+/** `comes` is for how many frames it becomes what is seen, before which its words are not to be missed, and `goes` the same as it ends. */
+function shown(item: Item, frame: number, project: Project, comes: number, goes: number): Shown {
   const { media, frame: shape } = project;
   const into = frame - item.at;
   const now = (varying: Varying) => valueAt(varying, into);
   const { place, fit } = placeIn(item, shape);
   const { x, y, size, turn } = place;
-  const arriving = item.what.kind === 'title' ? movingAt(item.what.appears, into, comes, item.lasts) : undefined;
+  const arriving =
+    item.what.kind === 'title'
+      ? (movingAt(item.what.appears, into, comes, item.lasts) ??
+        leavingAt(item.what.leaves, item.lasts - goes - 1 - into))
+      : undefined;
   return {
     item: item.id,
     what: item.what,
@@ -138,12 +142,18 @@ export function layersAt(project: Project, frame: number): Seen[] {
     const [one, next] = [items[i], items[i + 1]];
     if (!one) return [];
     const comes = overlapAt(items, i);
-    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project, comes) }];
     const over = overlapAt(items, i + 1);
+    if (!next?.transition || next.at > frame) return [{ layer, one: shown(one, frame, project, comes, over) }];
     const progress = (frame - next.at + 1) / (over + 1);
     const { transition } = next;
     return [
-      { layer, from: shown(one, frame, project, comes), to: shown(next, frame, project, over), transition, progress },
+      {
+        layer,
+        from: shown(one, frame, project, comes, over),
+        to: shown(next, frame, project, over, overlapAt(items, i + 2)),
+        transition,
+        progress,
+      },
     ];
   });
 }

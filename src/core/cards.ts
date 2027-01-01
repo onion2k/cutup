@@ -188,10 +188,11 @@ export function unpictured(title: Title): Title {
   return next;
 }
 /** What a card is to say as it is put in, and with which picture. */
-export const startOf = (style: string, pack: Pack | undefined): Pick<CardStart, 'text' | 'picture'> => {
+export const startOf = (style: string, pack: Pack | undefined): Omit<CardStart, 'look'> => {
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]! : undefined;
   if (!its) return { text: Object.hasOwn(CARDS, style) ? CARDS[style as CardId].text : '' };
-  return { text: its.text, ...(its.picture ? { picture: its.picture } : {}) };
+  const { text, picture, appears, leaves } = its;
+  return { text, ...(picture ? { picture } : {}), ...(appears ? { appears } : {}), ...(leaves ? { leaves } : {}) };
 };
 /** The card that every caption is on, which nobody puts in by hand. */
 export const CAPTIONS: CardId = 'captions';

@@ -80,7 +80,21 @@ function edit(pack: Packed, random: Random): readonly [name: string, next: Packe
     ['dropFile', () => packing.dropFile(pack, file)],
     ['addCard', () => packing.addCard(pack, oneOf(random, [undefined, 'title', 'strip'] as const)).pack],
     ['dropCard', () => (random() < 0.4 ? packing.dropCard(pack, id) : pack)],
-    ['start', () => packing.setStart(pack, id, oneOf(random, [{ text: words }, { picture: file }]))],
+    [
+      'start',
+      () =>
+        packing.setStart(
+          pack,
+          id,
+          oneOf(random, [
+            { text: words },
+            { picture: file },
+            { appears: { id: oneOf(random, ['pop', 'roll', 'wave']) } },
+            { leaves: { id: oneOf(random, ['pop', 'bounce', 'type']) } },
+            { appears: 'none' },
+          ]),
+        ),
+    ],
     ['plain', () => packing.plainCard(pack, id)],
   ];
   const [name, way] = oneOf(random, ways);

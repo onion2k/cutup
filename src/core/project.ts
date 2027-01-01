@@ -147,6 +147,8 @@ export type What =
       readonly picture?: string;
       /** How its words come on, where they are not there at once. */
       readonly appears?: Appearing;
+      /** How they leave, where they are not there to the end. `gone` of it is how much is still to come after the item. */
+      readonly leaves?: Appearing;
     };
 
 /** How words come on. `appearing.ts` has which ways there are, and one that is not known is as none. */
