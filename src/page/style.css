@@ -897,6 +897,15 @@ details[open]::details-content {
 #captions-panel {
   overflow-x: hidden;
 }
+/* Where all of them are, next to the picture that it is seen on. */
+#captions-place:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+#captions-place > button {
+  justify-self: start;
+}
 #captions {
   list-style: none;
   padding: 0;

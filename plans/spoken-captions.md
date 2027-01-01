@@ -37,3 +37,6 @@ On the graphics card of the Mac it is meant for, over a 1080p video, with a new 
 
 Captions are centred, near the bottom, unless it is said otherwise: for all of a project, for one by itself, and by a pack for how
 their lines lie. `src/core/sitting.ts` has it, `test/sitting.test.ts` and `smoke/sitting.spec.ts` hold it, and the fuzzer does it by `sit`.
+
+All of them can also be at any height, by a slider beside the picture, for each shape by itself. The first line is at the same height in
+every caption, whether it has one line or two, as whoever reads looks for it there.

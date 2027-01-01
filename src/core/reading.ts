@@ -71,6 +71,7 @@ import {
   type Shot,
   type Voice,
   type What,
+  type AllSit,
   type Sits,
 } from './project';
 import { EASES, type Point, type Varying } from './varying';
@@ -173,6 +174,14 @@ const sitsFrom = (value: unknown): { readonly sits?: Sits } => {
 function leavesOf(value: unknown): { readonly leaves?: Appearing } {
   const { appears } = appearsOf(value);
   return appears && (canLeave(appears.id) || !wayOf(appears.id)) ? { leaves: appears } : {};
+}
+/** The same of all of them, with their heights in the shapes for which those can be read. */
+function allSitFrom(value: unknown): { readonly sits?: AllSit } {
+  const { sits } = sitsFrom(value);
+  const given = loose(loose(value)?.heights) ?? {};
+  const all = Object.keys(FRAMES).filter((shape) => wholeIn(given[shape], 0, 100));
+  const heights = Object.fromEntries(all.map((shape) => [shape, (given[shape] as number) + 0]));
+  return sits || all.length ? { sits: { ...sits, ...(all.length ? { heights } : {}) } } : {};
 }
 
 function whatOf(value: unknown, media: readonly Media[]): What | undefined {
@@ -430,7 +439,7 @@ export function readProject(value: unknown): Read {
     ...(aloud && (aloud.by !== FIRST || Object.keys(mannerOf(aloud)).length) ? { aloud } : {}),
     ...(isThroughout(nameOf(loose(given.appears)?.id) ?? '') ? {} : appearsOf(given.appears)),
     ...followsOf(given.follows),
-    ...sitsFrom(given.sits),
+    ...allSitFrom(given.sits),
     ...gradeOf(given.grade),
     ...evenedOf(given.evened, media),
   };

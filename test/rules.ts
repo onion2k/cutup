@@ -3,7 +3,7 @@
  * way round. They share nothing with the code they are held against but the shape and the limits.
  */
 import type { Card } from '../src/core/cards';
-import type { Item, Project } from '../src/core/project';
+import type { Item, Project, Sits } from '../src/core/project';
 import { valueAt, type Varying } from '../src/core/varying';
 
 const RANGES: Record<string, [number, number]> = { x: [-2, 3], y: [-2, 3], size: [0.01, 10], turn: [-3600, 3600], opacity: [0, 1], volume: [0, 2], strength: [0, 1], setting: [-Number.MAX_VALUE, Number.MAX_VALUE] }; // prettier-ignore
@@ -85,9 +85,11 @@ export function broken(project: Project): string[] {
     say(!tone || (kind === 'video' && Object.values(tone).every((one: number) => Number.isInteger(one) && Math.abs(one) <= 1500)), `${id} was measured as nothing can be`); // prettier-ignore
   for (const { id, what, ungraded } of project.layers.flatMap(({ items }) => items))
     say(!ungraded || what.kind === 'video' || what.kind === 'image', `${id} keeps colours that it has not`);
-  const placed = (sits: Project['sits'], of: string) =>
+  const { heights, ...lying } = project.sits ?? {};
+  say(!heights || (Object.keys(heights).length > 0 && Object.entries(heights).every(([shape, high]) => ['wide', 'square', 'portrait', 'tall'].includes(shape) && Number.isInteger(high) && high >= 0 && high <= 100)), 'captions are at no height there is'); // prettier-ignore
+  const placed = (sits: Sits | undefined, of: string) =>
     say(!sits || (Object.keys(sits).length > 0 && (Object.values(sits) as string[]).every((one) => ['left', 'centre', 'right', 'top', 'middle', 'bottom'].includes(one))), `${of} are nowhere that is known`); // prettier-ignore
-  placed(project.sits, 'its captions');
+  placed(project.sits && (heights && !Object.keys(lying).length ? undefined : lying), 'its captions');
   for (const { id, captions = [] } of project.media) for (const { sits } of captions) placed(sits, `captions of ${id}`);
   for (const { id, kind, lasts, captions } of project.media) {
     if (!captions) continue;

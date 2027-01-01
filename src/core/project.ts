@@ -107,6 +107,10 @@ export interface Sits {
   readonly across?: Across;
   readonly down?: Down;
 }
+/** The same of all of them, which can be at any height, by itself in each shape: 0 is as high as they go, and 100 as low. */
+export interface AllSit extends Sits {
+  readonly heights?: { readonly [shape in FrameId]?: number };
+}
 export type Across = 'left' | 'centre' | 'right';
 export type Down = 'top' | 'middle' | 'bottom';
 /** How a voice reads, by `TEMPO` and `PAUSES`. What is as usual is not said. */
@@ -267,7 +271,7 @@ export interface Project {
   /** How its captions go by the words as they are said, where it is not for its pack to say. `following.ts` has which there are. */
   readonly follows?: string;
   /** Where its captions are, where it is not for its pack to say. */
-  readonly sits?: Sits;
+  readonly sits?: AllSit;
   /** The look over all its pictures, where it is not for its pack to say. See `gradeOf`. */
   readonly grade?: Graded;
   /** That its clips are evened out, with each other or to look like the one that is named. */
