@@ -181,7 +181,7 @@ pinned to a version whose browser is on this machine.
   - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
     **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
   - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
-    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files. `tabs.ts`: one panel at a time.
+    in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files, one kind at a time, and what is said for shots is a kind of its own. `tabs.ts`: one panel at a time.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
     The cards of `MORE` are shown there as they will look, by `createCardPictures` of `looks.ts`, once they are unfolded.
     `coming.ts`: the rows that say how words come on, for a card and for captions. `watch` in `main.ts` plays that and stops.
@@ -316,6 +316,7 @@ wrote it, and is never written again.
   the longest, 456 MB, which takes some 2 GB of memory; tall, whose level of H.264 is the same; pressed twice; several shapes, with one called off.
 - **Files that are chosen:** a size it cannot go under, before and after a longer edit; one that comes out too large; grain all over it; a cover with no title, called off as it is drawn, or without its captions; captions that go on through a cut, are said twice, are empty, or are gone since; what is remembered damaged; no sound, a moment of it, or silence, which stays silent.
 - **Checks before saving:** a hook that is not wanted, or written and not filmed; under 15 s, which needs none; a card over a clip that goes on, or that hides it; a picture that stops moving partway; music over a shot whose words are over; a caption still on its way; a picture faded by half; more than 40 items; Save closed, or something changed, before they are drawn; no graphics card.
+- **The files by kind:** none; one kind alone, which offers no choice; the last of a kind taken away, and undone; several kinds in one lot; a voice that comes as one reads, which changes nothing on show; a font of the pack.
 - **Shapes:** a wide clip in a tall frame, whole or filling it, which it goes on doing in every other shape; filling it and turned; what is covered, which is
   known of tall alone.
 - **A video in a shape unlike its own:** tall in wide, and the other way; a tenth cut off, or a little more; made smaller, until it lies over others; moved or turned; in a transition; with effects; half clear; clear edges; told to cover the frame all the same; an image, which covers it.
