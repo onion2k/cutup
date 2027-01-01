@@ -226,7 +226,7 @@ test('it is saved in several shapes, each a file of its own, and the project sta
   const dialog = page.getByRole('dialog', { name: 'Export your video' });
   await expect(dialog.getByRole('checkbox', { name: 'Wide' })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Wide' }).uncheck();
-  await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /^Export/ })).toBeDisabled();
   for (const shape of ['Tall', 'Portrait']) await dialog.getByRole('checkbox', { name: shape }).check();
   await dialog.getByRole('button', { name: 'Export 2 videos' }).click();
   await expect(dialog).toBeHidden();
@@ -364,7 +364,7 @@ test('it fits under a size, which is remembered, and says what that takes', asyn
   await expect(size).toHaveValue('under');
   await expect(under).toHaveValue('1');
   await expect(dialog.getByText('It is too long for that. The least it can be is 2 MB.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /^Save/ })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /^Export/ })).toBeDisabled();
   await under.fill('5');
   await under.press('Tab');
   await expect(dialog.getByText('To fit, the picture is made 1280 by 720, and not 1920 by 1080.')).toBeVisible();
