@@ -3,7 +3,7 @@
  * details have a number for each of them, for whoever does not drag.
  */
 import { layersAt, type Shown } from '../core/at';
-import { FRAMES } from '../core/project';
+import { FRAMES, type Project } from '../core/project';
 import { passesFor, sourceOf, type Pass } from '../draw/passes';
 import { itemName } from './choosing';
 import type { Drag, Editor } from './editor';
@@ -17,6 +17,20 @@ type Placed = Pass & { kind: 'place' };
 /** How near the middle it is caught by it, in parts of the frame, and by how much an arrow moves it. */
 const NEAR = 0.012;
 const STEP = 0.01;
+
+/** All that is in sight at a frame, from the back to the front, with where it is laid. */
+export const picturesIn = (project: Project, frame: number): { readonly shown: Shown; readonly pass: Placed }[] => {
+  const seen = layersAt(project, frame).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
+  return seen.flatMap((shown) => {
+    const { what } = shown;
+    const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;
+    // A card is as large as the frame.
+    const size = what.kind === 'title' ? FRAMES[project.frame] : file;
+    const sizes = new Map(size ? [[sourceOf(shown)!, size]] : []);
+    const [pass] = passesFor([{ layer: '', one: shown }], sizes, FRAMES[project.frame]);
+    return pass?.kind === 'place' ? [{ shown, pass }] : [];
+  });
+};
 
 export function createHandles(
   editor: Editor,
@@ -35,20 +49,7 @@ export function createHandles(
     box.append(grip);
   }
 
-  /** All that is in sight now, from the back to the front, with where it is laid. */
-  const inSight = (): { readonly shown: Shown; readonly pass: Placed }[] => {
-    const { project } = editor;
-    const seen = layersAt(project, frame()).flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
-    return seen.flatMap((shown) => {
-      const { what } = shown;
-      const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;
-      // A card is as large as the frame.
-      const size = what.kind === 'title' ? FRAMES[project.frame] : file;
-      const sizes = new Map(size ? [[sourceOf(shown)!, size]] : []);
-      const [pass] = passesFor([{ layer: '', one: shown }], sizes, FRAMES[project.frame]);
-      return pass?.kind === 'place' ? [{ shown, pass }] : [];
-    });
-  };
+  const inSight = () => picturesIn(editor.project, frame());
   const mine = () => inSight().find(({ shown }) => editor.chosen?.kind === 'item' && shown.item === editor.chosen.id);
   /** Where a pointer is, in pixels of the frame. */
   const at = (event: PointerEvent) => {
@@ -74,7 +75,8 @@ export function createHandles(
       if (event.pointerType !== 'mouse') return;
     }
     const its = mine();
-    if (!its) return;
+    // One that is gone in to lies where its zoom has it, and not where it would be dragged to.
+    if (!its || its.shown.larger) return;
     event.preventDefault();
     box.focus({ preventScroll: true });
     over.setPointerCapture(event.pointerId);
@@ -126,7 +128,7 @@ export function createHandles(
   return {
     show() {
       const its = plays() ? undefined : mine();
-      if (!its) {
+      if (!its || its.shown.larger) {
         box.remove();
         return;
       }

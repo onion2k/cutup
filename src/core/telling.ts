@@ -29,6 +29,7 @@ import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
 import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
+import { zoomsOf } from './zoom';
 import { aloudOf, isReadSo } from './aloud';
 import { speaksItself, voiceOf } from './voice';
 
@@ -110,6 +111,9 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...(project.cues ? { sound_as_it_comes: item.cue ?? usualCue(items, i) } : {}),
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
+    ...(zoomsOf(item).length
+      ? { zooms: zoomsOf(item).map(({ id, at, lasts, box }) => ({ id, from: seconds(item.at + at), to: seconds(item.at + at + lasts), box })) } // prettier-ignore
+      : {}),
     ...(file?.heard ? { volume: told(volume) } : {}),
     ...beaten(project, item),
     ...(fades ? { fades: { in: seconds(fades.in), out: seconds(fades.out) } } : {}),

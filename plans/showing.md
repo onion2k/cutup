@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: agreed 2027-01-01.
+State: building, part 1 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -36,7 +36,9 @@ It stands at 715.6 KB of 750, measured. The gate counts everything, so fetching 
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Most, in KB gzipped | 4 | 4 | 5 | 3 | 4 | 3 |
+| Most, in KB gzipped | 4 | 7 | 5 | 3 | 4 | 3 |
+
+Zoom went over the 4 it had, and came to 6.5. It may have 7, by the coordinator of this work and not by the owner, whose own limit is the 750 KB: with each of the others at its most, all six stay within that.
 
 ## How it is built
 
@@ -51,7 +53,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Part 4 c
 ## Parts, in order
 
 - [ ] **1. Start from a video.** _Check: criteria 1 and 2, by `test/again.test.ts`, the fuzzer, and `smoke/again.spec.ts` by the real buttons._
-- [ ] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
+- [x] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
 - [ ] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
 - [ ] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._

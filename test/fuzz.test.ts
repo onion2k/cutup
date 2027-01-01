@@ -37,7 +37,7 @@ import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { woven } from '../src/core/weaving';
-import { backedAt, broken, frozen, heardAt, lies, onAt, saidAt, sourceAt, unwoven } from './rules';
+import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
@@ -794,10 +794,14 @@ function shows(project: Project, frame: number): string | undefined {
   const [now, next] = [plain(frame), plain(frame + 1)];
   if (still?.items.some(({ id }) => { const its = now.find((one) => one?.item === id); return !its || 'speed' in its.what || its.arriving || !same(its, next.find((one) => one?.item === id)); })) return `it does not stand still at ${frame}`; // prettier-ignore
   const stands = now.length > 0 && now.every((one) => one && !('speed' in one.what) && !one.effects.length && !one.arriving) && same(now, next); // prettier-ignore
-  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || its(one!.item).shapes; }); // prettier-ignore
+  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms); }); // prettier-ignore
   if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
   const pictures = onAt(project, frame).filter((on, i) => on && project.layers[i]!.kind === 'picture');
-  const others = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to])).filter(({ item, place, fit = 'whole' }) => !same({ ...place, fit }, lies(its(item), frame, project.frame))); // prettier-ignore
+  const every = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
+  const gone = every.map(({ item, place }) => missed(project, its(item), frame, place));
+  const wrong = gone.find(Boolean);
+  if (wrong) return `${wrong} at ${frame}`;
+  const others = every.filter(({ item, place, fit = 'whole' }, i) => gone[i] === false && !same({ ...place, fit }, lies(its(item), frame, project.frame))); // prettier-ignore
   if (others.length) return `${others[0]!.item} is not where it lies in ${project.frame} at ${frame}`;
   const said = seen.map((one) => ('one' in one ? [one.one] : [one.from, one.to]).map((shown) => sourceAt(its(shown.item), frame)).join(' becomes ')); // prettier-ignore
   if (!same(said, pictures)) return `${JSON.stringify(said)} is drawn at ${frame} and not ${JSON.stringify(pictures)}`;

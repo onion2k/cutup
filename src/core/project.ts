@@ -21,6 +21,7 @@ export const MOST_ITEMS = 300;
 export const MOST_MEDIA = 200;
 export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
+export const MOST_ZOOMS = 20;
 export const LONGEST_TEXT = 500;
 export const MOST_SHOTS = 100;
 /** In what is said in one shot, and in what is seen in it. */
@@ -247,6 +248,20 @@ export interface Fades {
   readonly left?: number;
 }
 
+/** What an item has for a while, in frames from its start, as points are. It may lie outside the item, once that has been trimmed. */
+export interface Moment {
+  /** No other of its item has it. A piece that was cut off has the same ones. */
+  readonly id: string;
+  readonly at: number;
+  readonly lasts: number;
+}
+/** A box in a picture of its own, and not in the frame: from its left, from its top, how wide and how high, in parts of it. */
+export type Box = readonly [left: number, top: number, wide: number, high: number];
+/** For how long a box of a picture is what is seen of it. See `zoom.ts`. */
+export interface Zoom extends Moment {
+  readonly box: Box;
+}
+
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
   readonly id: string;
@@ -262,6 +277,8 @@ export interface Item {
   readonly volume: Varying;
   readonly fades?: Fades;
   readonly effects: readonly Effect[];
+  /** Of a video or an image, in order and none over another, where there are any. */
+  readonly zooms?: readonly Zoom[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;
   /** Which shot of the script it was filmed for. That can be gone since. */
