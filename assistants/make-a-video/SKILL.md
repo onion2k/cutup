@@ -36,14 +36,14 @@ Call `files`. Take a snapshot of the page, and upload to the field “Files for 
 
 1. **Know what is wanted.** What it is about, where it goes (LinkedIn: `square` or `portrait`; Reels, Shorts, TikTok: `tall`; YouTube: `wide`) and how long. Guess what can be guessed, and say what you guessed. Ask only for what you cannot go on without.
 2. Hand over the pack if it is a file, and is not in `choices` with `{ of: 'packs' }` yet. With no pack, go on without.
-3. `begin` with a shape, a pack and a name. If it says the page is being loaded again, wait for `window.cutup` and call it again.
+3. `begin` with a shape, a pack and a name. If it says the page is being loaded again, wait for `window.cutup` and call it again. For the next video of a series, `again` begins one from the video that is open: the same pack, cards, layout and timing, with an empty place for each clip. In `script` each shot has what was said in its place last time, which is not said in this one.
 4. Hand over the rest, and take the way below that fits.
 
 ### Told: words that a voice reads, with pictures
 
 1. `write_script`: one shot for each thing said, a sentence or two each, with what is seen in it. The voice says about 3 words in a second, and a title and credits take some 6 s of the whole. The first shot has to make somebody stay: say the most surprising thing in it, in 5 to 10 s, and give it `part: 'hook'`, which has it come before the title. The first shot of each new thing has a `chapter`, its name, about every 20 s, and the last, `part: 'close'`, is best a question that is easy to answer. `plan` in `state` says how each of those stands. Where a person wrote the script, use their words, and ask before you change any.
 2. `read_aloud`, **before the pictures,** as a picture stays for as long as its voice does. In a video with nothing in it yet this puts a title and credits round what is said.
-3. `film`: which file is for which shot. A shot with none has the background of the pack behind its voice.
+3. `film`: which file is for which shot. A shot with none has the background of the pack behind its voice. A shot with an empty place has its file put in that, and an empty place of no shot is filled by the edit `fill`.
 4. Set what those say with the edit `words`. The title is the first thing said after the hook until you do, and would be read and then heard again.
 5. `caption` from `script`. With the edit `captions_follow` each word is seen as it is said, which holds whoever watches with no sound. Captions are centred near the bottom. Where they lie over what is to be seen, the edit `captions_place` puts all of them at the top, in the middle, to a side or at a `height`: `look` at a moment of each shot, and choose what suits most of them. Keep them in one place all through a video, as whoever reads them looks there, even where they lie over some of the picture. Move one by itself, by `ids`, only if the person asks for it.
 

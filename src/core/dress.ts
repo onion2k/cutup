@@ -21,7 +21,7 @@ function withFiles(project: Project, packed: Packed, ready: Ready): Pick<Project
   return media.length > MOST_MEDIA ? undefined : { media, made: Math.max(project.made, ...fresh.map(({ id }) => Number(id.slice(1)))) }; // prettier-ignore
 }
 const usedIn = ({ layers }: Project): ReadonlySet<string> =>
-  new Set(layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? what.media : (what.picture ?? []))))); // prettier-ignore
+  new Set(layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? what.media : what.kind === 'title' ? (what.picture ?? []) : [])))); // prettier-ignore
 /** As text, whatever order its keys are in, as those of a project that was kept and read again are in another. */
 const written = (value: unknown): string =>
   JSON.stringify(value, (_, its: unknown) =>

@@ -44,6 +44,11 @@ export function broken(project: Project): string[] {
   say(new Set(ids).size === ids.length, 'an id is there twice');
   say(ids.every((id) => Number(id.slice(1)) <= project.made), 'an id was never given out'); // prettier-ignore
   say(!('script' in project) || (script!.length > 0 && script!.length <= 100), 'a script has no shots, or too many');
+  for (const { id, says, like } of script ?? [])
+    say(
+      like === undefined || (!says && !!like.trim() && like.length <= 2000),
+      `${id} says something, and what was said before`,
+    );
   for (const { id, says, sees } of script ?? [])
     say(says.length <= 2000 && sees.length <= 2000, `${id} says too much, or shows it`);
   const ranks = (script ?? []).map(({ part }) => ['hook', undefined, 'close'].indexOf(part));
@@ -112,7 +117,10 @@ export function broken(project: Project): string[] {
   for (const { id, kind, tone } of project.media)
     say(!tone || (kind === 'video' && Object.values(tone).every((one: number) => Number.isInteger(one) && Math.abs(one) <= 1500)), `${id} was measured as nothing can be`); // prettier-ignore
   for (const { id, what, ungraded } of project.layers.flatMap(({ items }) => items))
-    say(!ungraded || what.kind === 'video' || what.kind === 'image', `${id} keeps colours that it has not`);
+    say(
+      !ungraded || what.kind === 'video' || what.kind === 'image' || what.kind === 'empty',
+      `${id} keeps colours that it has not`,
+    );
   const { heights, ...lying } = project.sits ?? {};
   say(!heights || (Object.keys(heights).length > 0 && Object.entries(heights).every(([shape, high]) => ['wide', 'square', 'portrait', 'tall'].includes(shape) && Number.isInteger(high) && high >= 0 && high <= 100)), 'captions are at no height there is'); // prettier-ignore
   const placed = (sits: Sits | undefined, of: string) =>
@@ -215,6 +223,11 @@ export function broken(project: Project): string[] {
       say(beside <= 150, `${item.id} takes too long to come`);
       say(beside > 0 === (item.transition !== undefined), `${item.id} has a transition and no overlap, or the reverse`);
       if (i) say(at >= items[i - 1]!.at && at + lasts >= items[i - 1]!.at + items[i - 1]!.lasts, `${item.id} is out of order`); // prettier-ignore
+      if (what.kind === 'empty')
+        say(
+          Object.keys(what).join() === 'kind,of' && ['video', 'image'].includes(what.of),
+          `${item.id} waits for nothing`,
+        );
       if (what.kind === 'title') {
         const its = project.media.find(({ id }) => id === what.picture);
         say(!('picture' in what) || its?.kind === 'image', `${item.id} has a picture that is none`);
@@ -276,6 +289,7 @@ export function lies({ at, place, fit, shapes }: Item, frame: number, shape: Pro
 export function sourceAt({ at, what }: Item, frame: number): string {
   if (what.kind === 'title') return `title ${what.text}`;
   if (what.kind === 'image') return `image ${what.media}`;
+  if (what.kind === 'empty') return 'empty';
   let place = what.from + what.speed / 2;
   for (let i = at; i < frame; i++) place += what.speed;
   return `${what.kind} ${what.media} at ${place}`;
@@ -331,20 +345,22 @@ export function frozen<T>(value: T): T {
   return value;
 }
 
-/** Whether a voice is heard over nothing at a frame, for long enough to have a background, by going from frame to frame. */
+/** Whether a voice is heard over nothing at a frame, for long enough to have a background, or a place beside it is still empty, by going from frame to frame. */
 export function backedAt(project: Project, frame: number): boolean {
   const voices = project.layers.flatMap(({ items }) => items.filter(({ what, shot, volume }) => what.kind === 'sound' && !!shot && volume !== 0 && !!project.media.find(({ id }) => id === what.media)?.voice)); // prettier-ignore
-  if (!voices.length) return false;
   const all = project.layers.flatMap(({ kind, items }) => items.map((item) => ({ kind, item })));
   const looks = project.pack?.cards;
   const over = ({ what }: Item) => what.kind === 'title' && (Object.hasOwn(looks ?? {}, what.style) && looks![what.style]!.look ? !looks![what.style]!.look!.ground : ['strip', 'ticker', 'captions'].includes(what.style)); // prettier-ignore
-  const full = all.filter(({ kind, item }) => kind === 'picture' && !over(item)).map(({ item }) => item);
+  const full = all
+    .filter(({ kind, item }) => kind === 'picture' && item.what.kind !== 'empty' && !over(item))
+    .map(({ item }) => item);
   const ends = Math.max(...all.map(({ item }) => item.at + item.lasts));
   const bare = (at: number) => at >= 0 && at < ends && !full.some((item) => item.at <= at && at < item.at + item.lasts);
   if (!bare(frame)) return false;
   let [from, to] = [frame, frame];
   while (bare(from - 1)) from--;
   while (bare(to + 1)) to++;
+  if (all.some(({ item: { what, at, lasts } }) => what.kind === 'empty' && at <= to && at + lasts > from)) return true;
   return to - from + 1 >= 15 && voices.some(({ at, lasts }) => at <= to && at + lasts > from);
 }
 

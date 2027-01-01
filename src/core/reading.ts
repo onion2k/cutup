@@ -206,6 +206,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
     picture,
     appears,
     leaves,
+    of,
   } = loose(value) ?? {};
   if (kind === 'title') {
     if (typeof text !== 'string') return undefined;
@@ -219,6 +220,7 @@ function whatOf(value: unknown, media: readonly Media[]): What | undefined {
       ...leavesOf(leaves),
     };
   }
+  if (kind === 'empty') return { kind, of: of === 'image' ? of : 'video' };
   const its = media.find((one) => one.id === id);
   if (!its) return undefined;
   if (kind === 'image') return its.kind === kind ? { kind, media: its.id } : undefined;
@@ -516,11 +518,12 @@ function letBeOf(value: unknown): Pick<Project, 'letBe'> {
   return all.size ? { letBe: [...all].map(([check, much]) => ({ check, much })) } : {};
 }
 function wordsOf(value: unknown): Omit<Shot, 'id'> | undefined {
-  const { says, sees, part, chapter } = loose(value) ?? {};
+  const { says, sees, part, chapter, like } = loose(value) ?? {};
   if (typeof says !== 'string' && typeof sees !== 'string') return undefined;
   const its = part === 'hook' || part === 'close' ? { part } : typeof chapter === 'string' ? { chapter: cutShort(chapter.replace(/\s+/g, ' '), LONGEST_NAME) } : {}; // prettier-ignore
   const text = (one: unknown) => (typeof one === 'string' ? cutShort(one.replace(/\r\n?/g, '\n'), LONGEST_SAID) : '');
-  return { says: text(says), sees: text(sees), ...its } as Omit<Shot, 'id'>;
+  const old = text(says) ? '' : text(like);
+  return { says: text(says), sees: text(sees), ...its, ...(old ? { like: old } : {}) } as Omit<Shot, 'id'>;
 }
 /** A hook that is not first is none, and so with a close that is not last. The words of either are there all the same. */
 function inParts(script: readonly Shot[]): readonly Shot[] {
@@ -574,7 +577,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(shapes ? { shapes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
-    ...(given.ungraded === true && (what.kind === 'video' || what.kind === 'image') ? { ungraded: true } : {}),
+    ...(given.ungraded === true && what.kind !== 'title' && what.kind !== 'sound' ? { ungraded: true } : {}),
     ...(kind === 'picture' && nameOf(given.cue) ? { cue: given.cue as string } : {}),
   };
 }

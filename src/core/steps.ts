@@ -40,7 +40,7 @@ export const nextStep = (project: Project): Step => wayOf(project).next;
 function workOut(project: Project): Way {
   const script = (project.script ?? []).filter((shot) => speaks(shot) || shot.sees.trim());
   const pictures = project.layers.flatMap(({ kind, items }) => (kind === 'picture' ? items : []));
-  const clips = pictures.filter(({ what }) => what.kind !== 'title');
+  const clips = pictures.filter(({ what }) => what.kind !== 'title' && what.kind !== 'empty');
   const there = new Set(clips.map(({ shot }) => shot));
   const filmed = script.filter(({ id }) => there.has(id)).length;
   const still = unread(project).length;

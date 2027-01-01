@@ -3510,6 +3510,10 @@ button.head[aria-pressed='true'] {
   #shots .top > .icon:last-child {
     margin-right: -14px;
   }
+  #anew-keeps .row {
+    min-height: 44px;
+    align-items: center;
+  }
   #script-panel a,
   #transitions-panel a {
     display: inline-flex;
@@ -3584,4 +3588,41 @@ button.head[aria-pressed='true'] {
   #settings-keys {
     display: none;
   }
+}
+/* An empty place has no more than an outline, and what was said there in place of pictures. */
+#timeline .item.empty {
+  background: none;
+  color: var(--soft);
+}
+#timeline .item.empty:not([aria-pressed='true'])::after {
+  border: 1px dashed var(--edge);
+}
+#waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+#waiting[hidden] {
+  display: none;
+}
+#waiting p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  max-width: 44ch;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+  text-align: center;
+}
+#waiting button {
+  pointer-events: auto;
+  background: var(--ground);
 }

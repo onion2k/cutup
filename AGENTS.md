@@ -76,6 +76,8 @@ pinned to a version whose browser is on this machine.
     whatever is done to it. `fromscript.ts`: captions begun as the words of the script, by a guess at when each is said.
     `fromspeech.ts`: captions written down from what is heard: which parts of which files are listened to, 27 s at most at once and cut where it is quietest, and words with times
     made captions by the rules of `fromscript.ts`. What a voice of ours read is known, and is not listened to. The times of single words are kept as `words` of the file.
+  - `again.ts`: a video begun as another was, by `again`: an item of the kind `empty` where each clip was, as long and as laid as it, and the words of each shot as `like`, which go as something is said there. **An empty place is never seen**: `layersAt`
+    leaves it out, and behind it is the background, by `placesIn` of `backdrop.ts`. What has one is asked of that alone. A file goes in one by `fill` in `shots.ts`, which `film` does for its shot, and the title waits for the first words by `titledAfter` in `plan.ts`.
   - `following.ts`: captions that go by the words as they are said: the ways there are, and which word of one is said at a frame. `words` of a file has when each word in it is said, for a voice that
     reads and any speech that was listened to, by `putWords`. A caption's words are matched to those, and what is not known is shared out by its letters. `follows` of a project goes before that of its pack, and `none` is one.
   - `weaving.ts`: the script and the captions as one thing, by `woven`: under each sentence of a shot the captions that say it, by their words, and those of no shot by their time. Beside them is what comes on the screen meanwhile, as `sights`: each item, and the background of a shot that has only a voice. Nothing of it is saved.
@@ -234,6 +236,8 @@ pinned to a version whose browser is on this machine.
   - `face.ts`: draws that picture by a `stage.ts` of its own, 160 wide, 1.5 s after the last change, and only where `lookOf` says it would be another. It is a
     file like all others, and that of a project that names another is let go of as the first tab opens. `wearing.ts`: how a pack is said, at the top and in the list.
   - `starting.ts`: the shape and the pack that a new project begins with, those of the last. One is blank, by `isBlank`, and is not kept, until something is put in it.
+  - `anew.ts`: what is asked before a video is started from another, out of the list, and what is then kept beside that one, which is never opened or written. `waiting.ts`: what is said over the picture where a place is empty. It is in the page
+    and in no frame. A file that is chosen for one goes by `wanted` in `main.ts`, one that is dropped by where it lands, and all others to the first there is.
   - `saved.ts`: the sign at the top that says whether the project is kept, by `state` of `keeping.ts`, and the window it opens, where a backup is made. **A video is exported, and a project is saved or backed up,** in all that the page says.
   - `address.ts`: `#project=<id>`. It stands there once a project is kept, and `projects.ts` goes to what is typed there or gone back to.
   - `across.ts`: one pack on many videos, fetched as it is opened. What it says beforehand is `alike` itself, and those that are not open are written where they are kept. `before` of what is
@@ -404,6 +408,8 @@ wrote it, and is never written again.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
+- **Started from another:** no script; nothing but cards; open in another tab, or newer; a file missing; no room; itself started from another and half empty; all four kept, which is a copy without its voices; pieces of one clip, which are one place; a shot that was only heard; while a video is being saved.
+- **Empty places:** filled, undone, and filled by another; by a clip that is shorter than it, or than the transitions beside it; by an image where a clip was; cut, pasted or trimmed; gone in to or made faster, which they cannot be; beside a clip, which is then there whole and cut to; under something on another layer; the file chosen as the place goes by undoing.
 - **The address:** of a project that is gone, newer, or open in another tab; no address at all; one with nothing done in it yet; back, and on again before the
   page is ready; a browser that keeps nothing.
 - **The picture of a project:** no shot, or nothing to see; a file of it that is not here, when the one before is kept; a copy of its project, which has the
@@ -541,6 +547,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The library is in one browser alone, and no file of it can be taken to another. How it does with hundreds of large videos has not been tried. Two tabs know of each other's
   changes to it only as it is opened again.
 - Undo does not go back past a reload.
+- Nobody but whoever built it has started a video from another. A place beside a clip is a cut, and the transition comes back once both are there. A file that is longer than its place shows its beginning, and is moved about in it by hand. Nothing says that the music is the same as last time.
 - One pack on many videos: the picture in the list of one that is not open is as it was until that is opened. Nobody has judged the cuts it makes by ear, nor tried it with hundreds of videos.
 - A transition put on a cut by hand takes a second, whatever the pack says of it.
 - The journal's file has been written in tests through a file of the browser's own, and never through the window in which one is chosen, nor in a folder that is kept in step by a cloud. Its

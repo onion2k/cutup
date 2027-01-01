@@ -142,7 +142,8 @@ export const CLOSER = 1.2;
  */
 export function punch(project: Project, id: string, at: number, by = CLOSER): Project {
   const found = findItem(project, id);
-  if (!found || found.layer.kind !== 'picture' || found.item.what.kind === 'title') return project;
+  if (!found || found.layer.kind !== 'picture' || found.item.what.kind === 'title' || found.item.what.kind === 'empty')
+    return project;
   const whole = at === found.item.at;
   const cut = whole ? project : split(project, id, at);
   if (!whole && cut === project) return project;

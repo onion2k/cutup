@@ -183,7 +183,12 @@ describe('what is kept', () => {
     expect(all).toContain('1.json');
     // The second was the first to have a picture.
     const with2 = { ...kept(), picture: { key: 'p', type: 'image/jpeg', size: 900, of: '1-0a' } };
-    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: name === '1.json' ? kept() : with2, problems: [] }); // prettier-ignore
+    // The third was the first to have empty places, and what was said in the video before. All of it is read, as it was written.
+    const third = JSON.parse(readFileSync('test/kept/3.json', 'utf8')) as Kept;
+    expect([third.project.layers[1]!.items.map(({ what }) => what.kind), third.project.script![0]!.like]).toEqual([['empty', 'image', 'empty'], 'We began at the gate.']); // prettier-ignore
+    const are: Record<string, Kept> = { '1.json': kept(), '2.json': with2, '3.json': third };
+    expect(all.sort()).toEqual(Object.keys(are));
+    for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: are[name], problems: [] }); // prettier-ignore
   });
   it('is listed even where it cannot be read, and its files can be let go of', () => {
     const newer = { ...kept(), project: { version: 2 } };
