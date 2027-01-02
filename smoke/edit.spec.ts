@@ -138,7 +138,7 @@ test('everything on the timeline is done by the keyboard', async ({ page }) => {
   await press(page, 'ArrowRight');
   await expect(at(page, 'Bricks')).toBeFocused();
   await expect(at(page, 'Bricks')).toHaveAttribute('aria-pressed', 'true');
-  await expect(details(page).getByRole('heading')).toHaveText('Bricks');
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('Bricks');
   await press(page, 'Shift+ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowLeft');
   expect((await laid(page))[0]).toContain('Bricks 91+120');
   await expect(page.locator('#said')).toHaveText(/^Main video, from/);
@@ -234,7 +234,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   expect((await looks())[1]!.id).toBe('DirectionalWipe');
   await page.getByRole('button', { name: 'Back to the details' }).click();
   await expect(details(page).getByRole('button', { name: 'Pick another' })).toBeFocused();
-  await expect(details(page).getByRole('heading')).toHaveText('Soft wipe');
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('Soft wipe');
   await details(page).getByRole('button', { name: 'Settings' }).click();
   await apart(page).getByRole('button', { name: 'Right', exact: true }).click();
   await expect(apart(page).getByRole('button', { name: 'Right', exact: true })).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
@@ -248,7 +248,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   expect((await laid(page))[0]).toBe('Leaves 0+120, Bricks 105+120, Ferns 195+120');
   await details(page).getByRole('button', { name: 'Remove' }).click();
   await expect(page.locator('.join')).toHaveCount(1);
-  await expect(details(page).getByRole('heading')).toHaveText('Bricks');
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('Bricks');
   // And one is put at a cut by the keyboard.
   await details(page).getByRole('button', { name: 'Add a transition before it' }).focus();
   await press(page, 'Enter');
@@ -266,7 +266,7 @@ test('a transition is picked, set, made longer and taken away', async ({ page })
   await expect(page.locator('#for')).toHaveText('Bricks into Ferns');
   await expect(page.locator('#picks [aria-pressed="true"]')).toHaveText('Fade');
   await press(page, 'Escape');
-  await expect(details(page).getByRole('heading')).toHaveText('Fade');
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('Fade');
 });
 
 test('effects are put on, set, put in another order and taken off, by mouse and by keyboard', async ({ page }) => {
@@ -304,7 +304,7 @@ test('effects are put on, set, put in another order and taken off, by mouse and 
   await details(page).getByRole('button', { name: 'Blur earlier' }).focus();
   await press(page, 'Enter');
   expect(await effects()).toBe('Blur,Duotone');
-  await expect(details(page).locator('.part')).toHaveCount(2);
+  await expect(details(page).locator('.part.effect')).toHaveCount(2);
   await details(page).getByRole('button', { name: 'Settings of Duotone' }).click();
   await expect(apart(page).getByRole('group', { name: 'Duotone' })).toBeInViewport();
   await apart(page).getByRole('group', { name: 'Duotone' }).getByLabel('Highlights').fill('#00ff00');
@@ -423,7 +423,7 @@ test('layers are added, moved and taken away, up to as many as there can be', as
   await expect(details(page).getByRole('button', { name: 'Move down' })).toBeDisabled();
   await details(page).getByRole('button', { name: 'Move up' }).click();
   expect(await laid(page)).toEqual(['', '', FIRST, '', '']);
-  await expect(details(page).getByRole('heading')).toHaveText('Main video');
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('Main video');
   await details(page).getByRole('button', { name: 'Delete the layer' }).click();
   expect(await laid(page)).toEqual(['', '', '', '']);
   await page.getByRole('button', { name: 'Sound, layer' }).focus();

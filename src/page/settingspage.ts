@@ -11,7 +11,7 @@ import { createColouring } from './colouring';
 import type { Editor } from './editor';
 import { createOutlining } from './outlining';
 import { byFrames, setByFrames } from './times';
-import { ownUndo, selectRow, textRow, type Row } from './rows';
+import { button, ownUndo, selectRow, textRow, type Row } from './rows';
 
 const FACES: Readonly<Record<Font, string>> = { heading: 'Title font', body: 'Text font', label: 'Label font' };
 const KEYS = [
@@ -86,12 +86,29 @@ export function createSettings(
     createOutlining(editor, (words) => (find('settings-said').textContent = words)),
   );
   ownUndo(page, editor);
+  // What there is on it, as it is far more than goes in sight.
+  const index = document.createElement('nav');
+  index.className = 'index';
+  index.setAttribute('aria-label', 'Sections of the settings');
+  const sections = [...page.querySelectorAll<HTMLElement>('.sets > section')].map((section) => {
+    const one = button('', () => open(section.id.replace('settings-', '')));
+    index.append(one);
+    return { section, one, title: section.querySelector('h3')! };
+  });
+  page.querySelector('.top')!.append(index);
+  const showIndex = () => {
+    for (const { section, one, title } of sections) {
+      one.hidden = section.hidden;
+      if (one.textContent !== title.textContent) one.textContent = title.textContent;
+    }
+  };
 
   let shown: Project | undefined;
   const show = () => {
     if (page.hidden || shown === editor.project) return;
     shown = editor.project;
     for (const one of refresh) one(shown);
+    showIndex();
   };
   /** What led here, which has the keyboard again after it. */
   let from: Element | null = null;
@@ -120,6 +137,7 @@ export function createSettings(
     turn(true);
     find('settings-said').textContent = '';
     opened();
+    showIndex();
     const [section, of] = to.split(' ');
     const held = section ? find(`settings-${section}`) : undefined;
     const part = of !== undefined && held ? held.querySelector(`[data-of="${CSS.escape(of)}"]`) : undefined;

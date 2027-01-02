@@ -66,6 +66,8 @@ export function createLayouts(
       held.className = 'layouts';
       const legend = document.createElement('legend');
       legend.textContent = 'Layout';
+      const which = document.createElement('span');
+      legend.append(' ', which);
       held.append(legend);
       const all = (['none', ...Object.keys(LAYOUT_NAMES)] as (LayoutId | 'none')[]).map((to) => {
         const one = button('', () => set(to));
@@ -77,6 +79,13 @@ export function createLayouts(
         held.append(one);
         return { to, one, picture };
       });
+      // The pictures say little by themselves, so the name of each is there as it is come to, and that of its own otherwise.
+      const names = () => {
+        const [near] = all.filter(({ one }) => one.matches(':hover, :focus-visible'));
+        which.textContent =
+          (near ?? all.find(({ one }) => one.getAttribute('aria-pressed') === 'true'))?.one.title ?? '';
+      };
+      for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) held.addEventListener(event, names);
       const empties = (project: Project) => membersOf(project, id).filter(({ what, id: its }) => what.kind === 'empty' && its !== id); // prettier-ignore
       const fills = button('', () => pick(empties(editor.project)[0]!.id));
       fills.className = 'strong';
@@ -100,6 +109,7 @@ export function createLayouts(
           one.setAttribute('aria-pressed', String(to === now));
           if (drawn !== project.frame) draw(picture, to, project);
         }
+        names();
         drawn = project.frame;
         const [more] = empties(project);
         fills.hidden = !more;

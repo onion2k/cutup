@@ -42,6 +42,8 @@ const [VIEW, STAYS] = ['cutup script view', 'cutup script stays'] as const;
 
 export interface Scripting {
   show(): void;
+  /** Begins a script, with the hook where the plan has one, as that is what is said first. */
+  start(): void;
   /** Has this be on show, whatever else is. */
   see(what: 'script' | 'captions'): void;
   /** Whether it goes along with what is played. */
@@ -765,6 +767,11 @@ export function createScripting(
   let chosen: string | undefined;
   return {
     show,
+    start() {
+      const hook = planOf(editor.project).some(({ kind }) => kind === 'hook');
+      if (!hook) return begin();
+      if (edit((from) => addPart(from, 'hook'), full)) rows.get(idOf(editor.project))?.type(0);
+    },
     see(what) {
       if (view !== what && view !== 'both') turn('both');
     },

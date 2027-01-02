@@ -71,6 +71,9 @@ export function createKeeping({
   const files = new Map<string, KeptFile>('files' in from ? Object.entries(from.files) : []);
   /** How many were copied in, as one can take the place of one that is gone. */
   let came = 0;
+  /** How many copies that were there already it came to name, which makes it no newer. */
+  let named = 0;
+  let namedThen = 0;
   /** What is kept, or was open to begin with. */
   let picture: KeptPicture | undefined = 'picture' in from ? from.picture : undefined;
   let was = { project: 'project' in from ? from.project : undefined, name, came, picture };
@@ -104,20 +107,21 @@ export function createKeeping({
   /** Whether there is anything in it that somebody put there. */
   const begun = () => !isBlank(project());
   const alike = () => was.project === project() && was.name === name && was.came === came;
-  const same = () => alike() && was.picture === picture;
+  const same = () => alike() && was.picture === picture && namedThen === named;
   const write = async () => {
     if (!store || stopped || same()) return;
     const now = project();
     // One with nothing in it is not worth a place in the list, unless it was there.
     if (!there && !begun() && !name) return;
     const next = { project: now, name, came, picture };
+    const names = named;
     const { before, changed: then } = knownOf(now) ?? {};
     // A name that is given to it later is a change like any other.
     const changed = alike() ? when : was.project !== now && then !== undefined ? then : Date.now();
     const its = filesOf(now, files);
     try {
       await store.write({ id, name, changed, project: now, files: its, ...(picture ? { picture } : {}), ...(before ? { before } : {}) }); // prettier-ignore
-      [was, when] = [next, changed];
+      [was, when, namedThen] = [next, changed, names];
       if (known?.of !== now && known?.of !== project()) known = undefined;
       failed = false;
       there = true;
@@ -160,6 +164,8 @@ export function createKeeping({
       if (!store) return;
       if (had) {
         files.set(media, had);
+        named++;
+        changed();
         return;
       }
       copying++;

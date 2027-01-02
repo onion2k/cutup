@@ -64,6 +64,18 @@ describe('a box that is gone in to', () => {
   it('makes a picture smaller that was cut off, where it is larger than what is seen', () => {
     expect(at([0, 0, 1, 1], 'tall', 'cover')).toEqual(near({ x: 0.5, y: 0.5, size: 1080 / 1920 / (1920 / 1080), turn: 0 })); // prettier-ignore
   });
+  it('goes on covering a part of a layout that it covered, though not all of the box goes in it', () => {
+    const { project, id } = clip('cover');
+    const pane = { x: 0, y: 0, wide: 0.5, high: 1 };
+    const layers = project.layers.map((layer) => ({ ...layer, items: layer.items.map((one) => ({ ...one, panes: { wide: pane, tall: pane, square: pane, portrait: pane } })) })); // prettier-ignore
+    const beside = { ...project, layers };
+    // Half of the frame is 960 by 1080, and the picture in it 1920 wide and as high. The box is all of its width, and half as high.
+    const its = shownAt(zoomed(beside, id, 0, 90, [0, 0, 1, 0.5]), 45);
+    expect(its.place).toEqual(near({ x: 0.5, y: 0.5, size: 1, turn: 0 }));
+    // At its right end, it goes there and no farther.
+    const right = shownAt(zoomed(beside, id, 0, 90, [0.25, 0, 0.75, 1]), 45);
+    expect(right.place).toEqual(near({ x: 0.25, y: 0.5, size: 1, turn: 0 }));
+  });
   it('is no more than six times as large as it was', () => {
     expect(at([0.49, 0.49, 0.02, 0.02]).size).toBeCloseTo(6, 9);
     expect(at([0.49, 0.49, 0.02, 0.02], 'wide', 'whole', { size: 0.5 }).size).toBeCloseTo(3, 9);

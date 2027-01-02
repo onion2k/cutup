@@ -26,6 +26,8 @@ export interface Does {
   readonly sounds: () => void;
   readonly even: () => void;
   readonly prompter: () => void;
+  /** Opens the list of other videos, where there are any to start from. */
+  readonly earlier: () => (() => void) | undefined;
   /** Has what only a picture of it tells looked at too. */
   readonly look: () => Promise<unknown>;
 }
@@ -37,6 +39,7 @@ const NAMES: Readonly<Record<Step['id'], string>> = {
   voice: 'Generate the voiceover',
   captions: 'Add captions',
   save: 'Export your video',
+  post: 'Write the post',
 };
 /** Where each is done, which is where a press leads, whether it is done yet or not. */
 const PLACES: Readonly<Record<Step['id'], string>> = {
@@ -46,6 +49,7 @@ const PLACES: Readonly<Record<Step['id'], string>> = {
   voice: 'Opens the script, where the voices are',
   captions: 'Opens the captions',
   save: 'Opens what there is to choose before it is exported',
+  post: 'Opens the words to post with it, which are set out from your script',
 };
 /** How long nothing is to have changed before the checks are done again, in milliseconds. */
 const CALM = 250;
@@ -69,8 +73,9 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
     const many = (now.script ?? []).length;
     // A look is offered for as long as there is none, and never in the way of the first step.
     const plain = !now.pack?.from;
+    const earlier = does.earlier();
     const look = plain ? [button(NAMES.pack, () => does.step('pack'))] : [];
-    if (shown === (shown = `${step.id} ${many} ${plain}`)) return;
+    if (shown === (shown = `${step.id} ${many} ${plain} ${!!earlier}`)) return;
     const strong = (one: HTMLButtonElement) => {
       one.classList.add('strong');
       return one;
@@ -78,11 +83,11 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
     if (step.id === 'script') {
       title.textContent = 'Make a video';
       about.textContent = 'Write what you want to say and film it shot by shot, or begin with clips you have.';
-      choices.replaceChildren(strong(button('Write a script', () => does.step('script'))), button('Add clips', () => does.step('clips')), ...look); // prettier-ignore
+      choices.replaceChildren(strong(button('Write a script', () => does.step('script'))), button('Add clips', () => does.step('clips')), ...(earlier ? [button('Start from an earlier video', earlier)] : []), ...look); // prettier-ignore
       more.textContent = 'You can also drop files anywhere on this page. They stay on your device.';
     } else {
       title.textContent = 'Now add your clips';
-      about.textContent = `Choose them all at once. They go on your ${many === 1 ? 'shot' : `${many} shots`} in the order of their names, with a title before them and credits after.`; // prettier-ignore
+      about.textContent = `Choose them all at once. They go on your ${many === 1 ? 'shot' : `${many} shots`} in the order of their names, with a title and credits.`; // prettier-ignore
       choices.replaceChildren(strong(button('Add clips', () => does.step('clips'))), button('Generate the voiceover', () => does.step('voice')), button('Read it from a teleprompter', does.prompter), ...look); // prettier-ignore
       more.textContent =
         'Not filmed yet? The teleprompter shows your words in large type while you film. Or a voice reads them, over the background of your look.';
@@ -133,7 +138,8 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
       checks.append(heading('Checks', 'What is worth a look before you export it. None of it has to be done.'), found.element, look); // prettier-ignore
       checks.setAttribute('role', 'group');
       checks.setAttribute('aria-label', 'Checks');
-      element.append(checks, better);
+      // What can still be done for it comes before what may be wrong with it, which can be long and is said again on Export.
+      element.append(better, checks);
       const rows = new Map<string, { readonly row: HTMLElement; readonly state: HTMLElement; readonly press: HTMLButtonElement }>(); // prettier-ignore
       const make = (id: Step['id']) => {
         const [row, state] = [document.createElement('li'), document.createElement('span')];

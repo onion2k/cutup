@@ -26,7 +26,7 @@ import { planOf } from '../core/plan';
 import { lengthAfter } from '../core/outcome';
 import { placesIn } from '../core/backdrop';
 import { fill, film, firstEmpty, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
-import { addSound, withMusic, missing } from '../core/tools';
+import { addEffect, addSound, missing, scoreWith, withMusic } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
 import { unknownTransitions } from '../draw/transitions';
 import { giveApi } from './api';
@@ -312,6 +312,7 @@ const guiding = createGuiding(() => editor.project, {
     editor.edit((from) => setEvened(from, {}));
     done('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
   },
+  earlier: () => (projects?.others ? () => find('projects').click() : undefined),
   prompter: () => {
     toWords('script');
     void written?.then(() => find('read').click());
@@ -323,10 +324,11 @@ const guiding = createGuiding(() => editor.project, {
       tabs.go('files');
       if (!stepsOf(editor.project).find((one) => one.id === id)?.done) return input.click();
     } else if (id === 'save') find('save').click();
+    else if (id === 'post') return writePost();
     else if (id === 'script') {
       toWords('script');
       // Where there is nothing yet, whoever comes can type at once.
-      void written?.then(() => (editor.project.script?.length ? find('script-panel').querySelector('textarea') : find('add-shot'))?.[editor.project.script?.length ? 'focus' : 'click']()); // prettier-ignore
+      void written?.then(() => (editor.project.script?.length ? find('script-panel').querySelector('textarea')?.focus() : scripting?.start())); // prettier-ignore
     } else if (id === 'voice') {
       // What comes after it is said while nothing is chosen.
       editor.choose(undefined);
@@ -487,6 +489,8 @@ async function ready(id: string, { kind, heard, lasts }: Omit<Media, 'id'>, file
   keeping?.add(id, file, had);
 }
 
+/** What is to be kept with the project as soon as it is known where that is. */
+const regained: (() => void)[] = [];
 /** All there is of packs is fetched once somebody wants one, or has one on. */
 let packs: Packs | undefined;
 let packing: Promise<Packs> | undefined;
@@ -543,6 +547,16 @@ function openSounds(): void {
       createSounding({
         ...{ library, packs, say },
         project: () => editor.project,
+        use: async (file, music) => {
+          const at = frame();
+          let id: string | undefined;
+          await takeFiles([file], (from, media) => {
+            const next = music ? scoreWith(from, media.id) : addEffect(from, media.id, at);
+            if (next !== from) id = media.id;
+            return next === from ? undefined : next;
+          });
+          return id;
+        },
         look: (file) => look(file, (lasts) => sound.open('a take', file, lasts)).finally(() => sound.close('a take')),
         // By a name of its own, as the next may be looked at meanwhile.
         listen: async (file, lasts) => {
@@ -746,7 +760,8 @@ function later(): void {
 function changed(): void {
   void playing.set(onclip.plain(editor.project), editor.busy);
   keeping?.changed();
-  if (keeping) remember(editor.project);
+  // How it begins is not known yet, and is not to be forgotten for that.
+  if (keeping && !find('app').inert) remember(editor.project);
   faces.changed();
   show();
 }
@@ -795,7 +810,19 @@ async function use(next: Project, more: readonly string[] = []): Promise<void> {
   await playing.set(next);
 }
 /** The same of one whose files come with it, and are what it says of them. */
-async function takeUp(next: Project, its: ReadonlyMap<string, File>, more: readonly string[]): Promise<void> {
+async function takeUp(next: Project, kept: ReadonlyMap<string, File>, more: readonly string[]): Promise<void> {
+  const its = new Map(kept);
+  const lost = next.media.filter(({ id }) => !its.has(id)).map(({ id }) => id);
+  // What came with its pack is had from there again, as a font that is gone would change every card.
+  if (lost.length && next.pack?.from)
+    try {
+      for (const [id, { file, had }] of await (await withPacks()).found(next, lost)) {
+        its.set(id, file);
+        regained.push(() => keeping?.add(id, file, had));
+      }
+    } catch (error) {
+      noPacks(error);
+    }
   await Promise.all(
     next.media.map(async ({ id, kind, heard, lasts }) => {
       const file = its.get(id);
@@ -1081,8 +1108,10 @@ async function start(): Promise<void> {
   const saved = createSaved({ backup: () => projects!.export() });
   try {
     const its = await projects.begin();
-    if (its.fresh) await begin();
+    // It is there first, or the files of the pack that it begins with would be in no copy of it.
     keeping = its;
+    if (its.fresh) await begin();
+    for (const one of regained.splice(0)) one();
     muting.open(its.id);
     saved.show(its);
   } finally {

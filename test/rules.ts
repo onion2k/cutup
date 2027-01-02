@@ -335,7 +335,7 @@ export function lies({ at, place, fit, shapes }: Item, frame: number, shape: Pro
 
 /**
  * What is wrong with where a picture is that is gone in to, by the corners of the box alone. Once it is there the box is whole
- * in the frame, and as large as goes or six times as large as it was. Far from any it is where it lies, which `false` says.
+ * in the frame, or the part of it that it has still covers that, and as large as goes or six times as large as it was. Far from any it is where it lies, which `false` says.
  */
 export function missed(
   project: Project,
@@ -367,8 +367,17 @@ export function missed(
     const [from, to] = [Math.min(...all.map((one) => one[i]!)), Math.max(...all.map((one) => one[i]!))];
     return { out: from < -0.01 || to > most + 0.01, full: to - from > most - 0.01 };
   });
-  if (spans.some(({ out }) => out)) return 'what is gone in to is cut off';
   const larger = place.size / (rest as unknown as { size: number }).size;
+  if (spans.some(({ out }) => out)) {
+    // A part of the frame that the picture covered stays covered, and then it is no smaller than it was, nor larger.
+    const inside = [[0, 0], [wide, 0], [0, high], [wide, high]].every(([u, v]) => {
+      const [a, b] = [u! - place.x * wide, v! - place.y * high];
+      const [own, up] = [a * Math.cos(by) + b * Math.sin(by), b * Math.cos(by) - a * Math.sin(by)];
+      return Math.abs(own) <= (width * scale) / 2 + 0.01 && Math.abs(up) <= (height * scale) / 2 + 0.01;
+    }); // prettier-ignore
+    const stays = (pane.wide < 1 || pane.high < 1) && Math.abs(larger - 1) < 1e-6 && inside;
+    return stays ? undefined : 'what is gone in to is cut off';
+  }
   return spans.some(({ full }) => full) || Math.abs(larger - 6) < 1e-6
     ? undefined
     : 'what is gone in to could be larger';

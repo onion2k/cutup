@@ -65,21 +65,26 @@ interface View {
   readonly from: Spot;
 }
 /** What has a box whole in the pane, as large as goes and in its middle, or as near to that as leaves nothing beside the picture where there was nothing. */
-function viewOf(laid: Laid, box: Box | undefined, room: Sides, middle: Spot): View {
+function viewOf(laid: Laid, box: Box | undefined, room: Sides, middle: Spot, part: boolean): View {
   const rests: Spot = [laid.middle[0] - middle[0], laid.middle[1] - middle[1]];
   if (!box) return { larger: 1, from: rests };
   const { half, turn } = laid;
   const [cos, sin] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
   const [wide, high] = [box[2] * 2 * half[0], box[3] * 2 * half[1]];
   const [across, down] = [wide * cos + high * sin, wide * sin + high * cos];
-  const larger = Math.min(MOST, room.width / across, room.height / down);
+  const [rest, goes] = [
+    turned(rests, -turn),
+    [(room.width * cos + room.height * sin) / 2, (room.width * sin + room.height * cos) / 2],
+  ];
+  // A part of the frame that it covered stays covered, though not all of a wide box goes in a narrow one.
+  const least = part && [0, 1].every((i) => Math.abs(rest[i]!) <= half[i]! - goes[i]! + 1e-6) ? 1 : 0;
+  const larger = Math.max(least, Math.min(MOST, room.width / across, room.height / down));
   const at = fromSpot(laid, [box[0] + box[2] / 2, box[1] + box[3] / 2]);
   const centred: Spot = [(laid.middle[0] - at[0]) * larger, (laid.middle[1] - at[1]) * larger];
   // By the sides of the picture itself, however it is turned: how far from its middle the pane goes.
-  const [own, was] = [turned(centred, -turn), turned(rests, -turn)];
-  const goes = [(room.width * cos + room.height * sin) / 2, (room.width * sin + room.height * cos) / 2];
+  const own = turned(centred, -turn);
   const held = own.map((value, i) => {
-    if (Math.abs(was[i]!) > half[i]! - goes[i]! + 1e-6) return value;
+    if (Math.abs(rest[i]!) > half[i]! - goes[i]! + 1e-6) return value;
     // One that has become too small to cover it lies within it.
     const most = Math.abs(half[i]! * larger - goes[i]!);
     return Math.max(-most, Math.min(most, value));
@@ -87,11 +92,12 @@ function viewOf(laid: Laid, box: Box | undefined, room: Sides, middle: Spot): Vi
   const to = turned(held as [number, number], turn);
   // Turned, it may be that not both can be had, and then the box is whole.
   const spare = [(room.width - across * larger) / 2, (room.height - down * larger) / 2];
-  const part = Math.min(1, ...[0, 1].map((i) => {
+  // Where it is not whole anyway, what was covered comes first.
+  const gone = spare.some((one) => one < -1e-6) ? 1 : Math.min(1, ...[0, 1].map((i) => {
     const by = Math.abs(to[i]! - centred[i]!);
     return by < 1e-6 ? 1 : Math.max(0, spare[i]! + 1e-6) / by;
   })); // prettier-ignore
-  return { larger, from: [centred[0] + (to[0] - centred[0]) * part, centred[1] + (to[1] - centred[1]) * part] };
+  return { larger, from: [centred[0] + (to[0] - centred[0]) * gone, centred[1] + (to[1] - centred[1]) * gone] };
 }
 
 /**
@@ -114,7 +120,8 @@ export function zoomedAt(
   const laid = laidIn(stands, file, frame, pane);
   const room = { width: pane.wide * frame.width, height: pane.high * frame.height };
   const middle: Spot = [pane.x * frame.width + room.width / 2, pane.y * frame.height + room.height / 2];
-  const [a, b] = [viewOf(laid, glide.was, room, middle), viewOf(laid, glide.is, room, middle)];
+  const inPart = pane.wide < 1 || pane.high < 1;
+  const [a, b] = [viewOf(laid, glide.was, room, middle, inPart), viewOf(laid, glide.is, room, middle, inPart)];
   const larger = a.larger ** (1 - gone) * b.larger ** gone;
   const far = b.larger - a.larger;
   const along = Math.abs(far) < 1e-6 ? gone : (larger - a.larger) / far;

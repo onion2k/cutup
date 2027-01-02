@@ -19,9 +19,11 @@ import { lengthOf, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
 import {
   addCards,
+  addEffect,
   addSound,
   missing,
   punch,
+  scoreWith,
   setFades,
   setUnder,
   soundApart,
@@ -226,6 +228,40 @@ describe('punching in', () => {
     const large = change(shot, id, { size: 10 });
     expect(punch(large, id, 40)).toBe(large);
     expect(trimStart(shot, id, 5)).not.toBe(shot);
+  });
+});
+
+describe('a sound that was made for the video', () => {
+  const pictures = add(project, PICTURES, { media: long });
+  const sounds = (from: Project) => from.layers.filter(({ kind }) => kind === 'sound').map(({ id, under }) => `${line(from, id)}${under === undefined ? '' : ' under'}`); // prettier-ignore
+  it('is the music, in the place of what was, and not one after the other', () => {
+    const first = scoreWith(pictures, song);
+    expect(first).toEqual(addSound(pictures, song));
+    const again = scoreWith(first, song);
+    expect(sounds(again)).toEqual(['0-300 under']);
+    expect(again.layers.flatMap(({ items }) => items).some(({ id }) => id === idOf(first))).toBe(false);
+  });
+  it('is the music beside an effect that is there already, which stays', () => {
+    const one = addEffect(pictures, song, 90);
+    // The song is of 1800 frames from there on.
+    expect(sounds(one)).toEqual(['90-1890']);
+    expect(sounds(scoreWith(one, song)).sort()).toEqual(['0-300 under', '90-1890']);
+  });
+  it('comes where the line is, never on the layer of the music, and on another where there is something', () => {
+    const scored = scoreWith(pictures, song);
+    const one = addEffect(scored, song, 30);
+    expect(sounds(one).sort()).toEqual(['0-300 under', '30-1830']);
+    // There are no more than two layers of sound.
+    expect(addEffect(one, song, 1829)).toBe(one);
+    expect(sounds(addEffect(one, song, 1830)).sort()).toEqual(['0-300 under', '30-1830 1830-3630']);
+  });
+  it('is not put in where there is no such file, or no room, which changes nothing', () => {
+    expect(addEffect(pictures, 'gone', 0)).toBe(pictures);
+    expect(scoreWith(pictures, 'gone')).toBe(pictures);
+    let full = pictures;
+    for (let i = 0; i < 9; i++) full = addEffect(full, song, 0);
+    expect(addEffect(full, song, 0)).toBe(full);
+    expect(scoreWith(full, song)).toBe(full);
   });
 });
 

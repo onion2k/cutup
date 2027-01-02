@@ -102,7 +102,7 @@ test('only the look is pasted, and words in a field are copied as words', async 
   await at(page, 'Leaves').click({ position: { x: 40, y: 12 } });
   await expect(details(page).getByRole('button', { name: 'Paste the look' })).toBeDisabled();
   // Words that are marked on the page are what is copied then.
-  await details(page).getByRole('heading').dblclick();
+  await details(page).getByRole('heading', { level: 2 }).dblclick();
   await press(page, 'ControlOrMeta+c');
   expect(await page.locator('#said').textContent()).not.toContain('copied');
   await further(page, async (more) => {

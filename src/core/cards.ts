@@ -164,12 +164,16 @@ export const CARD_IDS = Object.keys(CARDS) as CardId[];
 const ACROSS = 0.9;
 /** What is behind a voice with nothing filmed for it. No card of a pack can be called this, as it is no name. */
 export const BACKDROP = 'no clip';
+/** The same where there is something in parts of the frame. Lines that run on behind clips would look like a fault, unless a pack has them. */
+export const BEHIND = 'behind parts';
 /**
  * The title card with nothing of any one video on it: its ground, what goes from one side of the frame to the other,
  * and whose series it is. A line under a title that is not there would only look as if something were missing.
  */
-function backdropOf(pack: Pack | undefined): Card {
-  const { ground = 'paper', marks, lines } = cardOf({ style: 'title' }, pack);
+function backdropOf(pack: Pack | undefined, behind: boolean): Card {
+  const title = cardOf({ style: 'title' }, pack);
+  const { ground = 'paper', lines } = title;
+  const marks = behind && title === CARDS.title ? [] : title.marks;
   const crosses = ({ at }: Mark) =>
     Object.entries(FRAMES).every(([shape, { width, height }]) => {
       const [, , wide, high] = at[shape as FrameId];
@@ -180,7 +184,7 @@ function backdropOf(pack: Pack | undefined): Card {
 
 /** What a title looks like: as its pack says, or as the card of its name here, or as the plainest where there is neither. */
 export function cardOf({ style }: Pick<Title, 'style'>, pack: Pack | undefined): Card {
-  if (style === BACKDROP) return backdropOf(pack);
+  if (style === BACKDROP || style === BEHIND) return backdropOf(pack, style === BEHIND);
   const its = pack?.cards && Object.hasOwn(pack.cards, style) ? pack.cards[style]!.look : undefined;
   return its ?? (Object.hasOwn(CARDS, style) ? CARDS[style as CardId] : (moreOf(style) ?? CARDS.title));
 }

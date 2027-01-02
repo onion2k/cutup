@@ -39,7 +39,7 @@ pinned to a version whose browser is on this machine.
     A new video fills the frame, by `fitFor`, unless all others of its project go in it whole.
   - `blocks.ts`: several items moved, copied or pasted, on any layers, and as they are to each other after it. It puts them in by `among` in `edits.ts`.
   - `tools.ts`: fades, the sound taken off its picture, punching in, a layer that goes quieter under speech, and music, which ends with the picture and goes on doing so
-    by `withMusic`, which the editor runs after every edit. `silences.ts`: finds what is quiet in an item
+    by `withMusic`, which the editor runs after every edit. A sound that was just made goes in by `scoreWith`, in the place of the music there is, or by `addEffect`, where the line is. `silences.ts`: finds what is quiet in an item
     and cuts it out, or out of all that is spoken by `cutAll`, which takes along what lies over it. `fades.ts`: how loud a fade is. An item that was cut inside one says how much of it is over, or still to come.
   - `shapes.ts`: where an item is in each shape, and by `liesIn` how: a video that is to `fill` covers a shape near its own, and is whole in any other with its edges going on round it, which `draw/compositor.ts` draws. One that is to `cover` always does. `shapes` of an item has those in which it lies by itself, with all of its place there. **Where an item is
     is asked of `placeIn` alone,** and changed by `placed`, which knows of the shape on show.
@@ -66,7 +66,7 @@ pinned to a version whose browser is on this machine.
     kind it is, what in it falls on the cut, and how loud it is played. No sounds of that sort come with Cutup. It is mixed after music has made way, or it would count as speech.
   - `takes.ts`: music and effects that a model makes from words: what can be asked for, by which the page and the server both go, what there is to begin from, what can be done with one that is there, by `base` of a wish, and, by `hitOf`, what in an effect falls on the cut and how loud it is played.
   - `backdrop.ts`: the background there is wherever a voice is heard with nothing to see, by `backdropsIn`: the title card of the pack with only its bars and its series, which `cardOf` makes. It is
-    nowhere in the project and cannot be chosen: `seenAt` alone adds it, and it goes as soon as there is a clip.
+    nowhere in the project and cannot be chosen: `seenAt` alone adds it, and it goes as soon as there is a clip. Behind parts of the frame it is `BEHIND`, which has no lines but those of a pack.
   - `script.ts`: what is said and seen, shot by shot, and about how long it takes to say. An item's `shot` can be of one that is gone.
     Its `part` is what it is for, the hook or the close, and in the chapters it has none. **The hook is always first and the close last,** which `placedIn` and `lifted` see to for whatever puts
     a shot in or takes it out. One with `chapter` begins one, by that name, or by its number where that is empty.
@@ -224,11 +224,11 @@ pinned to a version whose browser is on this machine.
   - `choosers.ts`: has the transitions or the effects in the place of the details, opened from what is said of an item or a join, for as long as the same one is chosen.
   - `picker.ts`: the transitions, each drawn between the two shots it is for. `dresser.ts`: the effects, each on the item it would be put on. Both are a
     grid from `previews.ts`, in groups, by `GROUPS` in `shader.ts`, with a box that finds one by its name or its group's. Each is drawn once it is in sight, by `draw/picks.ts`, a second worker from the same file as the first, so that it is not downloaded twice.
-  - `guiding.ts`: what leads whoever is new: the start in place of the picture, the steps in the details while nothing is chosen, each of which leads to where it is done whether it is yet or not, and on a phone the next of them
+  - `guiding.ts`: what leads whoever is new: the start in place of the picture, which offers the earlier videos once there are any, the steps in the details while nothing is chosen, each of which leads to where it is done whether it is yet or not, and on a phone the next of them
     along the bottom. `folds.ts`: what is folded away, remembered by the browser. The tests in `smoke/` have all of it unfolded, but for one.
   - `settingspage.ts`: the page of settings, in the place of the timeline and the panels, with the picture beside it: what is said once for a whole video, what is seldom set of the thing that is chosen, and the keys.
-    **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
-  - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
+    Its sections are listed at its top by themselves. **The editor has only what is used often,** and a button with `data-settings` that leads to the rest. Whatever has rows there puts them in the section that is its own, in `index.html`.
+  - `inspector.ts`: the details of what is chosen, with what is used most, from the rows in `rows.ts`. What belongs together it puts in one group by `together`, and what is for the picture comes first. The rest it puts on the page of settings by `away`, and leads there by `further`. It is made again only when something else is chosen, or whoever types
     in it would lose their place. `handles.ts`: the box on the picture. `bin.ts`: the files, one kind at a time, and what is said for shots is a kind of its own. `tabs.ts`: one panel at a time. `divider.ts`: how wide each side of the picture is, by the window until somebody drags its edge, and whether it is there. Whoever is led to something in a side that is hidden has it shown, by `go` in `tabs.ts`.
   - `carding.ts`: the buttons that put a card in, and the rows that say what is on it. `settings.ts`: the rows of what a shader can have set.
     The cards of `MORE` are shown there as they will look, by `createCardPictures` of `looks.ts`, once they are unfolded.
@@ -267,7 +267,7 @@ pinned to a version whose browser is on this machine.
     file lies, and one of the pack that is on comes by `take` in `packs.ts`. Music out of it goes under the picture, by `addSound`.
     A file of clips, `.cutupclips`, goes in by `unpack`, which turns the sounds of transitions on where there are any in it.
   - `cueing.ts`: the sounds of transitions and titles on the page of settings, and what fetches those that a video needs out of the library. They go in by `amend`, which is no step back. The list of files leaves them out.
-  - `sounding.ts`: the page that sounds are made on, over the rest, fetched once it is opened by anything with `data-sounds`. What is good goes in by `put` of the library or of the packs. All else on it is gone with a reload.
+  - `sounding.ts`: the page that sounds are made on, over the rest, fetched once it is opened by anything with `data-sounds`. What is good goes in by `put` of the library or of the packs. `use` in `main.ts` puts it straight in the video. All else on it is gone with a reload.
     `pacing.ts`: a take of music drawn as it would be cut, the shot that would be on show lit as it plays. It is listened to as `beating.ts` has it, so its marks are those it has on the timeline once it is kept. `redoing.ts`: what is asked beneath a take, to redo a part of it, make it longer or make more like it.
   - `journal.ts`: the journal, as a view of the window of projects, fetched once it is opened. What is typed is kept as its box is left, or the window closed. `journalstore.ts`: where it
     is kept, in a database of its own, which names no files. Each change is held in `localStorage` first, at once, until the database has it, as the page may be gone before that. `journalcopy.ts`: the file it is copied to after every change, which is read and joined first, and left alone where it cannot be.
@@ -343,7 +343,7 @@ wrote it, and is never written again.
 - **Files:** one that turns out shorter than it was, whose last frame is held; taken away while it is shown; the same twice; no sound.
 - **Speed:** a very short item, which could go past the end of its file; one all spent in transitions; two points that come to one frame.
 - **Points:** outside the item; minus nought, which is saved as nought.
-- **Zooms:** a box at an edge, past it, of no size, or larger than what is seen; a clip that is turned, small, whole, covering, or whose edges go on round it; in a transition; on a still, which then moves; over a slow zoom; cut in the glide; one right after another, or over it, which is refused; so fast that it is a frame long; a file of another form in its place; its box open as it is undone, trimmed away, played, or as something else is chosen.
+- **Zooms:** a box at an edge, past it, of no size, or larger than what is seen, which in a part of a layout stays covered; a clip that is turned, small, whole, covering, or whose edges go on round it; in a transition; on a still, which then moves; over a slow zoom; cut in the glide; one right after another, or over it, which is refused; so fast that it is a frame long; a file of another form in its place; its box open as it is undone, trimmed away, played, or as something else is chosen.
 - **Marks:** of no length; off the picture, or begun off it; one that is pressed, where it bows; on a clip that is turned, faded out, or goes on into the next; in a zoom that has it out of sight, and after it; several at once, and twelve; cut while it draws itself on; so short that it has no time to; a file of another form in its place; no pack; the colour of the clip, or `paper`, whose edge is then ink; under a caption or a card, which stay in front.
 - **Layouts:** one that is in a layout already; fewer places than clips, which is refused; all four picture layers in use; a clip with a transition, when the others are there from half way through it; a place filled by something shorter, or trimmed at either end; a part with nothing in it, behind which is the background; a side dragged past the one across from it, or to the edge of the frame; two that meet, moved in one format alone; zoomed, moved, turned or whole in its part; the small one in the corner over the other, pressed on the picture; undone as it is dragged; before and after of two that are in a shape unlike the frame.
 - **Reading:** a newer version; anything at all in any place; an id twice; `__proto__`; three at once.
@@ -401,6 +401,7 @@ wrote it, and is never written again.
   a file taken away and undone; one from a newer version, which is never written over; a copy whose first is deleted.
 - **A project as a file:** cut short; damaged in one of its files; packed again by something else; two names for one part; over 4 GB; a name no
   system takes.
+- **The files of a pack in a project:** a new project that begins with the last pack, loaded again; one kept with none of them, which has them back out of the pack by `found` in `packs.ts`; its pack gone as well.
 - **Packs:** none; with a transition or a card not known here; newer; short of a file; older than the one that is kept; deleted while a project has it on;
   its clips picked twice; another put on over it; a card asked for before it has opened, which is then the usual one.
 - **Folders of the library:** none; one with nothing in it, which a reload forgets; its last clip taken out while it is open; its name in another case, or that of another folder; a clip of a pack, which is kept as it is put in one.

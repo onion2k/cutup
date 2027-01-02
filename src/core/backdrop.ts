@@ -2,7 +2,7 @@
  * What is behind a voice where nothing was filmed for it, which would be heard over black. It is worked out from the layers
  * and is nowhere in the project, so that it goes by itself as soon as there is a clip, and nobody has it to take away.
  */
-import { BACKDROP, cardOf } from './cards';
+import { BACKDROP, BEHIND, cardOf } from './cards';
 import { coverAll, REVEAL } from './panes';
 import { endOf, lengthOf, RATE, USUAL_PLACE, type Item, type Pane, type Project } from './project';
 import { isVoice } from './voice';
@@ -100,11 +100,13 @@ export function waitingIn(project: Project, frame: number): readonly { readonly 
 }
 /** The background as it is seen at a frame, or at the first in the `soon` after it that has one. */
 export function backdropShown(project: Project, frame: number, soon = 0): Shown | undefined {
-  if (!backdropsIn(project).some(({ from, to }) => from <= frame + soon && frame < to)) return undefined;
+  const its = backdropsIn(project).find(({ from, to }) => from <= frame + soon && frame < to);
+  if (!its) return undefined;
+  const which = its.part ? BEHIND : BACKDROP;
   return {
     // The same all through a video, so that it is drawn once.
-    item: BACKDROP,
-    what: { kind: 'title', text: '', style: BACKDROP },
+    item: which,
+    what: { kind: 'title', text: '', style: which },
     seconds: 0,
     clock: frame / RATE,
     place: USUAL_PLACE as Shown['place'],
