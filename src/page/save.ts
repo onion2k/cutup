@@ -4,6 +4,7 @@
  */
 import { filesOf } from '../core/project';
 import { lengthOf, type Project } from '../core/project';
+import { partsOf, type Left } from '../core/tracks';
 import { leastFor, makingFor, tighter, withoutCaptions, type Wishes } from '../core/saving';
 import type { Sound } from './sound';
 import { createStage, type Stage } from './stage';
@@ -21,6 +22,7 @@ export interface Saved {
 
 export async function saveVideo({
   project: given,
+  left,
   wishes,
   fileOf,
   sound,
@@ -29,6 +31,8 @@ export async function saveVideo({
   begun,
 }: {
   readonly project: Project;
+  /** What of its layers is not to be in it. */
+  readonly left: Left;
   readonly wishes: Wishes;
   readonly fileOf: (media: string) => Blob | undefined;
   readonly sound: Sound;
@@ -42,7 +46,8 @@ export async function saveVideo({
   const frames = lengthOf(given);
   const making = makingFor(given.frame, frames, wishes);
   if (!making) throw new Unsaved(`It is too long to be a file of ${wishes.under} MB. The least it can be is ${leastFor(frames)} MB.`); // prettier-ignore
-  const project = wishes.words === 'file' ? withoutCaptions(given) : given;
+  const { seen, heard } = partsOf(given, left);
+  const project = wishes.words === 'file' ? withoutCaptions(seen) : seen;
   let problem = '';
   const stage = createStage(document.createElement('canvas'), fileOf, (words) => {
     problem = words;
@@ -57,10 +62,10 @@ export async function saveVideo({
   });
   stopped.catch(() => {});
   const make = async (): Promise<Saved> => {
-    const track = sound.track(project, over.signal, { bits: making.sound, even: wishes.even });
+    const track = sound.track(heard, over.signal, { bits: making.sound, even: wishes.even });
     // It is waited for only once every frame is made, and is not to be lost sight of before that.
     track.catch(() => {});
-    const used = new Set(project.layers.flatMap(({ items }) => items.flatMap((item) => (item.what.kind === 'video' ? filesOf(item) : [])))); // prettier-ignore
+    const used = new Set(project.layers.flatMap(({ kind, items }) => (kind === 'sound' ? [] : items).flatMap((item) => (item.what.kind === 'video' ? filesOf(item) : [])))); // prettier-ignore
     const opened = [...used].map(async (media) => {
       const file = fileOf(media);
       if (file) await stage.open(media, file);

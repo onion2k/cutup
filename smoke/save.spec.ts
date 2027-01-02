@@ -521,6 +521,73 @@ test('every video is written as loud as the others, but where that is not wanted
   await expect(even).not.toBeChecked();
 });
 
+test('a layer is hidden or muted in the file alone', async ({ page }) => {
+  // What is asked to be heard, as not every browser here can write it.
+  await page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called by the worker it is of.
+    const post = Worker.prototype.postMessage;
+    const asked: string[][] = [];
+    Object.assign(window, { asked });
+    Worker.prototype.postMessage = function (this: Worker, message: { type?: string; heard?: { item: string; volume: unknown }[] }, ...rest: []) {
+      if (message.type === 'track') asked.push(message.heard!.filter(({ volume }) => volume !== 0).map(({ item }) => item));
+      post.call(this, message, ...rest);
+    }; // prettier-ignore
+  });
+  const asked = () => page.evaluate(() => (window as unknown as { asked: string[][] }).asked.at(-1));
+  const red = svg('<rect width="320" height="180" fill="#f00"/>');
+  const [heard, over] = (await open(page, 'heard.mp4', red)) as [string, string];
+  await lay(
+    page,
+    [item('n101', 0, 5, video(heard))],
+    [item('n102', 0, 5, { kind: 'image', media: over }, { place: { x: 0.25, y: 0.5, size: 0.5, turn: 0 } })],
+  );
+  const { layers } = await project(page);
+  const dialog = page.getByRole('dialog', { name: 'Export your video' });
+  const [main, top, told] = [dialog.getByLabel('Main video'), dialog.getByLabel('Overlay'), dialog.locator('#tracks-said')]; // prettier-ignore
+  const done = async (bytes: Promise<Buffer>) => {
+    const id = await reopen(page, await bytes);
+    const [got] = await see(page, frameOf(id, 2));
+    await page.evaluate((layers) => window.cutup.load({ ...window.cutup.project(), layers }), layers);
+    // The middle of each half.
+    return [0.25, 0.75].map((x) => [...got!.data.subarray((Math.floor(got!.height / 2) * got!.width + Math.floor(got!.width * x)) * 4)].slice(0, 3)); // prettier-ignore
+  };
+  const isRed = ([r, g, b]: number[]) => r! > 200 && g! < 60 && b! < 60;
+  const isBlack = (one: number[]) => Math.max(...one) < 12;
+
+  await button(page).click();
+  await expect(dialog.locator('#tracks summary')).toHaveText('Tracks: all in the video');
+  await expect(top.locator('option')).toHaveText(['Shown', 'Hidden']);
+  await main.selectOption('Sound only, picture hidden');
+  await expect(told).toBeEmpty();
+  await page.keyboard.press('Escape');
+  const first = await done(saved(page));
+  expect(isRed(first[0]!), JSON.stringify(first)).toBe(true);
+  expect(isBlack(first[1]!), JSON.stringify(first)).toBe(true);
+  expect(await asked()).toEqual(['n101']);
+  await expect(line(page)).toContainText('Exported with Main video hidden.');
+
+  await button(page).click();
+  await main.selectOption('Picture only, sound muted');
+  await expect(told).toHaveText('No sound is left in it.');
+  await top.selectOption('Hidden');
+  await page.keyboard.press('Escape');
+  const second = await done(saved(page));
+  expect(isRed(second[0]!) || isBlack(second[1]!), JSON.stringify(second)).toBe(false);
+  expect(await asked()).toEqual([]);
+  await expect(line(page)).toContainText('Exported with Overlay hidden, Main video muted.');
+
+  await button(page).click();
+  await main.selectOption('Neither');
+  await expect(told).toHaveText('No picture and no sound is left in it.');
+  await page.keyboard.press('Escape');
+  // All of it is in the next once the page is loaded again, so that nobody exports one in silence unknowing.
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await button(page).click();
+  await expect(main).toHaveValue('all');
+});
+
 for (const [width, height] of [
   [1280, 800],
   [375, 640],

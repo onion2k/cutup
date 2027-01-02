@@ -215,6 +215,8 @@ test('it saves a file, and says how far that is', async ({ page }) => {
   expect((await file).suggestedFilename()).toMatch(/\.mp4$/);
   await expect.poll(async () => (await call(page, 'state')).saving).toMatch(/Exported/);
   expect((await call(page, 'save', { shapes: ['round'] })).refused).toContain('round');
+  expect((await call(page, 'save', { hide: ['n999'] })).refused).toMatch(/no layer "?n999"? with a picture/);
+  expect((await call(page, 'save', { mute: [(await project(page)).layers[0]!.id] })).refused).toContain('with a sound');
   expect((await call(page, 'save', { size: 'huge' })).refused).toContain('best, smaller');
   await lay(page, [item('n51', 0, 9000, { kind: 'image', media: leaves! })]);
   expect((await call(page, 'save', { under: 5 })).refused).toMatch(
@@ -223,10 +225,19 @@ test('it saves a file, and says how far that is', async ({ page }) => {
   // What it asks for is for this once, and not for the person's next.
   await lay(page, [item('n51', 0, 10, { kind: 'image', media: leaves! })]);
   const cover = page.waitForEvent('download', (down) => down.suggestedFilename().endsWith('.jpg'));
-  expect((await call(page, 'save', { under: 5, cover: 'now' })).done).toContain('state');
+  expect(
+    (
+      await call(page, 'save', {
+        under: 5,
+        cover: 'now',
+        hide: [(await project(page)).layers.find(({ items }) => items.length)!.id],
+      })
+    ).done,
+  ).toContain('state');
   await cover;
-  await expect.poll(async () => (await call(page, 'state')).saving).toContain('Its cover is');
+  await expect.poll(async () => (await call(page, 'state')).saving).toMatch(/Its cover is.* hidden\./);
   await page.getByRole('button', { name: 'Export video' }).click();
+  await expect(page.locator('#tracks summary')).toHaveText('Tracks: all in the video');
   await expect(page.getByLabel('File size')).toHaveValue('best');
   await expect(page.getByLabel('Cover image')).toHaveValue('none');
 });

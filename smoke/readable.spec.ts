@@ -173,6 +173,17 @@ test('a layer is muted while one edits, and is still in what is exported', async
   expect(await project(page)).toEqual(was);
   await press(page, 'Export video').click();
   await expect(words).toHaveText('Muted here while you edit, but heard in the video: Music.');
+  // It can be muted there too, and that is heard again by its own row.
+  const row = page.getByRole('dialog').getByLabel(/^Music/);
+  await expect(row).toHaveValue('all');
+  await press(page, 'Mute in the video too').click();
+  await expect(words).toBeHidden();
+  await expect(row).toHaveValue('none');
+  await expect(row).toBeFocused();
+  await expect(page.locator('#tracks summary')).toHaveText('Tracks: 1 hidden or muted');
+  await row.selectOption('Heard');
+  await expect(words).toBeVisible();
+  expect(await project(page)).toEqual(was);
   await page.keyboard.press('Escape');
 
   // It stays so as the page is loaded again, and is undone in the details, or by its key.

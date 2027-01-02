@@ -2023,6 +2023,26 @@ dialog .top {
   gap: 8px;
 }
 /* Each beside what it is for, so that Save stays in sight on a phone. */
+#files-of .tracks {
+  display: grid;
+  gap: 8px;
+}
+.muted-too:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#muted-said {
+  margin: 0;
+}
+.muted-too,
+#tracks-said {
+  margin: 8px 0 0;
+}
+#tracks-said:empty {
+  display: none;
+}
 #files-of .typed {
   display: flex;
   align-items: center;

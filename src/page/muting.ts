@@ -1,11 +1,10 @@
 /**
  * The layers that are not heard while the video is worked on. It is so of this page alone: nothing of it is in the project, so a
- * video that is exported has all of its sound, and nobody posts one that is silent by mistake. Reloading keeps it, for the
+ * video that is exported has all of its sound unless that is muted there too, and nobody posts one that is silent by mistake. Reloading keeps it, for the
  * project it was last said of.
  */
 import type { Project } from '../core/project';
 import { hasSound, withoutSound } from '../core/tools';
-import { layerName } from './choosing';
 
 const KEY = 'cutup muted';
 
@@ -16,8 +15,8 @@ export interface Muting {
   open(project: string): void;
   /** The project as it is to be heard here. */
   heard(project: Project): Project;
-  /** What those that are muted are called, of which something would be heard. */
-  names(project: Project): readonly string[];
+  /** Those that are muted of which something would be heard, by their ids. */
+  quiet(project: Project): readonly string[];
 }
 
 export function createMuting(changed: () => void): Muting {
@@ -58,9 +57,9 @@ export function createMuting(changed: () => void): Muting {
         project,
         mutedIn(project).map(({ id }) => id),
       ),
-    names: (project) =>
+    quiet: (project) =>
       mutedIn(project)
         .filter((layer) => hasSound(project, layer))
-        .map(({ id }) => layerName(project, id)),
+        .map(({ id }) => id),
   };
 }
