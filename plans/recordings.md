@@ -1,6 +1,6 @@
 # A recording for each format, and the part to show
 
-State: building, part 3 of 3.
+State: landed on main at 5038887, 2027-01-02.
 
 Facts hold on `376913f`. What is recorded for a tall video is seldom right in a square one. Chosen on 2 January: a shot can hold a recording for each format, and where there is only one, a box is dragged over the part of it to show.
 
