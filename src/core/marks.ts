@@ -5,7 +5,8 @@
  */
 import { curve, ellipse, line, rectangle } from 'roughjs/bin/renderer';
 import type { ResolvedOptions } from 'roughjs/bin/core';
-import { findItem, put, without } from './edits';
+import { findItem, put } from './edits';
+import { seenIn, withOwn } from './recordings';
 import type { Shape } from './figuring';
 import { inSight, newMoment, over, timed, type When } from './moments';
 import { COLOURS, type Colour } from './pack';
@@ -246,11 +247,11 @@ export function markOf(given: Readonly<Record<keyof Drawn, unknown>>): Drawn | u
 
 const pictured = (project: Project, id: string): Item | undefined => {
   const found = findItem(project, id);
-  return found && found.layer.kind === 'picture' && canMark(found.item) ? found.item : undefined;
+  return found && found.layer.kind === 'picture' && canMark(found.item) ? seenIn(project, found.item) : undefined;
 };
 const withMarks = (project: Project, id: string, marks: readonly Mark[]): Project => {
   const { item, items, layer } = findItem(project, id)!;
-  const next: Item = marks.length ? { ...item, marks } : without(item, 'marks');
+  const next = withOwn(project, item, 'marks', marks);
   return put(project, { [layer.id]: items.map((one) => (one === item ? next : one)) });
 };
 /** In the order that they come in, and of two that come at once as they were made. */

@@ -58,6 +58,7 @@ import {
   MOST_MARKS,
   MOST_MEDIA,
   MOST_SHOTS,
+  MOST_RECORDINGS,
   MOST_ZOOMS,
   MOST_TONE,
   overlapAt,
@@ -91,6 +92,7 @@ import {
   type Panes,
   type Place,
   type Project,
+  type Recording,
   type Said,
   type Shot,
   type Voice,
@@ -499,7 +501,7 @@ export function readProject(value: unknown): Read {
     else problems.push(`Shot ${i + 1} of the script could not be read.`);
   });
   // One that is gone since was given out all the same, or another could come to be taken for it.
-  for (const { items } of layers) for (const { shot, zooms = [], marks = [] } of items) made = Math.max(made, Number(shot?.slice(1) ?? 0), ...[...zooms, ...marks].map(({ id }) => Number(id.slice(1)))); // prettier-ignore
+  for (const { items } of layers) for (const { shot, zooms = [], marks = [], recordings = [] } of items) made = Math.max(made, Number(shot?.slice(1) ?? 0), ...[...zooms, ...marks, ...recordings.flatMap((one) => [...(one.zooms ?? []), ...(one.marks ?? [])])].map(({ id }) => Number(id.slice(1)))); // prettier-ignore
 
   const frame = Object.keys(FRAMES).find((one) => one === given.frame) as FrameId | undefined;
   if (!frame) problems.push('The shape of the frame is not known, so it is wide.');
@@ -627,6 +629,26 @@ function marksFrom(value: unknown): readonly Mark[] {
   return all.sort((a, b) => a.at - b.at);
 }
 
+/** Those of files that are here and of the kind of the first, each once. */
+function recordingsFrom(value: unknown, what: What, media: readonly Media[]): readonly Recording[] {
+  const all: Recording[] = [];
+  if (what.kind !== 'video' && what.kind !== 'image') return all;
+  for (const one of listOf(value)) {
+    const { media: id, by = 0, zooms, marks } = loose(one) ?? {};
+    const its = media.find((other) => other.id === id);
+    if (its?.kind !== what.kind || its.id === what.media || all.some((other) => other.media === id)) continue;
+    if (!wholeIn(by, -A_DAY, A_DAY) || all.length >= MOST_RECORDINGS) continue;
+    const [gone, drawn] = [zoomsFrom(zooms), marksFrom(marks)];
+    all.push({
+      media: its.id,
+      ...(by && what.kind === 'video' ? { by } : {}),
+      ...(gone.length ? { zooms: gone } : {}),
+      ...(drawn.length ? { marks: drawn } : {}),
+    });
+  }
+  return all;
+}
+
 function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): Omit<Item, 'id'> | undefined {
   const given = loose(value);
   if (!given) return undefined;
@@ -646,6 +668,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
   const mount = panes && mountFrom(given.mount);
   const zooms = canZoom({ what }) ? zoomsFrom(given.zooms) : [];
   const marks = canMark({ what }) ? marksFrom(given.marks) : [];
+  const recordings = recordingsFrom(given.recordings, what, media);
   return {
     ...{ at, lasts, what, place, opacity, volume, effects },
     ...('speed' in what ? fadesOf(given.fades) : {}),
@@ -653,6 +676,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(shapes ? { shapes } : {}),
     ...(zooms.length ? { zooms } : {}),
     ...(marks.length ? { marks } : {}),
+    ...(recordings.length ? { recordings } : {}),
     ...(panes ? { panes } : {}),
     ...(mount ? { mount } : {}),
     ...(transition ? { transition } : {}),

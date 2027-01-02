@@ -6,6 +6,7 @@
  * There are three kinds. An error is something that is not there, and is missing from what is saved. A warning is what may be wrong with the video.
  * A suggestion is advice, which anybody is free to leave, and nothing is wrong with a video that has all of them.
  */
+import { filesOf } from './project';
 import { cuesHeard } from './cues';
 import { heardIn, layersAt, captionShown, type Seen } from './at';
 import { backdropShown, backdropsIn, emptyIn, isWaiting, placesIn, type Stretch } from './backdrop';
@@ -19,6 +20,7 @@ import { readMap, unknownIn } from './mapped';
 import { planOf } from './plan';
 import { endOf, lengthOf, overlapAt, RATE, type CheckId, type Project } from './project';
 import { cutAll, type Span } from './silences';
+import { shortIn } from './recordings';
 import { longStills } from './stills';
 import { speaks, unread, voiceOf } from './voice';
 
@@ -207,7 +209,7 @@ const quoted = (all: readonly { readonly name: string }[]) => all.map(({ name })
 
 /** The files that are seen, heard or on a card, and are not here. */
 function lostOf(project: Project, has: (media: string) => boolean) {
-  const used = new Set([...project.layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? [what.media] : []))), ...filesOfCards(project)]); // prettier-ignore
+  const used = new Set([...project.layers.flatMap(({ items }) => items.flatMap(filesOf)), ...filesOfCards(project)]); // prettier-ignore
   return project.media.filter(({ id }) => used.has(id) && !has(id));
 }
 /**
@@ -238,6 +240,7 @@ function allOf(project: Project, has: (media: string) => boolean = () => true): 
     return [{ id, kind, much, words: all.length === 1 ? `${words} for ${lasts}${where}.` : `${words} ${all.length} times${whereAll}, for ${lasts} at most.`, at: longest.from, ends: longest.to }]; // prettier-ignore
   };
   const [gaps, stills] = [gapsIn(project), longStills(project)];
+  const short = shortIn(project);
   const places = placesIn(project);
   const backed = backdropsIn(project).filter((one) => !one.part && !isWaiting(places, one));
   const [over, plain] = [gaps, backed].map((all) => heardOver(project, all)) as [number[], number[]];
@@ -250,6 +253,7 @@ function allOf(project: Project, has: (media: string) => boolean = () => true): 
     ...(out.length ? [one('shots', 'warning', out.length, out.length === 1 ? `Shot ${out[0]} of the script is not in it.` : `S${listed(out).slice(1)} of the script are not in it.`, 'script')] : []), // prettier-ignore
     ...drawnFromText(project),
     ...said('black', 'warning', gaps, 'The picture is black', over.length ? ` in ${listed(over)}` : ''),
+    ...said('recording', 'warning', short, `${quoted([...new Set(short.map(({ file }) => file))])} ${new Set(short.map(({ file }) => file)).size > 1 ? 'are' : 'is'} shorter than what is heard with it, and stands still`), // prettier-ignore
     ...said('hush', 'warning', hushesIn(project), 'Nothing is heard', ' in a shot that is spoken', ' in shots that are spoken'), // prettier-ignore
     ...(uneven.length ? [one('uneven', 'warning', uneven.length, `${quoted(uneven)} ${uneven.length > 1 ? 'are' : 'is'} not evened out with the others yet.`)] : []), // prettier-ignore
     ...(silent ? [one('silent', 'warning', 0, 'There is no sound in it.')] : []),

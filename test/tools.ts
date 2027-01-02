@@ -1,8 +1,21 @@
 /** What the editing tools do, at random, for the fuzzer, with what ought to be true of each alone. */
+import { crop } from '../src/core/cropping';
+import { addRecording, removeRecording, setRecordingBy } from '../src/core/recordings';
+import { filmed } from './rules';
 import { cardOf } from '../src/core/cards';
 import { isDeepStrictEqual as same } from 'node:util';
 import { copied, duplicated, lookLike, moveAll, pasted } from '../src/core/blocks';
-import { appearAlike, enoughOf, lengthen, setAppears, setCaptionsAppear, setLeaves, trimEnd } from '../src/core/edits';
+import {
+  addMedia,
+  idOf,
+  appearAlike,
+  enoughOf,
+  lengthen,
+  setAppears,
+  setCaptionsAppear,
+  setLeaves,
+  trimEnd,
+} from '../src/core/edits';
 import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silences';
 import { addSound, punch, setFades, setUnder, soundApart, withMusic, missing } from '../src/core/tools';
 import { withTitles } from '../src/core/shots';
@@ -61,20 +74,30 @@ export const TOOLS = [
   'mark',
   'changeMark',
   'removeMark',
+  'recording',
+  'recordingBy',
+  'removeRecording',
+  'crop',
 ];
 
 /** A box, mostly in the picture, and now and then of no size or past its edges. */
 const boxed = (random: Random) => oneOf(random, [[random() * 0.8, random() * 0.8, random() * 0.5, random() * 0.5], [random() - 0.3, random() - 0.3, 1, 1], [0.5, 0.5, 0.3, 0.3], [0, 0, 1, random()], [0.5, 0.5, 0, 0.5]] as const); // prettier-ignore
+/** An item as it is seen, as what is drawn is on what is on show. */
+const seen = (project: Project, id: string) =>
+  filmed(
+    project,
+    all(project).find((one) => one.id === id)!,
+  );
 /** Whether nothing was changed but the zooms of one item, and those of no other. */
 const butZooms = (before: Project, after: Project, id: string) => {
-  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, zooms: undefined } : one)) })); // prettier-ignore
+  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, zooms: undefined, recordings: one.recordings?.map((its) => ({ ...its, zooms: undefined })) } : one)) })); // prettier-ignore
   return JSON.stringify(rest(before)) === JSON.stringify(rest(after)) ? undefined : 'more was changed than its zooms';
 };
 function newZoom(project: Project, { id, at, lasts, zooms = [] }: Item, random: Random): Done {
   const line = at + between(random, -5, lasts + 5);
   const next = addZoom(project, id, line, boxed(random));
   const check = () => {
-    const now = all(next).find((one) => one.id === id)!.zooms!;
+    const now = seen(next, id).zooms!;
     const made = now.find((one) => !zooms.some((its) => its.id === one.id));
     if (now.length !== zooms.length + 1 || !made || !same(now.filter((one) => one !== made), zooms)) return 'not one more zoom'; // prettier-ignore
     const into = line - at;
@@ -85,11 +108,11 @@ function newZoom(project: Project, { id, at, lasts, zooms = [] }: Item, random: 
 }
 function changeZooms(project: Project, { id, at, lasts, zooms }: Item, random: Random): Done {
   const was = oneOf(random, zooms!);
-  const now = (next: Project) => all(next).find((one) => one.id === id)!.zooms ?? [];
+  const now = (next: Project) => seen(next, id).zooms ?? [];
   const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
   const check = (next: Project) =>
     same(others(now(next)), others(zooms!)) ? butZooms(project, next, id) : 'another was changed';
-  if (random() < 0.4) {
+  if (random() < 0.35) {
     const next = removeZoom(project, id, was.id);
     return { name: `removeZoom ${was.id} of ${id}`, next, check: () => (now(next).length === zooms!.length - 1 ? check(next) : 'it is still there') }; // prettier-ignore
   }
@@ -108,7 +131,7 @@ function changeZooms(project: Project, { id, at, lasts, zooms }: Item, random: R
 
 /** Whether nothing was changed but what is drawn on one item, and that of no other. */
 const butMarks = (before: Project, after: Project, id: string) => {
-  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, marks: undefined } : one)) })); // prettier-ignore
+  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, marks: undefined, recordings: one.recordings?.map((its) => ({ ...its, marks: undefined })) } : one)) })); // prettier-ignore
   return JSON.stringify(rest(before)) === JSON.stringify(rest(after)) ? undefined : 'more was changed than its marks';
 };
 /** Now and then past the edges of the picture. */
@@ -122,7 +145,7 @@ function newMark(project: Project, { id, at, lasts, marks = [] }: Item, random: 
   const line = at + between(random, -5, lasts + 5);
   const next = addMark(project, id, line, drawnBy(random));
   const check = () => {
-    const now = all(next).find((one) => one.id === id)!.marks!;
+    const now = seen(next, id).marks!;
     const made = now.find((one) => !marks.some((its) => its.id === one.id));
     if (now.length !== marks.length + 1 || !made || !same(now.filter((one) => one !== made), marks)) return 'not one more mark'; // prettier-ignore
     if (made.at > line - at || made.at < 0 || made.at + made.lasts > lasts || made.lasts < 15 || made.lasts > 90) return 'it is there for no time that it can be'; // prettier-ignore
@@ -132,7 +155,7 @@ function newMark(project: Project, { id, at, lasts, marks = [] }: Item, random: 
 }
 function changeMarks(project: Project, { id, at, lasts, marks }: Item, random: Random): Done {
   const was = oneOf(random, marks!);
-  const now = (next: Project) => all(next).find((one) => one.id === id)!.marks ?? [];
+  const now = (next: Project) => seen(next, id).marks ?? [];
   const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
   const check = (next: Project) =>
     same(others(now(next)), others(marks!)) ? butMarks(project, next, id) : 'another was changed';
@@ -154,8 +177,64 @@ function changeMarks(project: Project, { id, at, lasts, marks }: Item, random: R
   } }; // prettier-ignore
 }
 
+/** The one of two lists in which there is nothing but what a recording is to others. */
+const filesOf = ({ what, recordings = [] }: Item) => ['media' in what ? what.media : undefined, ...recordings.map(({ media }) => media)]; // prettier-ignore
+/** Another recording of something, one put in step, or one taken off: nothing of when it is or what is heard of it changes. */
+function recorded(project: Project, any: Item, random: Random): Done {
+  const some = all(project).filter(({ recordings }) => recordings);
+  const pictures = all(project).filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+  const item = some.length && random() < 0.85 ? oneOf(random, some) : pictures.length ? oneOf(random, pictures) : any;
+  const { id, recordings = [] } = item;
+  const plain = (from: Project) =>
+    all(from).map((one) =>
+      Object.fromEntries(Object.entries(one).filter(([key]) => !['recordings', 'shapes', 'panes'].includes(key))),
+    );
+  const now = (from: Project) => all(from).find((one) => one.id === id)!;
+  const isSame = (next: Project) => (same(plain(project), plain(next)) ? undefined : 'more was changed than what it is seen by'); // prettier-ignore
+  if (recordings.length && random() < 0.6) {
+    const { media, by: was = 0 } = oneOf(random, recordings);
+    if (random() < (item.what.kind === 'image' ? 0.8 : 0.25)) {
+      const next = removeRecording(project, id, media);
+      return { name: `removeRecording ${media} of ${id}`, next, check: () => (filesOf(now(next)).includes(media) ? 'it is there still' : isSame(next)) }; // prettier-ignore
+    }
+    const by = oneOf(random, [0, NaN, 1e9, ...[1, 2, 3].map(() => between(random, -5000, 5000))]);
+    const next = setRecordingBy(project, id, media, by);
+    return { name: `recordingBy ${media} of ${id} ${by}`, next, check: () => {
+      const its = now(next).recordings!.find((one) => one.media === media)!;
+      if (!same(now(next).shapes, item.shapes) || (its.by ?? 0) === was) return 'it is not put in step, or elsewhere';
+      return isSame(next);
+    } }; // prettier-ignore
+  }
+  // Most often one that has just come, as few are of the same kind and another form.
+  const kind = item.what.kind === 'image' ? 'image' : 'video';
+  const [width, height] = oneOf(random, [[160, 96], [96, 160], [96, 96], [100, 130]] as const); // prettier-ignore
+  const comes = random() < 0.7;
+  const from = comes ? addMedia(project, { kind, name: 'other', lasts: kind === 'image' ? 0 : between(random, 100, 20_000), width, height, heard: false }) : project; // prettier-ignore
+  const media = comes ? idOf(from) : project.media.length ? oneOf(random, project.media).id : 'none';
+  const on = addRecording(from, id, media);
+  // Some are put in step at once, as not many are left by the time that one is come back to.
+  const by = kind === 'video' && random() < 0.4 ? between(random, -5000, 5000) : undefined;
+  const next = on === from ? project : by === undefined ? on : setRecordingBy(on, id, media, by);
+  return { name: `${by === undefined ? 'recording' : 'recordingBy'} ${media} of ${id}`, next, check: () => {
+    if (!filesOf(now(next)).includes(media)) return 'it is not there';
+    const shown = (['wide', 'tall', 'square', 'portrait'] as const).map((frame) => filmed({ ...next, frame }, now(next)).what); // prettier-ignore
+    return shown.some((what) => 'media' in what && what.media === media) ? isSame(next) : 'it is never seen';
+  } }; // prettier-ignore
+}
+/** A part that is to be shown in one shape: what is in the box is in the frame, and no other shape is changed. */
+function cropped(project: Project, item: Item, random: Random): Done {
+  const { id } = item;
+  const box = boxed(random);
+  const next = crop(project, id, box);
+  return { name: `crop ${id} ${JSON.stringify(box)}`, next, check: () => {
+    const now = all(next).find((one) => one.id === id)!;
+    const others = (one: Item) => ({ ...one, shapes: { ...one.shapes, [project.frame]: undefined } });
+    return same(others(now), others(item)) && now.shapes?.[project.frame]?.fit === 'cover' ? undefined : 'more was changed than where it is here'; // prettier-ignore
+  } }; // prettier-ignore
+}
+
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
-  if (random() < 0.5) return useMotion(project, items, random);
+  if (random() < 0.45) return useMotion(project, items, random);
   const some = items.filter(() => random() < 0.4);
   const mine = some.length ? some : [oneOf(random, items)];
   const ids = mine.map(({ id }) => id);
@@ -163,13 +242,17 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const fresh = (next: Project) => all(next).filter(({ id }) => !items.some((one) => one.id === id));
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
-  const into = items.filter(({ zooms }) => zooms);
-  if (into.length && random() < 0.5) return changeZooms(project, oneOf(random, into), random);
-  const on = items.filter(({ marks }) => marks);
+  const own = items.map((one) => filmed(project, one));
+  const into = own.filter(({ zooms }) => zooms);
+  if (into.length && random() < 0.6) return changeZooms(project, oneOf(random, into), random);
+  // Few have any, and what there is to do with those is done while they are there.
+  if (random() < (items.some(({ recordings }) => recordings) ? 0.5 : 0.12)) return recorded(project, mine[0]!, random);
+  if (random() < 0.04) return cropped(project, mine[0]!, random);
+  const on = own.filter(({ marks }) => marks);
   if (on.length && random() < 0.7) return changeMarks(project, oneOf(random, on), random);
   switch (
     oneOf(random, [
-      ...TOOLS.filter((name) => !MOVING.includes(name)),
+      ...TOOLS.filter((name) => !MOVING.includes(name) && !/ecording|crop/.test(name)),
       'look',
       'look',
       // Few items are videos that are heard, with room for their sound on a layer of its own.
@@ -180,20 +263,21 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       'punch',
       'zoom',
       'zoom',
+      'zoom',
     ])
   ) {
     case 'zoom':
     case 'changeZoom':
     case 'removeZoom': {
       const pictures = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
-      const one = oneOf(random, pictures.length && random() < 0.95 ? pictures : items);
+      const one = filmed(project, oneOf(random, pictures.length && random() < 0.95 ? pictures : items));
       return one.zooms && random() < 0.5 ? changeZooms(project, one, random) : newZoom(project, one, random);
     }
     case 'mark':
     case 'changeMark':
     case 'removeMark': {
       const pictures = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
-      const one = oneOf(random, pictures.length && random() < 0.95 ? pictures : items);
+      const one = filmed(project, oneOf(random, pictures.length && random() < 0.95 ? pictures : items));
       return one.marks && random() < 0.3 ? changeMarks(project, one, random) : newMark(project, one, random);
     }
     case 'moveAll': {

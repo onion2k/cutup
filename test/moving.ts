@@ -38,6 +38,7 @@ function mapped(item: Item, go: (one: Varying) => Varying): Item {
     ...(item.shapes ? { shapes: Object.fromEntries(shapes) as NonNullable<Item['shapes']> } : {}),
     ...(item.zooms ? { zooms: gone(item.zooms, go) } : {}),
     ...(item.marks ? { marks: gone(item.marks, go, true) } : {}),
+    ...(item.recordings ? { recordings: item.recordings.map(({ zooms, marks, ...one }) => ({ ...one, ...(zooms ? { zooms: gone(zooms, go) } : {}), ...(marks ? { marks: gone(marks, go, true) } : {}) })) } : {}), // prettier-ignore
   };
 }
 /** Zooms with each of their ends where a point there would be. One that would begin before the last is over is gone, which marks are not. */
@@ -86,7 +87,7 @@ export const quicker = (item: Item, lasts: number, by: number): Item =>
       }),
     ),
   );
-const VARIED = ['place', 'opacity', 'volume', 'effects', 'shapes', 'zooms', 'marks'] as const;
+const VARIED = ['place', 'opacity', 'volume', 'effects', 'shapes', 'zooms', 'marks', 'recordings'] as const;
 /** Whether all that varies in one is as in the other. */
 export const variesAs = (one: Item, other: Item): boolean => VARIED.every((key) => same(one[key], other[key]));
 

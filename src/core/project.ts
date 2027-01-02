@@ -23,6 +23,8 @@ export const MOST_EFFECTS = 8;
 export const MOST_POINTS = 100;
 export const MOST_ZOOMS = 20;
 export const MOST_MARKS = 12;
+/** Of one item, beside its first: one for each of the other shapes. */
+export const MOST_RECORDINGS = 3;
 export const LONGEST_TEXT = 500;
 /** In the address of a browser that is round a clip. */
 export const LONGEST_ADDRESS = 80;
@@ -253,6 +255,18 @@ export interface Fades {
   readonly left?: number;
 }
 
+/**
+ * Another recording of what an item shows, by a file of the same kind, which is seen where it suits the shape better. `by` is how
+ * much further into its own file it is than the item is into its first, in hundredths of a frame. What is gone in to and
+ * drawn on it is its own, as the same thing is elsewhere in another. See `recordings.ts`.
+ */
+export interface Recording {
+  readonly media: string;
+  readonly by?: number;
+  readonly zooms?: readonly Zoom[];
+  readonly marks?: readonly Mark[];
+}
+
 /** What an item has for a while, in frames from its start, as points are. It may lie outside the item, once that has been trimmed. */
 export interface Moment {
   /** No other of its item has it. A piece that was cut off has the same ones. */
@@ -315,6 +329,8 @@ export interface Item {
   readonly zooms?: readonly Zoom[];
   /** The same of what is drawn on it, by when each comes. Any may be there with any other. */
   readonly marks?: readonly Mark[];
+  /** The same thing in another form, for the shapes that suits, where there is any. */
+  readonly recordings?: readonly Recording[];
   /** How the one before becomes this one. It is there exactly where the two overlap. */
   readonly transition?: Look;
   /** Which shot of the script it was filmed for. That can be gone since. */
@@ -352,7 +368,7 @@ export interface Shot {
 }
 
 /** Everything that is looked for before a video is saved. An id is kept once given out, as what was let be goes by it. `checks.ts` has what each says. */
-export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured', 'empty-place'] as const; // prettier-ignore
+export const CHECKS = ['missing', 'hook', 'long-hook', 'plan', 'shots', 'black', 'backdrop', 'card', 'picture', 'hush', 'uneven', 'silent', 'captions', 'over', 'bare', 'place', 'unpictured', 'empty-place', 'recording'] as const; // prettier-ignore
 export type CheckId = (typeof CHECKS)[number];
 /** One of them that somebody has let be, and how much there was of it then: so many times, or so many seconds. */
 export interface LetBe {
@@ -412,6 +428,9 @@ export const newProject = (frame: FrameId = 'wide'): Project => ({
   ],
 });
 
+/** Every file that an item is seen or heard by, in whichever shape. A card has its picture beside that. */
+export const filesOf = ({ what, recordings = [] }: Item): readonly string[] =>
+  'media' in what ? [what.media, ...recordings.map(({ media }) => media)] : [];
 export const endOf = ({ at, lasts }: Item): number => at + lasts;
 export const lengthOf = ({ layers }: Project): number =>
   Math.max(0, ...layers.flatMap(({ items }) => items.slice(-1).map(endOf)));

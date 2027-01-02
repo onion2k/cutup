@@ -87,7 +87,7 @@ function drawWhat(
   const { what } = item;
   const width = context.canvas.width / devicePixelRatio;
   /** How far into its file it is at so many pixels into the item, in frames. */
-  const into = (x: number) => ('speed' in what ? (what.from + (x / scale) * what.speed) / PARTS : 0);
+  const into = (x: number) => ('speed' in what ? Math.max(0, what.from + (x / scale) * what.speed) / PARTS : 0);
   if (what.kind === 'sound') {
     const all = loud(what.media);
     if (!all) return;

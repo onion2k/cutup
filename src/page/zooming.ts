@@ -1,5 +1,6 @@
 /** Zooms on the page: their rows in the details, the key that begins one, and the box of one on the picture, by `onclip.ts`. */
-import { findItem, idOf } from '../core/edits';
+import { idOf } from '../core/edits';
+import { seenOf } from '../core/recordings';
 import { FRAMES, LONGEST, RATE, type Item, type Project } from '../core/project';
 import { boxFrom, boxOf, endsFrom } from '../core/spots';
 import { addZoom, canZoom, dotsAt, removeZoom, setZoom, thereFrom, zoomIn, zoomsOf } from '../core/zoom';
@@ -36,8 +37,8 @@ export function createZooming(
   },
 ): Zooming {
   // prettier-ignore
-  const itemOf = (id: string): Item | undefined => findItem(editor.project, id)?.item;
-  const zoomOf = (project: Project, id: string, zoom: string | undefined) => findItem(project, id)?.item.zooms?.find((one) => one.id === zoom); // prettier-ignore
+  const itemOf = (id: string): Item | undefined => seenOf(editor.project, id);
+  const zoomOf = (project: Project, id: string, zoom: string | undefined) => seenOf(project, id)?.zooms?.find((one) => one.id === zoom); // prettier-ignore
 
   return {
     open(id, zoom) {
@@ -105,7 +106,7 @@ export function createZooming(
         return {
           element,
           show(project, nth) {
-            const item = findItem(project, id)!.item;
+            const item = seenOf(project, id)!;
             const its = item.zooms!.find((one) => one.id === zoom)!;
             const name = `Zoom ${nth + 1}`;
             element.setAttribute('aria-label', name);
@@ -123,7 +124,7 @@ export function createZooming(
         };
       });
       shows((project) => {
-        show(project, zoomsOf(findItem(project, id)!.item));
+        show(project, zoomsOf(seenOf(project, id)!));
         lit(begin, onclip.on?.darkens === true && !onclip.on.one);
       });
     },

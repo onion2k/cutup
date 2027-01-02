@@ -66,7 +66,10 @@ function drawn(dark: boolean): OffscreenCanvas {
 /** What an item shows so many frames in, small, once there is one of it. */
 export const thumbOf = (thumbs: Thumbs, item: Item | undefined, into: number): ImageBitmap | undefined =>
   item && 'media' in item.what
-    ? thumbs.at(item.what.media, 'speed' in item.what ? (item.what.from + into * item.what.speed) / 100 / RATE : 0)
+    ? thumbs.at(
+        item.what.media,
+        'speed' in item.what ? Math.max(0, item.what.from + into * item.what.speed) / 100 / RATE : 0,
+      )
     : undefined;
 
 export interface Grid {

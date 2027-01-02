@@ -2,6 +2,7 @@
  * A project as an assistant is told of it: in seconds, by names and by ids, with what is as usual left out, and what is
  * different between two of them. It is only told. What an assistant wants done it asks for by `doing.ts`.
  */
+import { filesOf } from './project';
 import { captionOf, captionsIn, type Captioned } from './captions';
 import { followOf } from './following';
 import { cuesMissing, usualCue } from './cues';
@@ -32,6 +33,7 @@ import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
 import { marksSeen } from './marks';
 import { layoutOf, membersOf, sidesOf } from './panes';
+import { seenIn, shapesOf } from './recordings';
 import { zoomsOf } from './zoom';
 import { aloudOf, isReadSo } from './aloud';
 import { speaksItself, voiceOf } from './voice';
@@ -118,12 +120,13 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),
         }),
     ...(layoutOf(project, item.id) === 'none' ? {} : { layout: layoutOf(project, item.id), shares_the_frame_with: membersOf(project, item.id).map(({ id }) => id).filter((id) => id !== item.id) }), // prettier-ignore
+    ...(item.recordings ? { recordings: item.recordings.map(({ media, by = 0 }) => ({ file: media, seen_in: shapesOf(project.media, item, media), ...unless('later', round(by / PARTS / RATE), 0) })) } : {}), // prettier-ignore
     ...(item.panes ? { pane: Object.fromEntries(Object.entries(sidesOf(item.panes[project.frame])).map(([side, at]) => [side, round(at, 1000)])) } : {}), // prettier-ignore
-    ...(zoomsOf(item).length
-      ? { zooms: zoomsOf(item).map(({ id, at, lasts, box }) => ({ id, from: seconds(item.at + at), to: seconds(item.at + at + lasts), box })) } // prettier-ignore
+    ...(zoomsOf(seenIn(project, item)).length
+      ? { zooms: zoomsOf(seenIn(project, item)).map(({ id, at, lasts, box }) => ({ id, from: seconds(item.at + at), to: seconds(item.at + at + lasts), box })) } // prettier-ignore
       : {}),
-    ...(marksSeen(item).length
-      ? { marks: marksSeen(item).map(({ id, kind, at, lasts, from, to, colour, wide }) => ({ id, kind, from: seconds(item.at + at), to: seconds(item.at + at + lasts), goes_from: from, goes_to: to, ...(colour ? { colour } : {}), ...(wide ? { line: wide } : {}) })) } // prettier-ignore
+    ...(marksSeen(seenIn(project, item)).length
+      ? { marks: marksSeen(seenIn(project, item)).map(({ id, kind, at, lasts, from, to, colour, wide }) => ({ id, kind, from: seconds(item.at + at), to: seconds(item.at + at + lasts), goes_from: from, goes_to: to, ...(colour ? { colour } : {}), ...(wide ? { line: wide } : {}) })) } // prettier-ignore
       : {}),
     ...(file?.heard ? { volume: told(volume) } : {}),
     ...beaten(project, item),
@@ -155,9 +158,7 @@ export function telling(project: Project): Record<string, unknown> {
   const { script = [], layers, media, pack, frame, evened } = project;
   const look = gradeOf(project);
   const all = layers.flatMap(({ items }) => items);
-  const used = new Set(
-    all.map(({ what }) => ('media' in what ? what.media : what.kind === 'title' ? what.picture : undefined)),
-  );
+  const used = new Set(all.flatMap((item) => (item.what.kind === 'title' ? (item.what.picture ?? []) : filesOf(item))));
   const heard = (shot: string) => {
     const voice = voiceOf(project, shot)?.media.voice;
     return voice ? (voice.by === 'me' ? 'recorded' : `read by ${voice.by}${isReadSo(voice, aloudOf(project)) ? '' : ', not as read_aloud has it now'}`) : speaksItself(project, shot) ? 'the clip' : 'nothing'; // prettier-ignore

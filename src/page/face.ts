@@ -2,6 +2,7 @@
  * The small picture by which a project is known in the list. It is drawn by a stage of its own, as the preview draws it, once
  * the project has been left alone for a moment, and only where it would not be the same as the one there is.
  */
+import { filesOf } from '../core/project';
 import { layersAt } from '../core/at';
 import { filesOfCards } from '../core/cards';
 import { faceOf, lookOf, type Face } from '../core/face';
@@ -41,8 +42,7 @@ export async function draw(
   const stage = createStage(document.createElement('canvas'), fileOf, () => {});
   const work = async () => {
     stage.resize(wide);
-    const whats = project.layers.flatMap(({ items }) => items.map(({ what }) => what));
-    const videos = new Set(whats.flatMap((what) => (what.kind === 'video' ? [what.media] : [])));
+    const videos = new Set(project.layers.flatMap(({ items }) => items.flatMap((item) => (item.what.kind === 'video' ? filesOf(item) : [])))); // prettier-ignore
     for (const media of videos) {
       const file = fileOf(media);
       if (file) await stage.open(media, file);
@@ -96,7 +96,7 @@ export function createFaces({
     }
     const of = await nameOfLook(face);
     if (of === had() || of === failed) return;
-    const used = face.project.layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? [what.media] : []))); // prettier-ignore
+    const used = face.project.layers.flatMap(({ items }) => items.flatMap(filesOf)); // prettier-ignore
     // The one from when all of it was here is better than one without.
     if ([...used, ...filesOfCards(face.project)].some((media) => !fileOf(media))) return;
     try {

@@ -32,7 +32,8 @@ it(`does what an assistant asks for, or says why not, from seeds ${first} to ${l
   const count = (all: Map<string, number>, id: string) => all.set(id, (all.get(id) ?? 0) + 1);
   for (let seed = first; seed <= last; seed++) {
     const random = randomFrom(seed);
-    let project = addMedia(sung(), { kind: 'sound', name: 'x'.repeat(150), lasts: 9000, width: 0, height: 0, heard: true }); // prettier-ignore
+    const others = ([['video', 1080, 1920], ['video', 1080, 1080], ['image', 1080, 1350]] as const).reduce((from, [kind, width, height]) => addMedia(from, { kind, name: 'other', lasts: kind === 'video' ? 15_000 : 0, width, height, heard: false }), sung()); // prettier-ignore
+    let project = addMedia(others, { kind: 'sound', name: 'x'.repeat(150), lasts: 9000, width: 0, height: 0, heard: true }); // prettier-ignore
     frozen(project);
     const asks: string[] = [];
     const fail = (what: string) => expect.fail(`Seed ${seed}: ${what}.\n${asks.slice(-8).join('\n')}`);

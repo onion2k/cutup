@@ -11,6 +11,7 @@ import { CARDS, cardOf, closingAt, CLOSING, isTitleOf, LATER, startOf, unpicture
 import { fadesWithin } from './fades';
 import { enoughFor } from './going';
 import { carried } from './moments';
+import { withThese } from './recordings';
 import { FONTS, isColour, isName, packOf, usualIn, wordsFrom, type Colour, type Font, type Pack } from './pack';
 import {
   cutShort,
@@ -144,7 +145,17 @@ function wentOn(
 export function without(
   item: Item,
   ...keys: readonly (
-    'fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'marks' | 'panes' | 'mount'
+    | 'fades'
+    | 'transition'
+    | 'fit'
+    | 'shapes'
+    | 'ungraded'
+    | 'cue'
+    | 'zooms'
+    | 'marks'
+    | 'panes'
+    | 'mount'
+    | 'recordings'
   )[]
 ): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
@@ -170,8 +181,12 @@ const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => 
     strength: go(effect.strength),
   })),
   ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
-  ...(item.zooms ? { zooms: carried(item.zooms, go) } : {}),
-  ...(item.marks ? { marks: carried(item.marks, go, 'together') } : {}),
+  ...drawnOn(item, go),
+  ...(item.recordings ? { recordings: item.recordings.map((one) => ({ ...one, ...drawnOn(one, go) })) } : {}),
+});
+const drawnOn = ({ zooms, marks }: Pick<Item, 'zooms' | 'marks'>, go: (varying: Varying) => Varying) => ({
+  ...(zooms ? { zooms: carried(zooms, go) } : {}),
+  ...(marks ? { marks: carried(marks, go, 'together') } : {}),
 });
 /** What it says of each shape, with it somewhere else in all of them. */
 export const eachShape = (
@@ -254,14 +269,16 @@ export function removeMedia(project: Project, id: string): Project {
   if (!project.media.some((one) => one.id === id)) return project;
   const its = ({ what }: Item) => 'media' in what && what.media === id;
   const ids = project.layers.flatMap(({ items }) => items.filter(its).map((one) => one.id));
-  const without = (item: Item): Item => {
+  const left = { ...project, media: project.media.filter((one) => one.id !== id) };
+  const without = (one: Item): Item => {
+    const item = withThese(left, one, (media) => media !== id);
     if (item.what.kind !== 'title' || item.what.picture !== id) return item;
     return { ...item, what: unpictured(item.what) };
   };
   const { pack, ...rest } = remove(project, ids);
   return {
     ...rest,
-    media: project.media.filter((one) => one.id !== id),
+    media: left.media,
     ...(project.evened?.to === id ? { evened: {} } : {}),
     layers: rest.layers.map((layer) => ({ ...layer, items: layer.items.map(without) })),
     ...(pack ? { pack: withoutFile(pack, id) } : {}),

@@ -2,6 +2,7 @@
  * Saves a project as a video. Each frame is drawn by a stage of its own, just as the preview draws it, so that the two
  * cannot differ, and the one on the page is free to be gone on with meanwhile.
  */
+import { filesOf } from '../core/project';
 import { lengthOf, type Project } from '../core/project';
 import { leastFor, makingFor, tighter, withoutCaptions, type Wishes } from '../core/saving';
 import type { Sound } from './sound';
@@ -59,7 +60,7 @@ export async function saveVideo({
     const track = sound.track(project, over.signal, { bits: making.sound, even: wishes.even });
     // It is waited for only once every frame is made, and is not to be lost sight of before that.
     track.catch(() => {});
-    const used = new Set(project.layers.flatMap(({ items }) => items.flatMap(({ what }) => (what.kind === 'video' ? [what.media] : [])))); // prettier-ignore
+    const used = new Set(project.layers.flatMap(({ items }) => items.flatMap((item) => (item.what.kind === 'video' ? filesOf(item) : [])))); // prettier-ignore
     const opened = [...used].map(async (media) => {
       const file = fileOf(media);
       if (file) await stage.open(media, file);

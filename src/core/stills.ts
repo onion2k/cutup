@@ -7,6 +7,7 @@ import { cardOf, saidBy } from './cards';
 import { marking } from './marks';
 import { packOf } from './pack';
 import { endOf, overlapAt, RATE, type Item, type Project } from './project';
+import { seenIn } from './recordings';
 import { placeIn } from './shapes';
 import { valueAt, type Varying } from './varying';
 import { stirring } from './zoom';
@@ -32,7 +33,8 @@ const steady = (varying: Varying, from: number, to: number): boolean =>
 /** All that is worth one thing or goes from point to point in how an item is seen, but for its effects. */
 function varyingsOf(item: Item, project: Project): readonly Varying[] {
   const { x, y, size, turn } = placeIn(item, project.frame).place;
-  return [x, y, size, turn, item.opacity, stirring(item.zooms), marking(item.marks)];
+  const { zooms, marks } = seenIn(project, item);
+  return [x, y, size, turn, item.opacity, stirring(zooms), marking(marks)];
 }
 /** Whether a card covers all there is behind it. Of a picture that is not known, as it can be clear in places. */
 function covers({ what, place, opacity, shapes, effects }: Item, project: Project): boolean {

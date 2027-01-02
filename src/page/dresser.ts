@@ -6,6 +6,7 @@ import { settingsAt } from '../core/varying';
 import { EFFECTS } from '../draw/effects';
 import { bearing, itemName } from './choosing';
 import type { Around, Picker } from './picker';
+import { seenIn } from '../core/recordings';
 import { createGrid, thumbOf } from './previews';
 
 /** At what second they stand, where each that moves has something to show. */
@@ -59,7 +60,7 @@ export function createDresser({ editor, thumbs, previews, frame, plays, say }: A
         : 'Put an image or a video on a layer, and it can have any of these.';
       grid.show(!!its, new Set(its?.effects.map(({ id }) => id)), offered(editor.project).effects);
       if (!grid.inSight) return;
-      const next = thumbOf(thumbs, its, (its?.lasts ?? 0) / 2);
+      const next = thumbOf(thumbs, its && seenIn(editor.project, its), (its?.lasts ?? 0) / 2);
       const looks =
         JSON.stringify([its?.effects.map(({ id, settings }) => [id, settings]), editor.project.pack?.effects]) ??
         'none';
