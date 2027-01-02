@@ -18,6 +18,7 @@ import { listOf, loose, nameOf, textOf } from './loose';
 import { canMark, markOf } from './marks';
 import { over } from './moments';
 import { boxOf } from './spots';
+import { canLayOut, paneOf } from './panes';
 import { canZoom } from './zoom';
 import {
   COLOURS,
@@ -84,6 +85,8 @@ import {
   type Mark,
   type Media,
   type Own,
+  type Pane,
+  type Panes,
   type Place,
   type Project,
   type Said,
@@ -577,6 +580,17 @@ function shapesOf(value: unknown): Item['shapes'] {
   return all.length ? Object.fromEntries(all) : undefined;
 }
 
+/** One for each shape, or none at all where any of them is none, as it would be over all of the frame in that alone. */
+function panesFrom(value: unknown): Panes | undefined {
+  const given = loose(value) ?? {};
+  const all = Object.keys(FRAMES).flatMap((frame): [string, Pane][] => {
+    const { x, y, wide, high } = loose(given[frame]) ?? {};
+    const pane = paneOf({ x, y, wide, high } as Pane);
+    return pane ? [[frame, pane]] : [];
+  });
+  return all.length === Object.keys(FRAMES).length ? (Object.fromEntries(all) as unknown as Panes) : undefined;
+}
+
 /** Those that can be read, in order and none over another. One that is over the one before is left out. */
 function zoomsFrom(value: unknown): readonly Zoom[] {
   const all: Zoom[] = [];
@@ -618,6 +632,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     .slice(0, MOST_EFFECTS)
     .flatMap((one) => effectOf(one) ?? []);
   const transition = lookOf(given.transition);
+  const panes = canLayOut({ what }) ? panesFrom(given.panes) : undefined;
   const zooms = canZoom({ what }) ? zoomsFrom(given.zooms) : [];
   const marks = canMark({ what }) ? marksFrom(given.marks) : [];
   return {
@@ -627,6 +642,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(shapes ? { shapes } : {}),
     ...(zooms.length ? { zooms } : {}),
     ...(marks.length ? { marks } : {}),
+    ...(panes ? { panes } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
     ...(given.ungraded === true && what.kind !== 'title' && what.kind !== 'sound' ? { ungraded: true } : {}),

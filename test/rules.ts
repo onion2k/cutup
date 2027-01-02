@@ -290,6 +290,12 @@ export function broken(project: Project): string[] {
           say([undefined, 'paper', 'ink', 'second', 'subject'].includes(colour) && [undefined, 'thin', 'thick'].includes(wide), `${id} has no such look`); // prettier-ignore
         });
       }
+      if ('panes' in item) {
+        say(['video', 'image', 'empty'].includes(what.kind), `${item.id} can be in no layout, and is in one`);
+        say(Object.keys(item.panes!).sort().join() === Object.keys(SIZES).sort().join(), `${item.id} is not laid out in every shape`); // prettier-ignore
+        for (const { x, y, wide, high, ...rest } of Object.values(item.panes!))
+          say(x >= 0 && y >= 0 && wide >= 0.05 - 1e-5 && high >= 0.05 - 1e-5 && x + wide <= 1 + 1e-5 && y + high <= 1 + 1e-5 && !Object.keys(rest).length, `${item.id} is laid out of the frame, or in next to none of it`); // prettier-ignore
+      }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       if ('fades' in item) {
@@ -337,7 +343,8 @@ export function missed(
   const on = zooms.find((one) => into >= one.at + Math.min(21, one.lasts / 3) + 1 && into <= one.at + one.lasts - Math.min(21, one.lasts / 3) - 1); // prettier-ignore
   if (!on || !('media' in what)) return undefined;
   const { width, height } = project.media.find(({ id }) => id === what.media)!;
-  const [wide, high] = SIZES[project.frame];
+  const pane = item.panes?.[project.frame] ?? { wide: 1, high: 1 };
+  const [wide, high] = [SIZES[project.frame][0] * pane.wide, SIZES[project.frame][1] * pane.high];
   const rest = lies({ at, what, ...item }, frame, project.frame);
   const [across, down] = [wide / width, high / height];
   const covers = rest.fit === 'cover' || (rest.fit === 'fill' && (what.kind === 'image' || Math.min(across, down) / Math.max(across, down) >= 0.9 - 1e-9)); // prettier-ignore
@@ -425,11 +432,21 @@ export function backedAt(project: Project, frame: number): boolean {
   const all = project.layers.flatMap(({ kind, items }) => items.map((item) => ({ kind, item })));
   const looks = project.pack?.cards;
   const over = ({ what }: Item) => what.kind === 'title' && (Object.hasOwn(looks ?? {}, what.style) && looks![what.style]!.look ? !looks![what.style]!.look!.ground : ['strip', 'ticker', 'captions'].includes(what.style)); // prettier-ignore
-  const full = all
-    .filter(({ kind, item }) => kind === 'picture' && item.what.kind !== 'empty' && !over(item))
-    .map(({ item }) => item);
+  const full = all.filter(({ kind, item }) => kind === 'picture' && item.what.kind !== 'empty' && !over(item)).map(({ item }) => item); // prettier-ignore
+  /** Whether it is half gone, or half there, beside one that leaves some of the frame bare. */
+  const passes = (one: Item, at: number) => !one.panes && project.layers.some(({ items }) => items.includes(one) && full.some((other) => other !== one && other.panes && items.includes(other) && other.at <= at && at < other.at + other.lasts)); // prettier-ignore
+  const on = (at: number) => full.filter((item) => item.at <= at && at < item.at + item.lasts && !passes(item, at));
+  const seen = on(frame);
+  if (seen.some(({ panes }) => !panes)) return false;
+  if (seen.length) {
+    const panes = seen.map((one) => one.panes![project.frame]);
+    const close = (from: number, long: number) => [from, from + long].flatMap((side) => [side - 1e-4, side + 1e-4]);
+    const points = (sides: readonly number[]) => [1e-4, 1 - 1e-4, ...sides].filter((one) => one > 0 && one < 1);
+    const [across, down] = [points(panes.flatMap(({ x, wide }) => close(x, wide))), points(panes.flatMap(({ y, high }) => close(y, high)))]; // prettier-ignore
+    return across.some((u) => down.some((v) => !panes.some(({ x, y, wide, high }) => x < u && u < x + wide && y < v && v < y + high))); // prettier-ignore
+  }
   const ends = Math.max(...all.map(({ item }) => item.at + item.lasts));
-  const bare = (at: number) => at >= 0 && at < ends && !full.some((item) => item.at <= at && at < item.at + item.lasts);
+  const bare = (at: number) => at >= 0 && at < ends && !on(at).length;
   if (!bare(frame)) return false;
   let [from, to] = [frame, frame];
   while (bare(from - 1)) from--;

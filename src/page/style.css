@@ -2985,6 +2985,53 @@ button.head[aria-pressed='true'] {
   cursor: move;
   touch-action: none;
 }
+/* What a part has in place of corners: all of a side, with a bar in the middle of it to see. */
+#handles .side-grip {
+  position: absolute;
+  cursor: ew-resize;
+}
+#handles .side-grip:is([data-side='left'], [data-side='right']) {
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  margin: 0 -12px;
+}
+#handles .side-grip:is([data-side='top'], [data-side='bottom']) {
+  right: 0;
+  left: 0;
+  height: 24px;
+  margin: -12px 0;
+  cursor: ns-resize;
+}
+#handles [data-side='left'] {
+  left: 0;
+}
+#handles [data-side='right'] {
+  right: 0;
+}
+#handles [data-side='top'] {
+  top: 0;
+}
+#handles [data-side='bottom'] {
+  bottom: 0;
+}
+#handles .side-grip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 8px;
+  height: 40px;
+  max-height: 60%;
+  margin: auto;
+  border: 1px solid #000000;
+  background: #ffffff;
+}
+#handles .side-grip:is([data-side='top'], [data-side='bottom'])::before {
+  width: 40px;
+  max-width: 60%;
+  height: 8px;
+  max-height: none;
+}
 #handles .box:focus-visible {
   outline: 4px solid #000000;
 }
@@ -3011,6 +3058,37 @@ button.head[aria-pressed='true'] {
   border-radius: 50%;
 }
 
+/* Each layout as it lies in the format on show. */
+.layouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.layouts legend {
+  float: left;
+  width: 100%;
+}
+.layouts button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+}
+.layouts [aria-pressed='true'] {
+  border-color: var(--edge);
+}
+.layouts span {
+  position: relative;
+}
+.layouts i {
+  position: absolute;
+  border: 1px solid var(--ink);
+}
+.layouts .over {
+  background: var(--ink);
+}
 .zooms {
   display: grid;
   gap: var(--gap);
@@ -3686,6 +3764,14 @@ button.head[aria-pressed='true'] {
     height: 44px;
     margin: -22px;
   }
+  #handles .side-grip:is([data-side='left'], [data-side='right']) {
+    width: 44px;
+    margin: 0 -22px;
+  }
+  #handles .side-grip:is([data-side='top'], [data-side='bottom']) {
+    height: 44px;
+    margin: -22px 0;
+  }
   #making .piece .grip::before,
   #handles .grip::before,
   #drawing .grip::before {
@@ -3737,14 +3823,22 @@ button.head[aria-pressed='true'] {
 #waiting {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+/* Each in its part of the frame, whose sides are seen while nothing is in it. */
+#waiting div {
+  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  pointer-events: none;
+  overflow: hidden;
+  outline: 1px dashed var(--edge);
+  outline-offset: -1px;
 }
-#waiting[hidden] {
+#waiting[hidden],
+#waiting p[hidden] {
   display: none;
 }
 #waiting p {

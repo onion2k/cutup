@@ -251,6 +251,30 @@ test('each is a bar on its clip in the timeline, moved and made longer there', a
   expect(one!.y >= other!.y + other!.height || other!.y >= one!.y + one!.height).toBe(true);
 });
 
+test('one on a clip in a part of the picture is cut off there, and is pressed there alone', async ({ page }) => {
+  await begin(page, 'wide', { marks: [mark('n51', { kind: 'underline', from: [0.3, 0.3], to: [1, 0.3] })] });
+  const half = (x: number) => ({ x, y: 0, wide: 0.5, high: 1 });
+  const all = (one: ReturnType<typeof half>) => ({ wide: one, tall: one, square: one, portrait: one });
+  const [media] = (await project(page)).media;
+  const on = await marks(page);
+  await lay(
+    page,
+    [item('n101', 30, 300, { kind: 'image', media: media!.id }, { panes: all(half(0)), fit: 'cover', marks: on })],
+    [item('n102', 30, 300, { kind: 'image', media: media!.id }, { panes: all(half(0.5)), fit: 'cover' })],
+  );
+  const { drawn } = await seen(page, 120);
+  // Of a clip twice as wide as its part the line begins at 0.05 of the frame, and would go on to 0.75.
+  expect(drawn.left).toBeCloseTo(0.05, 1);
+  expect(drawn.right).toBeGreaterThan(0.48);
+  expect(drawn.right).toBeLessThan(0.502);
+  const picture = (await page.locator('#handles').boundingBox())!;
+  const press = (x: number) => page.mouse.click(picture.x + x * picture.width, picture.y + 0.3 * picture.height);
+  await press(0.6);
+  await expect(layer(page)).toHaveCount(0);
+  await press(0.4);
+  await expect(layer(page)).toHaveCount(1);
+});
+
 test('a card has none of it, and of 12 there can be no more', async ({ page }) => {
   await begin(page, 'wide', { marks: Array.from({ length: 12 }, (_, i) => mark(`n${51 + i}`)) });
   await go(page, 90);

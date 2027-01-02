@@ -24,7 +24,7 @@ import { bestOf } from '../core/going';
 import { CLOSING, isTitleOf } from '../core/cards';
 import { planOf } from '../core/plan';
 import { lengthAfter } from '../core/outcome';
-import { placesIn, waitingAt } from '../core/backdrop';
+import { placesIn } from '../core/backdrop';
 import { fill, film, firstEmpty, itemsOf, nextToFilm, stops, withTitles } from '../core/shots';
 import { addSound, withMusic, missing } from '../core/tools';
 import { unknownEffects } from '../draw/effects';
@@ -63,6 +63,7 @@ import { createMuting } from './muting';
 import { createPlaying } from './playing';
 import { createProjects, download, isBundle, type Projects } from './projects';
 import { createPreviews } from './previews';
+import { createLayouts } from './layouts';
 import { createLining } from './lining';
 import { beatsFrom } from '../core/onbeat';
 import { turnsFrom } from '../core/onturn';
@@ -380,12 +381,13 @@ const lining = createLining(editor, done);
 const toMusic = createToMusic(editor, done);
 const planning = createPlanning(editor, { say, toShot, make, cards: () => addThem(), lineUp: () => lining(false) });
 const pointing = createPointing(editor, { frame, go, say, tell });
+const layouts = createLayouts(editor, { pick: (place) => pick(place), again: () => handles.show(), say, tell });
 const inspector = createInspector(editor, {
   ...{ open: (choice: Choice) => choosers.open(choice), say },
   small: (id) => small.includes(id),
   pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
-  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, marking, frame },
+  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, marking, layouts, frame },
   shelve(id) {
     const item = findItem(editor.project, id)?.item;
     const of = item && 'media' in item.what ? item.what.media : undefined;
@@ -422,6 +424,7 @@ const handles = createHandles(editor, {
   plays: () => plays() || !!onclip.on,
   place: shaping.place,
   press: (id, at) => marking.press(id, at),
+  inside: (id) => layouts.inside(id),
 });
 const pick = (place: string) => {
   wanted = place;
@@ -944,7 +947,7 @@ document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
   event.preventDefault();
   const on = event.target as HTMLElement;
-  const place = on.closest('#picture') ? waitingAt(editor.project, frame())?.id : on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
+  const place = waiting.at(event) ?? on.closest<HTMLElement>('#rows .item')?.dataset.id; // prettier-ignore
   bring([...(event.dataTransfer?.files ?? [])], place);
 });
 

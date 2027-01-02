@@ -3,7 +3,7 @@
  * the way is multiplied by how solid it is, so that a clear edge does not darken, and what a shader wants otherwise is
  * made so for it and back again.
  */
-import { SHOT, type Pass, type Size, type Target } from './passes';
+import { SHOT, type Inside, type Pass, type Size, type Target } from './passes';
 import type { Look } from '../core/project';
 import { valuesOf, type Shader } from './shader';
 
@@ -50,7 +50,26 @@ void main() {
   vec2 p = middle + vec2(turn.x * at.x - turn.y * at.y, turn.y * at.x + turn.x * at.y);
   gl_Position = vec4(p.x / frame.x * 2.0 - 1.0, 1.0 - p.y / frame.y * 2.0, 0.0, 1.0);
 }`;
+/**
+ * What is cut off at a box, in dots of the canvas from its bottom left. Straight sides are where a dot begins or ends and never
+ * half in one, so that two that meet have each dot between them once, and nothing of what is behind is seen there.
+ */
+const INSIDE = `uniform vec4 inside;
+uniform float round_, rim;
+uniform bool cut;
+vec4 within_box(vec4 colour, float solid) {
+  if (!cut) return colour;
+  vec2 at = gl_FragCoord.xy;
+  vec2 near = min(at - inside.xy, inside.zw - at);
+  if (round_ > 0.0) {
+    vec2 past = max(round_ - near, 0.0);
+    return colour * clamp(round_ - length(past) + 0.5, 0.0, 1.0);
+  }
+  if (any(lessThan(at, inside.xy)) || any(greaterThanEqual(at, inside.zw))) return vec4(0.0);
+  return min(near.x, near.y) < rim ? vec4(solid) : colour;
+}`;
 const PLACE_FRAGMENT = `${START}
+${INSIDE}
 uniform sampler2D source;
 uniform vec2 half_;
 uniform float opacity, dot_;
@@ -63,8 +82,10 @@ void main() {
   else if (quarter == 2) uv = 1.0 - uv;
   else if (quarter == 3) uv = vec2(1.0 - uv.y, uv.x);
   else if (quarter == 4) uv.y = 1.0 - uv.y;
-  vec2 inside = half_ - abs(at);
-  colour = texture(source, uv) * opacity * clamp(min(inside.x, inside.y) / dot_ + 0.5, 0.0, 1.0);
+  vec2 from = half_ - abs(at);
+  // One that goes up to the side of its box goes all the way, though that is half way through a dot.
+  float there = clamp(min(from.x, from.y) / dot_ + (cut ? 1.0 : 0.5), 0.0, 1.0);
+  colour = within_box(texture(source, uv) * opacity * there, opacity * there);
 }`;
 /**
  * The same with its edges going on to those of the frame: right beside it just what is at the edge, and farther out more and
@@ -73,6 +94,7 @@ void main() {
  * the picture, where it would be seen, is it worked out for each dot.
  */
 const AROUND_FRAGMENT = `${START}
+${INSIDE}
 uniform sampler2D source, glow;
 uniform vec2 half_, canvas;
 uniform float opacity, around, grain, cell;
@@ -117,6 +139,7 @@ void main() {
     if (by < 1.0) its = mix(along_edge(past, far), its, by);
     colour = its * opacity * around;
   }
+  if (!rough) colour = within_box(colour, opacity);
 }`;
 /** How many dots the longer side of that small picture has at least, and how many of the frame go in one of its own at most. */
 const ROUGH = 120;
@@ -260,7 +283,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   };
 
-  function lay({ source, to, middle, half, turn, opacity, around }: Pass & { kind: 'place' }): void {
+  function lay({ source, to, middle, half, turn, opacity, around, inside }: Pass & { kind: 'place' }): void {
     const made = source === SHOT ? shot : undefined;
     const picture = made ? undefined : pictures.get(source)!;
     if (!around) onto(to);
@@ -275,7 +298,7 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     }
     const grain = (made ?? picture!).width / (half[0] * 2);
     const quarter = picture ? picture.turn / 90 : 4;
-    const its = { small, dot, frame, middle, half, turn, opacity, quarter };
+    const its = { small, dot, frame, middle, half, turn, opacity, quarter, inside };
     if (!around) return rectangle(its);
     const by = Math.min(MOST_ROUGH, Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) / ROUGH)));
     if (!glow) {
@@ -310,9 +333,11 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     /** That only the small picture of it is drawn, or how many dots of the frame go in one of that. */
     rough?: boolean;
     cell?: number;
+    /** What it is cut off at. */
+    inside?: Inside | undefined;
   }): void {
     // prettier-ignore
-    const { small, dot, frame, middle, half, turn, opacity, quarter, around, grain = 1, rough = false, cell = 1 } = its;
+    const { small, dot, frame, middle, half, turn, opacity, quarter, around, grain = 1, rough = false, cell = 1, inside } = its;
     const program = around ? rounded : place;
     gl.useProgram(program.program);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small || around ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
@@ -324,6 +349,15 @@ export function createCompositor(canvas: OffscreenCanvas): Compositor {
     gl.uniform2f(program.at('turn'), Math.cos(turn), Math.sin(turn));
     gl.uniform1f(program.at('opacity'), opacity);
     gl.uniform1i(program.at('quarter'), quarter);
+    gl.uniform1i(program.at('cut'), Number(!!inside && !rough));
+    if (inside && !rough) {
+      const { box, round = 0, rim = 0 } = inside;
+      // By the canvas and not by `dot`, as its sides are rounded.
+      const [left, top, right, bottom] = box.map((one, i) => (i % 2 ? (one / frame.height) * canvas.height : (one / frame.width) * canvas.width)) as [number, number, number, number]; // prettier-ignore
+      gl.uniform4f(program.at('inside'), left, canvas.height - bottom, right, canvas.height - top);
+      gl.uniform1f(program.at('round_'), round / dot);
+      gl.uniform1f(program.at('rim'), rim && Math.max(1, rim / dot));
+    }
     // Far enough to be past every edge of the frame, wherever it lies and however it is turned.
     const beyond = around ? 2 * (frame.width + frame.height) + Math.hypot(...middle) : 0;
     gl.uniform1f(program.at('beyond'), beyond);

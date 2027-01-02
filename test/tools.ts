@@ -166,7 +166,7 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const into = items.filter(({ zooms }) => zooms);
   if (into.length && random() < 0.5) return changeZooms(project, oneOf(random, into), random);
   const on = items.filter(({ marks }) => marks);
-  if (on.length && random() < 0.45) return changeMarks(project, oneOf(random, on), random);
+  if (on.length && random() < 0.7) return changeMarks(project, oneOf(random, on), random);
   switch (
     oneOf(random, [
       ...TOOLS.filter((name) => !MOVING.includes(name)),

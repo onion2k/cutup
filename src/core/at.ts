@@ -24,6 +24,7 @@ import {
   type Item,
   type Look,
   type Media,
+  type Pane,
   type Place,
   type Project,
   type What,
@@ -45,6 +46,8 @@ export interface Shown {
   /** How many times as large that is as it would be, where a part of it is gone in to. */
   readonly larger?: number;
   readonly fit?: Fit;
+  /** The part of the frame that it lies in, where that is not all of it. */
+  readonly pane?: Pane;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
@@ -92,9 +95,10 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
       : undefined;
   const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
   const { what, zooms, marks } = item;
+  const pane = item.panes?.[shape];
   const file = (zooms ?? marks) && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
-  const zoomed = zoomedAt(zooms, stands, file, FRAMES[shape], into);
-  const drawn = marksOn(marks, zoomed ? { ...stands, ...zoomed } : stands, size, file, FRAMES[shape], into);
+  const zoomed = zoomedAt(zooms, stands, file, FRAMES[shape], into, pane);
+  const drawn = marksOn(marks, zoomed ? { ...stands, ...zoomed } : stands, size, file, FRAMES[shape], into, pane);
   return {
     item: item.id,
     what: item.what,
@@ -103,6 +107,7 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
     place: stands.place,
     ...zoomed,
     ...(fit ? { fit } : {}),
+    ...(pane ? { pane } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
     ...(drawn ? { marks: drawn } : {}),

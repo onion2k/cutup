@@ -116,7 +116,7 @@ export function createZooming(
             long.show(its.lasts / RATE);
             const seen = liesAt(project, id, item.at + thereFrom(its))?.shown;
             const file = 'media' in item.what ? project.media.find((one) => 'media' in item.what && one.id === item.what.media) : undefined; // prettier-ignore
-            const larger = seen && file ? dotsAt(item, its, { kind: item.what.kind, ...seen }, file, FRAMES[project.frame]) : 1; // prettier-ignore
+            const larger = seen && file ? dotsAt(item, its, { kind: item.what.kind, ...seen }, file, FRAMES[project.frame], seen.pane) : 1; // prettier-ignore
             soft.hidden = larger <= SOFT;
             if (!soft.hidden) soft.textContent = `Here it is ${larger.toFixed(1)} times as large as it was made, and will look soft.`; // prettier-ignore
           },

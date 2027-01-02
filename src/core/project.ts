@@ -275,6 +275,14 @@ export interface Mark extends Moment {
   readonly colour?: Colour;
   readonly wide?: 'thin' | 'thick';
 }
+/** A box in the frame, in parts of it from the left and from the top. */
+export interface Pane {
+  readonly x: number;
+  readonly y: number;
+  readonly wide: number;
+  readonly high: number;
+}
+export type Panes = { readonly [shape in FrameId]: Pane };
 
 /** What is on one layer for a while. A sound has a place, an opacity and effects too, which nothing reads. */
 export interface Item {
@@ -287,6 +295,8 @@ export interface Item {
   readonly fit?: Fit;
   /** Those shapes in which it lies otherwise. See `placeIn`, by which alone it is asked where it is. */
   readonly shapes?: { readonly [key in FrameId]?: Own };
+  /** The part of the frame that it is laid in as if that were all of it, one for each shape, and cut off at. See `panes.ts`. */
+  readonly panes?: Panes;
   readonly opacity: Varying;
   readonly volume: Varying;
   readonly fades?: Fades;

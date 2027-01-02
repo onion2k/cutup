@@ -5,6 +5,7 @@ import { add, addCard, change, findItem, idOf, setFrame, setSpeed, split, trimSt
 import { addMark, markIn, pressed, removeMark, setMark, type Drawn } from '../src/core/marks';
 import type { FrameId, Item, Mark, Project } from '../src/core/project';
 import { FRAMES } from '../src/core/project';
+import { layOut, membersOf } from '../src/core/panes';
 import { readProject, writeProject } from '../src/core/reading';
 import { stillsIn } from '../src/core/stills';
 import { soundApart } from '../src/core/tools';
@@ -159,6 +160,20 @@ describe('that it points at the same thing', () => {
           const [x, y] = [place.x * whole.width, place.y * whole.height];
           expect(tipFrom(next, 30, place.turn ? [x, y + far] : [x + far, y]), `${frame} ${fit}`).toBeLessThan(4);
         }
+  });
+  it('in its part of the picture, where it is cut off, and in a zoom there', () => {
+    const { project, id } = clip();
+    const beside = layOut(marked(project, id, { ...ARROW, to: [0.6, 0.5] }), id, 'beside');
+    const insideAt = (on: Project, frame: number) => shownAt(on, frame).marks!.map((one) => 'strokes' in one && one.inside); // prettier-ignore
+    // The left half of 1920 by 1080, which a clip as high as that covers: its middle is at 480, and a tenth of it is 192.
+    expect(insideAt(beside, 30)).toEqual([[0, 0, 960, 1080], [0, 0, 960, 1080]]); // prettier-ignore
+    expect(tipFrom(beside, 30, [672, 540])).toBeLessThan(4);
+    // A quarter of it at each side of what is pointed at, so that this is in the middle of its part.
+    const zoomed = addZoom(beside, id, 0, [0.35, 0.25, 0.5, 0.5]);
+    expect(tipFrom(zoomed, 40, [480, 540])).toBeLessThan(4);
+    expect(insideAt(zoomed, 40)).toEqual(insideAt(beside, 30));
+    const [member] = membersOf(beside, id).slice(-1);
+    expect(addMark(beside, member!.id, 0, ARROW)).toBe(beside);
   });
   it('before, in and after a zoom, as thick as it was', () => {
     const { project, id } = clip();

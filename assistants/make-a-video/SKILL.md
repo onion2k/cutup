@@ -83,6 +83,7 @@ Captions are only of what is heard. Here the words are on cards.
 - **Pictures with clear edges** (cut-outs) are on black. Once all the times are final: `files` with `plain`, then the edit `background` with that file.
 - **Captions lie over the picture.** They are low in the frame, from 0.56 of its height in `tall` and 0.82 in the others. Have a picture that does not fill the frame end above that: in `tall`, `place` with `size: 0.75` and `y: 0.35`.
 - **A clip in a shape unlike its own** is whole, and small, with its edges carried on round it. Look at each shape that is to be saved. Of somebody who is filmed, `place` with `fit: cover` may be better: it fills the frame, and cuts the rest off.
+- **Two to four clips in one picture** are a `layout` of one of them, which makes an empty place for each of the others, and `fill` puts a file in each. They fill their part, so what is at the sides of a clip may be cut off: look at it, and move it in its part with `place`. Only the first is heard. `reveal` shows the second over the first little by little, for before and after.
 - **A picture that stays for long** is dull. Have it move, with the edit `movement`, or use two.
 - **A screen in which nobody can read anything**, above all in `tall`. Go in to what matters with the edit `zoom`, for 3 s or longer. Its box is in the picture itself and not in the frame, from 0 to 1, and is right in every shape. One that is less than a second after another goes straight there.
 
