@@ -24,6 +24,12 @@ test('a picture with nothing round it, and captions over it, are said, and not o
   expect(none.drawn.join(' ')).not.toMatch(/black|captions/);
   expect(none.said.join(' ')).not.toMatch(/black|captions/);
 
+  // One in a frame has the background round it, and that is not black.
+  await page.locator('#timeline .item').first().click();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.getByRole('group', { name: 'Frame round it' }).getByRole('button', { name: 'Browser' }).click();
+  expect((await found()).drawn.join(' ')).not.toMatch(/black/);
+
   // The clip is under it for its words alone, too small to be seen.
   const small = { place: { x: 0.02, y: 0.02, size: 0.02, turn: 0 } };
   await lay(page, [item('n50', 0, 30, video(clip!), small)], [item('n51', 0, 30, { kind: 'image', media: round! })]);

@@ -8,7 +8,7 @@
  */
 import { cuesHeard } from './cues';
 import { heardIn, layersAt, captionShown, type Seen } from './at';
-import { backdropsIn, emptyIn, isWaiting, placesIn, type Stretch } from './backdrop';
+import { backdropShown, backdropsIn, emptyIn, isWaiting, placesIn, type Stretch } from './backdrop';
 import { captionsIn } from './captions';
 import { cardOf, filesOfCards } from './cards';
 import { isOffered } from './fitting';
@@ -144,12 +144,15 @@ export function momentsOf(project: Project): readonly Moment[] {
       if (to <= from) return [];
       const said = captions.find(({ at, ends }) => at < to && ends > from);
       const at = Math.floor((Math.max(from, said?.at ?? from) + Math.min(to, said?.ends ?? to) - 1) / 2);
-      const all = layersAt(project, at);
+      const on = layersAt(project, at);
+      // What is behind one in a part of the frame is seen round it, and is not black.
+      const behind = backdropShown(project, at);
       const one = captionShown(project, at);
       return [
         {
-          ...{ at, all },
-          alone: all.filter((seen) => 'one' in seen && seen.one.item === item.id),
+          at,
+          all: [...(behind ? [{ layer: 'backdrop', one: behind }] : []), ...on],
+          alone: on.filter((seen) => 'one' in seen && seen.one.item === item.id),
           // As it lies once it has come.
           ...(one
             ? { caption: { layer: 'captions', one: { ...one, arriving: undefined, following: undefined } } }

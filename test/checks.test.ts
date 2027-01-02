@@ -14,6 +14,7 @@ import {
 import { add, change, idOf } from '../src/core/edits';
 import { addShot } from '../src/core/script';
 import { lengthOf, PARTS, USUAL_PLACE, type Item, type Project } from '../src/core/project';
+import { setMount } from '../src/core/mounting';
 import { letBe, lookAgain } from '../src/core/letting';
 import { addPart, setPart, spare } from '../src/core/plan';
 import { film, setShot } from '../src/core/shots';
@@ -194,6 +195,13 @@ describe('what is worth a look before it is saved', () => {
     const [moment] = momentsOf(captioned);
     expect(moment!.at).toBe(49);
     expect(moment!.caption).toBeDefined();
+  });
+  it('is drawn with the background behind a clip in a part of the frame, or nothing round it would be black', () => {
+    const clip = add(project, PICTURES, { media: long }, 0);
+    const layers = (from: Project) => momentsOf(from).map(({ all, alone }) => [all.map(({ layer }) => layer), alone.length]); // prettier-ignore
+    expect(layers(clip)).toEqual([[[PICTURES], 1]]);
+    const id = clip.layers.flatMap(({ items }) => items)[0]!.id;
+    expect(layers(setMount(clip, id, 'browser'))).toEqual([[['backdrop', PICTURES], 1]]);
   });
   it('is what a drawing shows: a caption over a picture, and black round one', () => {
     const [yes, no] = [true, false];
