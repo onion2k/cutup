@@ -20,8 +20,13 @@ export function setMount(project: Project, id: string, kind: MountKind | 'none')
   if (kind === (item.mount?.kind ?? 'none')) return project;
   if (kind !== 'none') return written(project, inFrame(project, { ...item, mount: { ...item.mount, kind } }));
   const bare = without(item, 'mount');
-  // What somebody has put elsewhere stays there, and what came with the frame goes with it.
-  return written(project, Object.values(item.panes!).every(isOwn) ? inPane(project, bare, undefined, true) : bare);
+  // What somebody has put elsewhere stays there, and what came with the frame goes with it. Its effects stay, whatever they are of.
+  return written(
+    project,
+    Object.values(item.panes!).every(isOwn)
+      ? { ...inPane(project, bare, undefined, true), effects: item.effects }
+      : bare,
+  );
 }
 /** What stands in the address of a browser, or nothing. Of any other frame there is none to say. */
 export function setAddress(project: Project, id: string, text: string): Project {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { again, USUALLY } from '../src/core/again';
 import { seenAt, type Shown } from '../src/core/at';
 import { backdropsIn } from '../src/core/backdrop';
-import { add, addCard, addMedia, change, findItem, idOf } from '../src/core/edits';
+import { add, addCard, addMedia, change, findItem, idOf, setEffects } from '../src/core/edits';
 import { setAddress, setMount, whyNoMount } from '../src/core/mounting';
 import { mountOn, MOUNTS, nameOfMount, NEUTRAL, shapesOfMount } from '../src/core/mounts';
 import { layOut, layoutOf, setSide, whyNot } from '../src/core/panes';
@@ -258,6 +258,11 @@ describe('how it is drawn', () => {
     expect(shapesOfMount(shownIn(setMount(project, id, 'plain'), id).mount!, FRAMES.wide)).toHaveLength(1);
     const other = { ...its, pack: { colours: { paper: '#000000', ink: '#ffffff', accent: '#ff0000', second: '#00ff00', subject: '#0000ff' }, fonts: {}, always: {} } }; // prettier-ignore
     expect(shownIn(other, id)).toEqual(shownIn(its, id));
+  });
+  it('leaves the effects of a clip as they are, also one by which it was shown little by little', () => {
+    const shown = setEffects(project, id, [{ id: 'Reveal', settings: {}, strength: 1 }]);
+    expect(itemOf(shown, id).effects).toHaveLength(1);
+    expect(setMount(setMount(shown, id, 'phone'), id, 'none').layers).toEqual(shown.layers);
   });
   it('leaves a clip that has none as it was', () => {
     const plain = change(project, id, { opacity: 0.5 });

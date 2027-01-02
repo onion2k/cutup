@@ -345,7 +345,9 @@ function shoot(project: Project, random: Random): Done {
     const isLaid = waits && (!inOrder(project) || lineUp(project, { cards: false }) !== project);
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
     const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
-    if (!isLaid && title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
+    // A title that somebody gave to the hook is a part of it.
+    if (!isLaid && title && !hooks.includes(title) && hooks.some((one) => one.at > title.at))
+      return 'the title is there before the hook is over';
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
       return `the shots are in the order ${places.join()}`;
@@ -658,7 +660,7 @@ function laidOut(project: Project, random: Random): Done {
       if (!now && !(isEmpty(one) && before.includes(one))) return `${one.id} is gone`;
       if (!now) continue;
       if (now.at !== one.at || now.lasts !== one.lasts || !same(now.what, one.what)) return `${one.id} was changed`;
-      if (!before.includes(one) && !same({ ...now, transition: 0 }, { ...one, transition: 0 })) return `${one.id} is in no layout with it, and was changed`; // prettier-ignore
+      if (!before.includes(one) && !isDeepStrictEqual({ ...now, transition: 0 }, { ...one, transition: 0 })) return `${one.id} is in no layout with it, and was changed`; // prettier-ignore
     }
     const made = all(next).filter((one) => !all(project).some((other) => other.id === one.id));
     if (files.length > many || made.some((one) => !isEmpty(one)) || made.length > many - 1) return 'not as many as it has places'; // prettier-ignore
