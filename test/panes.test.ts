@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { layersAt, seenAt, type Shown } from '../src/core/at';
 import { backdropsIn, emptyIn, waitingIn } from '../src/core/backdrop';
+import { moveAll } from '../src/core/blocks';
 import { checksOf } from '../src/core/checks';
-import { add, addCard, addLayer, addMedia, change, findItem, idOf, move, remove, setFrame, setJoin, split } from '../src/core/edits'; // prettier-ignore
-import { coverAll, hasRim, isLoose, layOut, layoutOf, LAYOUTS, membersOf, movePane, setSide, whyNot, type LayoutId } from '../src/core/panes'; // prettier-ignore
+import { add, addCard, addLayer, addMedia, change, findItem, idOf, move, put, remove, setFrame, setJoin, split, trimEnd } from '../src/core/edits'; // prettier-ignore
+import { coverAll, hasRim, isLoose, layOut, layoutOf, LAYOUTS, membersOf, movePane, setSide, trimTogether, whyNot, withTheirs, type LayoutId } from '../src/core/panes'; // prettier-ignore
 import { endOf, FRAMES, type FrameId, type Item, type Pane, type Project } from '../src/core/project';
 import { readProject, writeProject } from '../src/core/reading';
 import { placed } from '../src/core/shapes';
@@ -338,4 +339,50 @@ it('a layout that is on already changes nothing, in whatever order an item says 
   const next = layOut(project, id, 'corner');
   const turned = { ...next, layers: next.layers.map((one) => ({ ...one, items: one.items.map((its) => Object.fromEntries(Object.entries(its).reverse()) as unknown as typeof its) })) }; // prettier-ignore
   expect(layOut(turned, id, 'corner')).toBe(turned);
+});
+
+describe('a clip of a layout that is moved or trimmed', () => {
+  /** Two side by side from 0 to 300, the second of them named. */
+  const two = () => {
+    const { project, id, long, short } = clip();
+    const on = layOut(project, id, 'beside');
+    const [place] = empties(on);
+    const full = fill(on, place!.id, long);
+    return { project: full, id, other: membersOf(full, id)[1]!.id, short };
+  };
+  const spans = (project: Project, ...ids: string[]) => ids.map((id) => [itemOf(project, id).at, endOf(itemOf(project, id))]); // prettier-ignore
+
+  it('takes along the other, whichever of the two it is', () => {
+    const { project, id, other } = two();
+    expect(withTheirs(project, [id])).toEqual([id, other]);
+    expect(withTheirs(project, [other])).toEqual([other, id]);
+    const moved = moveAll(project, withTheirs(project, [id]), 50);
+    sound(moved);
+    expect(spans(moved, id, other)).toEqual([[50, 350], [50, 350]]); // prettier-ignore
+  });
+  it('leaves one that is there for longer, and one that is in no layout', () => {
+    const { project, id, other } = two();
+    const short = trimEnd(project, other, 200);
+    expect(withTheirs(short, [other])).toEqual([other]);
+    expect(withTheirs(short, [id])).toEqual([id, other]);
+    const { project: alone, id: one } = clip();
+    expect(withTheirs(addCard(alone, 'strip', 30), [one])).toEqual([one]);
+  });
+  it('has both begin and end where it does, and one that ended elsewhere stay', () => {
+    const { project, id, other } = two();
+    expect(spans(trimTogether(project, id, 'start', 40), id, other)).toEqual([[40, 300], [40, 300]]); // prettier-ignore
+    expect(spans(trimTogether(project, other, 'end', 240), id, other)).toEqual([[0, 240], [0, 240]]); // prettier-ignore
+    const short = trimEnd(project, other, 200);
+    expect(spans(trimTogether(short, id, 'end', 240), id, other)).toEqual([[0, 240], [0, 200]]); // prettier-ignore
+    expect(trimTogether(project, id, 'end', 300)).toBe(project);
+  });
+  it('is no farther than its own file goes, and the other goes no farther than that', () => {
+    const { project, id, other, short } = two();
+    const less = trimTogether(project, id, 'end', 30);
+    // Two seconds of one, beside something that could go on for ten.
+    const { item, layer } = findItem(less, other)!;
+    const brief = put(less, { [layer.id]: [{ ...item, what: { ...item.what, media: short } as Item['what'] }] });
+    expect(spans(trimTogether(brief, other, 'end', 200), id, other)).toEqual([[0, 60], [0, 60]]); // prettier-ignore
+    expect(spans(trimTogether(brief, id, 'end', 200), id, other)).toEqual([[0, 200], [0, 60]]); // prettier-ignore
+  });
 });

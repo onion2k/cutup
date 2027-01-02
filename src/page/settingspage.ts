@@ -21,6 +21,7 @@ const KEYS = [
   ['Ctrl or Cmd, Shift and arrows', 'Choose what is beside it too'],
   ['Ctrl or Cmd, and A', 'Choose all'],
   ['Shift and arrows', 'Move an item'],
+  ['Alt or Option, and a drag', 'Move or trim one clip of a layout without the others'],
   ['S', 'Split at the line'],
   ['[ and ]', 'Begin or end at the line'],
   ['P', 'Punch in at the line, and with Shift out again'],

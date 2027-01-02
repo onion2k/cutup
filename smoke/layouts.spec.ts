@@ -231,3 +231,38 @@ test('its sides are numbers in the settings, and None waits until one clip is le
   await expect(page.getByText('There are 2 clips in this layout. Delete one of them first.')).toBeVisible();
   expect((await panes(page)).filter(Boolean)).toHaveLength(2);
 });
+
+test('one that is dragged or trimmed on the timeline takes the other along, but not with Alt held', async ({
+  page,
+}) => {
+  await begin(page);
+  await choice(page, 'Side by side').click();
+  const spans = async () =>
+    (await project(page)).layers.flatMap(({ items }) => items.map(({ at, lasts }) => [at, lasts]));
+  const drag = async (from: number, by: number) => {
+    const on = (await its(page, 1).boundingBox())!;
+    const y = on.y + on.height / 2;
+    await page.mouse.move(on.x + (from < 0 ? on.width + from : from), y);
+    await page.mouse.down();
+    await page.mouse.move(on.x + (from < 0 ? on.width + from : from) + by, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await expect(page.locator('#timeline .item')).toHaveCount(2);
+  const [was] = await spans();
+  await drag(60, 90);
+  let [a, b] = await spans();
+  expect(a).toEqual(b);
+  expect(a![0]).toBeGreaterThan(was![0]!);
+  await undo(page).click();
+  expect(await spans()).toEqual([was, was]);
+  await drag(-3, -90);
+  [a, b] = await spans();
+  expect(a).toEqual(b);
+  expect(a![1]).toBeLessThan(was![1]!);
+  await undo(page).click();
+  await page.keyboard.down('Alt');
+  await drag(60, 90);
+  await page.keyboard.up('Alt');
+  [a, b] = await spans();
+  expect(a).not.toEqual(b);
+});
