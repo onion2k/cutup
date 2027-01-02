@@ -7,6 +7,7 @@ import { backdropsIn } from './backdrop';
 import { filesOfCards, isTitleOf } from './cards';
 import { lasting, put, without } from './edits';
 import { endOf, USUAL_PLACE, type Item, type Media, type Project, type Shot, type What } from './project';
+import { withThese } from './recordings';
 import { withScript } from './script';
 import { mainOf, stretches } from './shots';
 
@@ -78,11 +79,11 @@ export function again(project: Project, keeps: Keeps): Project {
       if (what.kind === 'title' && !keeps.words && isTitleOf(what, 'title')) {
         const { picture, ...card } = what;
         all.push({ ...item, what: { ...card, text: '', ...(picture && left.has(picture) ? { picture } : {}) } });
-      } else if (isLeft(what)) all.push(item);
+      } else if (isLeft(what)) all.push(withThese(project, item, (id) => left.has(id)));
       else {
         const [before, last] = [items[i - 1], all.at(-1)];
         if (before && last && goesOn(before, item)) all[all.length - 1] = lasting(last, endOf(item) - last.at);
-        else all.push({ ...without(item, 'fades', 'zooms', 'marks'), what: { kind: 'empty', of: what.kind === 'image' ? 'image' : 'video' } }); // prettier-ignore
+        else all.push({ ...without(item, 'fades', 'zooms', 'marks', 'recordings'), what: { kind: 'empty', of: what.kind === 'image' ? 'image' : 'video' } }); // prettier-ignore
       }
     });
     return all;

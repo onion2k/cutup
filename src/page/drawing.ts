@@ -22,6 +22,8 @@ export interface Looks {
   readonly begins?: Ends;
   /** All that is not in the box is darker. */
   readonly darkens?: true;
+  /** How many times as wide as it is high a box is always to be, where both are in parts of the clip. */
+  readonly form?: () => number;
   /** Whether it is large enough to be one. */
   readonly holds: (ends: Ends) => boolean;
 }
@@ -49,6 +51,14 @@ function moved([a, b]: Ends, by: Spot): Ends {
   const far = [0, 1].map((i) => Math.max(-Math.min(a[i]!, b[i]!), Math.min(1 - Math.max(a[i]!, b[i]!), by[i]!))) as [number, number]; // prettier-ignore
   return [[a[0] + far[0], a[1] + far[1]], [b[0] + far[0], b[1] + far[1]]]; // prettier-ignore
 }
+/** The same box from its first corner, as large as either side of it asks for, in that form and in the picture. */
+function formed([from, to]: Ends, form: number): Ends {
+  const a = from.map(within) as unknown as Spot;
+  const [right, down] = [to[0] >= a[0], to[1] >= a[1]];
+  const [most, tall] = [right ? 1 - a[0] : a[0], down ? 1 - a[1] : a[1]];
+  const wide = Math.min(Math.max(Math.abs(to[0] - a[0]), Math.abs(to[1] - a[1]) * form), most, tall * form);
+  return [a, [a[0] + (right ? wide : -wide), a[1] + ((down ? wide : -wide) / form)]]; // prettier-ignore
+}
 /** The same larger by as much at each side, or smaller, and of the same form. */
 function grown([a, b]: Ends, by: number, line: boolean): Ends {
   const [wide, high] = [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
@@ -68,6 +78,7 @@ export function openDrawing({
   line,
   begins = MIDDLE,
   darkens,
+  form,
   holds,
   frame,
   lies,
@@ -146,11 +157,12 @@ export function openDrawing({
     const go = (at: Spot): Ends => {
       if (was && corner && line) return withEnd(was, corner, at);
       // What is taken hold of by a corner goes by the one across from it.
+      const as = (ends: Ends) => (form ? formed(ends, form()) : ends);
       if (was && corner) {
         const [[left, top], [right, low]] = endsFrom(boxFrom(...was));
-        return [[corner[0] === '1' ? left : right, corner[1] === '1' ? top : low], at];
+        return as([[corner[0] === '1' ? left : right, corner[1] === '1' ? top : low], at]);
       }
-      return was && target === box ? moved(was, [at[0] - from[0], at[1] - from[1]]) : [from, at];
+      return was && target === box ? moved(was, [at[0] - from[0], at[1] - from[1]]) : as([from, at]);
     };
     const listening = new AbortController();
     const { signal } = listening;

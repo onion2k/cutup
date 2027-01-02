@@ -3,6 +3,7 @@
  * changes no video. What a project already uses stays, whether the pack has it or not. Files come over by ids that whoever
  * asks has made ready, as they are to be known elsewhere before a project has them.
  */
+import { filesOf } from './project';
 import { MOST_MEDIA, type Media, type Project } from './project';
 import { gradeOf } from './grading';
 import { hadFrom, isReady, mapped, nextId, packOf, type Pack, type Packed, type Ready } from './pack';
@@ -21,7 +22,7 @@ function withFiles(project: Project, packed: Packed, ready: Ready): Pick<Project
   return media.length > MOST_MEDIA ? undefined : { media, made: Math.max(project.made, ...fresh.map(({ id }) => Number(id.slice(1)))) }; // prettier-ignore
 }
 const usedIn = ({ layers }: Project): ReadonlySet<string> =>
-  new Set(layers.flatMap(({ items }) => items.flatMap(({ what }) => ('media' in what ? what.media : what.kind === 'title' ? (what.picture ?? []) : [])))); // prettier-ignore
+  new Set(layers.flatMap(({ items }) => items.flatMap((item) => (item.what.kind === 'title' ? (item.what.picture ?? []) : filesOf(item))))); // prettier-ignore
 /** As text, whatever order its keys are in, as those of a project that was kept and read again are in another. */
 const written = (value: unknown): string =>
   JSON.stringify(value, (_, its: unknown) =>

@@ -145,6 +145,14 @@ describe('a caption that is changed', () => {
     expect(core.addCaption(start, 40)).toBeUndefined();
     expect(timed(core.addCaption(start, 200)!.project)).toContain(' 20000-26000');
     expect(core.addCaption(start, 400)).toBeUndefined();
+    // A voice and music on layers of their own, with the music in front: it is the voice that says it.
+    const sounds = edits.addLayer(edits.addLayer(edits.addLayer(empty, 'picture'), 'sound'), 'sound');
+    const [voice, music] = sounds.layers.filter(({ kind }) => kind === 'sound').slice(-2).map(({ id }) => id) as [string, string]; // prettier-ignore
+    const both = edits.add(edits.add(sounds, voice, { media: song }, 0), music, { media: long }, 0);
+    const under = { ...both, layers: both.layers.map((one) => (one.id === music ? { ...one, under: 0.25 } : one)) };
+    expect(core.addCaption(under, 10)?.which.media ?? 'none').toBe(song);
+    const told = { ...both, media: both.media.map((one) => (one.id === song ? { ...one, voice: { by: 'heart', parts: [] } } : one)) }; // prettier-ignore
+    expect(core.addCaption(told, 10)?.which.media ?? 'none').toBe(song);
   });
   it('is read as no longer than one can be', () => {
     const captions = [{ says: 'a'.repeat(300), from: 0, to: 100 }];

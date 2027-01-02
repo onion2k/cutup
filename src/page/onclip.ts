@@ -20,6 +20,8 @@ export interface Drawable extends Looks {
   readonly change?: (from: Project, ends: Ends) => Project;
   /** Something new has been drawn. */
   readonly put?: (ends: Ends) => void;
+  /** The project in which all of the clip is to be seen, where that is more than one with no zooms. */
+  readonly bare?: (project: Project) => Project;
   /** The same as it is to be seen while that is still to be put in. */
   readonly seen?: (project: Project, ends: Ends) => Project;
 }
@@ -83,7 +85,7 @@ export function createOnClip(
   /** Whether what it is drawn on is still there to be seen, and is what is chosen. */
   const stands = (its: Drawable) => {
     const { chosen, project } = editor;
-    return !plays() && chosen?.kind === 'item' && chosen.id === its.id && !chosen.also && !!liesAt(project, its.id, frame()) && (!its.one || !!its.now(project)); // prettier-ignore
+    return !plays() && chosen?.kind === 'item' && chosen.id === its.id && !chosen.also && !!liesAt(its.bare?.(project) ?? project, its.id, frame()) && (!its.one || !!its.now(project)); // prettier-ignore
   };
   const draw = async (its: Drawable) => {
     const { openDrawing } = await import('./drawing');
@@ -91,7 +93,7 @@ export function createOnClip(
     drawing = openDrawing({
       ...its,
       frame: () => FRAMES[editor.project.frame],
-      lies: () => liesAt(editor.project, its.id, frame())!.pass,
+      lies: () => liesAt(its.bare?.(editor.project) ?? editor.project, its.id, frame())!.pass,
       now: () => its.now(editor.project),
       to(ends) {
         if (its.one) {
@@ -119,7 +121,7 @@ export function createOnClip(
     },
     plain(project) {
       if (!now) return project;
-      const all = unzoomed(project, now.id);
+      const all = unzoomed(now.bare?.(project) ?? project, now.id);
       return fresh && now.seen ? now.seen(all, fresh) : all;
     },
     open(what, at) {

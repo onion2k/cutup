@@ -30,6 +30,7 @@ import {
   type What,
 } from './project';
 import { mountOn, type Mounted } from './mounts';
+import { seenIn } from './recordings';
 import { placeIn } from './shapes';
 import { sitsOf, type Sitting } from './sitting';
 import { settingsAt, valueAt, type Varying } from './varying';
@@ -81,12 +82,14 @@ function secondsInto(what: What, into: number, media: readonly Media[]): number 
   if (!('speed' in what)) return into / RATE;
   const its = media.find(({ id }) => id === what.media)?.lasts ?? 0;
   // Past the end of its file its last frame is held.
-  return Math.min(its, what.from + (into + 0.5) * what.speed) / (RATE * PARTS) + OVER;
+  // Before its start, where it was begun later than what it is another recording of, its first is.
+  return Math.max(0, Math.min(its, what.from + (into + 0.5) * what.speed)) / (RATE * PARTS) + OVER;
 }
 
 /** `comes` is for how many frames it becomes what is seen, before which its words are not to be missed, and `goes` the same as it ends. */
-function shown(item: Item, frame: number, project: Project, comes: number, goes: number): Shown {
+function shown(one: Item, frame: number, project: Project, comes: number, goes: number): Shown {
   const { media, frame: shape } = project;
+  const item = seenIn(project, one);
   const into = frame - item.at;
   const now = (varying: Varying) => valueAt(varying, into);
   const { place, fit } = placeIn(item, shape);

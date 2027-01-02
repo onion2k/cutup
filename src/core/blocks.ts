@@ -2,6 +2,7 @@
  * Several items at once, kept as they are to each other: moved, copied, and put down again. What was one after another
  * stays so, and what was seen while something was heard still is, on however many layers they are.
  */
+import { withThese } from './recordings';
 import { unpictured } from './cards';
 import { among, findItem, lasting, put } from './edits';
 import { endOf, suits, type Item, type Layer, type Project } from './project';
@@ -83,7 +84,7 @@ const whatIsLeft = (project: Project, all: Copied): Copied =>
   all.flatMap((one) => {
     const { what } = one.item;
     const there = (media: string | undefined) => project.media.some(({ id }) => id === media);
-    if (what.kind !== 'title') return !('media' in what) || there(what.media) ? [one] : [];
+    if (what.kind !== 'title') return !('media' in what) || there(what.media) ? [{ ...one, item: withThese(project, one.item, there) }] : []; // prettier-ignore
     if (!what.picture || there(what.picture)) return [one];
     return [{ ...one, item: { ...one.item, what: unpictured(what) } }];
   });

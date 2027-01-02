@@ -9,6 +9,7 @@ import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, typ
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { allMarks, movePoints } from '../core/motion';
 import { marksSeen, setMark } from '../core/marks';
+import { seenIn, seenOf } from '../core/recordings';
 import { setZoom, zoomsOf } from '../core/zoom';
 import { hasSound } from '../core/tools';
 import { beatsOn, type Beat } from '../core/onbeat';
@@ -329,10 +330,10 @@ export function createTimeline(around: Around): Timeline {
       marks.set(item.at + frames[k]!, one);
       return one;
     }); // prettier-ignore
-    const zooms = zoomsOf(item).map(({ id }, k) => bar(item, 'zoom', id, `Zoom ${k + 1}`));
+    const zooms = zoomsOf(seenIn(project, item)).map(({ id }, k) => bar(item, 'zoom', id, `Zoom ${k + 1}`));
     /** When each row of them is free again, as those that are there at once lie over each other. */
     const free: number[] = [];
-    const drawn = marksSeen(item).map(({ id, kind, at, lasts }, k) => {
+    const drawn = marksSeen(seenIn(project, item)).map(({ id, kind, at, lasts }, k) => {
       const one = bar(item, 'drawn', id, `${kind[0]!.toUpperCase()}${kind.slice(1)} ${k + 1}`);
       const first = free.findIndex((end) => end <= at);
       const row = first < 0 ? free.length : first;
@@ -345,7 +346,7 @@ export function createTimeline(around: Around): Timeline {
   /** One of the zooms of an item, or of what is drawn on it, as a bar for as long as it is there. */
   const bar = (item: Item, kind: 'zoom' | 'drawn', id: string, called: string) => {
     const now = () => {
-      const held = findItem(editor.project, item.id)?.item;
+      const held = seenOf(editor.project, item.id);
       const one = (kind === 'zoom' ? held?.zooms : held?.marks)?.find((one) => one.id === id);
       return one && { at: held!.at + one.at, ends: held!.at + one.at + one.lasts };
     };
@@ -455,7 +456,14 @@ export function createTimeline(around: Around): Timeline {
           const canvas = shown.get(`item ${item.id}`)?.querySelector('canvas');
           if (!canvas) continue;
           const [at, lasts] = [item.at * scale, item.lasts * scale];
-          drawStrip(canvas, item, scale, Math.max(0, left - at), Math.min(lasts, right - at), strip);
+          drawStrip(
+            canvas,
+            seenIn(editor.project, item),
+            scale,
+            Math.max(0, left - at),
+            Math.min(lasts, right - at),
+            strip,
+          );
         }
       }
     });

@@ -3,9 +3,10 @@
  * there, and where that puts the picture is worked out for each frame, on top of where it is anyway. So the same box is right in
  * every shape of frame, and what moves already goes on moving beneath it.
  */
-import { findItem, put, without } from './edits';
+import { findItem, put } from './edits';
 import { inSight, momentAt, newMoment, over, timed } from './moments';
 import { MOST_ZOOMS, RATE, type Box, type Item, type Project, type Zoom } from './project';
+import { seenIn, withOwn } from './recordings';
 import {
   ALL,
   boxOf,
@@ -65,7 +66,7 @@ interface View {
   readonly from: Spot;
 }
 /** What has a box whole in the pane, as large as goes and in its middle, or as near to that as leaves nothing beside the picture where there was nothing. */
-function viewOf(laid: Laid, box: Box | undefined, room: Sides, middle: Spot, part: boolean): View {
+export function viewOf(laid: Laid, box: Box | undefined, room: Sides, middle: Spot, part: boolean): View {
   const rests: Spot = [laid.middle[0] - middle[0], laid.middle[1] - middle[1]];
   if (!box) return { larger: 1, from: rests };
   const { half, turn } = laid;
@@ -137,11 +138,13 @@ export function zoomedAt(
 
 const pictured = (project: Project, id: string) => {
   const found = findItem(project, id);
-  return found && found.layer.kind === 'picture' && canZoom(found.item) ? found : undefined;
+  return found && found.layer.kind === 'picture' && canZoom(found.item)
+    ? { item: seenIn(project, found.item) }
+    : undefined;
 };
 const withZooms = (project: Project, id: string, zooms: readonly Zoom[]): Project => {
   const { item, items, layer } = findItem(project, id)!;
-  const next: Item = zooms.length ? { ...item, zooms } : without(item, 'zooms');
+  const next = withOwn(project, item, 'zooms', zooms);
   return put(project, { [layer.id]: items.map((one) => (one === item ? next : one)) });
 };
 /** The zoom that is there at a frame of the video. */

@@ -37,6 +37,8 @@ import {
   MOST_SHOTS,
   MOST_ZOOMS,
   overlapAt,
+  PARTS,
+  RATE,
   SPEEDS,
   suits,
   SPARED,
@@ -62,9 +64,11 @@ import { valueAt } from './varying';
 import { addMark, canMark, endsOf, MARKS, marksSeen, removeMark, setMark, WIDTHS } from './marks';
 import { momentAt } from './moments';
 import { LAYOUT_NAMES, layOut, membersOf, setSide, sidesOf, whyNot, type LayoutId, type Side } from './panes';
-import type { Ends } from './spots';
+import { boxOf, type Ends } from './spots';
 import { setAddress, setMount, whyNoMount } from './mounting';
 import { MOUNTS } from './mounts';
+import { crop, partIn } from './cropping';
+import { addRecording, removeRecording, seenIn, setRecordingBy, shapesOf, whyNoRecording } from './recordings'; // prettier-ignore
 import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
 
 /** A transition or an effect, as far as what can be set of it goes. A shader is one of these. */
@@ -682,7 +686,7 @@ export const DOINGS = {
     (project, { id, zoom, at, seconds: lasts, left, top, wide, high }) => {
       const { item } = pictureIn(project, id, 'has nothing to go in to');
       if (!canZoom(item)) refuse(`${id} is a card, which there is no going in to.`);
-      const zooms = item.zooms ?? [];
+      const zooms = seenIn(project, item).zooms ?? [];
       const was = zoom === undefined ? undefined : (zooms.find((one) => one.id === zoom) ?? wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id))); // prettier-ignore
       const sides = [left ?? was?.box[0], top ?? was?.box[1], wide ?? was?.box[2], high ?? was?.box[3]];
       const box = sides.every((one) => one !== undefined) ? (sides as [number, number, number, number]) : refuse('Say where the box is: left, top, wide and high.'); // prettier-ignore
@@ -694,7 +698,7 @@ export const DOINGS = {
       const begun = was ? setZoom(project, id, was.id, { box, ...(line === undefined ? {} : { at: line }) }) : addZoom(project, id, line!, box); // prettier-ignore
       if (!was && begun === project) refuse('The box has next to nothing of the picture in it, or there is less than half a second for it there.'); // prettier-ignore
       const its_ = was?.id ?? edits.idOf(begun);
-      const now = (from: Project) => its(from, id).zooms!.find((one) => one.id === its_)!;
+      const now = (from: Project) => seenIn(from, its(from, id)).zooms!.find((one) => one.id === its_)!;
       const next = lasts === undefined ? begun : setZoom(begun, id, its_, { to: item.at + now(begun).at + framesOf(lasts) }); // prettier-ignore
       if (next === project) return already(project, `${its_} is so`);
       const { at: from, lasts: long, box: on } = now(next);
@@ -746,7 +750,7 @@ export const DOINGS = {
     'Takes a zoom out',
     { id: ID, zoom: { is: 'text', words: 'Which it is', needed: true } },
     (project, { id, zoom }) => {
-      const zooms = zoomsOf(itemIn(project, id).item);
+      const zooms = zoomsOf(seenIn(project, itemIn(project, id).item));
       if (!zooms.some((one) => one.id === zoom)) wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id)); // prettier-ignore
       return { project: removeZoom(project, id, zoom), said: `${zoom} is out of ${id}.` };
     },
@@ -773,7 +777,7 @@ export const DOINGS = {
       const { item } = pictureIn(project, id, 'has nothing to point at');
       if (!canMark(item))
         refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an empty place'}, which nothing is drawn on.`);
-      const marks = item.marks ?? [];
+      const marks = seenIn(project, item).marks ?? [];
       const was = mark === undefined ? undefined : (marks.find((one) => one.id === mark) ?? wrong(project, mark, `mark on ${id} by the id`, marks.map((one) => one.id))); // prettier-ignore
       const ends = [from_left ?? was?.from[0], from_top ?? was?.from[1], to_left ?? was?.to[0], to_top ?? was?.to[1]];
       const [a, b, c, e] = ends.every((one) => one !== undefined) ? (ends as [number, number, number, number]) : refuse('Say where it goes: from_left, from_top, to_left and to_top.'); // prettier-ignore
@@ -789,7 +793,7 @@ export const DOINGS = {
         : addMark(project, id, line!, { kind: as, from: its_[0], to: its_[1], ...(colour ? { colour } : {}), ...(wide && wide !== 'usual' ? { wide } : {}) }); // prettier-ignore
       if (!was && begun === project) refuse('There is less than half a second for it there.');
       const name = was?.id ?? edits.idOf(begun);
-      const now = (from: Project) => its(from, id).marks!.find((one) => one.id === name)!;
+      const now = (from: Project) => seenIn(from, its(from, id)).marks!.find((one) => one.id === name)!;
       const next = lasts === undefined ? begun : setMark(begun, id, name, { to: item.at + now(begun).at + framesOf(lasts) }); // prettier-ignore
       if (next === project) return already(project, `${name} is so`);
       const { at: from, lasts: long, from: first, to: last } = now(next);
@@ -800,9 +804,58 @@ export const DOINGS = {
     'Takes out what was drawn on a clip',
     { id: ID, mark: { is: 'text', words: 'Which it is', needed: true } },
     (project, { id, mark }) => {
-      const marks = marksSeen(itemIn(project, id).item);
+      const marks = marksSeen(seenIn(project, itemIn(project, id).item));
       if (!marks.some((one) => one.id === mark)) wrong(project, mark, `mark on ${id} by the id`, marks.map((one) => one.id)); // prettier-ignore
       return { project: removeMark(project, id, mark), said: `${mark} is out of ${id}.` };
+    },
+  ),
+  recording: doing(
+    'Gives a picture or a video another recording of the same thing, such as a square one beside a tall one, or puts one in step with the first. Each shape shows the one whose form is nearest. Times, sound and words stay those of the first, and a zoom or a mark is of the one it was made on',
+    {
+      id: ID,
+      file: { is: 'text', words: 'The id of a file of the same kind', needed: true },
+      later: { is: 'number', least: -3600, most: 3600, words: 'By how many seconds the same thing comes later in this file than in the first, below 0 if it comes sooner' }, // prettier-ignore
+    },
+    (project, { id, file, later }) => {
+      const { item } = pictureIn(project, id, 'has no picture');
+      const has = item.recordings?.some((one) => one.media === file);
+      const why = has ? undefined : whyNoRecording(project, id, file);
+      if (why) refuse(why);
+      const put = has ? project : addRecording(project, id, file);
+      const next = later === undefined ? put : setRecordingBy(put, id, file, Math.round(later * RATE * PARTS));
+      const now = its(next, id);
+      const { by = 0 } = now.recordings!.find((one) => one.media === file)!;
+      if (later !== undefined && Math.abs(by - later * RATE * PARTS) > 1) refuse(item.what.kind === 'image' ? 'A picture is at no time.' : `The file is not so long: by ${later} s nothing of it would be seen.`); // prettier-ignore
+      if (next === project) return already(project, `${id} has it so`);
+      return { project: next, said: `${file} is what is seen of ${id} in ${listed(shapesOf(next.media, now, file))}${by ? `, ${Math.abs(by / PARTS / RATE)} s ${by > 0 ? 'further into' : 'nearer the start of'} its file` : ''}.` }; // prettier-ignore
+    },
+  ),
+  remove_recording: doing(
+    'Takes another recording off a picture or a video',
+    { id: ID, file: { is: 'text', words: 'Which it is', needed: true } },
+    (project, { id, file }) => {
+      const all = (itemIn(project, id).item.recordings ?? []).map(({ media }) => media);
+      if (!all.includes(file)) wrong(project, file, `other recording of ${id}`, all);
+      return { project: removeRecording(project, id, file), said: `${file} is off ${id}.` };
+    },
+  ),
+  show_part: doing(
+    'Has the part of a picture or a video that is in a box fill what there is for it, in the shape on show alone. The box is in parts of the picture itself, from 0 to 1, and is whole in the frame, with what is beside it where it has another form',
+    {
+      id: ID,
+      left: { is: 'number', least: 0, most: 1, words: 'The left edge of the box', needed: true },
+      top: { is: 'number', least: 0, most: 1, words: 'Its top edge', needed: true },
+      wide: { is: 'number', least: 0.02, most: 1, words: 'Its width', needed: true },
+      high: { is: 'number', least: 0.02, most: 1, words: 'Its height', needed: true },
+    },
+    (project, { id, left, top, wide, high }) => {
+      const { item } = pictureIn(project, id, 'has no picture');
+      if (!canZoom(item)) refuse(`${id} has no picture to show a part of.`);
+      if (!boxOf([left, top, wide, high])) refuse('The box has next to nothing of the picture in it.');
+      const next = crop(project, id, [left, top, wide, high]);
+      if (next === project) return already(project, `${id} lies so in ${project.frame}`);
+      const on = partIn(next, id)?.box.map((one) => Math.round(one * 1000) / 1000);
+      return { project: next, said: `What is seen of ${id} in ${project.frame} is ${on?.join(', ')}.` };
     },
   ),
   frame_round: doing(

@@ -12,6 +12,7 @@ import {
   LONGEST_ADDRESS,
   type Box,
   type FrameId,
+  type Item,
   type Mount,
   type MountKind,
   type Pane,
@@ -68,8 +69,8 @@ function ownPane(kind: MountKind, file: Sides, shape: FrameId): Pane {
 export const isOwn = ({ x, y, wide, high }: Pane): boolean =>
   Math.abs(2 * x + wide - 1) < SAME && Math.abs(2 * y + high - 1) < SAME && Math.abs(Math.max(wide, high) - LARGE) < SAME; // prettier-ignore
 /** Where one is in each shape: where it was put by hand or by a layout, and in all others as it is by itself. */
-export const panesWith = (kind: MountKind, file: Sides, panes?: Panes): Panes =>
-  Object.fromEntries((Object.keys(FRAMES) as FrameId[]).map((shape) => [shape, panes && !isOwn(panes[shape]) ? panes[shape] : ownPane(kind, file, shape)])) as unknown as Panes; // prettier-ignore
+export const panesWith = (kind: MountKind, fileIn: (shape: FrameId) => Sides, panes?: Panes): Panes =>
+  Object.fromEntries((Object.keys(FRAMES) as FrameId[]).map((shape) => [shape, panes && !isOwn(panes[shape]) ? panes[shape] : ownPane(kind, fileIn(shape), shape)])) as unknown as Panes; // prettier-ignore
 
 /** One as it is in a part of the frame. Places are in pixels of the whole frame, and whole ones. */
 export interface Mounted extends Mount {
@@ -121,6 +122,11 @@ export function mountOn(mount: Mount, { x, y, wide, high }: Pane, { width, heigh
     }
   }
   return { kind: 'plain', box, pane: paned(box), round };
+}
+/** What there is of the frame for an item itself, without what is round it, where that is not all of it. */
+export function roomOf({ panes, mount }: Pick<Item, 'panes' | 'mount'>, shape: FrameId): Pane | undefined {
+  const all = panes?.[shape];
+  return mount && all ? mountOn(mount, all, FRAMES[shape]).pane : all;
 }
 /** What its picture is known by, which says all of it. So two that are the same have one, and none is drawn twice. */
 export const nameOfMount = ({ kind, says = '', box }: Mounted): string => `mount ${kind} ${box.join(' ')} ${says}`;

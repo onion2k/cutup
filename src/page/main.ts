@@ -90,6 +90,7 @@ import { createTones } from './tones';
 import { createTools } from './tools';
 import { createOnClip } from './onclip';
 import { createMarking } from './marking';
+import { createFormats } from './formats';
 import { createZooming } from './zooming';
 import { createWearing } from './wearing';
 import { createWorth, type Lead } from './worth';
@@ -210,6 +211,7 @@ const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!
 const onclip = createOnClip(editor, { frame, go, plays, pause: () => void playing.pause(), again, tell });
 const zooming = createZooming(editor, { onclip, frame, go, watch, say, tell });
 const marking = createMarking(editor, { onclip, frame, go, watch, say, tell });
+const formats = createFormats(editor, { onclip, frame, take: (all, after) => takeFiles(all, after), say, tell });
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press(), zoom: (id) => zooming.open(id) }); // prettier-ignore
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
@@ -389,7 +391,21 @@ const inspector = createInspector(editor, {
   small: (id) => small.includes(id),
   pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
-  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, marking, layouts, frame },
+  ...{
+    clipboard,
+    tools,
+    hushing,
+    beating,
+    shaping,
+    guiding,
+    planning,
+    pointing,
+    formats,
+    zooming,
+    marking,
+    layouts,
+    frame,
+  },
   shelve(id) {
     const item = findItem(editor.project, id)?.item;
     const of = item && 'media' in item.what ? item.what.media : undefined;

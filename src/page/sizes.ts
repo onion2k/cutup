@@ -67,7 +67,8 @@ export function createSizes(
     return { project: its, frame: frame(), files: its.media.filter(({ id }) => fileOf(id)).length };
   };
   const round = async ({ project, frame }: ReturnType<typeof now>) => {
-    const whats = seenAt(project, frame).flatMap((one) => ('one' in one ? [one.one.what] : [one.from.what, one.to.what])); // prettier-ignore
+    // Each can show another file.
+    const whats = all.flatMap(({ shape }) => seenAt(setFrame(project, shape), frame)).flatMap((one) => ('one' in one ? [one.one.what] : [one.from.what, one.to.what])); // prettier-ignore
     let fresh = false;
     for (const what of whats) {
       const file = what.kind === 'video' && !opened.has(what.media) ? fileOf(what.media) : undefined;

@@ -259,36 +259,48 @@ export function broken(project: Project): string[] {
           `${item.id} neither fills the frame nor says nothing of it`,
         );
       }
-      if ('zooms' in item) {
-        const zooms = item.zooms!;
-        say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is gone in to`);
-        say(zooms.length > 0 && zooms.length <= 20, `${item.id} has no zooms and says so, or too many`);
-        say(new Set(zooms.map(({ id }) => id)).size === zooms.length, `${item.id} has a zoom twice`);
-        zooms.forEach(({ id, at, lasts, box: [x, y, wide, high], ...rest }, i) => {
-          say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
-          say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
-          const before = zooms[i - 1];
-          say(!before || at >= before.at + before.lasts, `${id} is over another`);
-          say(x >= 0 && y >= 0 && wide >= 0.02 && high >= 0.02 && x + wide < 1 + 1e-9 && y + high < 1 + 1e-9, `${id} is not in the picture`); // prettier-ignore
-        });
+      if ('recordings' in item) {
+        const files = item.recordings!.map(({ media }) => media);
+        say(files.length > 0 && files.length <= 3 && new Set(files).size === files.length, `${item.id} has no other recordings and says so, or too many, or one twice`); // prettier-ignore
+        for (const one of item.recordings!) {
+          const { media: id, by = 1 } = one;
+          const more = Object.keys(one).some((key) => !['media', 'by', 'zooms', 'marks'].includes(key));
+          say(['video', 'image'].includes(what.kind) && project.media.find((one) => one.id === id)?.kind === what.kind, `${item.id} has another recording that is gone, or of another kind`); // prettier-ignore
+          say('media' in what && what.media !== id && Number.isInteger(by) && by !== 0 && (what.kind === 'video' || by === 1) && !more, `${item.id} has its own file as another, or one that is out of step by nothing`); // prettier-ignore
+        }
       }
-      if ('marks' in item) {
-        const marks = item.marks!;
-        say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is drawn on`);
-        say(marks.length > 0 && marks.length <= 12, `${item.id} has no marks and says so, or too many`);
-        say(new Set(marks.map(({ id }) => id)).size === marks.length, `${item.id} has a mark twice`);
-        marks.forEach(({ id, at, lasts, kind, from, to, colour, wide, ...rest }, i) => {
-          say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
-          say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
-          say(!i || at >= marks[i - 1]!.at, `${id} comes before the one before it`);
-          say(
-            [...from, ...to].every((one) => one >= 0 && one <= 1),
-            `${id} goes out of the picture`,
-          );
-          const [across, down] = [Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])];
-          say(kind === 'circle' || kind === 'box' ? across >= 0.02 - 1e-9 && down >= 0.02 - 1e-9 : ['arrow', 'underline'].includes(kind) && Math.hypot(across, down) >= 0.02 - 1e-9, `${id} is nothing to see`); // prettier-ignore
-          say([undefined, 'paper', 'ink', 'second', 'subject'].includes(colour) && [undefined, 'thin', 'thick'].includes(wide), `${id} has no such look`); // prettier-ignore
-        });
+      for (const drawn of [item, ...(item.recordings ?? [])]) {
+        if ('zooms' in drawn) {
+          const zooms = drawn.zooms!;
+          say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is gone in to`);
+          say(zooms.length > 0 && zooms.length <= 20, `${item.id} has no zooms and says so, or too many`);
+          say(new Set(zooms.map(({ id }) => id)).size === zooms.length, `${item.id} has a zoom twice`);
+          zooms.forEach(({ id, at, lasts, box: [x, y, wide, high], ...rest }, i) => {
+            say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
+            say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
+            const before = zooms[i - 1];
+            say(!before || at >= before.at + before.lasts, `${id} is over another`);
+            say(x >= 0 && y >= 0 && wide >= 0.02 && high >= 0.02 && x + wide < 1 + 1e-9 && y + high < 1 + 1e-9, `${id} is not in the picture`); // prettier-ignore
+          });
+        }
+        if ('marks' in drawn) {
+          const marks = drawn.marks!;
+          say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is drawn on`);
+          say(marks.length > 0 && marks.length <= 12, `${item.id} has no marks and says so, or too many`);
+          say(new Set(marks.map(({ id }) => id)).size === marks.length, `${item.id} has a mark twice`);
+          marks.forEach(({ id, at, lasts, kind, from, to, colour, wide, ...rest }, i) => {
+            say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
+            say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
+            say(!i || at >= marks[i - 1]!.at, `${id} comes before the one before it`);
+            say(
+              [...from, ...to].every((one) => one >= 0 && one <= 1),
+              `${id} goes out of the picture`,
+            );
+            const [across, down] = [Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])];
+            say(kind === 'circle' || kind === 'box' ? across >= 0.02 - 1e-9 && down >= 0.02 - 1e-9 : ['arrow', 'underline'].includes(kind) && Math.hypot(across, down) >= 0.02 - 1e-9, `${id} is nothing to see`); // prettier-ignore
+            say([undefined, 'paper', 'ink', 'second', 'subject'].includes(colour) && [undefined, 'thin', 'thick'].includes(wide), `${id} has no such look`); // prettier-ignore
+          });
+        }
       }
       if ('panes' in item) {
         say(['video', 'image', 'empty'].includes(what.kind), `${item.id} can be in no layout, and is in one`);
@@ -324,6 +336,24 @@ export function broken(project: Project): string[] {
     say(on.every((many) => many <= 2), 'three are there at once'); // prettier-ignore
   }
   return wrong;
+}
+
+/** An item as it is seen in the shape of the project: by the file whose form is the fewest times as wide or as narrow as its place, the first of those that are. */
+export function filmed({ media, frame }: Project, item: Item): Item {
+  const { what, recordings, panes, mount } = item;
+  if (!('media' in what) || !recordings) return item;
+  const pane = panes?.[frame];
+  const own = mount && pane && Math.abs(2 * pane.x + pane.wide - 1) < 1e-6 && Math.abs(2 * pane.y + pane.high - 1) < 1e-6 && Math.abs(Math.max(pane.wide, pane.high) - 0.84) < 1e-6; // prettier-ignore
+  const { wide, high } = pane && !own ? pane : { wide: 1, high: 1 };
+  const room = (SIZES[frame][0] * wide) / (SIZES[frame][1] * high);
+  const all = [{ media: what.media, zooms: item.zooms, marks: item.marks, by: 0 }, ...recordings].map((one) => {
+    const { width, height } = media.find(({ id }) => id === one.media)!;
+    return { one, times: Math.max(width / height / room, (room * height) / width) };
+  });
+  const { one } = all.reduce((best, its) => (its.times < best.times - 1e-9 ? its : best));
+  const rest = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'zooms' && key !== 'marks')) as unknown as Item; // prettier-ignore
+  const from = 'speed' in what ? { from: what.from + (one.by ?? 0) } : {};
+  return { ...rest, what: { ...what, media: one.media, ...from }, ...(one.zooms ? { zooms: one.zooms } : {}), ...(one.marks ? { marks: one.marks } : {}) }; // prettier-ignore
 }
 
 /** Where an item is at a frame of the video in a frame of this shape, and how it lies there. */

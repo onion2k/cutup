@@ -119,6 +119,15 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
   }
   const gone = items.flatMap(({ id, zooms = [] }) => zooms.map((one) => ({ id, zoom: one.id })));
   if (does === 'remove_zoom' && gone.length) return oneOf(random, gone);
+  const others = items.flatMap(({ id, recordings = [] }) => recordings.map(({ media }) => ({ id, file: media })));
+  if (does === 'remove_recording' && others.length) return oneOf(random, others);
+  if (does === 'recording') {
+    const seen = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+    if (others.length && random() < 0.25) return oneOf(random, others);
+    const its = seen.length ? oneOf(random, seen) : undefined;
+    const files = project.media.filter(({ id, kind }) => kind === its?.what.kind && !('media' in its.what && its.what.media === id)); // prettier-ignore
+    if (files.length) return { id: its!.id, file: oneOf(random, files).id, later: oneOf(random, [undefined, random() * 4 - 2]) }; // prettier-ignore
+  }
   const into = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
   if (does === 'zoom' && into.length) {
     if (gone.length && random() < 0.4) return oneOf(random, gone);

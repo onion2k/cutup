@@ -3,6 +3,7 @@
  * as if that were all of it, and is cut off there, so that a zoom, a movement and a place go on as they are within it. Which
  * layout is on is not kept: it is told from where the parts are, so that one that was changed by hand is still what it is.
  */
+import { fileIn } from './recordings';
 import { addLayer, findItem, fitFor, idOf, moveLayer, put, remove, trimEnd, trimStart, without } from './edits';
 import { panesWith } from './mounts';
 import {
@@ -187,9 +188,8 @@ const centred = (item: Item): Item =>
 /** With what is round it, which it has in the middle of the picture where it is in no layout, and which goes by the form of its file. */
 export function inFrame(project: Project, item: Item): Item {
   if (!item.mount) return item;
-  const { what, mount, panes } = item;
-  const file = 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined;
-  const its = panesWith(mount.kind, file ?? { width: 0, height: 0 }, panes);
+  const { mount, panes } = item;
+  const its = panesWith(mount.kind, (shape) => fileIn(project.media, item, shape) ?? { width: 0, height: 0 }, panes);
   return { ...(panes ? item : centred(without(item, 'shapes'))), fit: 'cover', panes: its };
 }
 /**

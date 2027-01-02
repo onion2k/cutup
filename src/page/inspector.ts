@@ -47,6 +47,7 @@ import type { Planning } from './planning';
 import type { Pointing } from './pointing';
 import type { Marking } from './marking';
 import type { Layouts } from './layouts';
+import type { Formats } from './formats';
 import type { Zooming } from './zooming';
 import type { Shaping } from './shaping';
 import type { Tools } from './tools';
@@ -85,6 +86,7 @@ export function createInspector(
     guiding,
     planning,
     pointing,
+    formats,
     zooming,
     marking,
     layouts,
@@ -110,6 +112,7 @@ export function createInspector(
     pick: (place: string) => void;
     planning: Planning;
     pointing: Pointing;
+    formats: Formats;
     zooming: Zooming;
     marking: Marking;
     layouts: Layouts;
@@ -233,11 +236,13 @@ export function createInspector(
     }
     if (!sound) layouts.rows(id, add, away, row, (show) => refresh.push(show));
     if (!sound && !title) showMount(id);
-    if (!sound) {
-      const by = shaping.rows(id, now);
-      add(...by.all);
-      refresh.push(by.show);
-    }
+    if (!sound)
+      together(title || empty ? '' : 'In each format', () => {
+        formats.rows(id, add, (show) => refresh.push(show));
+        const by = shaping.rows(id, now);
+        add(...by.all);
+        refresh.push(by.show);
+      });
     // What is for showing something in it is beside the picture, and is not to be looked for under all the rest.
     if (!sound && !title && !empty)
       together('Show what matters', () => {

@@ -6,6 +6,8 @@
  * All of it is done by one shader, `Grade`, by its settings. A look is kept as those, and not by a name, so that a video goes
  * on looking as it did whatever is ready-made here later.
  */
+import { seenIn } from './recordings';
+import { filesOf } from './project';
 import { STOP, type Graded, type Item, type Look, type Media, type Project, type Tone } from './project';
 
 export const GRADE = 'Grade';
@@ -123,7 +125,7 @@ export function toneOf(pictures: readonly ArrayLike<number>[]): Tone | undefined
 
 /** The clips that are seen somewhere where their colours are not to be left alone. */
 export function evenable({ layers, media }: Pick<Project, 'layers' | 'media'>): readonly Media[] {
-  const seen = new Set(layers.flatMap(({ items }) => items.flatMap(({ what, ungraded }) => (what.kind === 'video' && !ungraded ? [what.media] : [])))); // prettier-ignore
+  const seen = new Set(layers.flatMap(({ items }) => items.flatMap((item) => (item.what.kind === 'video' && !item.ungraded ? filesOf(item) : [])))); // prettier-ignore
   return media.filter(({ id }) => seen.has(id));
 }
 /** Those that have to be measured before they can be evened out. */
@@ -218,7 +220,7 @@ export function baked(project: Project): Project {
   delete rest.grade;
   delete rest.evened;
   const layers = project.layers.map((layer) => ({ ...layer, items: layer.items.map((item) => {
-    const more = gradingOf(project, item);
+    const more = gradingOf(project, seenIn(project, item));
     return more.length ? { ...item, effects: [...item.effects, ...more] } : item;
   }) })); // prettier-ignore
   return { ...rest, layers, ...(project.pack?.grade ? { grade: NO_GRADE } : {}) };

@@ -1,6 +1,7 @@
 /** Arrows, circles, boxes and lines on a clip: the buttons that begin one, their rows in the details, and each on the picture, by `onclip.ts`. */
 import { layersAt } from '../core/at';
-import { findItem, idOf } from '../core/edits';
+import { idOf } from '../core/edits';
+import { seenOf } from '../core/recordings';
 import { addMark, canMark, drawnSo, endsOf, isLine, MARKS, marksSeen, pressed, removeMark, setMark, wholeAt, WIDTHS, type MarkChange } from '../core/marks'; // prettier-ignore
 import { packOf, type Colour } from '../core/pack';
 import { LONGEST, MOST_MARKS, RATE, type Item, type Mark, type Project } from '../core/project';
@@ -51,8 +52,8 @@ export function createMarking(
   },
 ): Marking {
   // prettier-ignore
-  const itemOf = (id: string): Item | undefined => findItem(editor.project, id)?.item;
-  const markOf = (project: Project, id: string, mark: string) => findItem(project, id)?.item.marks?.find((one) => one.id === mark); // prettier-ignore
+  const itemOf = (id: string): Item | undefined => seenOf(editor.project, id);
+  const markOf = (project: Project, id: string, mark: string) => seenOf(project, id)?.marks?.find((one) => one.id === mark); // prettier-ignore
   /** The one whose rows are all there. */
   let picked: string | undefined;
   const pick = (mark: string) => {
@@ -167,7 +168,7 @@ export function createMarking(
         return {
           element,
           show(project, nth) {
-            const item = findItem(project, id)!.item;
+            const item = seenOf(project, id)!;
             const its = item.marks!.find((one) => one.id === mark)!;
             const name = `${CALLED[its.kind][0]} ${nth + 1}`;
             element.setAttribute('aria-label', name);
@@ -185,7 +186,7 @@ export function createMarking(
         };
       });
       shows((project) => {
-        const all = marksSeen(findItem(project, id)!.item);
+        const all = marksSeen(seenOf(project, id)!);
         if (!all.some((one) => one.id === picked)) picked = all.length === 1 ? all[0]!.id : undefined;
         show(project, all);
         const name = onclip.on?.one ? undefined : onclip.on?.hint;

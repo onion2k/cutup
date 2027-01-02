@@ -5,6 +5,7 @@ import { endOf, USUAL_TRANSITION, type Look } from '../core/project';
 import { TRANSITIONS } from '../draw/transitions';
 import { itemName, joinBy, meant } from './choosing';
 import type { Editor } from './editor';
+import { seenIn } from '../core/recordings';
 import { createGrid, thumbOf, type Previews } from './previews';
 import type { Thumbs } from './thumbs';
 
@@ -78,7 +79,8 @@ export function createPicker({ editor, thumbs, previews, frame, go, plays, say }
         offered(editor.project).transitions,
       );
       if (!grid.inSight) return;
-      const next = [thumbOf(thumbs, its?.before, its?.before.lasts ?? 0), thumbOf(thumbs, its?.item, 0)];
+      const [before, item] = [its?.before, its?.item].map((one) => one && seenIn(editor.project, one));
+      const next = [thumbOf(thumbs, before, before?.lasts ?? 0), thumbOf(thumbs, item, 0)];
       const looks = JSON.stringify(its?.item.transition) ?? 'none';
       const fresh = next.map((one, i) => one !== shots[i] || drawnFor === undefined);
       if (!fresh.some(Boolean) && looks === drawnFor) return;

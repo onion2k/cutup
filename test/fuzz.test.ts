@@ -42,7 +42,7 @@ import { again } from '../src/core/again';
 import { setAddress, setMount, whyNoMount } from '../src/core/mounting';
 import { fill, firstEmpty, inOrder } from '../src/core/shots';
 import { woven } from '../src/core/weaving';
-import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
+import { backedAt, broken, frozen, heardAt, filmed, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
 import { TOOLS, useTool, type Done } from './tools';
 
@@ -748,7 +748,7 @@ function edit(project: Project, random: Random): Done {
     const other = items.length ? oneOf(random, items) : undefined;
     return (other ? oneOf(random, [other.at, endOf(other)]) : 0) + between(random, -70, 70);
   };
-  if (item && random() < 0.35) return useTool(project, items, random);
+  if (item && random() < 0.42) return useTool(project, items, random);
   // More often where one lies by itself in some shape, as what comes after that is what goes wrong.
   if (item && random() < (items.some(({ shapes }) => shapes) ? 0.2 : 0.08)) return shape(project, item, random);
   const kind = random();
@@ -757,7 +757,8 @@ function edit(project: Project, random: Random): Done {
       const what = oneOf(random, ['video', 'image', 'sound', 'font'] as const);
       const lasts = what === 'image' || what === 'font' ? 0 : between(random, 100, 60_000);
       const heard = what === 'sound' || (what === 'video' && random() < 0.7);
-      const next = edits.addMedia(project, { kind: what, name: what, lasts, width: 160, height: 96, heard });
+      const [width, height] = oneOf(random, [[160, 96], [96, 160], [96, 96], [100, 130]] as const); // prettier-ignore
+      const next = edits.addMedia(project, { kind: what, name: what, lasts, width, height, heard });
       return { name: `addMedia ${what} ${lasts}`, next };
     }
     if (layer && random() < 0.1) {
@@ -843,7 +844,7 @@ function edit(project: Project, random: Random): Done {
             return 'what comes with shots is heard otherwise';
           if (frame % 5) continue;
           // How long a picture or a card has been there begins again, and that alone.
-          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"(?:appears|leaves)":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":\d+/g, ''); // prettier-ignore
+          const plain = (one: Project) => JSON.stringify(seenAt(one, frame).map((seen) => ('one' in seen ? { ...seen.one, item: '' } : { ...seen, from: { ...seen.from, item: '' }, to: { ...seen.to, item: '' } }))).replace(/,?"(?:appears|leaves)":\{[^}]*\}/g, '').replace(held ? /"seconds":[^,]+/g : /"from":-?\d+/g, ''); // prettier-ignore
           if (plain(project) !== plain(next)) return `it is drawn otherwise at ${frame}`;
           const words = (one: Project) => seenAt(one, frame).flatMap((seen) => ('one' in seen ? [seen.one] : [seen.from, seen.to])).map(({ arriving }) => arriving ?? 0); // prettier-ignore
           if (!same(words(project), words(next))) return `its words come otherwise at ${frame}`;
@@ -977,7 +978,11 @@ function edit(project: Project, random: Random): Done {
 
 /** That what is said to be drawn and heard is what the long way round says is there. */
 function shows(project: Project, frame: number): string | undefined {
-  const its = (item: string) => all(project).find(({ id }) => id === item)!;
+  const its = (item: string) =>
+    filmed(
+      project,
+      all(project).find(({ id }) => id === item)!,
+    );
   const [caption, those] = [captionAt(project, frame)?.says, saidAt(project, frame)];
   if (caption === undefined ? those.length : !those.includes(caption)) return `${caption} is said at ${frame} and not ${those.join()}`; // prettier-ignore
   const backed = backedAt(project, frame);
@@ -994,7 +999,7 @@ function shows(project: Project, frame: number): string | undefined {
   if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
   // Of an empty place nothing is seen, nor of becoming it.
   const without = (on: string) => on.split(' becomes ').filter((one) => one !== 'empty').join(' becomes '); // prettier-ignore
-  const pictures = onAt(project, frame).map(without).filter((on, i) => on && project.layers[i]!.kind === 'picture'); // prettier-ignore
+  const pictures = onAt({ ...project, layers: project.layers.map((layer) => ({ ...layer, items: layer.items.map((one) => filmed(project, one)) })) }, frame).map(without).filter((on, i) => on && project.layers[i]!.kind === 'picture'); // prettier-ignore
   const every = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
   const gone = every.map(({ item, place, pane }) => missed(project, its(item), frame, place, pane));
   // What is left for a clip in its frame is inside the part that the two of them have.
@@ -1012,9 +1017,12 @@ function shows(project: Project, frame: number): string | undefined {
   if (!same(said, pictures)) return `${JSON.stringify(said)} is drawn at ${frame} and not ${JSON.stringify(pictures)}`;
   for (const one of seen) {
     if ('progress' in one && !(one.progress > 0 && one.progress < 1)) return `a transition is ${one.progress} through`;
-    for (const { item, seconds } of 'one' in one ? [one.one] : [one.from, one.to]) {
+    for (const { item, seconds, what } of 'one' in one ? [one.one] : [one.from, one.to]) {
       const part = / at (.*)$/.exec(sourceAt(its(item), frame))?.[1];
-      if (part && Math.abs(seconds - 0.001 - Number(part) / 3000) > 1e-9) return `${item} is ${seconds} s into its file at ${frame}`; // prettier-ignore
+      const [on, file] = [its(item).what, 'media' in what ? project.media.find(({ id }) => id === what.media) : undefined]; // prettier-ignore
+      if ('media' in on && on.media !== file?.id) return `${item} is seen by ${file?.id} at ${frame}`;
+      // One that is not in step holds its first or its last.
+      if (part && Math.abs(seconds - 0.001 - Math.max(0, Math.min(file!.lasts, Number(part))) / 3000) > 1e-9) return `${item} is ${seconds} s into its file at ${frame}`; // prettier-ignore
     }
   }
   return undefined;
