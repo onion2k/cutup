@@ -558,7 +558,12 @@ const noLibrary = (error: unknown) => {
 
 /** The page that music and effects are made on, which is over the rest. What was made on it stays until the page is loaded again. */
 let sounding: Promise<Sounding> | undefined;
+/** Whether the page came from this computer, which alone can have what makes sounds: `build/maker.ts` answers nobody else. */
+const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const noSounds = find<HTMLDialogElement>('no-sounds');
+find('no-sounds-close').addEventListener('click', () => noSounds.close());
 function openSounds(): void {
+  if (!isLocal) return noSounds.showModal();
   (sounding ??= Promise.all([import('./sounding'), withLibrary(), withPacks()]).then(
     ([{ createSounding }, library, packs]) =>
       createSounding({
