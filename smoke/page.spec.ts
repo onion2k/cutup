@@ -80,14 +80,14 @@ for (const [width, height, scheme] of [
     }
   });
 
-test('all there is to download is small, but for a voice and what hears words, which are only fetched to read and to hear', () => {
+test('all there is to download is small, but for a voice, what hears words and the tour, which are only fetched once they are wanted', () => {
   const size = (is: RegExp) =>
     readdirSync('dist/assets')
       .filter((name) => is.test(name))
       .map((name) => gzipSync(readFileSync(`dist/assets/${name}`)).length / 1000);
   expect(
     size(
-      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|emma|lily|lewis|fable|kokoro|british|received|unlisted|guess|ears)-)/,
+      /^(?!(heart|english|phonon|wren|everly|hadley|miles|trevor|bryony|maeve|edwin|hugh|full|harper|easton|tilly|freya|imogen|elodie-rose|lottie|spencer|toby|alfie|teddy|emma|lily|lewis|fable|kokoro|british|received|unlisted|guess|ears|tour)-)/,
     ).reduce((sum, one) => sum + one, 0),
   ).toBeLessThan(1000);
   // There is one of it, and not another for the page.
@@ -122,6 +122,10 @@ test('all there is to download is small, but for a voice and what hears words, w
   expect(words).toHaveLength(1);
   expect(words[0]).toBeLessThan(1500);
   // What hears words is a script of code and 15 of its model, and there is one of each.
+  // The tour is films and a voice, which is only fetched by whoever takes it.
+  const tour = size(/^tour-/);
+  expect(tour).toHaveLength(1);
+  expect(tour[0]).toBeLessThan(5000);
   const ears = readdirSync('dist/assets').filter((name) => name.startsWith('ears-'));
   expect(ears).toHaveLength(16);
 });

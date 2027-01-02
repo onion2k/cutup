@@ -80,7 +80,7 @@ import { createShaping } from './shaping';
 import { stepsOf } from '../core/steps';
 import { createSound } from './sound';
 import { createStage } from './stage';
-import { beginsAs, remember } from './starting';
+import { beginsAs, isTour, remember } from './starting';
 import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
@@ -314,6 +314,7 @@ const guiding = createGuiding(() => editor.project, {
     editor.edit((from) => setEvened(from, {}));
     done('The light and the colours of your clips are being made more alike. How is under Settings, Colour.');
   },
+  tour: () => projects?.tour(),
   earlier: () => (projects?.others ? () => find('projects').click() : undefined),
   prompter: () => {
     toWords('script');
@@ -777,7 +778,7 @@ function changed(): void {
   void playing.set(onclip.plain(editor.project), editor.busy);
   keeping?.changed();
   // How it begins is not known yet, and is not to be forgotten for that.
-  if (keeping && !find('app').inert) remember(editor.project);
+  if (keeping && !find('app').inert && !isTour(keeping.id)) remember(editor.project);
   faces.changed();
   show();
 }
@@ -1137,6 +1138,8 @@ async function start(): Promise<void> {
   fit(canvas.getBoundingClientRect().width);
   // One that it has on already.
   later();
+  // What there is to try is said there, shot by shot.
+  if (projects.touring) toWords('script');
   faces.changed();
   giveApi(
     {
