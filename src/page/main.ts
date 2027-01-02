@@ -453,7 +453,7 @@ const saver = createSaver({
   ...{ project: () => editor.project, frame, fileOf, sound, say, worth },
   posted: () => projects?.posted(),
   written: () => writePost(),
-  muted: () => muting.names(editor.project),
+  muted: () => muting.quiet(editor.project),
   // As it is called at the top. One that has no name by anything in it goes by that of the app.
   name: (shape, ending = 'mp4') =>
     fileNameOf([keeping?.title.replace(/^Untitled$/, '') || 'Cutup', shape].filter(Boolean).join(' '), ending),

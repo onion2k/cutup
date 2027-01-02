@@ -4,12 +4,14 @@ import { lengthOf, type FrameId, type Project } from '../core/project';
 import { seenAt } from '../core/at';
 import { FRAMES } from '../core/project';
 import { bytesOf, coverOf, hasCaptions, hasTitle, leastFor, makingFor, subtitlesOf, UNDER, USUAL_WISHES, wishesFrom, withoutCaptions, type Wishes } from '../core/saving'; // prettier-ignore
+import { ALL_IN, partsOf, type Left } from '../core/tracks';
 import { draw } from './face';
 import { checksDrawn, drawnOf, sameDrawn } from './checking';
 import { button, numberRow, selectRow, switchRow } from './rows';
 import { saveVideo, Unsaved } from './save';
 import type { Sound } from './sound';
 import type { Stage } from './stage';
+import { createTracking, leftWords } from './tracking';
 import type { Worth } from './worth';
 
 export interface Saver {
@@ -23,9 +25,9 @@ export interface Saver {
   readonly words: string;
   /**
    * Saves it as it is now in these shapes, as the button does, for whoever asked nobody anything. What is not said of its
-   * files is as it was chosen last.
+   * files is as it was chosen last, and all of its layers are in it but for what is said here.
    */
-  begin(frames: readonly FrameId[], its?: Partial<Wishes>): void;
+  begin(frames: readonly FrameId[], its?: Partial<Wishes>, left?: Left): void;
 }
 /** Where each shape is at home, for whoever does not know it by its numbers. */
 const FOR: Readonly<Record<FrameId, string>> = {
@@ -87,7 +89,7 @@ export function createSaver({
   readonly posted: () => void;
   /** Has the words to post with it be written, which is offered beside that. */
   readonly written: () => void;
-  /** The layers that are not heard on the page, which are heard in the file. */
+  /** The layers that are not heard on the page, which are heard in the file unless they are muted there too. */
   readonly muted: () => readonly string[];
 }): Saver {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -116,7 +118,13 @@ export function createSaver({
     cancel.textContent = going ? 'Cancel' : 'Close';
   };
   /** Saves it as it is now, in one shape after another. Those that are made stay, whatever comes of the rest. */
-  const begin = async (frames: readonly FrameId[], from: HTMLElement, takes = true, how = wishes) => {
+  const begin = async (
+    frames: readonly FrameId[],
+    from: HTMLElement,
+    takes = true,
+    how = wishes,
+    left = tracking.left,
+  ) => {
     if (going) return;
     const mine = (going = new AbortController());
     forget();
@@ -158,13 +166,13 @@ export function createSaver({
     let wrong = '';
     try {
       for (const [i, frame] of frames.entries()) {
-        const { file, notes } = await saveVideo({ project: setFrame(its, frame), wishes: how, fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
+        const { file, notes } = await saveVideo({ project: setFrame(its, frame), left, wishes: how, fileOf, sound, progress: tell, signal: mine.signal, begun: (its) => (stage = its) }); // prettier-ignore
         give(file, called[i]!, many ? `Download ${frame} again` : 'Download again');
         done.push(`Exported as ${called[i]}, ${sizeOf(file.size)}.`);
         count++;
         // What is so of each of them is said once.
         said.add(notes);
-        const shaped = setFrame(its, frame);
+        const shaped = partsOf(setFrame(its, frame), left).seen;
         // What is left off the picture of the video is left off its cover as well.
         const face = coverOf(how.words === 'file' ? withoutCaptions(shaped) : shaped, how.cover, at);
         if (!face) continue;
@@ -191,6 +199,7 @@ export function createSaver({
       // There is nothing to be had from it, and whoever called it off knows.
       if (mine.signal.aborted && !done.length) line.hidden = true;
     }
+    if (done.length) said.add(leftWords(its, left));
     if (done.length) links.append(button('Write the post', written), button('Add it to the journal', posted));
     words.textContent = [...done, ...said, wrong].filter(Boolean).join(' ');
     going = undefined;
@@ -219,7 +228,8 @@ export function createSaver({
   const under = numberRow('Under', { ...{ least: UNDER.least, most: UNDER.most, step: 1, unit: 'MB', slider: false, settle }, set: (under) => wish({ under }) }); // prettier-ignore
   const cover = selectRow('Cover image', (cover) => wish({ cover: cover as Wishes['cover'] }));
   const captions = selectRow('Captions', (words) => wish({ words: words as Wishes['words'] }));
-  find('files-of').append(size.element, under.element, cover.element, captions.element);
+  const tracking = createTracking(muted, () => choose());
+  find('files-of').append(size.element, under.element, cover.element, captions.element, tracking.element);
   const even = switchRow('Even loudness', (even) => wish({ even }));
   even.show(wishes.even);
   find('settings-saving').append(even.element);
@@ -232,9 +242,10 @@ export function createSaver({
     size.show({ now: wishes.size, all: [['best', `Best, up to ${about('best')}${each}`], ['smaller', `Smaller, up to ${about('smaller')}${each}`], ['under', 'Under a size I say']] }); // prettier-ignore
     under.element.hidden = wishes.size !== 'under';
     under.show(wishes.under);
-    cover.show({ now: wishes.cover, all: [['none', 'None'], ['title', hasTitle(its) ? 'The title card' : 'The first shot'], ['now', 'What is on show now']] }); // prettier-ignore
+    cover.show({ now: wishes.cover, all: [['none', 'None'], ['title', hasTitle(partsOf(its, tracking.left).seen) ? 'The title card' : 'The first shot'], ['now', 'What is on show now']] }); // prettier-ignore
     captions.element.hidden = !hasCaptions(its);
     captions.show({ now: wishes.words, all: [['picture', 'On the picture'], ['both', 'On the picture, and as a file'], ['file', 'As a file alone']] }); // prettier-ignore
+    tracking.show(its);
     const making = makingFor(frame, frames, wishes);
     const { width, height } = FRAMES[frame];
     const words = !making
@@ -285,11 +296,6 @@ export function createSaver({
     for (const [frame, row] of rows) row.show(wanted.has(frame));
     choose();
     check();
-    const names = muted();
-    find('muted-said').hidden = !names.length;
-    find('muted-said').textContent = names.length
-      ? `Muted here while you edit, but heard in the video: ${names.join(', ')}.`
-      : '';
     dialog.showModal();
     all.focus();
   });
@@ -312,6 +318,6 @@ export function createSaver({
     get words() {
       return line.hidden ? '' : words.textContent;
     },
-    begin: (frames, its = {}) => void begin(frames, save, false, { ...wishes, ...its }),
+    begin: (frames, its = {}, left = ALL_IN) => void begin(frames, save, false, { ...wishes, ...its }, left),
   };
 }
