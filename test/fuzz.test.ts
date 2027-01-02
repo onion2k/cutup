@@ -351,13 +351,16 @@ function shoot(project: Project, random: Random): Done {
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
       return `the shots are in the order ${places.join()}`;
+    const beside = new Set(waits ? panes.membersOf(project, waits.id).map((one) => one.id) : []);
     // A place for it takes the file, by a check of its own.
     const [was, is] = [all(project).filter((one) => one !== waits), all(next).filter((one) => one.id !== waits?.id)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
       const still = (its: Item) => ({ ...its, at: 0, transition: 0 });
       // An image is held for longer where it has to be, and goes on moving all the while.
-      const lasts = one.what.kind === 'image' || isEmpty(one) ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
+      // What is in the picture together with the place goes as soon as the file there does.
+      const sooner = beside.has(one.id) && !!now && now.lasts < one.lasts;
+      const lasts = sooner ? now.lasts : one.what.kind === 'image' || isEmpty(one) ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts; // prettier-ignore
       if (!now || !isDeepStrictEqual(still(now), still(longer(one, lasts)))) return `${one.id} was changed`;
     }
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
@@ -583,6 +586,7 @@ function filled(project: Project, random: Random): Done {
   const place = random() < 0.7 ? firstEmpty(project)! : oneOf(random, all(project).filter(isEmpty));
   const { id } = project.media.length ? oneOf(random, project.media) : { id: 'n9999' };
   const next = fill(project, place.id, id);
+  const beside = new Set(panes.membersOf(project, place.id).map((one) => one.id));
   const check = () => {
     if (next === project) return undefined;
     const its = all(next).find((one) => one.id === place.id)!;
@@ -592,7 +596,9 @@ function filled(project: Project, random: Random): Done {
     for (const one of all(project)) {
       const now = all(next).find((other) => other.id === one.id);
       if (one.id === place.id) continue;
-      if (!now || !same(now.what, one.what) || (now.lasts !== one.lasts && !isEmpty(one) && one.what.kind !== 'image')) return `${one.id} was changed`; // prettier-ignore
+      // What was in the picture together with it goes as soon as it does.
+      const sooner = beside.has(one.id) && !!now && now.lasts < one.lasts;
+      if (!now || !same(now.what, one.what) || (now.lasts !== one.lasts && !sooner && !isEmpty(one) && one.what.kind !== 'image')) return `${one.id} was changed`; // prettier-ignore
     }
     return undefined;
   };
@@ -628,6 +634,23 @@ function postedTo(project: Project, random: Random): Done {
 function laidOut(project: Project, random: Random): Done {
   const some = all(project).filter((one) => panes.canLayOut(one));
   const { id, panes: part } = oneOf(random, some);
+  if (part && random() < 0.2) {
+    const was = some.find((one) => one.id === id)!;
+    const edge = oneOf(random, ['start', 'end'] as const);
+    const to = Math.round(was.at + random() * (was.lasts + 60) - 30);
+    const members = panes.membersOf(project, id);
+    const next = panes.trimTogether(project, id, edge, to);
+    const check = () => {
+      for (const one of all(project)) {
+        const now = all(next).find((other) => other.id === one.id);
+        if (!now) return `${one.id} is gone`;
+        const [its, own] = [one, was].map((each) => (edge === 'start' ? each.at : endOf(each)));
+        if ((now.at !== one.at || now.lasts !== one.lasts) && (its !== own || !members.includes(one))) return `${one.id} was trimmed too`; // prettier-ignore
+      }
+      return undefined;
+    };
+    return { name: `together ${id} ${edge} ${to}`, next, check };
+  }
   if (part && random() < 0.5) {
     const side = oneOf(random, ['left', 'right', 'top', 'bottom'] as const);
     const moves = random() < 0.4;
@@ -1118,6 +1141,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'address',
       'layout',
       'pane',
+      'together',
       'fill',
       'colour-grade',
       'colour-evened',

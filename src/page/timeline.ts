@@ -13,6 +13,7 @@ import { setZoom, zoomsOf } from '../core/zoom';
 import { hasSound } from '../core/tools';
 import { beatsOn, type Beat } from '../core/onbeat';
 import { turnsOn } from '../core/onturn';
+import { trimTogether, withTheirs } from '../core/panes';
 import { endOf, lengthOf, LONGEST, overlapAt, RATE, suits, type Item, type Project } from '../core/project';
 import { transitionBy } from '../draw/transitions';
 import {
@@ -657,7 +658,7 @@ export function createTimeline(around: Around): Timeline {
     // A finger goes over the timeline to move it, and has to choose something first to move that.
     const ready = event.pointerType === 'mouse' || (!!chosen && isAmong(editor.chosen, chosen));
     if (!chosen || chosen.kind !== 'item' || !ready) return;
-    const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge;
+    const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge as 'start' | 'end' | undefined;
     // A finger moves the whole item, wherever on it that begins.
     const mark = event.pointerType === 'mouse' ? markOf(target) : undefined;
     const { project } = editor;
@@ -666,7 +667,9 @@ export function createTimeline(around: Around): Timeline {
     const stood = frame;
     let stands = mark ?? 0;
     // Taken hold of by one of them, all that are chosen come along.
-    const ids = isAmong(editor.chosen, chosen) ? idsOf(editor.chosen) : [chosen.id];
+    const own = isAmong(editor.chosen, chosen) ? idsOf(editor.chosen) : [chosen.id];
+    // So do those of its layout, unless the key is held that has it go alone.
+    const ids = event.altKey ? own : withTheirs(project, own);
     const grabbed = frameAt(event.clientX);
     const [startX, startY] = [event.clientX, event.clientY];
     let [x, y] = [startX, startY];
@@ -693,9 +696,10 @@ export function createTimeline(around: Around): Timeline {
       const by = Math.round(frameAt(x) - grabbed);
       if (edge) {
         const was = edge === 'start' ? item.at : endOf(item);
-        const edges = edgesIn(project, [item.id], frame);
+        const edges = edgesIn(project, event.altKey ? [item.id] : ids, frame);
         const to = was + by + (snaps ? caughtOn([was + by], edges, pulses, scale) : 0);
-        drag!.to((from) => (edge === 'start' ? trimStart(from, item.id, to) : trimEnd(from, item.id, to)));
+        const alone = edge === 'start' ? trimStart : trimEnd;
+        drag!.to((from) => (event.altKey ? alone(from, item.id, to) : trimTogether(from, item.id, edge, to)));
         // As it came out, as there may be no more of its file.
         const now = findItem(editor.project, item.id)?.item;
         showCaught(now ? [edge === 'start' ? now.at : endOf(now)] : []);
@@ -742,7 +746,7 @@ export function createTimeline(around: Around): Timeline {
       [x, y] = [move.clientX, move.clientY];
       if (!drag && Math.hypot(x - startX, y - startY) < STIRS) return;
       if (!drag) {
-        if (ids.length < 2) editor.choose(chosen);
+        if (own.length < 2) editor.choose(chosen);
         drag = editor.drag();
         dragged = true;
       }
@@ -952,9 +956,10 @@ export function createTimeline(around: Around): Timeline {
       focus();
     } else if (way && own && (way === 'before' || way === 'after')) {
       const by = way === 'after' ? 1 : -1;
+      const all = withTheirs(project, ids);
       edit(
-        (from) => (ids.length > 1 ? moveAll(from, ids, by) : move(from, id, item.at + by)),
-        ids,
+        (from) => (all.length > 1 ? moveAll(from, all, by) : move(from, id, item.at + by)),
+        all,
         'It cannot go farther.',
       );
     } else if (way && own) {
@@ -967,9 +972,9 @@ export function createTimeline(around: Around): Timeline {
       );
       focus();
     } else if (key === '[' && own) {
-      edit((from) => trimStart(from, id, frame), [id], 'It cannot begin here.');
+      edit((from) => trimTogether(from, id, 'start', frame), [id], 'It cannot begin here.');
     } else if (key === ']' && own) {
-      edit((from) => trimEnd(from, id, frame), [id], 'It cannot end here.');
+      edit((from) => trimTogether(from, id, 'end', frame), [id], 'It cannot end here.');
     } else if (key === 's' || key === 'S') {
       splitNow();
       focus();
