@@ -171,13 +171,17 @@ interface Spot {
 }
 /** Where a frame is in this file, or in the one that is heard then. */
 export function placeAt(project: Project, frame: number, media?: string): Spot | undefined {
-  let found: Spot | undefined;
-  for (const { item, what, file } of playing(project)) {
+  let [found, best]: [Spot | undefined, number] = [undefined, -1];
+  // Music and speech can be heard at once, and what is said belongs to the speech.
+  const music = new Set(project.layers.flatMap(({ under, items }) => (under === undefined ? [] : items.map(({ id }) => id)))); // prettier-ignore
+  const speaks = ({ item, file }: ReturnType<typeof playing>[number]) => (file.voice ? 2 : music.has(item.id) ? 0 : 1);
+  for (const one of playing(project)) {
+    const { item, what, file } = one;
     const into = frame - item.at;
-    if (media !== undefined && file.id !== media) continue;
+    if ((media !== undefined && file.id !== media) || speaks(one) < best) continue;
     if (into < 0 || into >= item.lasts || !speaksAt(item, into, file)) continue;
     const from = what.from + into * what.speed;
-    found = { media: file.id, from, to: from + what.speed };
+    [found, best] = [{ media: file.id, from, to: from + what.speed }, speaks(one)];
   }
   return found;
 }
