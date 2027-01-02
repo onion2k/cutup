@@ -11,11 +11,11 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # Nothing but the site's own files. What the user hands over is read as a blob. No connection may be opened at all,
-    # which is what holds the page to its word that a picture stays on the computer it is on. The voices that read a script
-    # are WebAssembly, which may run, and come as scripts. Served by Vite on a computer that can make sounds, it may ask that
-    # very server for them, by vite.config.ts, and nobody else.
-    Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+    # Nothing but the site's own files. What the user hands over is read as a blob. A connection may be opened to Hugging Face
+    # alone, for the models that read a script and hear words, whose files it gives out from hosts under hf.co. Only
+    # src/voices/fetched.ts opens one, and it sends nothing. What runs them is WebAssembly, which may run, and comes as scripts.
+    # Served by Vite on a computer that can make sounds, it may ask that very server for them too, by vite.config.ts.
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src blob:; connect-src https://huggingface.co https://*.hf.co; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Strict-Transport-Security = "max-age=63072000; includeSubDomains"

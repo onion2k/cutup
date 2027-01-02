@@ -1,9 +1,13 @@
 /** The page with files in it, and what can be read off what it draws. */
-import { readFileSync } from 'node:fs';
-import { expect, test as base, type Page, type Locator } from '@playwright/test';
+import { createReadStream, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect, test as base, type Page, type Locator, type Route } from '@playwright/test';
 import type { Seen, Shown } from '../src/core/at';
 import type { Item, Media, Project, What } from '../src/core/project';
 import type {} from '../src/page/api';
+import { MODELS, type ModelId } from '../src/voices/models';
+import { modelAt, modelHere } from '../build/models';
 
 const TYPES = {
   mp4: 'video/mp4',
@@ -16,6 +20,35 @@ const TYPES = {
 
 const FOLDS = ['move', 'clips', 'tools', 'tracks'];
 
+/**
+ * Has one that is over some 75 MB given out by a server of our own, as the browser takes no more from a test. The policy of the
+ * page would not have it go there, so the worker that asks goes without one: what is asked is for the test to count.
+ */
+export async function giveBig(page: Page, id: ModelId): Promise<void> {
+  await page.route('**/assets/reading.worker-*.js', async (route) => {
+    const answer = await route.fetch();
+    const headers = Object.entries(answer.headers()).filter(([name]) => name !== 'content-security-policy');
+    await route.fulfill({ response: answer, headers: Object.fromEntries(headers) });
+  });
+  const path = await modelHere(id);
+  const server = createServer((_, answer) => {
+    answer.writeHead(200, { 'access-control-allow-origin': '*' });
+    createReadStream(path).pipe(answer);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  page.on('close', () => server.close());
+  const location = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  await page.route(MODELS[id].url, (route) =>
+    route.fulfill({ status: 302, headers: { location, 'access-control-allow-origin': '*' } }),
+  );
+}
+/** Gives a model out of `models/`, where Hugging Face would, so that the tests need no connection. */
+async function giveModel(route: Route): Promise<void> {
+  const id = modelAt(route.request().url());
+  if (!id) return route.abort();
+  await route.fulfill({ path: await modelHere(id), headers: { 'access-control-allow-origin': '*' } });
+}
+
 /** Every test fails on an error that the page says to the console, unless it says that it will. */
 export const test = base.extend<{ wrong: string[] }>({
   wrong: [
@@ -23,6 +56,7 @@ export const test = base.extend<{ wrong: string[] }>({
       const wrong: string[] = [];
       page.on('pageerror', ({ message }) => wrong.push(message));
       page.on('console', (message) => message.type() === 'error' && wrong.push(message.text()));
+      await page.route('https://huggingface.co/**', giveModel);
       // All is unfolded, as somebody has it who uses all of it. How it is folded at first has a test of its own.
       await page.addInitScript((all) => {
         // What is no page of ours, such as one that failed, has no such thing.

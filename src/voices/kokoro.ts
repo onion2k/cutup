@@ -5,10 +5,10 @@
  */
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?bytes';
-import { parts, size } from 'virtual:model/kokoro';
-import { bytesOf, gathered } from './bytes';
+import { bytesOf } from './bytes';
 import type { Engine } from './engine';
 import { readerOf, received } from './english';
+import { fetched } from './fetched';
 import type { Reader } from './openers';
 import { atSpeed } from './stretch';
 
@@ -23,26 +23,22 @@ async function load(progress: (part: number) => void): Promise<InferenceSession>
   // The page may not have what more than one thread needs.
   env.wasm.numThreads = 1;
   env.wasm.wasmBinary = await bytesOf(wasm);
-  const model = new Uint8Array(size);
-  await gathered({ parts, size }, (part, at) => model.set(part, at), progress);
-  return InferenceSession.create(model, { executionProviders: ['wasm'] });
+  return InferenceSession.create(await fetched('kokoro', progress), { executionProviders: ['wasm'] });
 }
 /** One for all the voices, as it is most of what there is to fetch and to hold. */
 let loaded: Promise<InferenceSession> | undefined;
 
-async function openEngine(
-  voice: Promise<{ readonly default: string }>,
-  progress: (part: number) => void,
-): Promise<Engine> {
+async function openEngine(voice: Promise<Uint8Array<ArrayBuffer>>, progress: (part: number) => void): Promise<Engine> {
   loaded ??= load(progress);
   let model: InferenceSession;
+  let style: Uint8Array<ArrayBuffer>;
   try {
-    model = await loaded;
+    [model, style] = await Promise.all([loaded, voice]);
   } catch (error) {
     loaded = undefined;
     throw error;
   }
-  const styles = new Float32Array((await bytesOf((await voice).default)).buffer);
+  const styles = new Float32Array(style.buffer);
   return {
     most: MOST,
     step: STEP,
@@ -65,7 +61,7 @@ async function openEngine(
 }
 
 export async function open(
-  voice: Promise<{ readonly default: string }>,
+  voice: Promise<Uint8Array<ArrayBuffer>>,
   gain: number,
   progress: (part: number) => void = () => {},
 ): Promise<Reader> {

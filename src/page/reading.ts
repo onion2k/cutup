@@ -2,6 +2,7 @@
 import { mannerOf } from '../core/aloud';
 import { PARTS, RATE, type Aloud, type Caption, type Voice } from '../core/project';
 import type { Said } from '../voices/openers';
+import { Unheard } from './recording';
 import type { FromReading, ToReading } from './reading.worker';
 import type { VoiceId } from './voices';
 
@@ -61,7 +62,8 @@ export function createReads(): Reads {
           else if (data.type === 'said') {
             all.push(data);
             rate = data.rate;
-          } else if (data.type === 'failed') end(() => reject(new Error('The voice could not read it.')));
+          } else if (data.type === 'unfetched') end(() => reject(new Unheard('The voice could not be fetched from Hugging Face. Are you online?')));
+          else if (data.type === 'failed') end(() => reject(new Error('The voice could not read it.')));
           else end(() => resolve(signal.aborted ? undefined : joined({ by: how.voice, ...mannerOf(how) }, sentences, all, rate)));
         }, { signal: over.signal }); // prettier-ignore
         // It never came, or fell over, and another is made the next time.

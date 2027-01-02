@@ -40,13 +40,3 @@ declare module '*?bytes' {
   const text: string;
   export default text;
 }
-/** The model of a voice that is not kept with the code, in the same way. See `voices` in `vite.config.ts`. */
-declare module 'virtual:voice/*' {
-  const text: string;
-  export default text;
-}
-/** A model too large for one script: the one that hears, or the one that says the full voices. See `models` there. */
-declare module 'virtual:model/*' {
-  export const size: number;
-  export const parts: readonly { readonly at: number; readonly get: () => Promise<{ readonly default: string }> }[];
-}

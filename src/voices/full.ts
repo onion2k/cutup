@@ -6,11 +6,9 @@
  */
 import init, { Model } from 'phonon-tts/raw';
 import wasm from 'phonon-tts/wasm/phonon_tts_simd_bg.wasm?bytes';
-import { parts, size } from 'virtual:model/full';
-import config from 'virtual:voice/full-config';
-import letters from 'virtual:voice/full-letters';
 import { wordsBeside } from './align';
-import { bytesOf, gathered } from './bytes';
+import { bytesOf } from './bytes';
+import { fetched } from './fetched';
 import type { Reader } from './openers';
 import { atSpeed } from './stretch';
 
@@ -19,30 +17,34 @@ const [CHANCE, SEED] = [0.3, 4242n];
 
 async function load(progress: (part: number) => void): Promise<Model> {
   await init({ module_or_path: await bytesOf(wasm) });
-  const model = new Uint8Array(size);
-  await gathered({ parts, size }, (part, at) => model.set(part, at), progress);
-  return Model.load(model, await bytesOf(letters), await bytesOf(config), 'q8', 'en', undefined, undefined, 'cpu');
+  const [model, letters, config] = await Promise.all([
+    fetched('full', progress),
+    fetched('full-letters'),
+    fetched('full-config'),
+  ]);
+  return Model.load(model, letters, config, 'q8', 'en', undefined, undefined, 'cpu');
 }
 /** One for all the voices, as it is most of what there is to fetch and to hold. */
 let loaded: Promise<Model> | undefined;
 
 /** `like` is a small voice that sounds as near to it as there is, by which its words are timed. */
 export async function open(
-  voice: Promise<{ readonly default: string }>,
+  voice: Promise<Uint8Array>,
   like: Promise<Reader>,
   gain: number,
   progress: (part: number) => void = () => {},
 ): Promise<Reader> {
   loaded ??= load(progress);
   let model: Model;
+  let small: Reader;
+  let sounds: Uint8Array;
   try {
-    model = await loaded;
+    [model, small, sounds] = await Promise.all([loaded, like, voice]);
   } catch (error) {
     loaded = undefined;
     throw error;
   }
-  const small = await like;
-  const which = model.add_voice(await bytesOf((await voice).default));
+  const which = model.add_voice(sounds);
   await model.flush();
   const rate = model.sample_rate();
   return {
