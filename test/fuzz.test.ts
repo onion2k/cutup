@@ -657,7 +657,7 @@ function laidOut(project: Project, random: Random): Done {
       if (!now && !(isEmpty(one) && before.includes(one))) return `${one.id} is gone`;
       if (!now) continue;
       if (now.at !== one.at || now.lasts !== one.lasts || !same(now.what, one.what)) return `${one.id} was changed`;
-      if (!before.includes(one) && !same({ ...now, transition: 0 }, { ...one, transition: 0 })) return `${one.id} is in no layout with it, and was changed`; // prettier-ignore
+      if (!before.includes(one) && !isDeepStrictEqual({ ...now, transition: 0 }, { ...one, transition: 0 })) return `${one.id} is in no layout with it, and was changed`; // prettier-ignore
     }
     const made = all(next).filter((one) => !all(project).some((other) => other.id === one.id));
     if (files.length > many || made.some((one) => !isEmpty(one)) || made.length > many - 1) return 'not as many as it has places'; // prettier-ignore

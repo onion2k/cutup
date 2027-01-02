@@ -345,7 +345,10 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       const check = () => {
         const left = (from: Project) => new Set(all(from).map(({ id }) => id));
         if (items.some(({ id }) => !left(next).has(id))) return 'something is gone';
-        return all(next).length - items.length <= spans.size * 2 ? undefined : 'there are too many pieces';
+        // What lies over a span on each of the other layers is in two after it as well.
+        return all(next).length - items.length <= spans.size * project.layers.length
+          ? undefined
+          : 'there are too many pieces';
       };
       return { name: 'allSilences', next, check };
     }
