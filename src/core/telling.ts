@@ -30,6 +30,7 @@ import { sitsOf } from './sitting';
 import { placeIn } from './shapes';
 import { nextStep, stepsOf } from './steps';
 import type { Varying } from './varying';
+import { marksSeen } from './marks';
 import { layoutOf, membersOf, sidesOf } from './panes';
 import { zoomsOf } from './zoom';
 import { aloudOf, isReadSo } from './aloud';
@@ -120,6 +121,9 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
     ...(item.panes ? { pane: Object.fromEntries(Object.entries(sidesOf(item.panes[project.frame])).map(([side, at]) => [side, round(at, 1000)])) } : {}), // prettier-ignore
     ...(zoomsOf(item).length
       ? { zooms: zoomsOf(item).map(({ id, at, lasts, box }) => ({ id, from: seconds(item.at + at), to: seconds(item.at + at + lasts), box })) } // prettier-ignore
+      : {}),
+    ...(marksSeen(item).length
+      ? { marks: marksSeen(item).map(({ id, kind, at, lasts, from, to, colour, wide }) => ({ id, kind, from: seconds(item.at + at), to: seconds(item.at + at + lasts), goes_from: from, goes_to: to, ...(colour ? { colour } : {}), ...(wide ? { line: wide } : {}) })) } // prettier-ignore
       : {}),
     ...(file?.heard ? { volume: told(volume) } : {}),
     ...beaten(project, item),

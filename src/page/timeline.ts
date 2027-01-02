@@ -8,6 +8,7 @@ import { moveAll } from '../core/blocks';
 import { captionsIn, endCaption, shiftCaption, startCaption, type Captioned, type Which } from '../core/captions';
 import { findItem, move, remove, split, trimEnd, trimStart } from '../core/edits';
 import { allMarks, movePoints } from '../core/motion';
+import { marksSeen, setMark } from '../core/marks';
 import { setZoom, zoomsOf } from '../core/zoom';
 import { hasSound } from '../core/tools';
 import { beatsOn, type Beat } from '../core/onbeat';
@@ -88,6 +89,8 @@ export interface Around extends Omit<Drawn, 'beats' | 'turns'> {
   mute(layer: string): void;
   /** Has the box of a zoom on the picture, to be changed. */
   zoom(id: string, zoom: string): void;
+  /** The same of what is drawn on one. */
+  mark(id: string, mark: string): void;
   /** Goes on with a caption where captions are worked on. */
   caption(which: Which): void;
   /** Says what came of something to someone who does not see it. */
@@ -326,34 +329,47 @@ export function createTimeline(around: Around): Timeline {
       marks.set(item.at + frames[k]!, one);
       return one;
     }); // prettier-ignore
-    const zooms = zoomsOf(item).map(({ id }, k) => {
-      const now = () => {
-        const held = findItem(editor.project, item.id)?.item;
-        const one = held?.zooms?.find((one) => one.id === id);
-        return one && { at: held!.at + one.at, ends: held!.at + one.at + one.lasts };
-      };
-      const one = element(`zoom ${id} of ${item.id}`, () => {
-        const made = document.createElement('span');
-        made.dataset.zoom = id;
-        for (const edge of ['start', 'end']) {
-          const grip = document.createElement('span');
-          grip.dataset.edge = edge;
-          made.append(grip);
-        }
-        made.addEventListener('pointerdown', (event) => hold(event, now, `Zoom ${k + 1}`, (from, { at, ends }, edge, by, to) => setZoom(from, item.id, id, edge === 'start' ? { from: to(at) } : edge === 'end' ? { to: to(ends) } : { at: at + by }))); // prettier-ignore
-        made.addEventListener('click', (event) => {
-          event.stopPropagation();
-          if (!dragged) around.zoom(item.id, id);
-        });
-        return made;
-      });
-      const { at, ends } = now()!;
-      one.title = `Zoom ${k + 1}`;
-      one.style.left = `${(at - item.at) * scale}px`;
-      one.style.width = `${(Math.min(endOf(item), ends) - at) * scale}px`;
+    const zooms = zoomsOf(item).map(({ id }, k) => bar(item, 'zoom', id, `Zoom ${k + 1}`));
+    /** When each row of them is free again, as those that are there at once lie over each other. */
+    const free: number[] = [];
+    const drawn = marksSeen(item).map(({ id, kind, at, lasts }, k) => {
+      const one = bar(item, 'drawn', id, `${kind[0]!.toUpperCase()}${kind.slice(1)} ${k + 1}`);
+      const first = free.findIndex((end) => end <= at);
+      const row = first < 0 ? free.length : first;
+      free[row] = at + lasts;
+      one.style.setProperty('--row', String(row % 2));
       return one;
     });
-    fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, [...zooms, ...all]);
+    fill(shown.get(`item ${item.id}`)!.querySelector<HTMLElement>('.marks')!, [...zooms, ...drawn, ...all]);
+  };
+  /** One of the zooms of an item, or of what is drawn on it, as a bar for as long as it is there. */
+  const bar = (item: Item, kind: 'zoom' | 'drawn', id: string, called: string) => {
+    const now = () => {
+      const held = findItem(editor.project, item.id)?.item;
+      const one = (kind === 'zoom' ? held?.zooms : held?.marks)?.find((one) => one.id === id);
+      return one && { at: held!.at + one.at, ends: held!.at + one.at + one.lasts };
+    };
+    const one = element(`${kind} ${id} of ${item.id}`, () => {
+      const made = document.createElement('span');
+      made.dataset[kind] = id;
+      for (const edge of ['start', 'end']) {
+        const grip = document.createElement('span');
+        grip.dataset.edge = edge;
+        made.append(grip);
+      }
+      const set = kind === 'zoom' ? setZoom : setMark;
+      made.addEventListener('pointerdown', (event) => hold(event, now, made.title, (from, { at, ends }, edge, by, to) => set(from, item.id, id, edge === 'start' ? { from: to(at) } : edge === 'end' ? { to: to(ends) } : { at: at + by }))); // prettier-ignore
+      made.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!dragged) around[kind === 'zoom' ? 'zoom' : 'mark'](item.id, id);
+      });
+      return made;
+    });
+    const { at, ends } = now()!;
+    one.title = called;
+    one.style.left = `${(at - item.at) * scale}px`;
+    one.style.width = `${(Math.min(endOf(item), ends) - at) * scale}px`;
+    return one;
   };
   /** The number in the script of the shot it is of, or -1. */
   const numberOf = (project: Project, items: readonly Item[], i: number) => {

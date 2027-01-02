@@ -5,7 +5,7 @@
 import { isDeepStrictEqual as same } from 'node:util';
 import * as motion from '../src/core/motion';
 import { findItem, setEffects } from '../src/core/edits';
-import type { Effect, FrameId, Item, Place, Project, Zoom } from '../src/core/project';
+import type { Effect, FrameId, Item, Mark, Place, Project, Zoom } from '../src/core/project';
 import { valueAt, type Point, type Varying } from '../src/core/varying';
 import { between, oneOf, type Random } from './random';
 import { lies } from './rules';
@@ -37,15 +37,20 @@ function mapped(item: Item, go: (one: Varying) => Varying): Item {
     effects: item.effects.map(effect),
     ...(item.shapes ? { shapes: Object.fromEntries(shapes) as NonNullable<Item['shapes']> } : {}),
     ...(item.zooms ? { zooms: gone(item.zooms, go) } : {}),
+    ...(item.marks ? { marks: gone(item.marks, go, true) } : {}),
   };
 }
-/** Zooms with each of their ends where a point there would be. One that would begin before the last is over is gone. */
-function gone(zooms: readonly Zoom[], go: (one: Varying) => Varying): readonly Zoom[] {
+/** Zooms with each of their ends where a point there would be. One that would begin before the last is over is gone, which marks are not. */
+function gone<T extends Zoom | Mark>(
+  zooms: readonly T[],
+  go: (one: Varying) => Varying,
+  together = false,
+): readonly T[] {
   const to = (at: number) => pointsOf(go([{ at, value: 1, ease: 'hold' }]))[0]!.at;
   let free = -Infinity;
   return zooms.flatMap((one) => {
     const [from, until] = [to(one.at), to(one.at + one.lasts)];
-    if (from < free) return [];
+    if (from < free && !together) return [];
     free = Math.max(from + 1, until);
     return [{ ...one, at: from, lasts: free - from }];
   });
@@ -81,7 +86,7 @@ export const quicker = (item: Item, lasts: number, by: number): Item =>
       }),
     ),
   );
-const VARIED = ['place', 'opacity', 'volume', 'effects', 'shapes', 'zooms'] as const;
+const VARIED = ['place', 'opacity', 'volume', 'effects', 'shapes', 'zooms', 'marks'] as const;
 /** Whether all that varies in one is as in the other. */
 export const variesAs = (one: Item, other: Item): boolean => VARIED.every((key) => same(one[key], other[key]));
 

@@ -272,6 +272,24 @@ export function broken(project: Project): string[] {
           say(x >= 0 && y >= 0 && wide >= 0.02 && high >= 0.02 && x + wide < 1 + 1e-9 && y + high < 1 + 1e-9, `${id} is not in the picture`); // prettier-ignore
         });
       }
+      if ('marks' in item) {
+        const marks = item.marks!;
+        say(what.kind === 'video' || what.kind === 'image', `${item.id} is no picture, and is drawn on`);
+        say(marks.length > 0 && marks.length <= 12, `${item.id} has no marks and says so, or too many`);
+        say(new Set(marks.map(({ id }) => id)).size === marks.length, `${item.id} has a mark twice`);
+        marks.forEach(({ id, at, lasts, kind, from, to, colour, wide, ...rest }, i) => {
+          say(Number(id.slice(1)) <= project.made && !Object.keys(rest).length, `${id} was never given out, or says more than it is`); // prettier-ignore
+          say(Number.isInteger(at) && Number.isInteger(lasts) && lasts >= 1, `${id} is not on whole frames`);
+          say(!i || at >= marks[i - 1]!.at, `${id} comes before the one before it`);
+          say(
+            [...from, ...to].every((one) => one >= 0 && one <= 1),
+            `${id} goes out of the picture`,
+          );
+          const [across, down] = [Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])];
+          say(kind === 'circle' || kind === 'box' ? across >= 0.02 - 1e-9 && down >= 0.02 - 1e-9 : ['arrow', 'underline'].includes(kind) && Math.hypot(across, down) >= 0.02 - 1e-9, `${id} is nothing to see`); // prettier-ignore
+          say([undefined, 'paper', 'ink', 'second', 'subject'].includes(colour) && [undefined, 'thin', 'thick'].includes(wide), `${id} has no such look`); // prettier-ignore
+        });
+      }
       if ('panes' in item) {
         say(['video', 'image', 'empty'].includes(what.kind), `${item.id} can be in no layout, and is in one`);
         say(Object.keys(item.panes!).sort().join() === Object.keys(SIZES).sort().join(), `${item.id} is not laid out in every shape`); // prettier-ignore

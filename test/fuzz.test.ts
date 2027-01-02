@@ -351,13 +351,16 @@ function shoot(project: Project, random: Random): Done {
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
       return `the shots are in the order ${places.join()}`;
+    const beside = new Set(waits ? panes.membersOf(project, waits.id).map((one) => one.id) : []);
     // A place for it takes the file, by a check of its own.
     const [was, is] = [all(project).filter((one) => one !== waits), all(next).filter((one) => one.id !== waits?.id)];
     for (const one of was) {
       const now = is.find((its) => its.id === one.id);
       const still = (its: Item) => ({ ...its, at: 0, transition: 0 });
       // An image is held for longer where it has to be, and goes on moving all the while.
-      const lasts = one.what.kind === 'image' || isEmpty(one) ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts;
+      // What is in the picture together with the place goes as soon as the file there does.
+      const sooner = beside.has(one.id) && !!now && now.lasts < one.lasts;
+      const lasts = sooner ? now.lasts : one.what.kind === 'image' || isEmpty(one) ? Math.max(one.lasts, now?.lasts ?? 0) : one.lasts; // prettier-ignore
       if (!now || !isDeepStrictEqual(still(now), still(longer(one, lasts)))) return `${one.id} was changed`;
     }
     const more = is.filter((one) => !was.some((its) => its.id === one.id));
@@ -583,6 +586,7 @@ function filled(project: Project, random: Random): Done {
   const place = random() < 0.7 ? firstEmpty(project)! : oneOf(random, all(project).filter(isEmpty));
   const { id } = project.media.length ? oneOf(random, project.media) : { id: 'n9999' };
   const next = fill(project, place.id, id);
+  const beside = new Set(panes.membersOf(project, place.id).map((one) => one.id));
   const check = () => {
     if (next === project) return undefined;
     const its = all(next).find((one) => one.id === place.id)!;
@@ -592,7 +596,9 @@ function filled(project: Project, random: Random): Done {
     for (const one of all(project)) {
       const now = all(next).find((other) => other.id === one.id);
       if (one.id === place.id) continue;
-      if (!now || !same(now.what, one.what) || (now.lasts !== one.lasts && !isEmpty(one) && one.what.kind !== 'image')) return `${one.id} was changed`; // prettier-ignore
+      // What was in the picture together with it goes as soon as it does.
+      const sooner = beside.has(one.id) && !!now && now.lasts < one.lasts;
+      if (!now || !same(now.what, one.what) || (now.lasts !== one.lasts && !sooner && !isEmpty(one) && one.what.kind !== 'image')) return `${one.id} was changed`; // prettier-ignore
     }
     return undefined;
   };
@@ -728,7 +734,9 @@ function edit(project: Project, random: Random): Done {
   if (random() < 0.015) return cued(project, random);
   if (random() < 0.12) return write(project, random);
   if (random() < 0.16) return captioned(project, random);
-  if (random() < (project.script ? 0.045 : 0.01)) return planned(project, random);
+  // More often where a chapter begins somewhere, as few have one and it is to be taken out again too.
+  const chaptered = project.script?.some(({ chapter }) => chapter !== undefined);
+  if (random() < (chaptered ? 0.15 : project.script ? 0.045 : 0.01)) return planned(project, random);
   if (project.script && random() < 0.05) return speak(project, random);
   if (project.script && random() < 0.08) return shoot(project, random);
   const items = all(project);
@@ -982,7 +990,7 @@ function shows(project: Project, frame: number): string | undefined {
   const [now, next] = [plain(frame), plain(frame + 1)];
   if (still?.items.some(({ id }) => { const its = now.find((one) => one?.item === id); return !its || 'speed' in its.what || its.arriving || !same(its, next.find((one) => one?.item === id)); })) return `it does not stand still at ${frame}`; // prettier-ignore
   const stands = now.length > 0 && now.every((one) => one && !('speed' in one.what) && !one.effects.length && !one.arriving) && same(now, next); // prettier-ignore
-  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms); }); // prettier-ignore
+  const varies = () => now.some((one) => { const { place: { x, y, size, turn }, opacity } = its(one!.item); return [opacity, x, y, size, turn].some((value) => typeof value !== 'number') || (its(one!.item).shapes ?? its(one!.item).zooms ?? its(one!.item).marks); }); // prettier-ignore
   if (stands && !varies() && !still) return `it stands still at ${frame}, which is not said`;
   // Of an empty place nothing is seen, nor of becoming it.
   const without = (on: string) => on.split(' becomes ').filter((one) => one !== 'empty').join(' becomes '); // prettier-ignore

@@ -212,6 +212,33 @@ describe('how it looks', () => {
     const { project: card } = done(project, { do: 'card', card: 'title', text: 'Hello' });
     expect(refused(card, { do: 'zoom', id: card.layers[1]!.items[0]!.id, at: 0, ...box })).toMatch('is a card');
   });
+  it('has something drawn on a picture, and says by which id that is changed', () => {
+    const { project, a } = two();
+    const ends = { from_left: 0.25, from_top: 0.75, to_left: 0.5, to_top: 0.5 };
+    const { project: next, said } = done(project, { do: 'mark', id: a, kind: 'arrow', at: 0.5, seconds: 1, ...ends });
+    const [{ id: mark } = { id: '' }] = item(next, a).marks!;
+    expect(item(next, a).marks).toEqual([{ id: mark, at: 15, lasts: 30, kind: 'arrow', from: [0.25, 0.75], to: [0.5, 0.5] }]); // prettier-ignore
+    expect(said).toBe(`${a} has an arrow from 0.5 to 1.5 s, by the id ${mark}: 0.25, 0.75 to 0.5, 0.5.`);
+    expect(JSON.stringify(telling(next))).toContain(`"marks":[{"id":"${mark}","kind":"arrow","from":0.5,"to":1.5,"goes_from":[0.25,0.75],"goes_to":[0.5,0.5]}]`); // prettier-ignore
+    const { project: more } = done(next, { do: 'mark', id: a, mark, at: 0.2, to_left: 0.7, colour: 'ink', line: 'thick' }); // prettier-ignore
+    expect(item(more, a).marks).toEqual([{ id: mark, at: 6, lasts: 30, kind: 'arrow', from: [0.25, 0.75], to: [0.7, 0.5], colour: 'ink', wide: 'thick' }]); // prettier-ignore
+    expect(JSON.stringify(telling(more))).toContain('"colour":"ink","line":"thick"');
+    expect(done(next, { do: 'mark', id: a, mark, line: 'usual', colour: 'accent' }).said).toBe(`${mark} is so already, so nothing was changed.`); // prettier-ignore
+    expect(item(done(next, { do: 'remove_mark', id: a, mark }).project, a).marks).toBeUndefined();
+    // Another may be there at once.
+    expect(item(done(next, { do: 'mark', id: a, kind: 'box', at: 1, ...ends }).project, a).marks).toHaveLength(2);
+    expect(refused(project, { do: 'mark', id: a, kind: 'box', ...ends })).toBe('Say when it begins, by at.');
+    expect(refused(project, { do: 'mark', id: a, at: 0, ...ends })).toBe('Say what it is, by kind.');
+    expect(refused(project, { do: 'mark', id: a, at: 0, kind: 'box' })).toMatch('Say where it goes');
+    expect(refused(project, { do: 'mark', id: a, at: 0, kind: 'box', ...ends, to_top: 0.75 })).toMatch(
+      'next to no size',
+    );
+    expect(refused(next, { do: 'remove_mark', id: a, mark: 'n99' })).toMatch(`There is no mark on ${a} by the id "n99".`); // prettier-ignore
+    const full = Array.from({ length: 12 }).reduce<typeof project>((to) => done(to, { do: 'mark', id: a, kind: 'box', at: 0, ...ends }).project, project); // prettier-ignore
+    expect(refused(full, { do: 'mark', id: a, kind: 'box', at: 0, ...ends })).toMatch('can have no more than 12');
+    const { project: card } = done(project, { do: 'card', card: 'title', text: 'Hello' });
+    expect(refused(card, { do: 'mark', id: card.layers[1]!.items[0]!.id, kind: 'box', at: 0, ...ends })).toMatch('is a card'); // prettier-ignore
+  });
 });
 
 describe('cards', () => {

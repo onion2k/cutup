@@ -88,6 +88,8 @@ import { createTimeline } from './timeline';
 import { createBeating } from './beating';
 import { createTones } from './tones';
 import { createTools } from './tools';
+import { createOnClip } from './onclip';
+import { createMarking } from './marking';
 import { createZooming } from './zooming';
 import { createWearing } from './wearing';
 import { createWorth, type Lead } from './worth';
@@ -147,7 +149,7 @@ const stage = createStage(canvas, fileOf, tell, (items) => {
 const playing = createPlaying(stage, sound, moved, (project) => muting.heard(project));
 /** The same project to be seen or heard here in another way. */
 const again = () => {
-  void playing.set(zooming.plain(editor.project), editor.busy);
+  void playing.set(onclip.plain(editor.project), editor.busy);
   show();
 };
 const muting = createMuting(again);
@@ -205,10 +207,9 @@ const beating = createBeating(editor, {
   },
 });
 const cueing = createCueing(editor, { library: () => withLibrary(), on: () => !!keeping, say });
-const zooming = createZooming(editor, {
-  ...{ frame, go, plays, again, watch, say, tell },
-  pause: () => void playing.pause(),
-});
+const onclip = createOnClip(editor, { frame, go, plays, pause: () => void playing.pause(), again, tell });
+const zooming = createZooming(editor, { onclip, frame, go, watch, say, tell });
+const marking = createMarking(editor, { onclip, frame, go, watch, say, tell });
 const tools = createTools(editor, { frame, say, tell, silences: () => hushing.press(), zoom: (id) => zooming.open(id) }); // prettier-ignore
 const framesOf = (media: string) =>
   Math.ceil((editor.project.media.find(({ id }) => id === media)?.lasts ?? 0) / PARTS);
@@ -235,6 +236,7 @@ const timeline = createTimeline({
   isMuted: (id) => muting.has(id),
   mute,
   zoom: (id, zoom) => zooming.open(id, zoom),
+  mark: (id, mark) => marking.open(id, mark),
   part: (id) => toPart(id),
   caption(which) {
     toWords('captions');
@@ -385,7 +387,7 @@ const inspector = createInspector(editor, {
   small: (id) => small.includes(id),
   pick: (place) => pick(place),
   muting: { has: (id) => muting.has(id), toggle: mute },
-  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, layouts, frame },
+  ...{ clipboard, tools, hushing, beating, shaping, guiding, planning, pointing, zooming, marking, layouts, frame },
   shelve(id) {
     const item = findItem(editor.project, id)?.item;
     const of = item && 'media' in item.what ? item.what.media : undefined;
@@ -419,8 +421,9 @@ const inspector = createInspector(editor, {
 });
 const handles = createHandles(editor, {
   frame,
-  plays: () => plays() || zooming.on,
+  plays: () => plays() || !!onclip.on,
   place: shaping.place,
+  press: (id, at) => marking.press(id, at),
   inside: (id) => layouts.inside(id),
 });
 const pick = (place: string) => {
@@ -741,7 +744,7 @@ function later(): void {
   });
 }
 function changed(): void {
-  void playing.set(zooming.plain(editor.project), editor.busy);
+  void playing.set(onclip.plain(editor.project), editor.busy);
   keeping?.changed();
   if (keeping) remember(editor.project);
   faces.changed();
@@ -767,7 +770,7 @@ function moved(): void {
   if (time.textContent !== at) time.textContent = at;
   [before.disabled, after.disabled] = [!length || !frame(), !length || shotBy(1) === undefined];
   timeline.at(frame(), playing.on);
-  zooming.show();
+  onclip.show();
   handles.show();
   waiting.show();
   // As it plays nobody sets anything, and the rows wait.

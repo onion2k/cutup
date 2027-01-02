@@ -8,7 +8,9 @@ import { spokenAt } from './captions';
 import { captionCard } from './cards';
 import { cuesHeard } from './cues';
 import { followingAt, type Following } from './following';
+import type { Shape } from './figuring';
 import { gradingOf } from './grading';
+import { marksOn } from './marks';
 import { fadeAt } from './fades';
 import {
   endOf,
@@ -56,6 +58,8 @@ export interface Shown {
   readonly following?: Following;
   /** Where a caption is. */
   readonly sits?: Sitting;
+  /** What is drawn on it, in pixels of the whole frame, where there is anything. */
+  readonly marks?: readonly Shape[];
   readonly effects: readonly (Look & { readonly strength: number })[];
 }
 /** What one layer shows: an item, or one that is becoming another. */
@@ -93,23 +97,26 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
         leavingAt(item.what.leaves, item.lasts - goes - 1 - into))
       : undefined;
   const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
-  const { what, zooms } = item;
+  const { what, zooms, marks } = item;
   const all = item.panes?.[shape];
   const mount = item.mount && all && mountOn(item.mount, all, FRAMES[shape]);
   const pane = mount?.pane ?? all;
-  const file = zooms && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
+  const file = (zooms ?? marks) && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
+  const zoomed = zoomedAt(zooms, stands, file, FRAMES[shape], into, pane);
+  const drawn = marksOn(marks, zoomed ? { ...stands, ...zoomed } : stands, size, file, FRAMES[shape], into, pane);
   return {
     item: item.id,
     what: item.what,
     seconds: secondsInto(item.what, into, media),
     clock: frame / RATE,
     place: stands.place,
-    ...zoomedAt(zooms, stands, file, FRAMES[shape], into, pane),
+    ...zoomed,
     ...(fit ? { fit } : {}),
     ...(pane ? { pane } : {}),
     ...(mount ? { mount } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
+    ...(drawn ? { marks: drawn } : {}),
     effects: [
       ...item.effects.map(({ id, settings, strength }) => ({
         id,

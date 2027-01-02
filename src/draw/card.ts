@@ -361,6 +361,20 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
           context.fill();
           continue;
         }
+        if ('strokes' in one) {
+          context.save();
+          context.rect(...one.inside);
+          context.clip();
+          context.beginPath();
+          for (const [first, ...rest] of one.strokes) {
+            context.moveTo(...first!);
+            for (const at of rest) context.lineTo(...at);
+          }
+          [context.lineJoin, context.lineCap, context.lineWidth] = ['round', 'round', one.wide];
+          context.stroke();
+          context.restore();
+          continue;
+        }
         if ('picture' in one) {
           const picture = title.picture === undefined ? undefined : pictures.get(title.picture);
           context.imageSmoothingQuality = 'high';
