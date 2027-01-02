@@ -74,6 +74,14 @@ test('a picture from the computer is shown in square, and the first in wide', as
   expect((await first(page)).recordings).toHaveLength(1);
 });
 
+/** What the preview shows once it is drawn as large as it lies on the page, which it is told of only after the format has changed. */
+async function settled(page: Page, frame: number) {
+  const shown = () =>
+    page.locator('#stage').evaluate((one: HTMLElement) => Math.round(one.clientWidth * devicePixelRatio));
+  await expect.poll(async () => (await preview(page, frame)).width - (await shown())).toBe(0);
+  return preview(page, frame);
+}
+
 test('a video is put in step with the first, which is the one that is heard', async ({ page }) => {
   const [wide, tall] = (await open(page, 'day.mp4', 'tall.mp4')) as [string, string];
   await lay(page, [item('n101', 0, 20, video(wide))]);
@@ -91,9 +99,9 @@ test('a video is put in step with the first, which is the one that is heard', as
   const made = await project(page);
   await lay(page, [item('n101', 0, 20, video(tall, 600))]);
   await shape(page, 'tall');
-  const then = await preview(page, 10);
+  const then = await settled(page, 10);
   await page.evaluate((its) => window.cutup.load(its), made);
-  expect(apart(await preview(page, 10), then).most).toBeLessThan(3);
+  expect(apart(await settled(page, 10), then).most).toBeLessThan(3);
 });
 
 test('a box has what is in it fill a square, and nothing else of it changes', async ({ page }) => {
@@ -176,10 +184,10 @@ test('each file that is exported has the recording that suits it', async ({ page
     const id = await reopen(page, await files[i]!);
     await page.evaluate((its) => window.cutup.load({ ...its, media: window.cutup.project().media }), made);
     await shape(page, frame);
-    const was = await preview(page, 4);
+    const was = await settled(page, 4);
     await lay(page, [item('n101', 0, 6, video(id))]);
     await shape(page, frame);
-    expect(apart(was, await preview(page, 4)).mean, frame).toBeLessThan(6);
+    expect(apart(was, await settled(page, 4)).mean, frame).toBeLessThan(6);
   }
 });
 
