@@ -1,5 +1,7 @@
 /** Criterion 4: four layers at 1080p, each with an effect and two of them in a transition, at 30 frames a second or better, with no stall. */
 import type { Page } from '@playwright/test';
+import { LAYOUTS } from '../src/core/panes';
+import type { Panes } from '../src/core/project';
 import { expect, item, test, video } from '../smoke/app';
 import { bring, load } from './bring';
 
@@ -163,6 +165,31 @@ test('captions whose words come as they are said, five to a second, over a video
     expect(got.work[1]).toBeLessThan(16);
     expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
   }
+});
+
+test('a recording in a frame beside another clip, gone in to and pointed at, over the background', async ({ page }) => {
+  const [hd, uhd] = (await bring(page, 'hd1.mp4', 'uhd.mp4')) as [string, string];
+  const { places } = LAYOUTS.beside;
+  const of = (i: 0 | 1) => Object.fromEntries(Object.entries(places).map(([shape, two]) => [shape, two[i]])) as unknown as Panes; // prettier-ignore
+  // It goes in, stays and comes out again twice as this plays, and its marks go along, drawn anew for each frame.
+  const zooms = [
+    { id: 'n301', at: 10, lasts: 70, box: [0.5, 0.5, 0.4, 0.4] as const },
+    { id: 'n302', at: 90, lasts: 60, box: [0.1, 0.1, 0.3, 0.3] as const },
+  ];
+  const marks = [
+    { id: 'n303', at: 5, lasts: 150, kind: 'arrow', from: [0.2, 0.2], to: [0.7, 0.7] },
+    { id: 'n304', at: 15, lasts: 140, kind: 'circle', from: [0.55, 0.55], to: [0.85, 0.85] },
+  ] as const;
+  const problems = await load(page, [
+    { kind: 'picture', items: [item('n110', 0, 200, video(hd), { panes: of(0), mount: { kind: 'browser', says: 'example.com' }, zooms, marks })] }, // prettier-ignore
+    { kind: 'picture', items: [item('n111', 0, 200, video(uhd), { panes: of(1), fit: 'cover' })] },
+  ]);
+  expect(problems).toEqual([]);
+  const got = await play(page, 5500);
+  console.log(JSON.stringify(got));
+  expect(got.rate).toBeGreaterThanOrEqual(29);
+  expect(got.work[1]).toBeLessThan(16);
+  expect(Math.max(0, ...got.stalls)).toBeLessThan(50);
 });
 
 test('five minutes of sound', async ({ page }) => {
