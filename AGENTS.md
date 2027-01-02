@@ -620,7 +620,7 @@ The rules are guardrails/GUARDRAILS.md's _Landing a change_. This project's answ
 - **What an agent may do without asking:** nothing
 - **Stale after:** 30 days
 
-It is at https://github.com/onion2k/cutup, which is public, under the GPL 3.0 alone: `LICENSE`. There is no release, and it is not live anywhere.
+It is at https://github.com/onion2k/cutup, which is public, under the GPL 3.0 alone: `LICENSE`. There is no release. Its address online is https://cutup.ooer.com/, and the README says what works there and what does not: **whatever needs more than the page, as `build/maker.ts` does, is put in its table.**
 
 ## Who uses it
 

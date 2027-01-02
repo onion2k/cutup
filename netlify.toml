@@ -1,4 +1,4 @@
-# How the page is built and served. It is not live anywhere yet. vite.config.ts reads the headers out of this file, so the
+# How the page is built and served. It is for https://cutup.ooer.com/. vite.config.ts reads the headers out of this file, so the
 # browser tests run under the same ones.
 
 [build]
