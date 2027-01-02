@@ -17,7 +17,7 @@ beforeAll(async () => {
 }, 600_000);
 
 it('says how much of it has come', () => {
-  expect(progress).toHaveLength(16);
+  expect(progress.length).toBeGreaterThan(20);
   expect([progress[0], progress.at(-1)]).toEqual([0, 1]);
   expect(progress).toEqual([...progress].sort((a, b) => a - b));
 });

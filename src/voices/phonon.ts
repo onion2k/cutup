@@ -82,9 +82,9 @@ async function openEngine(model: Uint8Array, wasm: Uint8Array<ArrayBuffer>): Pro
   };
 }
 
-export const open = (model: Promise<{ readonly default: string }>, gain: number, isBritish = false): Promise<Reader> =>
+export const open = (model: Promise<Uint8Array>, gain: number, isBritish = false): Promise<Reader> =>
   readerOf(
-    Promise.all([model.then((its) => bytesOf(its.default)), bytesOf(engineWasm)]).then(([voice, wasm]) => openEngine(voice, wasm)), // prettier-ignore
+    Promise.all([model, bytesOf(engineWasm)]).then(([voice, wasm]) => openEngine(voice, wasm)), // prettier-ignore
     gain,
     isBritish ? british : american,
   );

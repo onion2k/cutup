@@ -42,11 +42,15 @@ export function createHearing(): Hearing {
       };
       its.addEventListener('message', ({ data }: MessageEvent<FromHearing>) => {
         if (data.type === 'fetching') fetching(data.part);
-        else if (data.type === 'failed') fail(ready ? 'The words could not be heard.' : 'What hears the words could not be fetched.');
+        else if (data.type === 'failed') fail(ready ? 'The words could not be heard.' : 'What hears the words could not be fetched from Hugging Face. Are you online?');
         else done(() => resolve(data));
       }, { signal: over.signal }); // prettier-ignore
       // It never came, or fell over.
-      its.addEventListener('error', () => fail('What hears the words could not be fetched.'), { signal: over.signal });
+      its.addEventListener(
+        'error',
+        () => fail('What hears the words could not be fetched from Hugging Face. Are you online?'),
+        { signal: over.signal },
+      );
       signal.addEventListener('abort', () => {
         end();
         done(() => resolve(undefined));

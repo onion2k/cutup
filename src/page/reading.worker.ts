@@ -1,4 +1,5 @@
 /** Has a voice read, a sentence at a time, so that nothing else waits for it. */
+import { Unfetched } from '../voices/fetched';
 import { OPENERS, type Reader, type Said } from '../voices/openers';
 import { AFTER, tidied } from '../voices/tidy';
 import type { How } from './reading';
@@ -10,7 +11,7 @@ export type ToReading =
 export type FromReading =
   | ({ readonly type: 'said'; readonly id: number; readonly rate: number } & Said)
   | { readonly type: 'fetching'; readonly id: number; readonly part: number }
-  | { readonly type: 'done' | 'failed'; readonly id: number };
+  | { readonly type: 'done' | 'failed' | 'unfetched'; readonly id: number };
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<ToReading>) => void;
@@ -48,6 +49,6 @@ scope.onmessage = ({ data }) => {
     console.warn(error);
     // It is opened afresh the next time.
     opened = undefined;
-    scope.postMessage({ type: 'failed', id: data.id });
+    scope.postMessage({ type: error instanceof Unfetched ? 'unfetched' : 'failed', id: data.id });
   });
 };

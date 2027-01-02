@@ -1,9 +1,9 @@
 /**
  * What hears words in sound: Whisper's base.en, by OpenAI, as whisper.cpp runs it. All of it is done here, in one thread, and
- * nothing is asked of anyone. Only the worker asks for this, or the build would have all of it twice.
+ * no sound goes anywhere. Only the worker asks for this, or the build would have all of it twice.
  */
-import { parts, size } from 'virtual:model/ears';
-import { bytesOf, gathered } from '../voices/bytes';
+import { bytesOf } from '../voices/bytes';
+import { fetched } from '../voices/fetched';
 import create, { type Whisper } from './whisper/whisper.mjs';
 import engine from './whisper/whisper.wasm?bytes';
 import { believed, joined, placed, RATE, type Token, unlooped, type Word } from './words';
@@ -45,10 +45,11 @@ function tokensOf(whisper: Whisper, sound: Float32Array, beams: number): Token[]
 
 /** Brings the model, and says how much of it there is, from 0 to 1. */
 export async function open(progress: (part: number) => void): Promise<Ears> {
+  const bytes = await fetched('ears', progress);
   const whisper = await create({ wasmBinary: await bytesOf(engine) });
-  const model = whisper._malloc(size);
-  await gathered({ parts, size }, (part, at) => whisper.HEAPU8.set(part, model + at), progress);
-  if (!whisper._ears_open(model, size)) throw new Error('The model could not be opened.');
+  const model = whisper._malloc(bytes.length);
+  whisper.HEAPU8.set(bytes, model);
+  if (!whisper._ears_open(model, bytes.length)) throw new Error('The model could not be opened.');
   whisper._free(model);
   return {
     // eslint-disable-next-line @typescript-eslint/require-await -- Whoever asks need not know that it holds up its thread.

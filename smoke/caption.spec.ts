@@ -1,6 +1,7 @@
 /** Captions: begun from the script, corrected and timed as somebody does it, and seen on the picture and in the file. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { MODELS } from '../src/voices/models';
 import {
   apart,
   colourAt,
@@ -292,11 +293,13 @@ test.describe('with no script', () => {
         await page.setViewportSize({ width, height });
         await page.screenshot({ path: `${process.env.SHOTS}/heard-${width}.png`, fullPage: true });
       }
-    // Only the page's own scripts were asked for, by which nothing can be sent.
+    // Only the page's own scripts were asked for, and the model once, by neither of which anything is sent.
     const own = new URL(page.url()).origin;
-    for (const one of asked)
+    const model = `GET ${MODELS.ears.url}`;
+    expect(asked.filter((one) => one === model)).toHaveLength(1);
+    for (const one of asked.filter((one) => one !== model))
       expect(one).toMatch(new RegExp(`^GET (blob:)?${own}/(assets/[\\w.-]+\\.(js|css)$|[\\w-]*$)`));
-    expect(asked.filter((one) => one.includes('/ears-'))).toHaveLength(16);
+    expect(asked.filter((one) => one.includes('/ears-'))).toHaveLength(1);
     // It is one step back, and is stopped at once.
     await undo(page).click();
     expect(await captions(page)).toEqual([]);

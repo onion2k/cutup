@@ -1,6 +1,6 @@
 # Cutup
 
-Takes images and videos and moves between them with shaders, in the browser. Nothing is uploaded.
+Takes images and videos and moves between them with shaders, in the browser. Nothing of yours is uploaded.
 
 It is at **https://cutup.ooer.com/**, with nothing to install and no account. Nearly all of it works there: [Online, and on your own computer](#online-and-on-your-own-computer) says what does not.
 
@@ -23,7 +23,7 @@ Projects are kept in the browser by themselves, each listed with its picture and
 
 ## Online, and on your own computer
 
-The page at https://cutup.ooer.com/ is the same one that you can run yourself. All the work is done by your browser, on your computer, in both. The site only hands out the page, and the page is not allowed to send anything anywhere.
+The page at https://cutup.ooer.com/ is the same one that you can run yourself. All the work is done by your browser, on your computer, in both. The site only hands out the page. The one other place that the page may ask for anything is Hugging Face, where it fetches the models of the voices, and it sends nothing of yours with that.
 
 |                                                                | At cutup.ooer.com                    | On your own computer                      |
 | -------------------------------------------------------------- | ------------------------------------ | ----------------------------------------- |
@@ -44,7 +44,10 @@ The page at https://cutup.ooer.com/ is the same one that you can run yourself. A
 - The journal: save it to a file, and open that file in the other one.
 - The library: it has no export yet. Clips that are to go along can be put in a pack.
 
-**Some things are fetched once they are first used.** They come from the site itself. Heart, the first voice, is about 1 MB, the other small ones about 6 MB each, the full ones 65 MB between them, and Emma, Lily, Lewis and Fable 92 MB between them. What writes down speech is 57 MB, and knows English alone.
+**Voices, and what writes down speech, are fetched once they are first used.** Heart, the first voice, is about 1 MB and comes from the site itself. The others come from [Hugging Face](https://huggingface.co), where their makers give them out: the other small ones are about 6 MB each, the full ones 65 MB between them with up to 7 MB more for each, and Emma, Lily, Lewis and Fable 92 MB between them. What writes down speech is 57 MB, and knows English alone. Each is held to a checksum and kept in your browser, so it is fetched once, unless the browser clears it to make room.
+
+- Your browser connects to `huggingface.co`, and to hosts under `hf.co` that it hands out its files from. They see your internet address and which model is fetched, as any site does, and nothing of your script, your sound or your videos.
+- With no connection, or where a network blocks Hugging Face, a voice that was not fetched before cannot read, and Cutup says so. Heart and everything else go on working.
 
 **It has only been tried in Chrome, on a computer.** Safari, Firefox and phones may do less. Where a browser cannot write the sound of an MP4, the video is exported without it, and Cutup says so. Keeping the journal's file up to date by itself needs a browser that lets a page write to a file, as Chrome does.
 
@@ -57,14 +60,14 @@ npm install
 npm run serve
 ```
 
-It is then at http://localhost:5270. The first build fetches the models of the voices and of what hears words, some 265 MB, and keeps them in `models/`. `npm run dev` serves it for working on it. For Create sounds, Stable Audio has to be in `music-models/stable-audio-3` in your home folder, or wherever `CUTUP_SOUNDS` says, before Cutup starts.
+It is then at http://localhost:5270. Voices are fetched by the browser from Hugging Face here too, as they are first used. Only the tests keep models on the computer, some 265 MB, in `models/`. `npm run dev` serves it for working on it. For Create sounds, Stable Audio has to be in `music-models/stable-audio-3` in your home folder, or wherever `CUTUP_SOUNDS` says, before Cutup starts.
 
 ## Put it online
 
-`npm run build` writes the whole site to `dist/`, some 360 MB in about 160 files, most of it voices. There is nothing to run on the server: any host of plain files will do. Two things matter:
+`npm run build` writes the whole site to `dist/`, some 20 MB in about 70 files. The models of the voices are not in it. There is nothing to run on the server: any host of plain files will do. Two things matter:
 
 - **It has to be served over https.** Without it the browser keeps no projects and gives no microphone.
-- **It has to be sent with the headers in `netlify.toml`.** They are what holds the page to sending nothing anywhere. Netlify reads them by itself, and any other host has to be told them.
+- **It has to be sent with the headers in `netlify.toml`.** They are what holds the page to asking nobody but Hugging Face for anything. Netlify reads them by itself, and any other host has to be told them.
 
 Whoever has the page open as a new version goes up should load it again, as what it has yet to fetch may be gone.
 

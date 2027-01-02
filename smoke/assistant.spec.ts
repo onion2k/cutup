@@ -255,6 +255,6 @@ test('every choice can be asked for, and nobody without an assistant has any of 
     if (!['packs', 'clips'].includes(of)) expect((answer[of] as unknown[]).length, of).toBeGreaterThan(3);
   }
   expect(asked.filter((one) => /assistant/.test(one))).toHaveLength(1);
-  // No open connection, by the policy that it is served with.
-  expect(readFileSync('netlify.toml', 'utf8')).toContain("connect-src 'none'");
+  // It may ask for models where they are given out, and nobody else for anything, by the policy that it is served with.
+  expect(readFileSync('netlify.toml', 'utf8')).toContain('; connect-src https://huggingface.co https://*.hf.co; ');
 });

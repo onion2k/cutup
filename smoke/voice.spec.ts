@@ -1,8 +1,15 @@
 /** What a shot says, recorded into the browser's own idea of a microphone, which beeps. */
-import type { Page } from '@playwright/test';
-import { BRICKS, expect, LEAVES, open, project, test } from './app';
+import type { Page, Route } from '@playwright/test';
+import { BRICKS, expect, giveBig, LEAVES, open, project, test } from './app';
+import { MODELS, type ModelId } from '../src/voices/models';
 
-const PLAYS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
+// The last has a worker that a test hands out ask a server on this computer, as `giveBig` needs.
+const PLAYS = [
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--autoplay-policy=no-user-gesture-required',
+  '--disable-features=LocalNetworkAccessChecks',
+];
 const box = (page: Page, shot: number) => page.getByRole('textbox', { name: `Narration of shot ${shot}`, exact: true });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The shots `says`, typed. */
@@ -377,6 +384,39 @@ test('a British voice fetches what Britons say, and what works out a word only o
   expect([many('british'), many('guess')]).toEqual([1, 1]);
 });
 
+/** All that was asked for came from the page's own server, but for these models, each of which was asked for once. */
+function fromOwn(page: Page, asked: readonly string[], models: readonly ModelId[]): void {
+  const own = new URL(page.url()).origin;
+  const others = asked.filter((one) => !new RegExp(`^(blob:)?${own}/`).test(one));
+  expect(others.sort()).toEqual(models.map((id) => MODELS[id].url).sort());
+}
+
+test('a voice that cannot be fetched says so, is fetched once there is a connection, and then needs none', async ({
+  page,
+}) => {
+  const choose = () => page.evaluate(() => window.cutup.editor.edit((from) => ({ ...from, aloud: { by: 'wren' } })));
+  const none = (route: Route) => route.abort();
+  await write(page, 'Hello there.');
+  await choose();
+  await page.route(MODELS.wren.url, none);
+  await press(page, 'Generate missing voiceovers').click();
+  await expect(page.locator('#script-said')).toContainText('could not be fetched from Hugging Face');
+  await page.unroute(MODELS.wren.url, none);
+  await press(page, 'Generate missing voiceovers').click();
+  await expect(press(page, 'Record again, shot 1')).toBeEnabled({ timeout: 30_000 });
+  // It is kept in the browser, so that with the page loaded again nobody is asked.
+  await page.route(MODELS.wren.url, none);
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.reload();
+  await page.waitForFunction(() => 'cutup' in window);
+  await page.getByRole('tab', { name: 'Script' }).click();
+  await box(page, 1).fill('Goodbye.');
+  await press(page, 'Generate missing voiceovers').click();
+  await expect
+    .poll(async () => (await heard(page))[0]![0]!.file!.voice!.parts[0]!.says, { timeout: 30_000 })
+    .toBe('Goodbye.');
+});
+
 test('a full voice is fetched, is called off, reads, and says when each word is said', async ({ page }) => {
   test.setTimeout(240_000);
   const asked: string[] = [];
@@ -417,17 +457,16 @@ test('a full voice is fetched, is called off, reads, and says when each word is 
   expect(words![5]!.from).toBeLessThan(all! - 1000);
   // What hears words is not needed for it.
   expect(asked.filter((one) => one.includes('/ears-'))).toEqual([]);
-  // Its model is fetched once, though it was called off, and from nowhere else.
-  const parts = asked.filter((one) => /\/full-\d+-/.test(one));
-  expect(parts).toHaveLength(17);
-  const own = new URL(page.url()).origin;
-  for (const one of asked) expect(one).toMatch(new RegExp(`^(blob:)?${own}/`));
+  // Its model is fetched once, though it was called off, and nothing else from anywhere else.
+  fromOwn(page, asked, ['full', 'full-letters', 'full-config', 'hadley-full', 'hadley']);
 });
 
 test('a voice of Kokoro is fetched with an engine of its own, and says when each word is said', async ({ page }) => {
   test.setTimeout(240_000);
+  await giveBig(page, 'kokoro');
   const asked: string[] = [];
-  page.on('request', (request) => asked.push(request.url()));
+  // Not those that our own stand-in for Hugging Face is asked.
+  page.on('request', (request) => !request.redirectedFrom() && asked.push(request.url()));
   await write(page, 'The tomato. A Zorblax test.');
   await press(page, 'Voice for new voiceovers: Heart').click();
   await page.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Emma, even' });
@@ -440,11 +479,9 @@ test('a voice of Kokoro is fetched with an engine of its own, and says when each
   expect([name, voice!.by]).toEqual(['Shot 1, Emma.wav', 'emma']);
   expect(words!.map(({ says }) => says)).toEqual(['The', 'tomato.', 'A', 'Zorblax', 'test.']);
   expect(words![2]!.from).toBeGreaterThanOrEqual(voice!.parts[0]!.ends);
-  expect(asked.filter((one) => /\/kokoro-\d+-/.test(one))).toHaveLength(24);
   // Nothing of the other large model, and nothing from anywhere else, as what runs it would ask for by itself.
   expect(asked.filter((one) => one.includes('/full-'))).toEqual([]);
-  const own = new URL(page.url()).origin;
-  for (const one of asked) expect(one).toMatch(new RegExp(`^(blob:)?${own}/`));
+  fromOwn(page, asked, ['kokoro', 'emma']);
 });
 
 test('a video that is laid out stays together as its voice is read again slower', async ({ page }) => {

@@ -101,7 +101,7 @@ it('says so when it fails, and has another worker the next time', async () => {
     (worker: Fake) => worker.say({ type: 'failed' }),
   ].entries()) {
     const heard = hearing.hear(sounds(1).all, new AbortController().signal, () => {});
-    const failed = expect(heard).rejects.toThrow('What hears the words could not be fetched.');
+    const failed = expect(heard).rejects.toThrow('What hears the words could not be fetched');
     await turn();
     fail(Fake.all[i]!);
     await failed;
