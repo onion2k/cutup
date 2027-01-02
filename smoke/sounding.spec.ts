@@ -408,3 +408,42 @@ for (const [width, height] of [
     if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/sounds-${width}.png`, await page.screenshot());
     expect(await on.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
   });
+
+// A name that is this computer's too, but is not the one that it is known to be by, as that of a page on the web is not.
+test('on the web, whoever wants to create sounds is told to run Cutup on their own computer', async ({
+  page,
+  baseURL,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await page.goto(baseURL!.replace('localhost', 'cutup.localhost'));
+  const told = page.getByRole('dialog', { name: 'Create sounds on your own computer' });
+  const ways = page.locator('[data-sounds]');
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 667],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await page.getByRole('button', { name: 'Library', exact: true }).click();
+    const button = page.locator('#library').getByRole('button', { name: 'Create sounds' });
+    await button.click();
+    await expect(told).toBeVisible();
+    await expect(told.getByRole('link', { name: 'How to run Cutup yourself' })).toHaveAttribute('href', 'https://github.com/onion2k/cutup#run-it-yourself'); // prettier-ignore
+    await expect(page.getByRole('dialog', { name: 'Create sounds', exact: true })).toHaveCount(0);
+    expect(await told.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/no-sounds-${width}.png`, await page.screenshot());
+    await told.getByRole('button', { name: 'Close' }).click();
+    await expect(told).toBeHidden();
+    await expect(button).toBeFocused();
+  }
+  // Every other way there says the same.
+  for (let i = 0; i < (await ways.count()); i++) {
+    await ways.nth(i).evaluate((one: HTMLElement) => one.click());
+    await expect(told).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(told).toBeHidden();
+  }
+  expect(asked.filter((url) => url.endsWith('/maker'))).toEqual([]);
+});

@@ -35,7 +35,7 @@ The page at https://cutup.ooer.com/ is the same one that you can run yourself. A
 | Using music and effects that you have as files                 | Yes                                  | Yes                                       |
 | An assistant such as Claude Code                               | Yes, if you give it this address     | Yes, as `assistants/README.md` sets it up |
 
-**Create sounds does not work online.** It needs Stable Audio, a model that is too large for a browser, which Cutup runs on the computer that it is served from. The button is there, and says that there is none. Make sounds in a Cutup of your own, and bring them over in a project or a pack.
+**Create sounds does not work online.** It needs Stable Audio, a model that is too large for a browser, which Cutup runs on the computer that it is served from. The button is there, and says that Cutup has to be run on your own computer for it. Make sounds in a Cutup of your own, and bring them over in a project or a pack.
 
 **Your projects stay in one browser, at one address.** Those you made at `localhost` are not at cutup.ooer.com, nor in another browser or on another computer, and nobody can get them back for you if you clear what the browser keeps for the site. To move your work, or to have a backup of it:
 
