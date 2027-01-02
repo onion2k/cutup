@@ -40,7 +40,7 @@ import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { again } from '../src/core/again';
 import { setAddress, setMount, whyNoMount } from '../src/core/mounting';
-import { fill, firstEmpty } from '../src/core/shots';
+import { fill, firstEmpty, inOrder } from '../src/core/shots';
 import { woven } from '../src/core/weaving';
 import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
 import { later, longer, quicker, variesAs, longer as asLong } from './moving';
@@ -341,8 +341,8 @@ function shoot(project: Project, random: Random): Done {
     const main = next.layers.find((one) => one.kind === 'picture' && one.items.some((its) => place(its) >= 0));
     // Of several of its shot any may take it.
     const waits = films ? all(project).find((one) => one.shot === id && isEmpty(one) && !all(next).some((its) => its.id === one.id && isEmpty(its))) : undefined; // prettier-ignore
-    // One that goes in a place leaves a video as somebody laid it out.
-    const isLaid = waits && lineUp(project, { cards: false }) !== project;
+    // One that goes in a place leaves a video as somebody laid it out, or as it had to be left, with no room to line it up.
+    const isLaid = waits && (!inOrder(project) || lineUp(project, { cards: false }) !== project);
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
     const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
     if (!isLaid && title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';

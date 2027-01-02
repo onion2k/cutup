@@ -186,6 +186,10 @@ export function inPane(project: Project, item: Item, panes: Panes | 'all' | unde
   return { ...(bare.fit === 'cover' ? without(bare, 'fit') : bare), ...fit };
 }
 
+/** All that is on the layers, each thing in one order: one that was changed since and is the same again says it in another. */
+const said = ({ layers }: Project): string =>
+  JSON.stringify(layers, (_, its: unknown) => (its && typeof its === 'object' && !Array.isArray(its) ? Object.fromEntries(Object.entries(its).sort(([a], [b]) => (a < b ? -1 : 1))) : its)); // prettier-ignore
+
 type Laying = { readonly project: Project } | { readonly why: string };
 /** From where and up to where the others are there: half way through what it comes by and goes by, as it is half there then. */
 function timesOf(project: Project, id: string): readonly [number, number] {
@@ -262,7 +266,7 @@ function laying(project: Project, id: string, layout: LayoutId | 'none'): Laying
     changed[layer.id] = items.map((other) => (other === item ? its : other));
   }
   const done = put(next, changed);
-  return { project: JSON.stringify(done.layers) === JSON.stringify(project.layers) ? project : done };
+  return { project: said(done) === said(project) ? project : done };
 }
 /**
  * Has a clip be in a layout with others, or in none: the clip is the first of it, what is in one with it already goes along,

@@ -332,3 +332,10 @@ it('a side that is moved in one format stays where it was in the others', () => 
   const was = membersOf(tall, id)[0]!.panes!;
   expect(first!.panes).toEqual({ ...was, tall: pane(0, 0, 1, 0.7) });
 });
+
+it('a layout that is on already changes nothing, in whatever order an item says what is so of it', () => {
+  const { project, id } = clip();
+  const next = layOut(project, id, 'corner');
+  const turned = { ...next, layers: next.layers.map((one) => ({ ...one, items: one.items.map((its) => Object.fromEntries(Object.entries(its).reverse()) as unknown as typeof its) })) }; // prettier-ignore
+  expect(layOut(turned, id, 'corner')).toBe(turned);
+});
