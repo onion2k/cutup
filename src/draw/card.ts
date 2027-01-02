@@ -37,6 +37,8 @@ export interface CardShown {
   readonly following?: Following;
   /** What is drawn on it now, where it is drawn from its text. */
   readonly shapes?: readonly Shape[];
+  /** What it is drawn with in place of the pack of the video, where it is the same with every one. */
+  readonly pack?: Pack;
   /** Whether it is not seen yet, and is only to be ready by then. */
   readonly waits?: true;
 }
@@ -191,16 +193,17 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
     interface Words extends Omit<Line, 'font'> {
       readonly font: Font | 'code';
       readonly text: string;
+      readonly single?: true;
     }
     /** The words of a line, and how large they came out. */
     const laidIn = (
-      { name, says, text, font, most, least, colour, block, at, across: lies, middle }: Words,
+      { name, says, text, font, most, least, colour, block, at, across: lies, middle, single }: Words,
       by = most,
     ): { readonly runs: readonly Run[]; readonly size: number; readonly small: boolean } => {
       const [x, y, w, h] = at[shape];
       const { leading } = HOW[font];
       const pad = block ? PAD : 0;
-      const room = { width: w - 2 * pad, height: h - pad, most: by, least: Math.min(by, least), leading };
+      const room = { width: w - 2 * pad, height: h - pad, most: by, least: Math.min(by, least), leading, single };
       const laid = layOut(text, room, (words) => wideIn(font, words));
       const right = FROM_RIGHT.test(text);
       const ready = readyAt(font, laid.size, right);
@@ -336,6 +339,23 @@ export function createDrawer(fonts: FontFaceSet, as = 'card'): Drawer {
         context.globalAlpha = one.on ?? 1;
         context.fillStyle = context.strokeStyle = colours[one.colour ?? 'ink'];
         context.beginPath();
+        if ('shade' in one) {
+          const [x, y, w, h] = one.shade;
+          context.save();
+          // A dot less than the box, or there would be a line between the two.
+          context.rect(0, 0, width, height);
+          context.roundRect(x + 1, y + 1, w - 2, h - 2, one.round);
+          context.clip('evenodd');
+          context.shadowColor = context.fillStyle;
+          context.shadowBlur = one.soft;
+          // What casts it is out of sight.
+          [context.shadowOffsetX, context.shadowOffsetY] = [2 * width, one.soft / 4];
+          context.beginPath();
+          context.roundRect(x - 2 * width, y, w, h, one.round);
+          context.fill();
+          context.restore();
+          continue;
+        }
         if ('box' in one) {
           context.roundRect(...one.box, one.round ?? 0);
           context.fill();
@@ -848,7 +868,7 @@ export function createCards(): Cards {
   const drawn = new Map<string, { readonly from: string; readonly laid: Laid; now: string }>();
   return {
     take: (file) => drawer.take(file),
-    show(all, pack, shape, to) {
+    show(all, usual, shape, to) {
       const keys = new Set(all.map(({ key }) => key));
       for (const key of drawn.keys()) {
         if (keys.has(key)) continue;
@@ -857,7 +877,7 @@ export function createCards(): Cards {
       }
       const size = FRAMES[shape];
       for (const one of all) {
-        const { key, title, card, arriving, following, shapes, waits } = one;
+        const { key, title, card, arriving, following, shapes, waits, pack = usual } = one;
         const from = JSON.stringify([title, card, pack, shape, title.picture !== undefined && drawer.has(title.picture), Object.values(pack.fonts).map((font) => drawer.has(font))]); // prettier-ignore
         const was = drawn.get(key);
         const now = JSON.stringify([arriving, following, shapes]);

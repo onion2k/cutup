@@ -29,6 +29,7 @@ import {
   type Project,
   type What,
 } from './project';
+import { mountOn, type Mounted } from './mounts';
 import { placeIn } from './shapes';
 import { sitsOf, type Sitting } from './sitting';
 import { settingsAt, valueAt, type Varying } from './varying';
@@ -48,6 +49,8 @@ export interface Shown {
   readonly fit?: Fit;
   /** The part of the frame that it lies in, where that is not all of it. */
   readonly pane?: Pane;
+  /** What is round that, where anything is. It is all of it, and the part is what is left in it. */
+  readonly mount?: Mounted;
   readonly opacity: number;
   /** Of a card whose words are still on their way. */
   readonly arriving?: Arriving;
@@ -95,7 +98,9 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
       : undefined;
   const stands = { kind: item.what.kind, fit, place: { x: now(x), y: now(y), size: now(size), turn: now(turn) } };
   const { what, zooms, marks } = item;
-  const pane = item.panes?.[shape];
+  const all = item.panes?.[shape];
+  const mount = item.mount && all && mountOn(item.mount, all, FRAMES[shape]);
+  const pane = mount?.pane ?? all;
   const file = (zooms ?? marks) && 'media' in what ? media.find(({ id }) => id === what.media) : undefined;
   const zoomed = zoomedAt(zooms, stands, file, FRAMES[shape], into, pane);
   const drawn = marksOn(marks, zoomed ? { ...stands, ...zoomed } : stands, size, file, FRAMES[shape], into, pane);
@@ -108,6 +113,7 @@ function shown(item: Item, frame: number, project: Project, comes: number, goes:
     ...zoomed,
     ...(fit ? { fit } : {}),
     ...(pane ? { pane } : {}),
+    ...(mount ? { mount } : {}),
     opacity: now(item.opacity),
     ...(arriving ? { arriving } : {}),
     ...(drawn ? { marks: drawn } : {}),

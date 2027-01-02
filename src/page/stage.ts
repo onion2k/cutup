@@ -8,6 +8,7 @@ import { backdropShown } from '../core/backdrop';
 import { captionShown, seenAt, type Seen, type Shown } from '../core/at';
 import { shapesOn } from '../core/figures';
 import { cardOf, filesOfCards } from '../core/cards';
+import { BARE, nameOfMount, NEUTRAL, shapesOfMount } from '../core/mounts';
 import { sat } from '../core/sitting';
 import { packOf, USUAL_PACK } from '../core/pack';
 import type { CardShown } from '../draw/card';
@@ -40,9 +41,6 @@ const SMOOTH = 0.1;
 /** How often a frame of a video that is being saved is tried, and how long the graphics card is waited for, in milliseconds. */
 const TRIES = 3;
 const PATIENCE = 10_000;
-
-/** A card with nothing of its own, for what is drawn on a clip. */
-const BARE: Pick<CardShown, 'title' | 'card'> = { title: { kind: 'title', text: '', style: 'marks' }, card: { name: '', marks: [], lines: [], asks: {} } }; // prettier-ignore
 
 export interface Stage {
   /** Has a video ready to be shown. To be waited for before a project has it. */
@@ -153,7 +151,8 @@ export function createStage(
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
     shown.flatMap(({ item, what, arriving, following, sits, marks }): CardShown[] => {
       // What is drawn on a clip is a card of its own, of nothing but that.
-      if (marks) return [{ key: marksOf(item), ...BARE, shapes: marks }];
+      if (marks)
+        return [{ key: marksOf(item), title: { kind: 'title', text: '', style: '' }, card: BARE, shapes: marks }];
       if (what.kind !== 'title') return [];
       const its = cardOf(what, project?.pack);
       const on = what.picture === undefined ? undefined : sizeOf(what.picture);
@@ -168,13 +167,21 @@ export function createStage(
         },
       ];
     });
+  /** What is round clips, each drawn as a card is that has nothing else on it. */
+  const mountsOf = (shown: readonly Shown[]): CardShown[] =>
+    shown.flatMap(({ mount }) => {
+      if (!mount) return [];
+      const shapes = shapesOfMount(mount, FRAMES[project?.frame ?? 'wide']);
+      return [{ key: nameOfMount(mount), title: { kind: 'title', text: '', style: '' }, card: BARE, pack: NEUTRAL, shapes }]; // prettier-ignore
+    });
   /**
    * What is seen as it is now, and only then what soon will be, each once. A caption has one name for as long as it is there,
    * so that what it says in a moment would be seen already, were it to go before what it says now.
    */
   const cardsFor = (shown: readonly Shown[], soon: readonly Shown[]): CardShown[] => {
-    const all = new Map(cardsOf(shown).map((card) => [card.key, card]));
-    for (const card of cardsOf(soon)) if (!all.has(card.key)) all.set(card.key, { ...card, waits: true });
+    const cards = (some: readonly Shown[]) => [...mountsOf(some), ...cardsOf(some)];
+    const all = new Map(cards(shown).map((card) => [card.key, card]));
+    for (const card of cards(soon)) if (!all.has(card.key)) all.set(card.key, { ...card, waits: true });
     return [...all.values()];
   };
   const sizeOf = (media: string): Size | undefined => {

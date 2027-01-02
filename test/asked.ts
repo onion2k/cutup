@@ -136,6 +136,8 @@ function aimed(project: Project, does: DoingId, random: Random): Record<string, 
   if (does === 'pane' && parts.length) return { id: oneOf(random, parts).id };
   const lies = items.filter(({ what }) => ['video', 'image', 'empty'].includes(what.kind));
   if (does === 'layout' && lies.length) return { id: oneOf(random, lies).id };
+  const framed = items.filter(({ mount }) => mount?.kind === 'browser');
+  if (does === 'frame_round' && into.length) return framed.length && random() < 0.4 ? { id: oneOf(random, framed).id, frame: undefined, address: 'a.example' } : { id: oneOf(random, into).id, address: undefined }; // prettier-ignore
   if (does === 'remove_point' && points.length) return oneOf(random, points);
   if (does === 'caption' && captions.length) {
     const one = oneOf(random, captions);

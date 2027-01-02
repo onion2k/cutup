@@ -1,5 +1,6 @@
 /** Arrows, circles, boxes and lines on a clip: drawn on the picture, changed there, in the details and on the timeline, by all that it can be done with. */
 import type { Page } from '@playwright/test';
+import { setMount } from '../src/core/mounting';
 import type { FrameId, Mark } from '../src/core/project';
 import { expect, go, item, lay, open, preview, project, svg, test } from './app';
 
@@ -273,6 +274,63 @@ test('one on a clip in a part of the picture is cut off there, and is pressed th
   await expect(layer(page)).toHaveCount(0);
   await press(0.4);
   await expect(layer(page)).toHaveCount(1);
+});
+
+/** The same with something else said of each picture, seen at a frame. */
+async function having(page: Page, frame: number, more: object) {
+  await page.evaluate((more) => {
+    const now = window.cutup.project();
+    return window.cutup.load({ ...now, layers: now.layers.map((layer) => ({ ...layer, items: layer.items.map((one) => ({ ...one, ...more })) })) }); // prettier-ignore
+  }, more);
+  return preview(page, frame);
+}
+
+test('one on a clip with a frame round it is cut off at the screen, over the frame, and is half gone as one picture', async ({
+  page,
+}) => {
+  // From corner to corner of the clip, and far over what is seen of it in a phone.
+  const all = [mark('n51', { kind: 'box', from: [0, 0], to: [1, 1] }), mark('n52', { kind: 'underline', from: [0, 0.5], to: [1, 0.5] }), mark('n53', { from: [0.1, 0.9], to: [0.5, 0.25] })]; // prettier-ignore
+  for (const [kind, frame, [left, right, top, low]] of [
+    ['phone', 'tall', [181, 900, 181, 1739]],
+    ['browser', 'wide', [209, 1711, 149, 995]],
+  ] as const) {
+    await begin(page, frame, { marks: all });
+    const next = setMount(await project(page), 'n101', kind);
+    expect(next.layers[0]!.items[0]!.mount).toEqual({ kind });
+    await page.evaluate((next) => window.cutup.load(next), next);
+    const [on, off] = [await having(page, 120, { marks: all }), await having(page, 120, { marks: undefined })];
+    const by = on.width / (frame === 'tall' ? 1080 : 1920);
+    const dot = 1 / by;
+    let [much, corners] = [0, 0];
+    for (let y = 0; y < on.height; y++)
+      for (let x = 0; x < on.width; x++) {
+        const at = (y * on.width + x) * 4;
+        if (Math.max(...[0, 1, 2].map((i) => Math.abs(on.data[at + i]! - off.data[at + i]!))) < 8) continue;
+        much++;
+        const [u, v] = [(x + 0.5) / by, (y + 0.5) / by];
+        expect(u > left - dot && u < right + dot && v > top - dot && v < low + dot, `${kind} at ${u}, ${v}`).toBe(true);
+        // In a corner of the screen of a phone there is its black, and nothing of what is drawn on the clip.
+        if (kind === 'phone' && Math.min(u - left, right - u) < 12 && Math.min(v - top, low - v) < 12) corners++;
+      }
+    expect(much).toBeGreaterThan(200);
+    expect(corners).toBe(0);
+    const [half, none] = [await having(page, 120, { marks: all, opacity: 0.5 }), await having(page, 120, { marks: all, opacity: 0 })]; // prettier-ignore
+    let most = 0;
+    for (let i = 0; i < half.data.length; i++) most = Math.max(most, Math.abs(half.data[i]! - (on.data[i]! + none.data[i]!) / 2)); // prettier-ignore
+    expect(most, kind).toBeLessThanOrEqual(3);
+  }
+});
+
+test('a clip that becomes the next goes on being seen with what is drawn on it', async ({ page }) => {
+  const [media] = (await open(page, ONE)) as [string];
+  const drawn = [mark('n51', { at: 0, lasts: 100 })];
+  await lay(page, [item('n101', 0, 60, { kind: 'image', media }, { marks: drawn }), item('n102', 39, 60, { kind: 'image', media }, { transition: { id: 'Fade', settings: {} }, marks: drawn })]); // prettier-ignore
+  // Both are the same picture, which is then as it is by itself all the way.
+  const [alone, between] = [await preview(page, 30), await preview(page, 49)];
+  expect((await seen(page, 49)).thing).toEqual((await seen(page, 30)).thing);
+  const far = [0.3, 0.9].map((x) => Math.round(0.2 * alone.height) * alone.width + Math.round(x * alone.width));
+  for (const at of far) for (let i = 0; i < 3; i++) expect(Math.abs(alone.data[at * 4 + i]! - between.data[at * 4 + i]!)).toBeLessThan(4); // prettier-ignore
+  expect((await seen(page, 58)).drawn.much).toBeGreaterThan(100);
 });
 
 test('a card has none of it, and of 12 there can be no more', async ({ page }) => {

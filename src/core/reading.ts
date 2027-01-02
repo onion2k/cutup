@@ -18,6 +18,7 @@ import { listOf, loose, nameOf, textOf } from './loose';
 import { canMark, markOf } from './marks';
 import { over } from './moments';
 import { boxOf } from './spots';
+import { addressed, isMount } from './mounts';
 import { canLayOut, paneOf } from './panes';
 import { canZoom } from './zoom';
 import {
@@ -84,6 +85,7 @@ import {
   type Look,
   type Mark,
   type Media,
+  type Mount,
   type Own,
   type Pane,
   type Panes,
@@ -591,6 +593,14 @@ function panesFrom(value: unknown): Panes | undefined {
   return all.length === Object.keys(FRAMES).length ? (Object.fromEntries(all) as unknown as Panes) : undefined;
 }
 
+/** What is round one that is in a part of the frame. Of a kind that is not known here there is none. */
+function mountFrom(value: unknown): Mount | undefined {
+  const { kind, says } = loose(value) ?? {};
+  if (!isMount(kind)) return undefined;
+  const its = typeof says === 'string' ? addressed(says) : '';
+  return { kind, ...(its ? { says: its } : {}) };
+}
+
 /** Those that can be read, in order and none over another. One that is over the one before is left out. */
 function zoomsFrom(value: unknown): readonly Zoom[] {
   const all: Zoom[] = [];
@@ -633,6 +643,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     .flatMap((one) => effectOf(one) ?? []);
   const transition = lookOf(given.transition);
   const panes = canLayOut({ what }) ? panesFrom(given.panes) : undefined;
+  const mount = panes && mountFrom(given.mount);
   const zooms = canZoom({ what }) ? zoomsFrom(given.zooms) : [];
   const marks = canMark({ what }) ? marksFrom(given.marks) : [];
   return {
@@ -643,6 +654,7 @@ function itemOf(value: unknown, media: readonly Media[], kind: Layer['kind']): O
     ...(zooms.length ? { zooms } : {}),
     ...(marks.length ? { marks } : {}),
     ...(panes ? { panes } : {}),
+    ...(mount ? { mount } : {}),
     ...(transition ? { transition } : {}),
     ...(isId(given.shot) ? { shot: given.shot } : {}),
     ...(given.ungraded === true && what.kind !== 'title' && what.kind !== 'sound' ? { ungraded: true } : {}),

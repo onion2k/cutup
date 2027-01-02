@@ -229,6 +229,8 @@ describe('how it is laid', () => {
     for (const { items } of both.layers) for (const { what } of items) if ('media' in what) its.set(what.media, FRAMES.wide); // prettier-ignore
     const joined = passesFor(layersAt(both, 50), its, FRAMES.wide);
     expect(joined.map((one) => ('to' in one ? one.to : one.kind))).toEqual(['from', 'from', 'to', 'join']);
+    // It lies on what is there, or there would be nothing of the clip.
+    expect(joined[1]).toMatchObject({ over: true });
   });
 });
 

@@ -39,6 +39,7 @@ import { unread, voiced, voiceOf } from '../src/core/voice';
 import { CAPTIONING, captioned } from './captioned';
 import { asOthers, placed } from '../src/core/shapes';
 import { again } from '../src/core/again';
+import { setAddress, setMount, whyNoMount } from '../src/core/mounting';
 import { fill, firstEmpty, inOrder } from '../src/core/shots';
 import { woven } from '../src/core/weaving';
 import { backedAt, broken, frozen, heardAt, lies, missed, onAt, saidAt, sourceAt, unwoven } from './rules';
@@ -344,7 +345,9 @@ function shoot(project: Project, random: Random): Done {
     const isLaid = waits && (!inOrder(project) || lineUp(project, { cards: false }) !== project);
     const hooks = (main?.items ?? []).filter((one) => next.script![place(one)]?.part === 'hook');
     const title = main?.items.find((one) => one.what.kind === 'title' && one.what.style === 'title');
-    if (!isLaid && title && hooks.some((one) => one.at > title.at)) return 'the title is there before the hook is over';
+    // A title that somebody gave to the hook is a part of it.
+    if (!isLaid && title && !hooks.includes(title) && hooks.some((one) => one.at > title.at))
+      return 'the title is there before the hook is over';
     const places = (main?.items ?? []).map(place).filter((at) => at >= 0);
     if (!isLaid && places.some((at, i) => i && at < places[i - 1]!))
       return `the shots are in the order ${places.join()}`;
@@ -406,7 +409,7 @@ function planned(project: Project, random: Random): Done {
     trim: () => trimmed(project),
   };
   // Few have a chapter that begins somewhere, so those that do are often without it again.
-  const what = begun && random() < 0.4 ? 'joinChapter' : oneOf(random, Object.keys(ways));
+  const what = begun && random() < 0.55 ? 'joinChapter' : oneOf(random, Object.keys(ways));
   const next = ways[what]!();
   const words = (one: Project) => (one.script ?? []).map((shot) => `${shot.id} ${shot.says} ${shot.sees}`).sort();
   const check = () => {
@@ -661,12 +664,40 @@ function laidOut(project: Project, random: Random): Done {
     }
     const made = all(next).filter((one) => !all(project).some((other) => other.id === one.id));
     if (files.length > many || made.some((one) => !isEmpty(one)) || made.length > many - 1) return 'not as many as it has places'; // prettier-ignore
-    return layout === 'none' && before.some((one) => all(next).find((other) => other.id === one.id)?.panes) ? 'it is still in a part of the frame' : undefined; // prettier-ignore
+    return layout === 'none' && before.some((one) => all(next).some((other) => other.id === one.id && other.panes && !other.mount)) ? 'it is still in a part of the frame' : undefined; // prettier-ignore
   };
   return { name: `layout ${layout} of ${id}`, next, check };
 }
 
+/** A frame put round a clip, changed, taken off or written in, by which nothing else is changed, nor when it is there. */
+function mounted(project: Project, random: Random): Done {
+  const some = all(project).filter((one) => panes.canLayOut(one));
+  const framed = some.filter(({ mount }) => mount);
+  const { id, mount, panes: part } = oneOf(random, framed.length && random() < 0.7 ? framed : some);
+  if (mount?.kind === 'browser' && random() < 0.6) {
+    const next = setAddress(project, id, oneOf(random, ['', ' ', 'example.com/orders', 'x'.repeat(99), 'a\nb 😀']));
+    return { name: `address of ${id}`, next, check: () => all(next).every((one, i) => same({ ...one, mount: 0 }, { ...all(project)[i], mount: 0 }) || one.id !== id) ? undefined : 'more than the address was changed' }; // prettier-ignore
+  }
+  const kind = oneOf(random, ['none', 'plain', 'browser', 'phone'] as const);
+  const next = setMount(project, id, kind);
+  const check = () => {
+    if (whyNoMount(project, id)) return next === project ? undefined : 'it cannot be, and yet something changed';
+    for (const [i, one] of all(next).entries()) {
+      const was = all(project)[i]!;
+      if (one.id !== id && !same(one, was)) return `${one.id} was changed`;
+      if (one.id === id && !same([one.at, one.lasts, one.what, one.effects, one.zooms], [was.at, was.lasts, was.what, was.effects, was.zooms])) return 'more than what is round it was changed'; // prettier-ignore
+      if (one.id === id && (one.mount?.kind ?? 'none') !== kind) return 'it has not what was asked for round it';
+    }
+    // Once on and off again leaves nothing behind.
+    if (!part && kind !== 'none' && all(setMount(next, id, 'none')).some(({ id: its, panes }) => its === id && panes)) return 'its part of the picture stays'; // prettier-ignore
+    return undefined;
+  };
+  return { name: `round ${id} ${kind}`, next, check };
+}
+
 function edit(project: Project, random: Random): Done {
+  // Few have a window, and only that has an address.
+  if (random() < (all(project).some(({ mount }) => mount?.kind === 'browser') ? 0.08 : 0.025) && all(project).some((one) => panes.canLayOut(one))) return mounted(project, random); // prettier-ignore
   if (random() < 0.01) return postedTo(project, random);
   if (random() < 0.012) return begun(project, random);
   if (random() < 0.05 && all(project).some((one) => panes.canLayOut(one))) return laidOut(project, random);
@@ -942,7 +973,14 @@ function shows(project: Project, frame: number): string | undefined {
   const without = (on: string) => on.split(' becomes ').filter((one) => one !== 'empty').join(' becomes '); // prettier-ignore
   const pictures = onAt(project, frame).map(without).filter((on, i) => on && project.layers[i]!.kind === 'picture'); // prettier-ignore
   const every = seen.flatMap((one) => ('one' in one ? [one.one] : [one.from, one.to]));
-  const gone = every.map(({ item, place }) => missed(project, its(item), frame, place));
+  const gone = every.map(({ item, place, pane }) => missed(project, its(item), frame, place, pane));
+  // What is left for a clip in its frame is inside the part that the two of them have.
+  for (const { item, pane, mount } of every) {
+    const all = its(item).panes?.[project.frame];
+    if (!mount !== !its(item).mount) return `${item} has something round it or not, and that is not what is drawn`;
+    const by = 1.01 / 1080;
+    if (mount && (pane!.x < all!.x - by || pane!.y < all!.y - by || pane!.x + pane!.wide > all!.x + all!.wide + by || pane!.y + pane!.high > all!.y + all!.high + by || pane!.wide <= 0 || pane!.high <= 0)) return `${item} is out of its frame`; // prettier-ignore
+  }
   const wrong = gone.find(Boolean);
   if (wrong) return `${wrong} at ${frame}`;
   const others = every.filter(({ item, place, fit = 'whole' }, i) => gone[i] === false && !same({ ...place, fit }, lies(its(item), frame, project.frame))); // prettier-ignore
@@ -1076,6 +1114,8 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       ...['beats-found', 'beats-twice', 'beats-half', 'beats-later', 'beats-more', 'beats-fewer'],
       'toMusic',
       'again',
+      'round',
+      'address',
       'layout',
       'pane',
       'fill',

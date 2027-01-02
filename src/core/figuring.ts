@@ -5,6 +5,8 @@ import type { Colour, Font } from './pack';
 /** Places are in pixels of the whole frame. `on` is how solid it is, which is wholly where nothing is said. */
 export type Shape = { readonly on?: number; readonly colour?: Colour } & (
   | { readonly box: Box; readonly round?: number }
+  /** A soft shadow under a box, so many pixels far, and none of it where the box itself is, as that can be clear. */
+  | { readonly shade: Box; readonly round: number; readonly soft: number }
   /** Lines from point to point, each a place from the left and the top, so wide. */
   | { readonly line: readonly (readonly [number, number])[]; readonly wide: number }
   /** Several lines of one width, all drawn as one, and seen in a box alone. */
@@ -44,6 +46,8 @@ export type Shape = { readonly on?: number; readonly colour?: Colour } & (
       readonly across?: 'centre' | 'right';
       /** At the top of their place, and not in the middle of it. */
       readonly top?: true;
+      /** In one line, however long that is. */
+      readonly single?: true;
       /** Those of one name are all as large as the smallest of them. */
       readonly like?: string;
       /** How many of their letters are there yet, where that is not all. */

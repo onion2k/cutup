@@ -16,6 +16,8 @@ export interface Room {
   readonly least: number;
   /** From one line to the next, in sizes. */
   readonly leading: number;
+  /** All of it stays in one line, and is smaller where that is too long. */
+  readonly single?: boolean;
 }
 
 /** By letters as they are seen, so that neither an emoji nor an accent is taken apart. */
@@ -23,8 +25,8 @@ const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** `wide` says how wide words are at a size of 1. */
 export function layOut(text: string, room: Room, wide: (text: string) => number): Laid {
-  const { width, height, most, least, leading } = room;
-  const parts = text.split('\n').map((part) => part.split(/\s+/).filter(Boolean));
+  const { width, height, most, least, leading, single } = room;
+  const parts = text.split('\n').map((part) => (single ? [part] : part.split(/\s+/)).filter(Boolean));
   if (!parts.some((part) => part.length)) return { lines: [], size: most, small: false };
   /** The lines at this size, or nothing where a word is too wide and is not to be broken. */
   const linesAt = (size: number, breaks: boolean): string[] | undefined => {

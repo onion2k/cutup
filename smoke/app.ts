@@ -136,8 +136,11 @@ export async function preview(page: Page, frame: number): Promise<Drawn> {
   }, frame);
   return { width, height, data: Buffer.from(text, 'base64') };
 }
-export const colourAt = ({ width, height, data }: Drawn, x: number, y: number) =>
-  [...data.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4)].slice(0, 3);
+export const colourAt = ({ width, height, data }: Drawn, x: number, y: number) => {
+  const from = (Math.floor(y * height) * width + Math.floor(x * width)) * 4;
+  // No more than the three, as all after them is millions.
+  return [...data.subarray(from, from + 3)];
+};
 /** The most that any part of any pixel differs by, and how much they differ by on the whole. */
 export function apart(a: Drawn, b: Drawn): { most: number; mean: number } {
   expect([a.width, a.height]).toEqual([b.width, b.height]);
