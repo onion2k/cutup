@@ -35,6 +35,8 @@ export default defineConfig({
     // Small, as WebGL is done here in software, there being no graphics card.
     viewport: { width: 420, height: 560 },
     screenshot: 'only-on-failure',
+    // What an edit moved is to be where it goes at once, for a test to take hold of it there. `alive.spec.ts` has what moves.
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   // Neither is to find the model that whoever runs this may have.

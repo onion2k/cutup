@@ -9,6 +9,7 @@ import { lengthOf } from '../core/project';
 import { mainOf } from '../core/shots';
 import type { Chosen } from './choosing';
 import { isOpen, setOpen } from './folds';
+import type { Lit } from './lively';
 import { canFold, createFront } from './fronts';
 import { spoken } from './scale';
 
@@ -21,8 +22,8 @@ export interface PlanRow {
   readonly on: boolean;
   /** Where it ends, in frames. */
   ends(project: Project): number;
-  /** What is in the row, and what lies over all rows. */
-  show(project: Project, chosen: Chosen | undefined, scale: number): { readonly row: readonly HTMLElement[]; readonly over: readonly HTMLElement[] }; // prettier-ignore
+  /** What is in the row, what lies over all rows, and from when to when each part of the row is. */
+  show(project: Project, chosen: Chosen | undefined, scale: number): { readonly row: readonly HTMLElement[]; readonly over: readonly HTMLElement[]; readonly spans: readonly Lit[] }; // prettier-ignore
   /** Puts the places over the layer they are of, once that is where it is to be. */
   lie(): void;
 }
@@ -93,13 +94,13 @@ export function createPlanRow(rows: HTMLElement, again: () => void): PlanRow {
       used = new Set();
       places = [];
       const all = this.on ? planOf(project).flatMap((one) => (one.due ? [{ ...one, due: one.due }] : [])) : [];
-      if (!all.length) return { row: [], over: [] };
+      if (!all.length) return { row: [], over: [], spans: [] };
       const shut = isShut();
       front.show('the plan', shut);
       lane.classList.toggle('shut', shut);
       if (shut) {
         lane.replaceChildren();
-        return { row: [front.element, lane], over: [] };
+        return { row: [front.element, lane], over: [], spans: [] };
       }
       main = mainOf(project)?.id;
       const end = lengthOf(project);
@@ -154,7 +155,7 @@ export function createPlanRow(rows: HTMLElement, again: () => void): PlanRow {
       names.forEach((one, i) => lane.children[i] !== one && lane.insertBefore(one, lane.children[i] ?? null));
       while (lane.children.length > names.length) lane.lastElementChild!.remove();
       for (const key of kept.keys()) if (!used.has(key)) kept.delete(key);
-      return { row: [front.element, lane], over };
+      return { row: [front.element, lane], over, spans: names.map((element, i) => ({ ...all[i]!.due, element })) };
     },
     lie() {
       const its = main && rows.querySelector<HTMLElement>(`.lane[data-layer="${main}"]`);

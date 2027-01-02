@@ -1,6 +1,6 @@
 /** The files of the project: what each is, and ways to put one on the timeline, by a press or by dragging it there. */
 import { add, findItem, removeMedia } from '../core/edits';
-import { PARTS, type Media, type Project } from '../core/project';
+import { PARTS, RATE, type Media, type Project } from '../core/project';
 import { fill, firstEmpty, placeOn } from '../core/shots';
 import type { Drag, Editor } from './editor';
 import { button } from './rows';
@@ -97,6 +97,22 @@ export function createBin(
     return kind === 'sound' ? undefined : mine?.what.kind === 'empty' ? mine : firstEmpty(project);
   };
 
+  /** The one that the mouse goes over, and how far along. */
+  let through: { readonly id: string; readonly part: number } | undefined;
+  /** Its picture, or the one where the mouse is, with a line that says how far into it that is. */
+  const drawOf = ({ id, lasts }: Media, canvas: HTMLCanvasElement) => {
+    const part = through?.id === id ? through.part : undefined;
+    const picture = thumbs.at(id, ((part ?? 0.5) * lasts) / PARTS / RATE);
+    const context = canvas.getContext('2d')!;
+    if (!picture) return;
+    cover(context, picture);
+    if (part === undefined) return;
+    const x = Math.round(part * (canvas.width - 4));
+    context.fillStyle = 'black';
+    context.fillRect(x - 1, 0, 6, canvas.height);
+    context.fillStyle = 'white';
+    context.fillRect(x + 1, 0, 2, canvas.height);
+  };
   const make = (media: Media): HTMLElement => {
     const [row, canvas, name, length] = [document.createElement('li'), document.createElement('canvas'), document.createElement('span'), document.createElement('span')]; // prettier-ignore
     [canvas.width, canvas.height] = [192, 108];
@@ -130,6 +146,20 @@ export function createBin(
     held.className = 'choices';
     held.append(...(font ? [] : [put, library]), away);
     row.append(canvas, name, length, held);
+    // All of a video can be looked through by going over its picture, before it is put in.
+    if (media.kind === 'video') {
+      canvas.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse' || event.buttons) return;
+        const { left, width } = canvas.getBoundingClientRect();
+        through = { id: media.id, part: Math.max(0, Math.min(1, (event.clientX - left) / width)) };
+        drawOf(media, canvas);
+      });
+      canvas.addEventListener('pointerleave', () => {
+        if (through?.id !== media.id) return;
+        through = undefined;
+        drawOf(media, canvas);
+      });
+    }
 
     canvas.addEventListener('pointerdown', (event) => {
       if (event.button || event.pointerType !== 'mouse' || font) return;
@@ -200,7 +230,7 @@ export function createBin(
       if (!row) rows.set(one.id, (row = make(one)));
       if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
       row.hidden = sortOf(one) !== on;
-      const picture = thumbs.at(one.id, one.lasts / PARTS / 60);
+      if (one.kind === 'video' || one.kind === 'image') drawOf(one, row.querySelector('canvas')!);
       const context = row.querySelector('canvas')!.getContext('2d')!;
       if (one.kind === 'font') {
         context.clearRect(0, 0, 192, 108);
@@ -209,7 +239,6 @@ export function createBin(
         context.fillStyle = getComputedStyle(context.canvas).color;
         context.fillText('Aa', 96, 76);
       }
-      if (picture) cover(context, picture);
       if (one.kind === 'sound' && !row.hidden) wave(context, loud(one.id));
     });
   };

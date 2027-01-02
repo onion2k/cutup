@@ -291,6 +291,8 @@ pinned to a version whose browser is on this machine.
   - `assistant.ts`: the tools an assistant works the page by, fetched as `window.cutup.assistant()` is first called. One call is done after another, and one that takes long goes on by itself.
     **What it changes goes through `own`,** which waits for a drag and knows it for its own, so that its undo never takes back what somebody else did. `assisting.ts`: what whoever sits there
     sees of it. `sheet.ts`: several moments in one picture, by a `stage.ts` of its own. `speaking.ts` and `writing.ts` have the reading aloud and the listening, for it and for the panels.
+  - `lively.ts`: what the page does so that it can be followed: `light` marks what the line is over as `now`, in the timeline as in the script, `levelAt` is how loud it is, on the button that plays it, and `gently` says whether what is scrolled to glides. All that moves is at the end of `style.css`, in one place, and **only for whoever has not asked for less motion**, which `test/style.test.ts` holds.
+    What an edit moved glides to its place, by `glides` on the rows, for a quarter of a second. What is dragged, or only seen from nearer, never does, or it would not be where the pointer is. The browser tests ask for less motion, so that an item is where it goes at once, and `smoke/alive.spec.ts` and the speed do not.
   - `style.css`: the look, named Quiet: nothing has a colour but the pictures and the one button that exports. A button is its words with a hairline round it, by `--line`, which a place of many sets to nothing;
     what is chosen has a tint, and so has what is to be pressed next, by `strong`: nothing is filled with the ink. The one colour is that of the button that exports, by `main`. **Whatever is a thing of its own, as a panel, a tab, a shot or a caption is, has a line round it or lies on something else**: room alone was tried, and nobody could tell one from the next. Every colour is a token, for light and for dark. Under 900px it is one column, with 44px controls.
 
@@ -373,6 +375,7 @@ wrote it, and is never written again.
 - **Playing:** through a cut and a transition; at another speed; changed, or gone about in, meanwhile; to its end, and again; a file only a
   player can read; one that ends early; the graphics card lost, held or playing; the page resized; something else using the card.
 - **Pictures:** another of a different size under the same item; one on its side; pixels that are not square; an SVG with no size.
+- **What moves:** less motion asked for, also as the page is open; an item that goes to another layer, which has come already; an edit in the middle of a glide, or as it plays; a drag begun before one is over; the timeline turned on near the end of the video, or gone about in by hand as it plays; the mouse on the ruler past the end, or at the right edge; a video whose pictures are still being made, gone over by the mouse.
 - **The timeline:** a chosen item between two transitions, whose ends are taken hold of above them; an item a pixel wide; a drag past the edge of what is in
   sight; let go of over another; a finger, which chooses first and drags second; a key pressed again before the frame is drawn.
 - **Several items:** on more than one layer; with another between them; one that has no room, which sends all of them farther; to another layer; copied, and their
@@ -570,6 +573,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - Chromium alone, on one machine. No Safari, Firefox or phone, whose decoders may give fewer frames at once.
 - A frame that is new as the project is changed while it plays may be one behind, which nothing can see.
 - The first files to come stall the page for a tenth of a second, as Chrome gets ready to play sound.
+- How fast things glide, and what is marked as the line is over it, has been judged by whoever built it alone. The line on the play button goes by the loudest moment of each frame, and not by how loud an ear has it. A video is looked through in the files by its small pictures, a second or so apart, and not in the library.
 - What the row of all shapes costs on a graphics card, as one drags, has not been measured. It is still while the video plays.
 - How long an edit takes with 300 items on a layer has no gate.
 - No screen reader has been tried, only that everything has a name of its own. Fingers are only a browser's idea of them.
