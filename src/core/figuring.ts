@@ -9,6 +9,12 @@ export type Shape = { readonly on?: number; readonly colour?: Colour } & (
   | { readonly shade: Box; readonly round: number; readonly soft: number }
   /** Lines from point to point, each a place from the left and the top, so wide. */
   | { readonly line: readonly (readonly [number, number])[]; readonly wide: number }
+  /** Several lines of one width, all drawn as one, and seen in a box alone. */
+  | {
+      readonly strokes: readonly (readonly (readonly [number, number])[])[];
+      readonly wide: number;
+      readonly inside: Box;
+    }
   /** About a middle, so far from it, from the top and clockwise, as much of it as this is from 0 to 1. `from` is how far round it begins. */
   | {
       readonly ring: readonly [x: number, y: number, far: number];

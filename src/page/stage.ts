@@ -14,7 +14,7 @@ import { packOf, USUAL_PACK } from '../core/pack';
 import type { CardShown } from '../draw/card';
 import { FRAMES, lengthOf, RATE, SPEEDS, USUAL_TRANSITION, type Look, type Project } from '../core/project';
 import type { FromDraw, Given, ToDraw } from '../draw/messages';
-import { sourceOf, type Size } from '../draw/passes';
+import { marksOf, sourceOf, type Size } from '../draw/passes';
 import type { Film } from '../draw/reels';
 import { gradersIn } from '../core/grading';
 import { EFFECTS } from '../draw/effects';
@@ -149,7 +149,10 @@ export function createStage(
       return its ? [{ key: item, media: what.media, seconds, ...its }] : [];
     });
   const cardsOf = (shown: readonly Shown[]): CardShown[] =>
-    shown.flatMap(({ item, what, arriving, following, sits }) => {
+    shown.flatMap(({ item, what, arriving, following, sits, marks }): CardShown[] => {
+      // What is drawn on a clip is a card of its own, of nothing but that.
+      if (marks)
+        return [{ key: marksOf(item), title: { kind: 'title', text: '', style: '' }, card: BARE, shapes: marks }];
       if (what.kind !== 'title') return [];
       const its = cardOf(what, project?.pack);
       const on = what.picture === undefined ? undefined : sizeOf(what.picture);

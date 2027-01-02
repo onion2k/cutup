@@ -7,6 +7,7 @@ import { waitingIn } from '../core/backdrop';
 import { findItem } from '../core/edits';
 import { isLoose, movePane, setSide, sidesOf, type Side } from '../core/panes';
 import { endOf, FRAMES, type Pane, type Project } from '../core/project';
+import type { Spot } from '../core/spots';
 import { passesFor, sourceOf, type Pass } from '../draw/passes';
 import { itemName } from './choosing';
 import type { Drag, Editor } from './editor';
@@ -47,12 +48,15 @@ export function createHandles(
     plays,
     place: placed,
     inside,
+    press,
   }: {
     frame: () => number;
     plays: () => boolean;
     place: Shaping['place'];
     /** Whether a clip that lies in a part of the picture is moved within it, and not the part. */
     inside: (id: string) => boolean;
+    /** Whether something that is drawn on an item was pressed there. */
+    press: (item: string, at: Spot) => boolean;
   },
 ): Handles {
   // prettier-ignore
@@ -157,6 +161,16 @@ export function createHandles(
     const grip = (event.target as HTMLElement).dataset.grip;
     const side = (event.target as HTMLElement).dataset.side as Side | undefined;
     const isMine = () => (partOf() ? holds(partOf()!.pane, spot) : !!mine() && isAt(mine()!, spot));
+    // What is drawn on one goes before it, and before all that is behind that. A finger has to have chosen it first.
+    const shownAt = frontAt(spot);
+    if (!grip && !side && inSight().some(({ shown }) => shownAt === undefined || shown.item === shownAt))
+      for (const one of inSight().toReversed()) {
+        const { item } = one.shown;
+        const chosen = editor.chosen?.kind === 'item' && editor.chosen.id === item;
+        const cutOff = one.shown.pane && !holds(one.shown.pane, spot);
+        if (!cutOff && (chosen || event.pointerType === 'mouse') && press(item, spot)) return event.preventDefault();
+        if (isAt(one, spot)) break;
+      }
     // The small one in the corner lies over the part of another, and is what is pressed there.
     if (!grip && !side && (!isMine() || (mine()?.shown.pane && frontAt(spot) !== mine()!.shown.item))) {
       const front = frontAt(spot);

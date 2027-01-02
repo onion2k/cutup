@@ -143,7 +143,9 @@ function wentOn(
 /** An item that no longer says these things of itself. */
 export function without(
   item: Item,
-  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'panes' | 'mount')[]
+  ...keys: readonly (
+    'fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'marks' | 'panes' | 'mount'
+  )[]
 ): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];
@@ -169,6 +171,7 @@ const varied = (item: Item, place: Place, go: (varying: Varying) => Varying) => 
   })),
   ...(item.shapes ? { shapes: eachShape(item.shapes, (place) => moved(place, go)) } : {}),
   ...(item.zooms ? { zooms: carried(item.zooms, go) } : {}),
+  ...(item.marks ? { marks: carried(item.marks, go, 'together') } : {}),
 });
 /** What it says of each shape, with it somewhere else in all of them. */
 export const eachShape = (

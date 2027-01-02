@@ -1,4 +1,13 @@
+import { registerHooks } from 'node:module';
 import { defineConfig } from '@playwright/test';
+
+// The tests take in some of `src/core/`, and so rough.js, whose files name each other without their endings, which node does not find.
+registerHooks({
+  resolve(name, context, next) {
+    const ours = name.startsWith('roughjs/') || (context.parentURL?.includes('/roughjs/') && name.startsWith('.'));
+    return next(ours && !name.endsWith('.js') ? `${name}.js` : name, context);
+  },
+});
 
 /** The built page, headless, in a real browser. See smoke/. Another worktree at the same work needs another port. */
 const PORT = Number(process.env.SMOKE_PORT ?? 5257);

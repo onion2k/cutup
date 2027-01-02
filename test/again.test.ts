@@ -16,6 +16,7 @@ import { stepsOf } from '../src/core/steps';
 import { addSound, punch, withMusic } from '../src/core/tools';
 import { ME, voiced } from '../src/core/voice';
 import { begunFrom, waits } from '../src/page/anew';
+import { addMark } from '../src/core/marks';
 import { addZoom } from '../src/core/zoom';
 import { broken, frozen } from './rules';
 
@@ -106,12 +107,17 @@ describe('a video that is started from another', () => {
     expect(items(fine(again(fine(two), USUALLY)), layer.id).map(({ at, transition }) => [at, transition])).toEqual([[70, undefined]]); // prettier-ignore
   });
 
-  it('has no zoom in an empty place, and those of a clip that is kept', () => {
+  it('has no zoom and no mark in an empty place, and those of a clip that is kept', () => {
     const { project, one } = scene();
     const clip = items(project).find(({ shot }) => shot === one)!;
     const near = fine(addZoom(project, clip.id, clip.at + 30, [0.5, 0.25, 0.25, 0.5]));
     const zooms = (its: Project) => items(its).find(({ shot }) => shot === one)!.zooms;
     expect(zooms(near)).toHaveLength(1);
+    const drawn = addMark(near, items(near).find(({ shot }) => shot === one)!.id, items(near).find(({ shot }) => shot === one)!.at, { kind: 'box', from: [0.1, 0.1], to: [0.4, 0.4] }); // prettier-ignore
+    const marks = (its: Project) => items(its).find(({ shot }) => shot === one)!.marks;
+    expect(marks(drawn)).toHaveLength(1);
+    expect(marks(fine(again(drawn, USUALLY)))).toBeUndefined();
+    expect(marks(fine(again(drawn, ALL)))).toEqual(marks(drawn));
     expect(zooms(fine(again(near, USUALLY)))).toBeUndefined();
     expect(zooms(fine(again(near, ALL)))).toEqual(zooms(near));
     const begun = again(near, USUALLY);

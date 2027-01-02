@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: building, part 6 of 8.
+State: building, part 8 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -32,7 +32,7 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below. Frames came to 3.6.
+The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below. Frames came to 3.6. Part 6 took 7.6 KB and not 5, as the drawing, the rows and the edits of an assistant are in it too, and rough.js is 1.7 of it.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 
 - [x] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
 - [x] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
 - [x] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
-- [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
+- [x] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/pointing.spec.ts`, as `smoke/marks.spec.ts` is of points of movement, which finds the tip over the same thing in a clip before, in and after a zoom._
 - [x] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
 - [ ] **8. The pass.** The full check on a machine with a graphics card, with a scene in `speed/` of two panes, a frame, a zoom under way and two marks. A short video about a screen recording is made with all six, by the page alone, and what was in the way is put right.
 

@@ -7,6 +7,7 @@ import { cutAll, cutAway, cuttable, spokenIn, withPair } from '../src/core/silen
 import { addSound, punch, setFades, setUnder, soundApart, withMusic, missing } from '../src/core/tools';
 import { withTitles } from '../src/core/shots';
 import type { Item, Project } from '../src/core/project';
+import { addMark, MARKS, removeMark, setMark, type Drawn } from '../src/core/marks';
 import { addZoom, removeZoom, setZoom } from '../src/core/zoom';
 import { longer, MOVING, useMotion } from './moving';
 import { between, oneOf, type Random } from './random';
@@ -57,6 +58,9 @@ export const TOOLS = [
   'zoom',
   'changeZoom',
   'removeZoom',
+  'mark',
+  'changeMark',
+  'removeMark',
 ];
 
 /** A box, mostly in the picture, and now and then of no size or past its edges. */
@@ -102,6 +106,54 @@ function changeZooms(project: Project, { id, at, lasts, zooms }: Item, random: R
   } }; // prettier-ignore
 }
 
+/** Whether nothing was changed but what is drawn on one item, and that of no other. */
+const butMarks = (before: Project, after: Project, id: string) => {
+  const rest = ({ layers }: Project) => layers.map((layer) => ({ ...layer, items: layer.items.map((one) => (one.id === id ? { ...one, marks: undefined } : one)) })); // prettier-ignore
+  return JSON.stringify(rest(before)) === JSON.stringify(rest(after)) ? undefined : 'more was changed than its marks';
+};
+/** Now and then past the edges of the picture. */
+const spot = (random: Random) => [random() * 1.2 - 0.1, random() * 1.2 - 0.1] as const;
+const drawnBy = (random: Random): Drawn => ({
+  ...{ kind: oneOf(random, MARKS), from: spot(random), to: spot(random) },
+  ...(random() < 0.3 ? { colour: oneOf(random, ['ink', 'second', 'paper', 'accent'] as const) } : {}),
+  ...(random() < 0.3 ? { wide: oneOf(random, ['thin', 'thick'] as const) } : {}),
+});
+function newMark(project: Project, { id, at, lasts, marks = [] }: Item, random: Random): Done {
+  const line = at + between(random, -5, lasts + 5);
+  const next = addMark(project, id, line, drawnBy(random));
+  const check = () => {
+    const now = all(next).find((one) => one.id === id)!.marks!;
+    const made = now.find((one) => !marks.some((its) => its.id === one.id));
+    if (now.length !== marks.length + 1 || !made || !same(now.filter((one) => one !== made), marks)) return 'not one more mark'; // prettier-ignore
+    if (made.at > line - at || made.at < 0 || made.at + made.lasts > lasts || made.lasts < 15 || made.lasts > 90) return 'it is there for no time that it can be'; // prettier-ignore
+    return butMarks(project, next, id);
+  };
+  return { name: `mark on ${id} at ${line}`, next, check };
+}
+function changeMarks(project: Project, { id, at, lasts, marks }: Item, random: Random): Done {
+  const was = oneOf(random, marks!);
+  const now = (next: Project) => all(next).find((one) => one.id === id)!.marks ?? [];
+  const others = (all: readonly { id: string }[]) => all.filter((one) => one.id !== was.id);
+  const check = (next: Project) =>
+    same(others(now(next)), others(marks!)) ? butMarks(project, next, id) : 'another was changed';
+  if (random() < 0.4) {
+    const next = removeMark(project, id, was.id);
+    return { name: `removeMark ${was.id} of ${id}`, next, check: () => (now(next).length === marks!.length - 1 ? check(next) : 'it is still there') }; // prettier-ignore
+  }
+  const to = at + between(random, -30, lasts + 30);
+  const { kind, colour = 'accent', wide = 'usual' } = drawnBy(random);
+  const by = oneOf(random, [{ at: to }, { from: to }, { to }, { ends: [spot(random), spot(random)] as const }, { kind }, { colour, wide }, { at: NaN }] as const); // prettier-ignore
+  const next = setMark(project, id, was.id, by);
+  return { name: `changeMark ${was.id} of ${id} ${JSON.stringify(by)}`, next, check: () => {
+    const its = now(next).find((one) => one.id === was.id)!;
+    if ('at' in by && its.lasts !== was.lasts) return 'it is not as long as it was';
+    if ('from' in by && its.at + its.lasts !== was.at + was.lasts) return 'its end was moved';
+    if ('to' in by && its.at !== was.at) return 'its start was moved';
+    if (!('ends' in by) && !same([its.from, its.to], [was.from, was.to])) return 'it goes somewhere else';
+    return check(next);
+  } }; // prettier-ignore
+}
+
 export function useTool(project: Project, items: readonly Item[], random: Random): Done {
   if (random() < 0.5) return useMotion(project, items, random);
   const some = items.filter(() => random() < 0.4);
@@ -112,14 +164,16 @@ export function useTool(project: Project, items: readonly Item[], random: Random
   const layer = random() < 0.2 ? oneOf(random, project.layers).id : undefined;
   // Most look like each other, so there is often nothing to give.
   const into = items.filter(({ zooms }) => zooms);
-  if (into.length && random() < 0.6) return changeZooms(project, oneOf(random, into), random);
+  if (into.length && random() < 0.5) return changeZooms(project, oneOf(random, into), random);
+  const on = items.filter(({ marks }) => marks);
+  if (on.length && random() < 0.7) return changeMarks(project, oneOf(random, on), random);
   switch (
     oneOf(random, [
       ...TOOLS.filter((name) => !MOVING.includes(name)),
       'look',
       'look',
       // Few items are videos that are heard, with room for their sound on a layer of its own.
-      ...['apart', 'apart', 'apart'],
+      ...['apart', 'apart', 'apart', 'apart', 'apart', 'apart'],
       'comes',
       'comes',
       'lengthen',
@@ -134,6 +188,13 @@ export function useTool(project: Project, items: readonly Item[], random: Random
       const pictures = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
       const one = oneOf(random, pictures.length && random() < 0.95 ? pictures : items);
       return one.zooms && random() < 0.5 ? changeZooms(project, one, random) : newZoom(project, one, random);
+    }
+    case 'mark':
+    case 'changeMark':
+    case 'removeMark': {
+      const pictures = items.filter(({ what }) => what.kind === 'video' || what.kind === 'image');
+      const one = oneOf(random, pictures.length && random() < 0.95 ? pictures : items);
+      return one.marks && random() < 0.3 ? changeMarks(project, one, random) : newMark(project, one, random);
     }
     case 'moveAll': {
       const far = between(random, -200, 200);

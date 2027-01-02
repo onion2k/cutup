@@ -16,7 +16,7 @@ import { CUE_IDS, NO_CUE, setCue, setCues } from './cues';
 import { gradeBy, GRADE_IDS, GRADES, setEvened, setGrade, setUngraded, takesGrade } from './grading';
 import { begun, filesToHear } from './fromscript';
 import { addPoint, comingOf, effectAt, FAR, marksOf, movementOf, placedAt, removePoint, setComing, setEase, setMovement } from './motion'; // prettier-ignore
-import { packOf, usualIn } from './pack';
+import { COLOURS, packOf, usualIn } from './pack';
 import {
   endOf,
   FRAMES,
@@ -33,6 +33,7 @@ import {
   MOST_EFFECTS,
   MOST_ITEMS,
   MOST_LAYERS,
+  MOST_MARKS,
   MOST_SHOTS,
   MOST_ZOOMS,
   overlapAt,
@@ -58,8 +59,10 @@ import { fittedSaid, fitToMusic, REACHES, USUAL_WISH } from './onmusic';
 import { unheard } from './onbeat';
 import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, USUAL_UNDER } from './tools';
 import { valueAt } from './varying';
+import { addMark, canMark, endsOf, MARKS, marksSeen, removeMark, setMark, WIDTHS } from './marks';
 import { momentAt } from './moments';
 import { LAYOUT_NAMES, layOut, membersOf, setSide, sidesOf, whyNot, type LayoutId, type Side } from './panes';
+import type { Ends } from './spots';
 import { setAddress, setMount, whyNoMount } from './mounting';
 import { MOUNTS } from './mounts';
 import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
@@ -746,6 +749,60 @@ export const DOINGS = {
       const zooms = zoomsOf(itemIn(project, id).item);
       if (!zooms.some((one) => one.id === zoom)) wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id)); // prettier-ignore
       return { project: removeZoom(project, id, zoom), said: `${zoom} is out of ${id}.` };
+    },
+  ),
+  mark: doing(
+    'Draws an arrow, a circle, a box or an underline on an image or a video, as if by hand, to point at something in it. Both ends are in parts of the picture itself, from 0 to 1, and stay on the same thing in every shape and zoom',
+    {
+      id: ID,
+      mark: { is: 'text', words: 'The id of one it has already, to change that' },
+      kind: { is: 'choice', of: MARKS, words: 'What it is, needed for a new one' },
+      at: at('When it begins, needed for a new one'),
+      seconds: {
+        is: 'seconds',
+        words: 'How long it is there with the half second in which it is drawn, 3 if left out',
+      },
+      from_left: { is: 'number', least: 0, most: 1, words: 'How far from the left it begins. Of a circle and a box it is one corner of what they go round' }, // prettier-ignore
+      from_top: { is: 'number', least: 0, most: 1, words: 'How far from the top' },
+      to_left: { is: 'number', least: 0, most: 1, words: 'How far from the left it ends, which is what an arrow points at, or the other corner' }, // prettier-ignore
+      to_top: { is: 'number', least: 0, most: 1, words: 'How far from the top' },
+      colour: { is: 'choice', of: COLOURS, words: 'Of the pack, accent if left out' },
+      line: { is: 'choice', of: Object.keys(WIDTHS) as (keyof typeof WIDTHS)[], words: 'How wide it is' },
+    },
+    (project, { id, mark, kind, at, seconds: lasts, from_left, from_top, to_left, to_top, colour, line: wide }) => {
+      const { item } = pictureIn(project, id, 'has nothing to point at');
+      if (!canMark(item))
+        refuse(`${id} is ${item.what.kind === 'title' ? 'a card' : 'an empty place'}, which nothing is drawn on.`);
+      const marks = item.marks ?? [];
+      const was = mark === undefined ? undefined : (marks.find((one) => one.id === mark) ?? wrong(project, mark, `mark on ${id} by the id`, marks.map((one) => one.id))); // prettier-ignore
+      const ends = [from_left ?? was?.from[0], from_top ?? was?.from[1], to_left ?? was?.to[0], to_top ?? was?.to[1]];
+      const [a, b, c, e] = ends.every((one) => one !== undefined) ? (ends as [number, number, number, number]) : refuse('Say where it goes: from_left, from_top, to_left and to_top.'); // prettier-ignore
+      const as = kind ?? was?.kind ?? refuse('Say what it is, by kind.');
+      if (!was && at === undefined) refuse('Say when it begins, by at.');
+      if (!was && marks.length >= MOST_MARKS) refuse(`${id} can have no more than ${MOST_MARKS}.`);
+      const its_: Ends = [[a, b], [c, e]]; // prettier-ignore
+      if (!endsOf(as, its_)) refuse('It is of next to no size. An arrow and an underline are to go somewhere, and a circle and a box to have a width and a height.'); // prettier-ignore
+      const line = at === undefined ? undefined : momentIn(item, at);
+      const look = { ...(colour ? { colour } : {}), ...(wide ? { wide } : {}) };
+      const begun = was
+        ? setMark(project, id, was.id, { kind: as, ends: its_, ...look, ...(line === undefined ? {} : { at: line }) })
+        : addMark(project, id, line!, { kind: as, from: its_[0], to: its_[1], ...(colour ? { colour } : {}), ...(wide && wide !== 'usual' ? { wide } : {}) }); // prettier-ignore
+      if (!was && begun === project) refuse('There is less than half a second for it there.');
+      const name = was?.id ?? edits.idOf(begun);
+      const now = (from: Project) => its(from, id).marks!.find((one) => one.id === name)!;
+      const next = lasts === undefined ? begun : setMark(begun, id, name, { to: item.at + now(begun).at + framesOf(lasts) }); // prettier-ignore
+      if (next === project) return already(project, `${name} is so`);
+      const { at: from, lasts: long, from: first, to: last } = now(next);
+      return { project: next, said: `${id} has ${as === 'arrow' || as === 'underline' ? 'an' : 'a'} ${as} from ${seconds(item.at + from)} to ${seconds(item.at + from + long)} s, by the id ${name}: ${first.join(', ')} to ${last.join(', ')}.` }; // prettier-ignore
+    },
+  ),
+  remove_mark: doing(
+    'Takes out what was drawn on a clip',
+    { id: ID, mark: { is: 'text', words: 'Which it is', needed: true } },
+    (project, { id, mark }) => {
+      const marks = marksSeen(itemIn(project, id).item);
+      if (!marks.some((one) => one.id === mark)) wrong(project, mark, `mark on ${id} by the id`, marks.map((one) => one.id)); // prettier-ignore
+      return { project: removeMark(project, id, mark), said: `${mark} is out of ${id}.` };
     },
   ),
   frame_round: doing(

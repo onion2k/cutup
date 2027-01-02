@@ -66,6 +66,7 @@ Captions are only of what is heard. Here the words are on cards.
 2. A card and a picture over it are on two layers, the picture in front. Have both come at the same time by the same transition, or one is left alone for a moment.
 3. Have the pictures move, with `movement`, and leave each card for long enough to be read twice.
 4. What is small in a picture of a screen is gone in to, by `zoom`, as it is spoken of or named on a card.
+5. One thing among others in it is pointed at, by `mark`: an arrow, a circle, a box or an underline, as if drawn by hand. Look at it after, as you place it by where things are in the picture and not in the frame. One at a time is plenty.
 
 ## Then, always
 

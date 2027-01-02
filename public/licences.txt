@@ -67,6 +67,9 @@ Note: Individual transitions in the transitions/ directory may have their own
 license specified in their file header comments. When no license is specified,
 the transition is covered by this MIT license.
 
+The arrows, circles, boxes and lines that are drawn on a clip are made uneven by rough.js 4.6.6, copyright 2019 Preet Shihn, under the MIT License, whose words are
+those above: https://github.com/rough-stuff/rough
+
 What hears words in sound is under the MIT License too:
 
 whisper.cpp and ggml, copyright 2023-2026 The ggml authors: https://github.com/ggml-org/whisper.cpp, version 1.9.6, with three changes

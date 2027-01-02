@@ -19,14 +19,18 @@ export const inSight = <T extends Moment>(all: readonly T[], lasts: number): rea
 
 /**
  * The same, with both ends of each gone where a point there would go. One that came to no time at all is still there for a
- * frame, but where another is there already.
+ * frame, but where another is there already, unless they may be there together.
  */
-export function carried<T extends Moment>(all: readonly T[], go: (varying: Varying) => Varying): readonly T[] {
+export function carried<T extends Moment>(
+  all: readonly T[],
+  go: (varying: Varying) => Varying,
+  how: 'apart' | 'together' = 'apart',
+): readonly T[] {
   const to = (at: number) => (go([{ at, value: 0, ease: 'straight' }]) as readonly Point[])[0]!.at;
   const next: T[] = [];
   for (const one of all) {
     const at = to(one.at);
-    if (next.length && at < over(next.at(-1)!)) continue;
+    if (how === 'apart' && next.length && at < over(next.at(-1)!)) continue;
     next.push({ ...one, at, lasts: Math.max(1, to(over(one)) - at) });
   }
   return next;
@@ -48,13 +52,14 @@ export function newMoment(all: readonly Moment[], at: number, lasts: number): Pi
   const long = Math.min(MOMENT.usual, to - begins);
   return long < MOMENT.least ? undefined : { at: begins, lasts: long };
 }
+/** When one is to begin, or where one of its ends is to be. */
+export interface When {
+  readonly at?: number;
+  readonly from?: number;
+  readonly to?: number;
+}
 /** All of one sooner or later, as it is or for as long as is said, or one of its ends alone, as near to there as it can be. */
-export function timed<T extends Moment>(
-  one: T,
-  all: readonly Moment[],
-  lasts: number,
-  to: { readonly at?: number; readonly from?: number; readonly to?: number },
-): T {
+export function timed<T extends Moment>(one: T, all: readonly Moment[], lasts: number, to: When): T {
   const [first, last] = roomFor(all, one, lasts);
   const near = (value: number, least: number, most: number) => Math.round(Math.max(least, Math.min(most, value))) + 0;
   // One that is shorter than can be made already is made no shorter.
