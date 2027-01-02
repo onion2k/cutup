@@ -278,6 +278,12 @@ export function broken(project: Project): string[] {
         for (const { x, y, wide, high, ...rest } of Object.values(item.panes!))
           say(x >= 0 && y >= 0 && wide >= 0.05 - 1e-5 && high >= 0.05 - 1e-5 && x + wide <= 1 + 1e-5 && y + high <= 1 + 1e-5 && !Object.keys(rest).length, `${item.id} is laid out of the frame, or in next to none of it`); // prettier-ignore
       }
+      if ('mount' in item) {
+        const { kind, says, ...rest } = item.mount!;
+        say(['plain', 'browser', 'phone'].includes(kind) && !Object.keys(rest).length, `${item.id} has a frame round it that is none`); // prettier-ignore
+        say('panes' in item, `${item.id} has a frame round it and is in no part of the picture`);
+        say(says === undefined || (says.length > 0 && says.length <= 80 && says === says.trim() && !/[\n\r]/.test(says)), `${item.id} has an address that is none`); // prettier-ignore
+      }
       varies(item.opacity, 'opacity');
       varies(item.volume, 'volume');
       if ('fades' in item) {
@@ -318,6 +324,8 @@ export function missed(
   { at, what, zooms = [], ...item }: Item,
   frame: number,
   place: Record<'x' | 'y' | 'size' | 'turn', number>,
+  /** What is left for it in what is round it. */
+  left?: { readonly wide: number; readonly high: number },
 ): string | false | undefined {
   const into = frame - at;
   const near = zooms.filter((one) => into > one.at - 30 && into < one.at + one.lasts + 30);
@@ -325,7 +333,7 @@ export function missed(
   const on = zooms.find((one) => into >= one.at + Math.min(21, one.lasts / 3) + 1 && into <= one.at + one.lasts - Math.min(21, one.lasts / 3) - 1); // prettier-ignore
   if (!on || !('media' in what)) return undefined;
   const { width, height } = project.media.find(({ id }) => id === what.media)!;
-  const pane = item.panes?.[project.frame] ?? { wide: 1, high: 1 };
+  const pane = (item.mount ? left : item.panes?.[project.frame]) ?? { wide: 1, high: 1 };
   const [wide, high] = [SIZES[project.frame][0] * pane.wide, SIZES[project.frame][1] * pane.high];
   const rest = lies({ at, what, ...item }, frame, project.frame);
   const [across, down] = [wide / width, high / height];
@@ -425,7 +433,7 @@ export function backedAt(project: Project, frame: number): boolean {
     const close = (from: number, long: number) => [from, from + long].flatMap((side) => [side - 1e-4, side + 1e-4]);
     const points = (sides: readonly number[]) => [1e-4, 1 - 1e-4, ...sides].filter((one) => one > 0 && one < 1);
     const [across, down] = [points(panes.flatMap(({ x, wide }) => close(x, wide))), points(panes.flatMap(({ y, high }) => close(y, high)))]; // prettier-ignore
-    return across.some((u) => down.some((v) => !panes.some(({ x, y, wide, high }) => x < u && u < x + wide && y < v && v < y + high))); // prettier-ignore
+    return across.some((u) => down.some((v) => !panes.some(({ x, y, wide, high }, i) => !seen[i]!.mount && x < u && u < x + wide && y < v && v < y + high))); // prettier-ignore
   }
   const ends = Math.max(...all.map(({ item }) => item.at + item.lasts));
   const bare = (at: number) => at >= 0 && at < ends && !on(at).length;

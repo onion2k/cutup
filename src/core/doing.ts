@@ -27,6 +27,7 @@ import {
   LONGEST_FADE,
   LONGEST_NAME,
   LONGEST_SAID,
+  LONGEST_ADDRESS,
   LONGEST_TEXT,
   LONGEST_TRANSITION,
   MOST_EFFECTS,
@@ -41,6 +42,7 @@ import {
   type FrameId,
   type Item,
   type Layer,
+  type MountKind,
   type Project,
   type Shot,
 } from './project';
@@ -58,6 +60,8 @@ import { addSound, canBeHeard, CLOSER, punch, setFades, setUnder, soundApart, US
 import { valueAt } from './varying';
 import { momentAt } from './moments';
 import { LAYOUT_NAMES, layOut, membersOf, setSide, sidesOf, whyNot, type LayoutId, type Side } from './panes';
+import { setAddress, setMount, whyNoMount } from './mounting';
+import { MOUNTS } from './mounts';
 import { addZoom, canZoom, removeZoom, setZoom, zoomsOf } from './zoom';
 
 /** A transition or an effect, as far as what can be set of it goes. A shader is one of these. */
@@ -742,6 +746,27 @@ export const DOINGS = {
       const zooms = zoomsOf(itemIn(project, id).item);
       if (!zooms.some((one) => one.id === zoom)) wrong(project, zoom, `zoom on ${id} by the id`, zooms.map((one) => one.id)); // prettier-ignore
       return { project: removeZoom(project, id, zoom), said: `${zoom} is out of ${id}.` };
+    },
+  ),
+  frame_round: doing(
+    'Puts a frame round a picture or a video, as round a recording of a screen, on the background of the pack. What is gone in to is so inside it',
+    {
+      id: ID,
+      frame: { is: 'choice', of: ['none', ...(Object.keys(MOUNTS) as MountKind[])], words: 'plain is round corners and a shadow, browser a window with an address, phone a phone, which a tall recording goes in. As it is, if it is left out' }, // prettier-ignore
+      address: { is: 'text', most: LONGEST_ADDRESS, words: 'What stands in the address of a browser' },
+    },
+    (project, { id, frame, address }) => {
+      const { item } = pictureIn(project, id, 'has nothing to put a frame round');
+      const why = whyNoMount(project, id);
+      if (why) refuse(why);
+      if (frame === undefined && address === undefined) refuse('Say frame or address.');
+      const kind = frame ?? item.mount?.kind ?? 'none';
+      if (address !== undefined && kind !== 'browser') refuse('Only a browser has an address.');
+      const put = setMount(project, id, kind);
+      const next = address === undefined ? put : setAddress(put, id, address);
+      if (next === project) return already(project, `${id} is so`);
+      const { mount } = its(next, id);
+      return { project: next, said: mount ? `${id} has a frame round it: ${mount.kind}${mount.says ? `, ${mount.says}` : ''}.` : `${id} has no frame round it.` }; // prettier-ignore
     },
   ),
   words_come: doing(

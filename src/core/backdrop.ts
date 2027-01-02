@@ -28,7 +28,8 @@ export const isWaiting = (places: readonly Item[], { from, to }: Stretch): boole
 export function emptyIn(project: Project): readonly Stretch[] {
   const fills = ({ what }: Item) =>
     what.kind === 'title' ? !!cardOf(what, project.pack).ground : what.kind !== 'empty';
-  const all: (Stretch & { readonly pane?: Pane | undefined })[] = [];
+  /** `bare` is of one with a frame round it, beside which there is always something of what is behind. */
+  const all: (Stretch & { readonly pane?: Pane | undefined; readonly bare?: boolean })[] = [];
   const ends = lengthOf(project);
   const cuts = new Set([0, ends]);
   for (const { kind, items } of project.layers) {
@@ -41,7 +42,7 @@ export function emptyIn(project: Project): readonly Stretch[] {
       const from = beside(items[i - 1]) ? Math.max(one.at, endOf(items[i - 1]!)) : one.at;
       const to = beside(items[i + 1]) ? Math.min(endOf(one), items[i + 1]!.at) : endOf(one);
       if (to <= from) return;
-      all.push({ from, to, pane });
+      all.push({ from, to, pane, bare: !!one.mount });
       cuts.add(from).add(to);
     });
   }
@@ -55,7 +56,7 @@ export function emptyIn(project: Project): readonly Stretch[] {
     there = there.filter((one) => one.to > from);
     if (there.some(({ pane }) => !pane)) return;
     const part = there.length > 0;
-    if (part && coverAll(there.map(({ pane }) => pane!))) return;
+    if (part && coverAll(there.flatMap(({ pane, bare }) => (bare ? [] : [pane!])))) return;
     const [last, to] = [empty.at(-1), sorted[i + 1]!];
     if (last?.to === from && !!last.part === part) empty[empty.length - 1] = { ...last, to };
     else empty.push({ from, to, ...(part ? { part } : {}) });

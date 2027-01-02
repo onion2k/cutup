@@ -143,7 +143,7 @@ function wentOn(
 /** An item that no longer says these things of itself. */
 export function without(
   item: Item,
-  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'panes')[]
+  ...keys: readonly ('fades' | 'transition' | 'fit' | 'shapes' | 'ungraded' | 'cue' | 'zooms' | 'panes' | 'mount')[]
 ): Item {
   const next: { -readonly [key in keyof Item]: Item[key] } = { ...item };
   for (const key of keys) delete next[key];

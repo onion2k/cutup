@@ -111,6 +111,7 @@ function itemOf(project: Project, items: readonly Item[], i: number): Record<str
           ...unless('opacity', told(opacity), 1),
           ...unless('fit', fit, undefined),
           ...unless('movement', kind, 'still'),
+          ...(item.mount ? { frame_round_it: item.mount.kind, ...unless('address', item.mount.says, undefined) } : {}),
           ...unless('own_colours', item.ungraded, undefined),
           ...(project.cues ? { sound_as_it_comes: item.cue ?? usualCue(items, i) } : {}),
           ...(item.shapes ? { by_itself_in: Object.keys(item.shapes) } : {}),

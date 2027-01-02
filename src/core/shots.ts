@@ -25,7 +25,7 @@ import {
   type What,
 } from './project';
 import { placesIn } from './backdrop';
-import { membersOf } from './panes';
+import { inFrame, membersOf } from './panes';
 import { putWords } from './following';
 import { readAgain } from './rereading';
 import { beginning, runs } from './script';
@@ -511,7 +511,7 @@ export function fill(project: Project, id: string, media: string, part?: Span): 
   const at = item.at + before - comes;
   // How a clip lies is not said of a picture, which was whole for its own reasons.
   const fit = found.item.what.of === 'image' && !item.fit ? fitFor(project, what) : {};
-  const one: Item = { ...lasting(item, lasts), ...fit, at, what };
+  const one = inFrame(project, { ...lasting(item, lasts), ...fit, at, what });
   const lined = lineUp(project, { cards: false }) === project;
   const next = items[i + 1];
   const said = project.layers.flatMap(({ items }) => items.filter((its) => its.shot === item.shot && isVoice(project, its))).map(endOf); // prettier-ignore

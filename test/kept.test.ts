@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { add, change, idOf, removeMedia } from '../src/core/edits';
 import { USUAL_PACK } from '../src/core/pack';
 import { addShot, removeShot } from '../src/core/script';
-import { newProject, type Layer, type Project } from '../src/core/project';
+import { newProject, type Item, type Layer, type Project } from '../src/core/project';
 import { addressed } from '../src/page/address';
 import { NotABundle, readBundle, sumOf, writeBundle } from '../src/page/bundle';
 import { createKeeping } from '../src/page/keeping';
@@ -198,6 +198,11 @@ describe('what is kept', () => {
     const inAll = (one: typeof large) => ({ wide: one, tall: one, square: one, portrait: one });
     const over = { ...film!, id: 'n10', panes: inAll(small), fit: 'cover' as const, volume: 0 };
     const laidOut = { ...with2, project: { ...with2.project, made: 11, layers: [sounds, { ...pictures, items: [{ ...film!, panes: inAll(large), fit: 'cover' as const }, ...rest] }, { id: 'n11', kind: 'picture' as const, items: [over] }] } }; // prettier-ignore
+    // The first to have a frame round a clip. Where that is was worked out apart from this, by 84 parts of 100 of each shape.
+    const round = JSON.parse(readFileSync('test/kept/mounts.json', 'utf8')) as Kept;
+    const [{ panes, mount }] = round.project.layers[1]!.items as [Item];
+    expect([mount, panes!.wide.high, panes!.tall.wide]).toEqual([{ kind: 'browser', says: 'example.com/orders' }, expect.closeTo(0.84, 9), expect.closeTo(0.84, 9)]); // prettier-ignore
+    const mounted = { ...with2, project: { ...with2.project, layers: [sounds, { ...pictures, items: [{ ...film!, fit: 'cover', panes, mount }, ...rest] }] } } as Kept; // prettier-ignore
     const ever: Readonly<Record<string, Kept>> = {
       '1.json': kept(),
       '2.json': with2,
@@ -206,6 +211,7 @@ describe('what is kept', () => {
       'post.json': { ...kept(), project: { ...kept().project, post: { linkedin: 'Mine.\n\nAnd more. 😀', youtube: '' } } }, // prettier-ignore
       'zoom.json': zoomed,
       'layouts.json': laidOut,
+      'mounts.json': mounted,
     };
     expect(all.sort()).toEqual(Object.keys(ever).sort());
     for (const name of all) expect(readKept(JSON.parse(readFileSync(`test/kept/${name}`, 'utf8')))).toEqual({ kept: ever[name], problems: [] }); // prettier-ignore
