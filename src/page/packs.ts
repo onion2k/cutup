@@ -34,6 +34,8 @@ export interface Packs {
   bring(file: File): Promise<string>;
   /** The project, wearing the pack of this id, for one to begin with. Nothing where that is not kept here any more. */
   worn(project: Project, id: string): Promise<Project | undefined>;
+  /** Those of these files of a project that came with the pack it has on, out of that pack, by their ids in the project. */
+  found(project: Project, lost: readonly string[]): Promise<ReadonlyMap<string, { readonly file: File; readonly had: KeptFile | undefined }>>; // prettier-ignore
   /** Has the project wear the one of this id, and says what is not in it. With `all`, its transitions and how long they take go on what is there too, in the same step. */
   use(id: string, all?: boolean): Promise<string>;
   /** Shows the pack that is worn, beside the files. */
@@ -478,6 +480,17 @@ export function createPacks({
       });
     },
     bring,
+    async found({ media, pack }, lost) {
+      const its = new Map<string, { readonly file: File; readonly had: KeptFile | undefined }>();
+      const held = all.get(pack?.from?.id ?? '');
+      for (const [id, as] of Object.entries(pack?.from?.files ?? {})) {
+        const name = media.find((one) => one.id === as)?.name;
+        if (!held || !lost.includes(as) || held.pack.media.find((one) => one.id === id)?.name !== name) continue;
+        const one = await file(held, id);
+        if (one) its.set(as, { file: one, had: held.kept[id] });
+      }
+      return its;
+    },
     async worn(project, id) {
       const held = all.get(id);
       return held && wear(project, held.pack, (await reach(held, neededBy(held.pack))).ids);

@@ -44,12 +44,14 @@ test('it leads from nothing to a script, and from there to its clips, each on it
   await start(page).getByRole('button', { name: 'Add clips' }).click();
   // Ten comes after two, as a camera counts.
   await (await chooser).setFiles([file('thirty.mp4', 'take 10.mp4'), file('heard.mp4', 'take 2.mp4')]);
-  await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'credits']);
+  // The first of them is the hook, as that is how a script begins, and the title comes after it.
+  await expect.poll(() => line(page)).toEqual(['take 2.mp4', 'title', 'take 10.mp4', 'credits']);
   await expect(page.locator('#status')).toHaveText('take 2.mp4 is shot 1, take 10.mp4 is shot 2.'); // prettier-ignore
   const { script } = await project(page);
   expect((await pictures(page)).map(({ shot }) => shot)).toEqual([
+    script![0]!.id,
     undefined,
-    ...script!.map(({ id }) => id),
+    script![1]!.id,
     undefined,
   ]);
   await expect(start(page)).toBeHidden();
@@ -73,7 +75,7 @@ test('it leads from nothing to a script, and from there to its clips, each on it
 
   // With no shot left to film, what comes goes before the credits.
   await page.getByLabel('Add files').setInputFiles([picture('leaves.svg', LEAVES)]);
-  await expect.poll(() => line(page)).toEqual(['title', 'take 2.mp4', 'take 10.mp4', 'leaves.svg', 'credits']);
+  await expect.poll(() => line(page)).toEqual(['take 2.mp4', 'title', 'take 10.mp4', 'leaves.svg', 'credits']);
   await step(page, 'Add captions').getByRole('button').click();
   await expect(step(page, 'Add captions')).toContainText(/Done\. \d captions/);
   await expect(press(page, 'Export video')).toHaveClass(/strong/);

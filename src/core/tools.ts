@@ -1,12 +1,13 @@
 /** The tools that are each a few edits in one: a fade, the sound taken off its picture, and closer in from the line on. */
 import { heardIn, type Heard } from './at';
 import { cardsIn } from './cards';
-import { add, addCard, addLayer, eachShape, findItem, idOf, limited, put, split, without } from './edits';
+import { add, addCard, addLayer, eachShape, findItem, idOf, limited, put, remove, split, without } from './edits';
 import { fading } from './fades';
 import {
   endOf,
   LONGEST_FADE,
   overlapAt,
+  PARTS,
   RATE,
   type Item,
   type Layer,
@@ -114,16 +115,19 @@ export const isMusic = ({ media }: Project, { what }: Item): boolean => {
 };
 /**
  * Puts a sound file on the timeline. The first that comes to a video with something to see is taken for its music: it is on a
- * layer by itself from the start, ends with the picture, and makes way for speech. Any other goes after what there is.
+ * layer by itself from the start, ends with the picture, and makes way for speech. Any other goes after what there is, unless it
+ * is known to be `music`.
  */
-export function addSound(project: Project, media: string, part?: Span): Project {
+export function addSound(project: Project, media: string, part?: Span, music = false): Project {
   const given = { media, ...(part ? { part } : {}) };
   const sounds = project.layers.filter(({ kind }) => kind === 'sound');
   const pictures = project.layers.filter(({ kind }) => kind === 'picture');
   const ends = Math.max(0, ...pictures.flatMap(({ items }) => items.slice(-1).map(endOf)));
   const from = sounds.some(({ items }) => !items.length) ? project : addLayer(project, 'sound');
   const layer = from.layers.find(({ kind, items }) => kind === 'sound' && !items.length);
-  if (!ends || !layer || sounds.some(({ items }) => items.some((one) => isMusic(project, one))))
+  // After other sounds it would be no music.
+  if (music && ends && !layer) return project;
+  if (!ends || !layer || (!music && sounds.some(({ items }) => items.some((one) => isMusic(project, one)))))
     return sounds[0] ? add(project, sounds[0].id, given) : project;
   const next = add(from, layer.id, given, 0);
   if (next === from) return project;
@@ -131,6 +135,24 @@ export function addSound(project: Project, media: string, part?: Span): Project 
   const cut = item!.lasts > ends ? put(next, { [layer.id]: [{ ...item!, lasts: ends }] }) : next;
   const faded = cut === next ? next : setFades(cut, item!.id, { out: Math.min(GOES, ends >> 1) });
   return setUnder(faded, layer.id, USUAL_UNDER);
+}
+/** Has this be the music, in the place of what was: that from the start of a layer that makes way for speech. */
+export function scoreWith(project: Project, media: string): Project {
+  const was = project.layers.flatMap(({ kind, under, items }) => kind === 'sound' && under !== undefined && items[0]?.at === 0 ? items.filter((one) => isMusic(project, one)).map(({ id }) => id) : []); // prettier-ignore
+  const without = was.length ? remove(project, was) : project;
+  const next = addSound(without, media, undefined, true);
+  return next === without ? project : next;
+}
+/** Puts an effect where the line is, on a sound layer that has room for it there and is not for music, or on one of its own. */
+export function addEffect(project: Project, media: string, at: number): Project {
+  const file = project.media.find(({ id }) => id === media);
+  if (!file) return project;
+  const ends = at + Math.ceil(file.lasts / PARTS);
+  const free = ({ layers }: Project) => layers.find(({ kind, under, items }) => kind === 'sound' && under === undefined && items.every((one) => endOf(one) <= at || one.at >= ends)); // prettier-ignore
+  const from = free(project) ? project : addLayer(project, 'sound');
+  const layer = free(from);
+  const next = layer ? add(from, layer.id, { media }, at) : from;
+  return next === from ? project : next;
 }
 
 /** How much larger a picture is once it is gone in to. */

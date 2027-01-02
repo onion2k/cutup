@@ -44,6 +44,7 @@ export function createSounding({
   library,
   packs,
   project,
+  use,
   look,
   listen,
   say,
@@ -51,6 +52,8 @@ export function createSounding({
   readonly library: Library;
   readonly packs: Packs;
   readonly project: () => Project;
+  /** Puts one in the video, as its music or where the line is, and gives the id it has there, or nothing where it has no room. */
+  readonly use: (file: File, music: boolean) => Promise<string | undefined>;
   readonly look: (file: File) => Promise<Omit<Media, 'id'>>;
   /** What is heard in music that lasts so long, one at a time, or nothing where it cannot be read. */
   readonly listen: (file: File, lasts: number) => Promise<Heard | undefined>;
@@ -81,6 +84,8 @@ export function createSounding({
   let hears = false;
   /** What is asked beneath each take. */
   const redone = new Map<HTMLElement, Redoing>();
+  /** What puts each in the video, and what it is there by then. */
+  const used = new Map<HTMLButtonElement, string | undefined>();
   const ideaOf = (): Idea | undefined => IDEAS[make].find(({ name }) => name === asked[make].idea);
 
   const [top, title, said, page, form, made] = ['div', 'h2', 'p', 'div', 'form', 'section'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLFormElement, HTMLElement]; // prettier-ignore
@@ -200,6 +205,12 @@ export function createSounding({
     for (const one of redone.values()) one.show(!!making, hears);
     paces.element.hidden = !paced.size;
     paces.show({ now: pace, all: PACES.map(([id, words]) => [id, words] as const) });
+    const there = new Set(project().layers.flatMap(({ items }) => items.map(({ what }) => ('media' in what ? what.media : '')))); // prettier-ignore
+    for (const [one, id] of used) {
+      // It can be put in again once it was taken out, or undone.
+      one.disabled = id !== undefined && there.has(id);
+      one.textContent = one.disabled ? 'In this video' : 'Add to this video';
+    }
     for (const one of list.querySelectorAll<HTMLButtonElement>('[data-pack]')) {
       const pack = packs.wears();
       one.hidden = !pack && !one.disabled;
@@ -277,6 +288,24 @@ export function createSounding({
       show();
     };
     const shelf = button('Keep in the library', () => void keep(shelf, (media, file) => library.put(media, file, { name: tidied(name) || first, words: `${MAKES[wish.make].words}. ${about.textContent}` }))); // prettier-ignore
+    const music = wish.make === 'music';
+    const putIn = async () => {
+      uses.disabled = true;
+      const called = tidied(name) || first;
+      const as = fileNameOf(called, file.name.split('.').at(-1)!);
+      const id = await use(new File([file], as, { type: file.type }), music).catch((error: unknown) => {
+        console.warn(error);
+        return undefined;
+      });
+      used.set(uses, id);
+      tell(!id ? (music ? 'There is no room for it, as both sound layers have something on them.' : 'There is no room for it where the line is. Move the line, or clear that place on a sound layer.') : music ? `${called} is the music of this video. It ends with the picture, and goes quieter wherever somebody speaks.` : `${called} is in this video, where the line is.`); // prettier-ignore
+      show();
+    };
+    const uses: HTMLButtonElement = button('Add to this video', () => void putIn());
+    uses.title = music
+      ? 'Has it be the music, in the place of any there is'
+      : 'Puts it where the line is in the timeline';
+    used.set(uses, undefined);
     const pack = button('', () => void keep(pack, (media, file) => packs.put(media, file)));
     pack.dataset.pack = '';
     const away = button('Delete', () => {
@@ -286,11 +315,12 @@ export function createSounding({
       line.remove();
       paced.delete(line);
       redone.delete(line);
+      used.delete(uses);
       show();
       (next ?? go).focus();
     });
     away.setAttribute('aria-label', `Delete ${name}`);
-    line.append(its.element, player, about, group(shelf, pack, away));
+    line.append(its.element, player, about, group(uses, shelf, pack, away));
     const shown = wish.make === 'music' ? createPacing(player, pace) : undefined;
     const source = { make: wish.make, says: wish.says, lasts: media.lasts / PARTS / RATE, file, name: () => tidied(name) || first, line }; // prettier-ignore
     const more = createRedoing(source, {

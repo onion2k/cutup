@@ -47,6 +47,48 @@ for (const [width, height] of [
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/looks-on-${width}.png` });
   });
 
+test('a new project that begins with the look of the last has its fonts after a reload, and has them back if they are gone', async ({
+  page,
+}) => {
+  await page.locator('#wearing').click();
+  await looks(page).filter({ hasText: 'Playbill' }).click();
+  await page.locator('#cards').getByRole('button', { name: 'Title', exact: true }).click();
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'New project' }).click()]);
+  await page.waitForFunction(() => 'cutup' in window);
+  await page.locator('#cards').getByRole('button', { name: 'Title', exact: true }).click();
+  const before = await titled(page);
+  const copies = () => page.evaluate(() => Promise.all(window.cutup.project().media.map(async ({ id }) => !!(await window.cutup.keeping.copyOf(id))))); // prettier-ignore
+  expect(await copies()).toEqual([true, true]);
+  const same = async () => {
+    await again(page);
+    await expect(page.locator('#status')).not.toContainText('is not here');
+    expect(await copies()).toEqual([true, true]);
+    expect(apart(await titled(page), before).most).toBeLessThanOrEqual(ROUNDED);
+  };
+  await same();
+  // One that was kept before this was put right names none of them.
+  await page.evaluate(async () => {
+    const { id } = window.cutup.keeping;
+    await window.cutup.keeping.flush();
+    window.cutup.keeping.stop();
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const asked = indexedDB.open('cutup');
+      asked.onsuccess = () => resolve(asked.result);
+    });
+    const all = database.transaction('projects', 'readwrite').objectStore('projects');
+    await new Promise<void>((resolve) => {
+      const asked = all.get(id);
+      asked.onsuccess = () => (all.put({ ...asked.result, files: {} }).onsuccess = () => resolve());
+    });
+    database.close();
+  });
+  await same();
+  // And it was written down, and does not have to be found each time.
+  await same();
+});
+
 test('a title is in it with its fonts, which are there after a reload, and what is typed goes along to another', async ({
   page,
 }) => {

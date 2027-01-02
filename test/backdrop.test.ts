@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { layersAt, seenAt } from '../src/core/at';
 import { backdropShown, backdropsIn } from '../src/core/backdrop';
-import { BACKDROP, cardOf, CARDS, filesOfCards } from '../src/core/cards';
+import { BACKDROP, BEHIND, cardOf, CARDS, filesOfCards } from '../src/core/cards';
 import { gapsIn } from '../src/core/checks';
 import { add, addCard, addMedia, change, idOf, trimEnd } from '../src/core/edits';
 import { USUAL_PACK, type Pack } from '../src/core/pack';
@@ -97,6 +97,9 @@ describe('the background', () => {
     const short = { colour: 'paper', at: box((width) => [50, 90, Math.ceil(0.9 * width) - 1, 4]) } as const;
     const look = { name: 'Title', ground: 'ink', marks: [side, block, line, short], lines: [], asks: {} } as const;
     const pack: Pack = { ...USUAL_PACK, cards: { title: { text: 'x', look } } };
+    // Behind parts of the frame there are no lines but those of a pack.
+    expect(cardOf({ style: BEHIND }, undefined).marks).toEqual([]);
+    expect(cardOf({ style: BEHIND }, pack).marks).toEqual([side, line]);
     expect(cardOf({ style: BACKDROP }, pack)).toMatchObject({ ground: 'ink', marks: [side, line], lines: [] });
   });
 });

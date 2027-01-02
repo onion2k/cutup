@@ -36,6 +36,8 @@ const bundles = () => import('./bundle');
 export interface Projects {
   /** Opens what the tab had open, or a new one, and shows the list where there is something to choose. */
   begin(): Promise<Keeping>;
+  /** Whether there are any but the one that is open. */
+  readonly others: boolean;
   /** Opens a project that was exported. */
   bring(file: File): void;
   /** Loads the page again with a new one, or says why it does not. */
@@ -404,6 +406,7 @@ export function createProjects({
     input.value = '';
   });
 
+  let others = false;
   const make = (from: Parameters<typeof createKeeping>[0]['from']) => {
     const { id } = from;
     const wrote = () => {
@@ -422,46 +425,54 @@ export function createProjects({
     entitle();
     return keeping;
   };
+  const beginning = async () => {
+    const asked = standing;
+    const had = asked ?? sessionStorage.getItem(OPEN);
+    const note = sessionStorage.getItem(NOTE);
+    sessionStorage.removeItem(NOTE);
+    const fresh = crypto.randomUUID();
+    if (!store) {
+      make({ id: fresh });
+      if (asked) await open(GONE);
+      return keeping;
+    }
+    let words = '';
+    const free = had ? await store.hold(had) : undefined;
+    if (had && !free) words = 'That project is open in another tab.';
+    else if (had) {
+      // Not before it is this tab's own, as the page before may only now have kept the last of it.
+      const read = await store.read(had).catch((error: unknown) => {
+        console.warn(error);
+        return undefined;
+      });
+      if (!read) {
+        // It stays as it was, and is there to be tried again.
+        words = 'That project could not be opened. There may be no room.';
+      } else if ('kept' in read) {
+        const { kept, problems } = read;
+        await takeUp(kept.project, await filesOf(kept), [...(note ? [note] : []), ...problems]);
+        return make(kept);
+      }
+      // Nothing was ever done in it. But one that cannot be read is not to be written over by a new one.
+      if (read && !(await store.list()).some(({ id }) => id === had)) {
+        if (!asked) return make({ id: had });
+        words = GONE;
+      }
+      free?.();
+    }
+    await store.hold(fresh);
+    make({ id: fresh });
+    if (words || (await store.list()).length) await open(words);
+    return keeping;
+  };
   return {
     async begin() {
-      const asked = standing;
-      const had = asked ?? sessionStorage.getItem(OPEN);
-      const note = sessionStorage.getItem(NOTE);
-      sessionStorage.removeItem(NOTE);
-      const fresh = crypto.randomUUID();
-      if (!store) {
-        make({ id: fresh });
-        if (asked) await open(GONE);
-        return keeping;
-      }
-      let words = '';
-      const free = had ? await store.hold(had) : undefined;
-      if (had && !free) words = 'That project is open in another tab.';
-      else if (had) {
-        // Not before it is this tab's own, as the page before may only now have kept the last of it.
-        const read = await store.read(had).catch((error: unknown) => {
-          console.warn(error);
-          return undefined;
-        });
-        if (!read) {
-          // It stays as it was, and is there to be tried again.
-          words = 'That project could not be opened. There may be no room.';
-        } else if ('kept' in read) {
-          const { kept, problems } = read;
-          await takeUp(kept.project, await filesOf(kept), [...(note ? [note] : []), ...problems]);
-          return make(kept);
-        }
-        // Nothing was ever done in it. But one that cannot be read is not to be written over by a new one.
-        if (read && !(await store.list()).some(({ id }) => id === had)) {
-          if (!asked) return make({ id: had });
-          words = GONE;
-        }
-        free?.();
-      }
-      await store.hold(fresh);
-      make({ id: fresh });
-      if (words || (await store.list()).length) await open(words);
-      return keeping;
+      const its = await beginning();
+      others = !!store && (await store.list()).some(({ id }) => id !== its.id);
+      return its;
+    },
+    get others() {
+      return others;
     },
     posted(words) {
       if (dialog.open) return;

@@ -139,6 +139,20 @@ export function createInspector(
     room = was;
     return held;
   };
+  /** Puts what `rows` makes together, under a name of its own where what is in it does not say what it is. */
+  const together = (name: string, rows: () => void) => {
+    const [held, was] = [document.createElement('div'), room];
+    held.className = 'part';
+    if (name) {
+      const title = document.createElement('h3');
+      title.textContent = name;
+      held.append(title);
+    }
+    room = held;
+    rows();
+    room = was;
+    if (held.childElementCount > (name ? 1 : 0)) add(held);
+  };
   /** Puts what `rows` makes on the page of settings, under this name. */
   const away = (name: string, rows: () => void, of = name) => {
     const [held, title, was] = [document.createElement('div'), document.createElement('h4'), room];
@@ -224,28 +238,35 @@ export function createInspector(
       add(...by.all);
       refresh.push(by.show);
     }
-    if (heard) {
+    // What is for showing something in it is beside the picture, and is not to be looked for under all the rest.
+    if (!sound && !title && !empty)
+      together('Show what matters', () => {
+        zooming.rows(id, add, (show) => refresh.push(show));
+        marking.rows(id, add, (show) => refresh.push(show));
+      });
+    const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
+    if (!sound)
+      together('Transition and effects', () => {
+        showCue(id);
+        if (before) {
+          const cut = endOf(before) <= now(project).at;
+          add(opens('transitions', cut ? 'Add a transition before it' : 'Change the transition before it', () => {
+            if (cut) editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
+            editor.choose({ kind: 'join', id });
+          })); // prettier-ignore
+        }
+        now(project).effects.forEach((_, at) => showEffect(project, id, at));
+        add(opens('effects', 'Add an effect'));
+      });
+    const showHeard = () => {
       part('Volume', 'volume', ...LIMITS.volume, parts);
       if (sound) showUnder(findItem(project, id)!.layer.id);
       hushing.rows([id], add, row);
       const file = 'media' in what && project.media.find((one) => one.id === what.media);
       if (sound && file && !file.voice && !file.cue) beating.rows(id, file.id, add, away, (show) => refresh.push(show));
-    }
-    if (!sound) showCue(id);
-    const before = findItem(project, id)!.items[findItem(project, id)!.i - 1];
-    if (before && !sound) {
-      const cut = endOf(before) <= now(project).at;
-      add(opens('transitions', cut ? 'Add a transition before it' : 'Change the transition before it', () => {
-        if (cut) editor.edit((from) => joinBy(from, id, usualIn(from)), { choose: () => ({ kind: 'join', id }) });
-        editor.choose({ kind: 'join', id });
-      })); // prettier-ignore
-    }
-    if (!sound) {
-      now(project).effects.forEach((_, at) => showEffect(project, id, at));
-      add(opens('effects', 'Add an effect'));
-    }
-    if (!sound && !title) zooming.rows(id, add, (show) => refresh.push(show));
-    if (!sound && !title) marking.rows(id, add, (show) => refresh.push(show));
+    };
+    if (heard && sound) showHeard();
+    else if (heard) together('', showHeard);
     if (!sound) {
       const moving = folded('Movement', 'move', () => {
         pointing.rows(id, 'place', add, row, (show) => refresh.push(show));
@@ -304,7 +325,12 @@ export function createInspector(
     if (takesGrade(now(project)))
       away('Colours of the video', () =>
         row(switchRow('Keep its own colours', (is) => editor.edit((from) => setUngraded(from, id, is)), 'The look of the whole video and evening out are not for this one'), (from) => !!now(from).ungraded)); // prettier-ignore
-    add(further('More settings'));
+    const rest = further('More settings');
+    const tells = document.createElement('p');
+    tells.id = 'further-says';
+    tells.textContent = 'speed' in what ? (sound ? 'Speed, start and fades' : 'Speed, size, fades and colours') : sound ? 'Start and fades' : 'Start, size and how solid it is'; // prettier-ignore
+    rest.setAttribute('aria-describedby', tells.id);
+    add(rest, tells);
     const look = button('Paste the look', () => clipboard.pasteLook());
     look.title = 'Where it is, how solid and how loud it is, and its effects, as what was copied has them';
     refresh.push(() => (look.disabled = !clipboard.full));
@@ -321,11 +347,13 @@ export function createInspector(
   const showMount = (id: string) => {
     const mount = (from: Project) => findItem(from, id)!.item.mount;
     const ways = [['none', 'No frame'], ...(Object.entries(MOUNTS) as [MountKind, string][])] as const;
-    row(choiceRow<MountKind | 'none'>('Frame round it', ways, (kind) => {
+    const chosen = choiceRow<MountKind | 'none'>('Frame round it', ways, (kind) => {
       const why = whyNoMount(editor.project, id);
       if (why) say(why);
       else editor.edit((from) => setMount(from, id, kind));
-    }), (from) => mount(from)?.kind ?? 'none'); // prettier-ignore
+    });
+    chosen.element.classList.add('framing');
+    row(chosen, (from) => mount(from)?.kind ?? 'none');
     const address = textRow('Address', { settle, set: (says) => editor.edit((from) => setAddress(from, id, says), { doing: `${id} address` }) }); // prettier-ignore
     const box = address.element.querySelector('input')!;
     [box.maxLength, box.placeholder] = [LONGEST_ADDRESS, 'example.com'];
@@ -375,13 +403,14 @@ export function createInspector(
     const shader = EFFECTS.get(its.id);
     const name = shader?.name ?? its.id;
     const part = document.createElement('div');
-    part.className = 'part';
+    part.className = 'part effect';
     part.setAttribute('role', 'group');
     part.setAttribute('aria-label', name);
     const title = document.createElement('h3');
     title.textContent = name;
     part.append(title);
-    box.append(part);
+    const was = room;
+    add(part);
     room = part;
     const usual = Object.fromEntries((shader?.settings ?? []).flatMap(({ keys, usual }) => keys.map((key, i) => [key, usual[i]!] as const))); // prettier-ignore
     const write = (to: Parameters<typeof effectAt>[3], doing: string, steady = false) =>
@@ -435,7 +464,7 @@ export function createInspector(
         }),
       ),
     );
-    room = box;
+    room = was;
   };
 
   /** What can be chosen of a shader, by what it says of itself. */
@@ -567,7 +596,7 @@ export function createInspector(
         called.textContent = box.querySelector('h2')?.textContent ?? '';
         if (there) (apart.hidden ? document.getElementById('settings-title')! : called).focus({ preventScroll: true });
         // One that was just put on is not to be out of sight, with all there is to set above it.
-        if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
+        if (was.id === chosen?.id && many > was.many) [...box.querySelectorAll('.part.effect')].at(-1)?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
         if (hushing.on) box.querySelector('[aria-label="Silences"]')?.scrollIntoView({ block: 'nearest' });
         // What the keyboard was at is gone, and it is not to be sent back to the top of the page.
         if (held) {

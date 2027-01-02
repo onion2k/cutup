@@ -42,6 +42,17 @@ describe('the steps to a video', () => {
     expect(stepsOf(all).find(({ id }) => id === 'clips')?.done).toBe(true);
     expect(nextStep(all).id).toBe('captions');
   });
+  it('end with the post, once there is a script and something to see, which is never what is next', () => {
+    const one = addShot(project, { says: 'Something.' });
+    const ids = (from: Project) => stepsOf(from).map(({ id }) => id);
+    expect(ids(one)).not.toContain('post');
+    expect(ids(add(project, PICTURES, { media: long }))).not.toContain('post');
+    const filmed = film(one, idOf(one), long);
+    expect(said(filmed).at(-1)).toBe('-post: The words to go with it, from your script');
+    expect(nextStep(filmed).id).not.toBe('post');
+    const posted = { ...filmed, post: {} };
+    expect(said(posted).at(-1)).toBe('+post: Changed by you');
+  });
   it('does not take a shot for filmed that is only heard, or whose clip was taken out', () => {
     const one = addShot(project, { says: 'Something.' });
     const filmed = film(one, idOf(one), long);

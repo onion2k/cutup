@@ -38,6 +38,47 @@ test('a new project is in the shape of the last, which stays as it was, and one 
   expect(await pictures(page)).toHaveLength(1);
 });
 
+test('a script begins with the hook, and an earlier video is there to start from once there is one', async ({
+  page,
+}) => {
+  const start = page.locator('#start');
+  await expect(start.getByRole('button', { name: 'Start from an earlier video' })).toHaveCount(0);
+  await press(page, 'Write a script').first().click();
+  await expect(page.locator('#script-panel textarea').first()).toBeFocused();
+  await page.keyboard.type('Three seconds are all you have.');
+  const { script } = await project(page);
+  expect(script).toMatchObject([{ says: 'Three seconds are all you have.', part: 'hook' }]);
+  await page.evaluate(() => window.cutup.keeping.flush());
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await Promise.all([page.waitForEvent('load'), press(page, 'New project').click()]);
+  await ready(page);
+  await start.getByRole('button', { name: 'Start from an earlier video' }).click();
+  await expect(page.locator('#all').getByText('Start from this')).toBeVisible();
+});
+
+test('the page of settings says what there is on it, and goes there', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const index = page.getByRole('navigation', { name: 'Sections of the settings' });
+  const shown = () => page.locator('.sets > section:not([hidden]) > h3').allTextContents();
+  await expect(index.getByRole('button')).toHaveText(await shown());
+  // Nothing is chosen, so there is nothing of it.
+  const before = await index.getByRole('button').count();
+  const last = page.locator('#settings-keys');
+  await expect(last).not.toBeInViewport();
+  await index.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await expect(last).toBeInViewport();
+  await index.getByRole('button', { name: 'Plan' }).click();
+  // Its heading is not under what stays at the top.
+  const [under, title] = await Promise.all([page.locator('#settings .top').boundingBox(), page.locator('#settings-plan h3').boundingBox()]); // prettier-ignore
+  expect(title!.y).toBeGreaterThanOrEqual(under!.y + under!.height);
+  await press(page, 'Back to editing').click();
+  await add(page, 'thirty.mp4');
+  await page.locator('.item').first().click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(index.getByRole('button')).toHaveCount(before + 1);
+  await expect(index.getByRole('button')).toHaveText(await shown());
+});
+
 test('what is remembered of the last project is read as if anyone had written it', async ({ page }) => {
   for (const words of ['{', 'null', '[1]', '{"frame":"round","pack":4}', '{"frame":"__proto__","pack":"gone"}']) {
     await page.evaluate((words) => localStorage.setItem('cutup begins', words), words);

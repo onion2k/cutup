@@ -11,7 +11,7 @@ import { nextToFilm } from './shots';
 import { speaks, unread } from './voice';
 
 export interface Step {
-  readonly id: 'pack' | 'script' | 'clips' | 'voice' | 'captions' | 'save';
+  readonly id: 'pack' | 'script' | 'clips' | 'voice' | 'captions' | 'save' | 'post';
   readonly done: boolean;
   /** How it stands, in a few words. */
   readonly state: string;
@@ -55,6 +55,7 @@ function workOut(project: Project): Way {
     ...(script.some(speaks) && (still || project.media.some(({ voice }) => voice)) ? [{ id: 'voice', done: !still, state: still ? `${some(still, 'shot')} with nothing heard yet` : 'Every shot is heard' } as const] : []), // prettier-ignore
     ...(captions || scripted || filesThatSpeak(project).length ? [{ id: 'captions', done: captions > 0, state: captions ? some(captions, 'caption') : 'For whoever watches with no sound' } as const] : []), // prettier-ignore
     { id: 'save', done: false, state: lengthOf(project) ? `${(lengthOf(project) / RATE).toFixed(1)} s so far` : 'As an MP4, in any format' }, // prettier-ignore
+    ...(lengthOf(project) && script.some(speaks) ? [{ id: 'post', done: !!project.post, state: project.post ? 'Changed by you' : 'The words to go with it, from your script' } as const] : []), // prettier-ignore
   ];
   const clipped = steps.find(({ id }) => id === 'clips')!.done;
   // Whether anybody speaks in a clip is not known, only that it has a sound, so that is no reason to be led there.
@@ -62,5 +63,5 @@ function workOut(project: Project): Way {
   const told = steps.some(({ id, done }) => id === 'voice' && done);
   const left = (id: Step['id']) => (id === 'captions' && !scripted) || (id === 'clips' && told);
   const next = steps.find(({ id, done }) => !done && id !== 'pack' && !(id === 'script' && clipped) && !left(id));
-  return { steps, next: next ?? steps.at(-1)! };
+  return { steps, next: next! };
 }

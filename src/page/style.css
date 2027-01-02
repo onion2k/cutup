@@ -1426,6 +1426,10 @@ details[open]::details-content {
   background: transparent;
   font-size: 0.875rem;
 }
+/* One with nothing in it yet is as wide as what is to go there. */
+.en.says textarea:placeholder-shown {
+  flex-grow: 1;
+}
 .en.says textarea:is(:hover, :focus) {
   border-color: var(--edge);
   background: var(--tint);
@@ -2059,6 +2063,27 @@ h3 {
   flex-direction: column;
   gap: 10px;
 }
+#details-panel .part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#details-panel .part > h3 {
+  font-size: inherit;
+}
+/* What there is to choose from goes in one line, as all of it is to be in sight at once. */
+#details-panel :is(.points, fieldset) > .choices {
+  gap: 4px;
+}
+#details-panel :is(.points, fieldset) > .choices button {
+  padding: 0 8px;
+}
+#details-panel .framing > .choices {
+  gap: 2px;
+}
+#details-panel .framing > .choices button {
+  padding: 0 5px;
+}
 /* A voice goes by what it says, which can be all of a paragraph. */
 #details-panel h2 {
   display: -webkit-box;
@@ -2159,11 +2184,26 @@ dd {
   gap: 28px;
   max-width: 560px;
 }
+/* What there is further down, under the name of the page. */
+#settings .top {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: 100%;
+  margin-left: -12px;
+}
+.index button {
+  border-color: transparent;
+}
 .sets > section,
 #settings-fields {
   display: grid;
   gap: 12px;
-  scroll-margin-top: 64px;
+  scroll-margin-top: 108px;
 }
 #settings-fields {
   gap: 28px;
@@ -2171,7 +2211,7 @@ dd {
 .set {
   display: grid;
   gap: 12px;
-  scroll-margin-top: 64px;
+  scroll-margin-top: 108px;
 }
 /* The first that is there has the top of the page over it. */
 .sets > section:not([hidden]) ~ section {
@@ -3062,17 +3102,22 @@ button.head[aria-pressed='true'] {
 .layouts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
 }
 .layouts legend {
   float: left;
   width: 100%;
 }
+.layouts legend span {
+  margin-left: 4px;
+  color: var(--soft);
+}
 .layouts button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: calc((100% - 12px) / 7);
+  min-width: 34px;
+  height: 40px;
   padding: 0;
   border-color: transparent;
 }
@@ -3498,6 +3543,18 @@ button.head[aria-pressed='true'] {
   #next {
     flex: 1;
   }
+  /* Below all of it, in the place of the next step, as the picture is too small to lie under it. */
+  #drawing .bar,
+  #drawing .bar.low {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 21;
+    justify-content: space-between;
+    width: auto;
+    max-width: none;
+    padding: 8px 12px;
+    transform: none;
+  }
   html {
     scroll-padding-bottom: 72px;
   }
@@ -3506,7 +3563,15 @@ button.head[aria-pressed='true'] {
   .empty :is(#play, #time, #every) {
     display: none;
   }
+  /* As high as what it says, or the first of it would be out of sight. */
+  #picture:has(> #start:not([hidden])) {
+    overflow: hidden;
+  }
+  #picture:has(> #start:not([hidden])) canvas {
+    position: absolute;
+  }
   #start {
+    position: relative;
     gap: 8px;
     padding: 12px;
   }
@@ -3608,6 +3673,15 @@ button.head[aria-pressed='true'] {
   #settings {
     overflow: visible;
     padding: 0 12px 80px;
+  }
+  /* One line, which is moved sideways, as several would take half of what is in sight. */
+  .index {
+    flex-wrap: nowrap;
+    margin: 0;
+    overflow-x: auto;
+  }
+  .index button {
+    flex: none;
   }
   .sets {
     --names: 108px;

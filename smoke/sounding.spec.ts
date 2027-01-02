@@ -105,6 +105,43 @@ const create = async (page: Page) => {
   await on.getByRole('button', { name: 'Create 1 take' }).click();
 };
 
+test('a take goes straight into the video, as its music or where the line is', async ({ page }) => {
+  await page.getByLabel('Add files').setInputFiles('smoke/clips/thirty.mp4');
+  await expect(page.locator('#bin')).toContainText('thirty.mp4');
+  await begin(page);
+  const on = sounds(page);
+  await on.getByLabel('How it is to sound').fill('slow');
+  await fill(on.getByRole('spinbutton', { name: 'Takes' }), '2');
+  await on.getByRole('button', { name: 'Create 2 takes' }).click();
+  await expect(takes(page)).toHaveCount(2);
+  const all = () => page.evaluate(() => window.cutup.project().layers.filter(({ kind }) => kind === 'sound').flatMap(({ under, items }) => items.map(({ at, lasts, what }) => ({ at, lasts, under, media: 'media' in what ? what.media : '' })))); // prettier-ignore
+  const ends = await page.evaluate(() => window.cutup.project().layers.find(({ kind }) => kind === 'picture')!.items.map(({ at, lasts }) => at + lasts)[0]!); // prettier-ignore
+  const add = (nth: number) => takes(page).nth(nth).getByRole('button', { name: 'Add to this video' });
+  await add(0).click();
+  await expect(said(page)).toContainText('is the music of this video');
+  await expect(takes(page).first().getByRole('button', { name: 'In this video' })).toBeDisabled();
+  const [first] = await all();
+  expect(first).toMatchObject({ at: 0, lasts: ends, under: expect.any(Number) });
+  // The other is in its place, which can then be put back.
+  await add(1).click();
+  await expect(takes(page).nth(1).getByRole('button', { name: 'In this video' })).toBeDisabled();
+  await expect(add(0)).toBeEnabled();
+  const second = await all();
+  expect(second).toHaveLength(1);
+  expect(second[0]!.media).not.toBe(first!.media);
+
+  await on.getByRole('button', { name: 'Effect', exact: true }).click();
+  await on.getByRole('textbox', { name: 'How it is to sound' }).first().fill('pop');
+  await on.getByRole('button', { name: /^Create \d takes?$/ }).click();
+  await expect(takes(page)).not.toHaveCount(2);
+  await on.getByRole('button', { name: 'Back to editing' }).click();
+  await page.evaluate(() => window.cutup.go(20));
+  await page.getByRole('button', { name: 'Create sounds' }).first().click();
+  await add(0).click();
+  await expect(said(page)).toContainText('where the line is');
+  expect((await all()).map(({ at, under }) => [at, under !== undefined]).sort()).toEqual([[0, true], [20, false]]); // prettier-ignore
+});
+
 test('music shows where it changes and how long shots cut to it would be, before it is kept', async ({ page }) => {
   await makes(page, PARTS);
   await begin(page);
