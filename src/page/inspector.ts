@@ -316,7 +316,7 @@ export function createInspector(
   /** What is round a clip, and the address in that where it is a browser. */
   const showMount = (id: string) => {
     const mount = (from: Project) => findItem(from, id)!.item.mount;
-    const ways = [['none', 'None'], ...(Object.entries(MOUNTS) as [MountKind, string][])] as const;
+    const ways = [['none', 'No frame'], ...(Object.entries(MOUNTS) as [MountKind, string][])] as const;
     row(choiceRow<MountKind | 'none'>('Frame round it', ways, (kind) => {
       const why = whyNoMount(editor.project, id);
       if (why) say(why);

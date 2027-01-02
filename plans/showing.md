@@ -1,6 +1,6 @@
 # Cutup: start from a video, zoom, layouts, frames, marks and the post
 
-State: building, part 5 of 8.
+State: building, part 6 of 8.
 
 Facts hold on `639fb7d`. Figures that were not measured are called guesses. Six features, in the order they were agreed in. The first and the last stand by themselves. The four between them all say where a clip is seen and what is drawn on it, and share what is under _What is shared_.
 
@@ -32,7 +32,7 @@ It is done when somebody can take the last video as the start of the next, show 
 
 ## The download
 
-The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below.
+The limit is 1,000 KB since 1 January 2027, on the owner's word, and there is room for all six: it stood at 721.8 KB with the post in it. What each part is expected to take is below. Frames came to 3.6.
 
 | Part | 1 | 2 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 
 - [x] **2. Zoom.** _Check: criteria 3 and 4, with places worked out by hand in `test/zoom.test.ts`, and `smoke/zoom.spec.ts` in all four shapes._
 - [x] **3. A sheet of pictures** of the layouts, the frames and the marks, each in wide and in tall with two packs, drawn by a page that is thrown away. What is liked is written here before 4, 5 and 6 are built. _Check: it is looked at and answered._
 - [x] **4. Layouts.** _Check: criteria 5 and 6, by `test/panes.test.ts` and `smoke/layouts.spec.ts`, which reads dots on both sides of each edge._
-- [ ] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
+- [x] **5. Frames for recordings.** _Check: criterion 7, by `test/mounts.test.ts` and `smoke/mounts.spec.ts`, with one zoomed and one half faded._
 - [ ] **6. Arrows, circles, boxes and underlines.** _Check: criterion 8, by `test/marks.test.ts` and `smoke/marks.spec.ts`, which finds the tip over the same bar of a clip before, in and after a zoom._
 - [x] **7. The post.** _Check: criterion 9, by `test/post.test.ts`, `test/journal.test.ts` and `smoke/post.spec.ts`._
 - [ ] **8. The pass.** The full check on a machine with a graphics card, with a scene in `speed/` of two panes, a frame, a zoom under way and two marks. A short video about a screen recording is made with all six, by the page alone, and what was in the way is put right.
@@ -108,7 +108,7 @@ Parts 1, 2, 3 and 7 share no file but the lists, and are built at once. Parts 4 
 - A `Shape` gets `shade`, a soft shadow under a box, which `draw/card.ts` draws by the canvas. **There is no new shader.** The frame is a picture from there, made once and not for each frame, and laid beneath the clip with the same `place` pass.
 - An item that is faded or in a transition is put together aside and laid as one, or its frame would be seen through it. The two rooms aside that transitions use are there for it.
 - **The background** is that of the pack, as with layouts, and an image or a clip on a layer beneath goes before it.
-- **On the page:** `Frame` in the details: None, Plain, Browser, Phone. The address is shown only for a browser.
+- **On the page:** `Frame` in the details: No frame, Plain, Browser, Phone. The address is shown only for a browser.
 - **Edge cases:** a wide recording in a phone, which covers its screen; a clip with an effect, which stays inside; zoomed until its edge comes in; half clear pictures; a frame in a small pane, where it gets thinner and then goes; no pack; a pack whose background is as dark as the frame; the graphics card lost; an address from right to left; two with frames in one layout.
 - **Out of scope:** frames in the colours of the pack, frames turned in space, laptops, a frame of one's own, and frames in a pack.
 

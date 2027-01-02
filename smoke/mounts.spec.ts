@@ -171,7 +171,7 @@ test('it is put on by its controls, by the keyboard too, and each is one step ba
   const choice = page.getByRole('group', { name: 'Frame round it' });
   const address = page.getByRole('textbox', { name: 'Address' });
   const mount = async () => (await project(page)).layers[0]!.items[0]!.mount;
-  await expect(choice.getByRole('button', { name: 'None' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice.getByRole('button', { name: 'No frame' })).toHaveAttribute('aria-pressed', 'true');
   await expect(address).toBeHidden();
   await choice.getByRole('button', { name: 'Browser' }).click();
   await expect(address).toBeVisible();
@@ -191,7 +191,7 @@ test('it is put on by its controls, by the keyboard too, and each is one step ba
   await undo.click();
   expect(await mount()).toBeUndefined();
   await choice.getByRole('button', { name: 'Plain' }).click();
-  await choice.getByRole('button', { name: 'None' }).click();
+  await choice.getByRole('button', { name: 'No frame' }).click();
   // All of it is moved on the picture, the frame with its clip, and stays there as another is put on.
   await choice.getByRole('button', { name: 'Browser' }).click();
   await page.getByRole('button', { name: /^The part of the picture/ }).focus();
