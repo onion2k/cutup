@@ -536,6 +536,9 @@ header .side {
 #start .choices {
   justify-content: center;
 }
+#start-tour button {
+  margin-left: 6px;
+}
 #onward {
   display: none;
 }

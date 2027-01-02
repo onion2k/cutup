@@ -35,5 +35,10 @@ export default tseslint.config(
     files: ['build/*.mjs'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly' } },
   },
+  {
+    // What is filmed is a page, and some of what is written here is run there.
+    files: ['build/tour/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Buffer: 'readonly', window: 'readonly', document: 'readonly', localStorage: 'readonly' } }, // prettier-ignore
+  },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
 );

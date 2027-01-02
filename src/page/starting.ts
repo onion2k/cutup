@@ -6,6 +6,8 @@ import { FRAMES, type Aloud, type FrameId, type Project } from '../core/project'
 import { aloudFrom, cuesFrom } from '../core/reading';
 
 const KEY = 'cutup begins';
+/** Which project is the tour, as it was opened last. A video of anybody's own is not to begin as that does. */
+const TOUR = 'cutup tour';
 export interface Beginning {
   readonly frame: FrameId;
   /** The id of a pack, which can be gone since. */
@@ -42,5 +44,20 @@ export function beginsAs(): Beginning {
     };
   } catch {
     return { frame: 'wide' };
+  }
+}
+
+export function setTour(id: string): void {
+  try {
+    localStorage.setItem(TOUR, id);
+  } catch {
+    // The next video then begins in the look of the tour, and that is all.
+  }
+}
+export function isTour(id: string): boolean {
+  try {
+    return localStorage.getItem(TOUR) === id;
+  } catch {
+    return false;
   }
 }

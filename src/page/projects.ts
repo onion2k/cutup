@@ -11,12 +11,18 @@ import type { Journal, Written } from './journal';
 import { createKeeping, type Keeping } from './keeping';
 import { fileNameOf, LONGEST_NAME, NotABundle, titleOf, wornBy, type KeptFile, type Listed } from './kept';
 import { button, group } from './rows';
+import { setTour } from './starting';
 import { timeOf } from './times';
 import type { Store } from './store';
 import { faceOf, wearing } from './wearing';
 
 /** What the tab remembers: the project it has open, and what is to be said once that is. */
 const [OPEN, NOTE] = ['cutup', 'cutup note'] as const;
+/** By which the tab knows the tour as it loads the page for it, and never again. */
+const TOUR = 'cutup tour';
+/** What is said as that is open. */
+const TOURED =
+  'This is a project like any other. Play it, and then look in the script: each shot has something to try.';
 /** How long a file that was made is there to be downloaded, in milliseconds. */
 const LINGERS = 60_000;
 const GONE = 'That project is not in this browser. It was deleted, or it is in another one.';
@@ -40,6 +46,10 @@ export interface Projects {
   readonly others: boolean;
   /** Opens a project that was exported. */
   bring(file: File): void;
+  /** Opens the tour that comes with Cutup, each time as it came, as a project of its own. */
+  tour(): void;
+  /** Whether that was opened just now. */
+  readonly touring: boolean;
   /** Loads the page again with a new one, or says why it does not. */
   fresh(): Promise<string>;
   /** Loads the page again with a new one that is begun as what is open was, or says why it does not. */
@@ -344,11 +354,17 @@ export function createProjects({
     if (!goes) stand(standing);
   };
 
-  /** Keeps one that came as a file, and goes on with it. */
-  const bring = (file: File) =>
+  const tour = async () => {
+    const [{ bytesOf }, { default: text }] = await Promise.all([import('../voices/bytes'), import('../tour/tour.cutup?bytes')]); // prettier-ignore
+    return new File([await bytesOf(text)], 'tour.cutup');
+  };
+  /** Keeps one that came as a file, or the tour, and goes on with it. */
+  const bring = (coming: () => File | Promise<File>, isTour = false) =>
     does('Opening…', async () => {
       const { readBundle } = await bundles();
-      const { name, project, files, problems } = await readBundle(file);
+      const { name, project, files, problems: wrong } = await readBundle(await coming());
+      const problems = isTour ? [TOURED, ...wrong] : wrong;
+      if (isTour && !store) setTour(keeping.id);
       const called = name || titleOf('', project);
       if (store) {
         const id = crypto.randomUUID();
@@ -362,6 +378,10 @@ export function createProjects({
           if (!blank()) throw new NotABundle(`There is no room to keep ${called}.`);
           // There is nothing here that it would be taken for, and it is better seen than not.
           return unkept(project, files, called, problems);
+        }
+        if (isTour) {
+          setTour(id);
+          sessionStorage.setItem(TOUR, id);
         }
         await go(id, { note: problems.join(' ') });
         if (dialog.open) await show();
@@ -400,13 +420,15 @@ export function createProjects({
     if (blank()) dialog.close();
     else void does('', goNew);
   });
+  find('to-tour').addEventListener('click', () => void bring(tour, true));
   input.addEventListener('change', () => {
     const [file] = input.files ?? [];
-    if (file) void bring(file);
+    if (file) void bring(() => file);
     input.value = '';
   });
 
   let others = false;
+  let touring = false;
   const make = (from: Parameters<typeof createKeeping>[0]['from']) => {
     const { id } = from;
     const wrote = () => {
@@ -430,6 +452,8 @@ export function createProjects({
     const had = asked ?? sessionStorage.getItem(OPEN);
     const note = sessionStorage.getItem(NOTE);
     sessionStorage.removeItem(NOTE);
+    touring = !!had && sessionStorage.getItem(TOUR) === had;
+    sessionStorage.removeItem(TOUR);
     const fresh = crypto.randomUUID();
     if (!store) {
       make({ id: fresh });
@@ -474,6 +498,12 @@ export function createProjects({
     get others() {
       return others;
     },
+    get touring() {
+      return touring;
+    },
+    tour() {
+      void open().then(() => bring(tour, true));
+    },
     posted(words) {
       if (dialog.open) return;
       warned = false;
@@ -497,7 +527,7 @@ export function createProjects({
     bring(file) {
       void keeping.flush().then(async () => {
         await open();
-        await bring(file);
+        await bring(() => file);
       });
     },
   };

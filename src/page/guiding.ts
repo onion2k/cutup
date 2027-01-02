@@ -26,6 +26,8 @@ export interface Does {
   readonly sounds: () => void;
   readonly even: () => void;
   readonly prompter: () => void;
+  /** Opens the project that shows how all of this is used. */
+  readonly tour: () => void;
   /** Opens the list of other videos, where there are any to start from. */
   readonly earlier: () => (() => void) | undefined;
   /** Has what only a picture of it tells looked at too. */
@@ -62,6 +64,7 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
   const [start, title, about, choices, more] = [find('start'), find('start-title'), find('start-about'), find('start-choices'), find('start-more')]; // prettier-ignore
   const next = find<HTMLButtonElement>('next');
   next.addEventListener('click', () => does.step(nextStep(project()).id));
+  find('tour').addEventListener('click', () => does.tour());
 
   let shown = '';
   /** Until there is anything to see. */
@@ -70,6 +73,8 @@ export function createGuiding(project: () => Project, does: Does, worth: Worth):
     start.hidden = !empty;
     if (!empty) return;
     const step = nextStep(now);
+    // For whoever has done nothing yet, and not in the middle of a video of their own.
+    find('start-tour').hidden = step.id !== 'script';
     const many = (now.script ?? []).length;
     // A look is offered for as long as there is none, and never in the way of the first step.
     const plain = !now.pack?.from;

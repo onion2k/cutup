@@ -195,6 +195,9 @@ pinned to a version whose browser is on this machine.
 - `build/maker.ts` has the servers of Vite, `dev` and `preview`, make sounds at `/maker`, where Stable Audio is on the same computer: in `music-models/stable-audio-3` in the home folder, or where `CUTUP_SOUNDS` says, which
   can also be a script that stands in for it, or `none`. It is asked a take at a time and runs `maker.py` by the Python that is there, which goes again after five minutes. A take that is gone on from is sent along after the wish, and `maker.py` puts the sound that was there back outside what was made again, as the model hands back only its own idea of it. That needs a part of the model that hears, and `hears` says whether it is here. **It answers the page it gave out and nobody else,** by `isOurs`. Only such a server has the page open a connection,
   and only to itself: what `netlify.toml` says for a page on the web stays as it is. A new server has to be started for a change to any of it.
+- `src/tour/tour.cutup` is the tour: a project that shows how Cutup is used, which anyone can open from the start or from Projects, by `tour` in `projects.ts`. It is a file as any project is that was backed up, and comes as a script, by `?bytes`.
+  It is made by `build/tour/make.mjs`, **and never by hand**: that has Cutup make a small video about tea, films it at it, and puts the films together by the assistant's tools. `script.mjs` there is what it says, and in `sees` of each shot what there is to try, which names
+  buttons as they are on the page, so **whoever renames one looks there too**, and `smoke/tour.spec.ts` fails until then. `films.mjs` is what is done in each film, `put.mjs` how they go together. `isTour` in `starting.ts` keeps a video of somebody's own from beginning in its look.
 - `assistants/` has the guide by which an assistant makes a video, and how it is set up. A tool that is renamed is renamed there too.
 - `src/page/` is the page.
   - `drawing.ts`: a box or a line drawn on the picture, by the mouse, a finger or the keyboard, fetched as it is wanted. It knows nothing of what it is for.
@@ -440,6 +443,7 @@ wrote it, and is never written again.
 - **Looks that come with it:** put on before there is anything; over another, with words typed; changed, then deleted, which has it as it came; no room for its files; a picture on its card, which may be swapped for a photo; a project with one on in a browser that never had it.
 - **Making a pack:** nothing in it at all; a file taken out and another added; a drag let go of by Escape; twenty cards; a mark two pixels high; closed with changes; an answer cut short,
   wrong anywhere, or with nothing in it; a wearer that was not updated.
+- **The tour:** taken from the start, from a project with something in it, or twice, which makes two; changed, and then taken again; a new project after it, which begins as the last one of somebody's own did; a browser that keeps nothing; no room; a phone.
 - **How a new project begins:** the last pack deleted, or taken off; what is remembered damaged; something dropped on the page before it has begun.
 - **Started from another:** no script; nothing but cards; open in another tab, or newer; a file missing; no room; itself started from another and half empty; all four kept, which is a copy without its voices; pieces of one clip, which are one place; a shot that was only heard; while a video is being saved.
 - **Empty places:** filled, undone, and filled by another; by a clip that is shorter than it, or than the transitions beside it; by an image where a clip was; cut, pasted or trimmed; gone in to or made faster, which they cannot be; beside a clip, which is then there whole and cut to; under something on another layer; the file chosen as the place goes by undoing.
@@ -492,6 +496,7 @@ wrote it, and is never written again.
 | contrast of text, and edges   | 7:1, 3:1    | none             | none      | `test/style.test.ts`    |
 | scripts and styles, gzipped   | 1,000 KB    | none             | none      | `smoke/page.spec.ts`    |
 | Heart, gzipped, to read       | 1 MB        | none             | none      | `smoke/page.spec.ts`    |
+| the tour, gzipped, to take    | 5 MB        | none             | none      | `smoke/page.spec.ts`    |
 | what a voice says             | none: exact | `heart.test.ts`  | none      | `test/heart.test.ts`    |
 
 The speed is of four layers from six videos at 45 to 60 Mbit/s, one of them 4K, with an effect on each and two heavy transitions at once. It has three tries, as
@@ -572,6 +577,7 @@ planted and seen to fail, `npm run check` green, and the page looked at headless
 - The teleprompter has not been filmed from, nor tried on a phone, which is only asked not to go dark. Its speed and size are forgotten on a reload.
 - Music goes on ending with the picture only as long as it did so before an edit. It is not known from a voiceover that was made elsewhere.
 - Which layers are folded is forgotten on a reload, but for the captions and the plan. On a phone no row is folded. What `layerName` takes for narration is whatever is of a shot or was read or recorded, so a voiceover that was made elsewhere is called Music.
+- The films of the tour show the page as it was when they were made, and nothing says when it has come to look otherwise: only the names in its notes are held to. Nobody has listened to it, or been taught by it, and it has no music. It is in English and in wide alone.
 - Nobody but whoever built it has been led by the steps. A caption on the timeline is dragged by a mouse alone.
 - Nobody has listened to a video that was made as loud as others, only a meter, `ffmpeg`'s, which had three of them at 14 LUFS as this has. LinkedIn does not say how loud it plays, so 14 LUFS is what other sites do. How good Smaller looks, and a file under a small size, is a guess, and what the graphics card's encoder does with a limit has not been tried: the software one takes twice what it is given for grain.
 - Which shots could be which part of the plan is a guess by time alone, tried on two scripts. What only a drawing tells is said in the details once somebody asks for it there or has opened Save, and after the next change it is to be asked for again.
