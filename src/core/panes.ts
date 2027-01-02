@@ -3,7 +3,7 @@
  * as if that were all of it, and is cut off there, so that a zoom, a movement and a place go on as they are within it. Which
  * layout is on is not kept: it is told from where the parts are, so that one that was changed by hand is still what it is.
  */
-import { addLayer, findItem, fitFor, idOf, moveLayer, put, remove, without } from './edits';
+import { addLayer, findItem, fitFor, idOf, moveLayer, put, remove, trimEnd, trimStart, without } from './edits';
 import { panesWith } from './mounts';
 import {
   endOf,
@@ -143,6 +143,27 @@ export function membersOf(project: Project, id: string): readonly Item[] {
   const others = (from: readonly Layer[], is: (other: Item) => boolean) => from.flatMap((one) => beside(one, (other) => !other.panes && is(other)) ?? []); // prettier-ignore
   if (isRevealed(item)) return [...others(layers.slice(0, own), () => true).slice(-1), item];
   return [item, ...others(layers.slice(own + 1), isRevealed).slice(0, 1)];
+}
+/**
+ * These, and what is in a layout with one of them for no longer than it is: that goes along as one of them is moved, or a
+ * part of the picture would be left bare. One that is there for longer, such as one behind several clips, stays.
+ */
+export function withTheirs(project: Project, ids: readonly string[]): readonly string[] {
+  const theirs = ids.flatMap((id) => {
+    const item = findItem(project, id)?.item;
+    return membersOf(project, id).filter((one) => one.at >= item!.at && endOf(one) <= endOf(item!));
+  });
+  return [...new Set([...ids, ...theirs.map((one) => one.id)])];
+}
+/** Has an item begin or end at another frame, with all of its layout that began or ended there as it did, as far as they can. */
+export function trimTogether(project: Project, id: string, edge: 'start' | 'end', to: number): Project {
+  const [trim, side] = edge === 'start' ? [trimStart, (one: Item) => one.at] : [trimEnd, endOf];
+  const next = trim(project, id, to);
+  const was = findItem(project, id)?.item;
+  const now = findItem(next, id)?.item;
+  if (!was || !now || next === project) return project;
+  const same = membersOf(project, id).filter((one) => one.id !== id && side(one) === side(was));
+  return same.reduce((all, one) => trim(all, one.id, side(now)), next);
 }
 /** Which layout an item is in, in the shape on show, or `own` where it is in one that was changed to be no other. */
 export function layoutOf(project: Project, id: string): LayoutId | 'none' | 'own' {

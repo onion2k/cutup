@@ -628,6 +628,23 @@ function postedTo(project: Project, random: Random): Done {
 function laidOut(project: Project, random: Random): Done {
   const some = all(project).filter((one) => panes.canLayOut(one));
   const { id, panes: part } = oneOf(random, some);
+  if (part && random() < 0.2) {
+    const was = some.find((one) => one.id === id)!;
+    const edge = oneOf(random, ['start', 'end'] as const);
+    const to = Math.round(was.at + random() * (was.lasts + 60) - 30);
+    const members = panes.membersOf(project, id);
+    const next = panes.trimTogether(project, id, edge, to);
+    const check = () => {
+      for (const one of all(project)) {
+        const now = all(next).find((other) => other.id === one.id);
+        if (!now) return `${one.id} is gone`;
+        const [its, own] = [one, was].map((each) => (edge === 'start' ? each.at : endOf(each)));
+        if ((now.at !== one.at || now.lasts !== one.lasts) && (its !== own || !members.includes(one))) return `${one.id} was trimmed too`; // prettier-ignore
+      }
+      return undefined;
+    };
+    return { name: `together ${id} ${edge} ${to}`, next, check };
+  }
   if (part && random() < 0.5) {
     const side = oneOf(random, ['left', 'right', 'top', 'bottom'] as const);
     const moves = random() < 0.4;
@@ -1116,6 +1133,7 @@ it(`goes on being a project through ${STEPS} edits at random, from seeds ${first
       'address',
       'layout',
       'pane',
+      'together',
       'fill',
       'colour-grade',
       'colour-evened',
