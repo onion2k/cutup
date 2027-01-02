@@ -32,6 +32,7 @@ import {
 } from './choosing';
 import type { Drag, Editor } from './editor';
 import { isOpen, setOpen } from './folds';
+import { gently, light as lightAll, type Lit } from './lively';
 import { canFold, createFront, type Front } from './fronts';
 import {
   beatsShown,
@@ -55,8 +56,8 @@ import { timeOf } from './times';
 export interface Timeline {
   /** Shows the project as it now is. */
   show(): void;
-  /** Puts the line at a frame. While it plays the line is kept in sight. */
-  at(frame: number, plays: boolean): void;
+  /** Puts the line at a frame. While it plays the line is kept in sight, and goes evenly, by where it is between two frames. */
+  at(frame: number, plays: boolean, exact?: number): void;
   /** What lies under a place on the screen: a layer, and a frame of the video. */
   under(x: number, y: number): { readonly layer: string; readonly frame: number } | undefined;
   /** The same frame, or one beside it for something so long to be caught by an edge. */
@@ -100,6 +101,12 @@ export interface Around extends Omit<Drawn, 'beats' | 'turns'> {
 
 /** How far a pointer goes before it is a drag and not a press, in pixels. */
 const STIRS = 4;
+/** How long what an edit moved takes to its new place, in milliseconds, as the style has it, and a little more. */
+const GLIDES = 260;
+/** From so many pixels on the line is seen to go to where it is put, and not only to be there. */
+const LEAPS = 24;
+/** How soon after one it can turn to what comes next again, as it plays. */
+const TURNS = 800;
 /** So near the edge of what is in sight a drag has it go on, by so many pixels each time. */
 const BRINK = 28;
 const CREEP = 14;
@@ -133,6 +140,19 @@ export function createTimeline(around: Around): Timeline {
   const pulse = document.createElement('div');
   pulse.className = 'pulse';
   pulse.hidden = true;
+  /** Where the mouse is on the ruler, and the time there. */
+  const ghost = document.createElement('div');
+  ghost.className = 'ghost';
+  ghost.hidden = true;
+  ghost.append(document.createElement('span'));
+  /** What is there for a while, to be marked while the line is over it. */
+  let spans: Lit[] = [];
+  /** Where the line is as it plays, which may be between two frames. */
+  let exact = 0;
+  /** And where it was last put, in pixels. */
+  let stood = -1;
+  /** What was last shown, and how large, to tell what an edit moved from what is only seen from nearer. */
+  let [showed, scaled, gliding, turned] = [undefined as Project | undefined, 0, 0, 0];
   /** Each head, lane, item and join, by what it shows, so that one that has the keyboard keeps it. */
   const shown = new Map<string, HTMLElement>();
 
@@ -167,7 +187,9 @@ export function createTimeline(around: Around): Timeline {
     return made;
   };
   const makeItem = () => {
-    const made = button('item');
+    // It is seen to come, once: it may be put in another row later, which is no coming.
+    const made = button('item comes');
+    made.addEventListener('animationend', () => made.classList.remove('comes'));
     const nth = document.createElement('span');
     nth.className = 'nth';
     made.append(document.createElement('canvas'), nth, document.createElement('span'));
@@ -492,7 +514,10 @@ export function createTimeline(around: Around): Timeline {
   };
   const showLine = () => {
     light();
-    line.style.transform = `translateX(${frame * scale}px)`;
+    lightAll(spans, frame);
+    // By no less than can be seen, as the screen shows twice as many pictures as the video has frames, and each costs something.
+    const to = exact * scale;
+    if (Math.abs(to - stood) >= 0.5 || exact === frame) line.style.transform = `translateX(${(stood = to)}px)`;
     const length = lengthOf(editor.project);
     ruler.setAttribute('aria-valuemax', String(Math.max(0, length - 1)));
     ruler.setAttribute('aria-valuenow', String(frame));
@@ -536,6 +561,14 @@ export function createTimeline(around: Around): Timeline {
     rows.style.setProperty('--long', `${long}px`);
     // What the keyboard is at may be moved to another row, which would let go of it.
     const held = document.activeElement;
+    // What is dragged is where the pointer has it, and what is seen from nearer is at once. What an edit moved glides there.
+    if (editor.busy || (showed === project && scaled !== scale)) rows.classList.remove('glides');
+    else if (showed && showed !== project) {
+      rows.classList.add('glides');
+      clearTimeout(gliding);
+      gliding = window.setTimeout(() => rows.classList.remove('glides'), GLIDES);
+    }
+    [showed, scaled] = [project, scale];
     marks.clear();
     const main = mainOf(project)?.id;
     showBands(stretches(project));
@@ -581,7 +614,12 @@ export function createTimeline(around: Around): Timeline {
       }
       all.push(front.element, lane);
     }
-    fill(rows, [...all, ...planned.over, pulse, line, ...(box ? [box] : [])]);
+    spans = [
+      ...project.layers.flatMap(({ items }) => items.map((item) => ({ from: item.at, to: endOf(item), element: shown.get(`item ${item.id}`)! }))),
+      ...(words?.all ?? []).flatMap(({ at, ends }, k) => ({ from: at, to: ends, element: shown.get(`caption ${k}`)! })),
+      ...planned.spans,
+    ]; // prettier-ignore
+    fill(rows, [...all, ...planned.over, pulse, ghost, line, ...(box ? [box] : [])]);
     plan.lie();
     for (const [key, one] of shown)
       if (!one.isConnected && !key.startsWith('time')) {
@@ -846,18 +884,33 @@ export function createTimeline(around: Around): Timeline {
 
   // The line.
 
-  const goTo = (to: number) => around.go(Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.round(to))));
+  const within = (to: number) => Math.max(0, Math.min(lengthOf(editor.project) - 1, Math.round(to)));
+  const goTo = (to: number) => around.go(within(to));
   const inSight = (x: number) => {
     const { left, right } = scroll.getBoundingClientRect();
     return Math.max(left + headWide(), Math.min(right, x));
   };
   /** To what is under a place on the ruler, or where music changes right beside it, for something to be cut there. */
-  const goNear = (x: number) => {
+  const nearest = (x: number) => {
     const at = frameAt(inSight(x)) - 0.5;
-    goTo(at + (snaps ? caughtOn([at], [], pulsesAt(), scale) : 0));
+    return within(at + (snaps ? caughtOn([at], [], pulsesAt(), scale) : 0));
   };
+  const goNear = (x: number) => goTo(nearest(x));
+  /** Shows where a press on the ruler would go to, or nothing once the mouse is not over it. */
+  const showGhost = (event?: PointerEvent) => {
+    ghost.hidden = !event || event.pointerType !== 'mouse' || ruler.hasPointerCapture(event.pointerId);
+    if (!event || ghost.hidden) return;
+    const at = nearest(event.clientX);
+    ghost.firstElementChild!.textContent = timeOf(at);
+    ghost.style.transform = `translateX(${at * scale}px)`;
+    // At the end of what is in sight its time is on the other side of it.
+    ghost.classList.toggle('back', at * scale - gone() > wide() - 72);
+  };
+  ruler.addEventListener('pointerleave', () => showGhost());
+  ruler.addEventListener('pointerup', (event) => showGhost(event));
   ruler.addEventListener('pointerdown', (event) => {
     if (event.button) return;
+    ghost.hidden = true;
     // What is being typed is for the moment that it was typed at, and is done before the line goes on.
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     ruler.setPointerCapture(event.pointerId);
@@ -865,6 +918,7 @@ export function createTimeline(around: Around): Timeline {
   });
   ruler.addEventListener('pointermove', (event) => {
     if (ruler.hasPointerCapture(event.pointerId)) goNear(event.clientX);
+    else showGhost(event);
   });
   ruler.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1025,11 +1079,24 @@ export function createTimeline(around: Around): Timeline {
 
   return {
     show,
-    at(next, plays) {
+    at(next, plays, to = next) {
+      // Under a pointer it is where that is, as it plays it goes by itself, and out of sight nobody sees it go.
+      const seen = next * scale >= gone() && next * scale <= gone() + wide();
+      const leaps = !plays && seen && Math.abs(next - exact) * scale > LEAPS && !ruler.matches(':active');
+      line.classList.toggle('leaps', leaps);
+      rows.classList.toggle('plays', plays);
+      exact = plays ? to : next;
       if (next === frame && !plays) return showLine();
       frame = next;
       const at = frame * scale - gone();
-      if (at < 0 || at > wide()) scroll.scrollLeft = frame * scale - (plays ? 24 : wide() / 2);
+      if (plays && at >= 0 && at <= wide()) {
+        // It turns to what comes next a little before the line is there, and only once for each time.
+        const now = performance.now();
+        if (at > wide() - 24 && now - turned > TURNS) {
+          turned = now;
+          scroll.scrollTo({ left: frame * scale - 24, behavior: gently() });
+        }
+      } else if (at < 0 || at > wide()) scroll.scrollLeft = frame * scale - (plays ? 24 : wide() / 2);
       showLine();
     },
     under,

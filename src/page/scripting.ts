@@ -17,6 +17,7 @@ import { isOpen } from './folds';
 import { HIDDEN } from './planrow';
 import { createFilming } from './filming';
 import { createFitter } from './fitter';
+import { gently } from './lively';
 import { createPrompter } from './prompter';
 import { ownUndo, write } from './rows';
 import { brief, spoken } from './scale';
@@ -37,6 +38,8 @@ const SEEN = {
 /** What is on show: what is said, the captions, or both. */
 type View = 'script' | 'captions' | 'both';
 const VIEWS = ['script', 'captions', 'both'] as const;
+/** In how many steps the ring round what is on the screen fills, as it is some 75 pixels round. */
+const RING = 60;
 /** What this browser remembers of it. */
 const [VIEW, STAYS] = ['cutup script view', 'cutup script stays'] as const;
 
@@ -676,10 +679,16 @@ export function createScripting(
       else row.element.removeAttribute('aria-current');
       line = row.at(is ? frame : undefined) ?? line;
     }
-    for (const { sight, element } of sights.values()) element.classList.toggle('now', sight.at <= frame && frame < sight.at + sight.lasts); // prettier-ignore
+    for (const { sight, element } of sights.values()) {
+      const is = sight.at <= frame && frame < sight.at + sight.lasts;
+      element.classList.toggle('now', is);
+      // How much of it is over, as a ring round its sign, in no more steps than can be seen.
+      const over = is ? (Math.round(((frame + 1 - sight.at) / sight.lasts) * RING) / RING).toFixed(3) : '';
+      if (element.style.getPropertyValue('--over') !== over) element.style.setProperty('--over', over);
+    }
     if (line === now) return;
     now = line;
-    if (goes && follows && view !== 'captions' && !list.contains(document.activeElement)) line?.scrollIntoView({ block: 'nearest' }); // prettier-ignore
+    if (goes && follows && view !== 'captions' && !list.contains(document.activeElement)) line?.scrollIntoView({ block: 'nearest', behavior: gently() }); // prettier-ignore
   };
 
   // It waits for whoever types to be done.
@@ -786,7 +795,8 @@ export function createScripting(
       if (shot === chosen) return;
       chosen = shot;
       rows.forEach(({ element }, id) => element.classList.toggle('chosen', id === shot));
-      if (shot && !list.contains(document.activeElement)) rows.get(shot)?.element.scrollIntoView({ block: 'nearest' });
+      if (shot && !list.contains(document.activeElement))
+        rows.get(shot)?.element.scrollIntoView({ block: 'nearest', behavior: gently() });
     },
   };
 }

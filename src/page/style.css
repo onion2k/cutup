@@ -1269,9 +1269,10 @@ details[open]::details-content {
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  width: calc(var(--line-at) + 12px);
+  /* With room at the right for the ring round its sign. */
+  width: calc(var(--line-at) + 17px);
   min-height: 30px;
-  padding: 0;
+  padding: 0 5px 0 0;
   border: 0;
   color: var(--soft);
   font-size: 0.6875rem;
@@ -1331,7 +1332,7 @@ details[open]::details-content {
 .sight > svg {
   position: absolute;
   top: -18px;
-  right: 4px;
+  right: 9px;
   width: 16px;
   height: 16px;
   padding: 1px;
@@ -1345,6 +1346,18 @@ details[open]::details-content {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--ground);
+}
+/* How much of it is over, as a ring round its sign that fills. */
+.sight.now .sign {
+  position: relative;
+}
+.sight.now .sign::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ink) calc(var(--over, 0) * 1turn), var(--rule) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), black calc(100% - 2px));
 }
 .sight.now .times {
   font-weight: 600;
@@ -3010,13 +3023,73 @@ button.head[aria-pressed='true'] {
   background: var(--ink);
   pointer-events: none;
 }
+/* Its head stays under the times, however far down the rows somebody looks. */
 #line::before {
   content: '';
-  position: absolute;
+  position: sticky;
   top: 0;
-  left: -4px;
+  display: block;
+  width: 0;
+  margin-left: -4px;
   border: 4.5px solid transparent;
   border-top-color: var(--ink);
+}
+/* How much of the video is over, along the foot of the times. */
+#line::after {
+  content: '';
+  position: sticky;
+  top: 30px;
+  display: block;
+  width: var(--long);
+  height: 2px;
+  margin: 21px 0 0 calc(-1 * var(--long));
+  background: var(--ink);
+}
+/* Where a press on the ruler would go to. */
+.ghost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--head);
+  z-index: 5;
+  width: 1px;
+  background: var(--edge);
+  pointer-events: none;
+}
+.ghost span {
+  position: sticky;
+  top: 4px;
+  display: block;
+  width: max-content;
+  margin-left: 5px;
+  padding: 0 6px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--ground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.ghost.back span {
+  translate: calc(-100% - 10px);
+}
+/* What the line is over: in the script what is said and seen now has the same look. */
+#timeline .item.now :is(.name, .nth) {
+  background: var(--ink);
+  color: var(--ground);
+}
+#timeline .item.now:not([aria-pressed='true'])::after {
+  border-color: var(--edge);
+}
+#timeline .caption.now {
+  background: var(--ink);
+  color: var(--ground);
+}
+#rows .section.now > :first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+#play[aria-label='Pause'] {
+  background: var(--item);
 }
 
 /* What is chosen, on the picture itself. White with black round it, so that it is seen on any picture. */
@@ -3953,4 +4026,148 @@ button.head[aria-pressed='true'] {
 #waiting button {
   pointer-events: auto;
   background: var(--ground);
+}
+
+/*
+ * What moves, last, so that it can be read in one place, and only for whoever has not asked their system for less of it. It is
+ * brief, as somebody is at work here, and each has a reason: what is pointed at or pressed answers, what comes is seen to come,
+ * and what goes to another place is seen to go there. Nothing moves by itself but what is played.
+ */
+@media (hover: hover) {
+  .main:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--go) 88%, var(--ink));
+  }
+  .strong:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--item) 88%, var(--ink));
+  }
+  :is([role='tab'], [aria-pressed], .head):hover:not(:disabled) {
+    color: var(--ink);
+  }
+  :is(.grid button:not([aria-pressed='true']), #bin li, #library-clips li):hover > canvas {
+    outline: 1px solid var(--edge);
+    outline-offset: 2px;
+  }
+  #timeline .item:not([aria-pressed='true']):hover::after {
+    border-color: var(--ink);
+  }
+  /* What it is trimmed by is seen before it is chosen. */
+  #timeline .item:not([aria-pressed='true']):hover > [data-edge] {
+    background: linear-gradient(var(--ink), var(--ink)) center / 2px 40% no-repeat;
+  }
+  #timeline .join:not([aria-pressed='true']):hover::before {
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+}
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rises {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes grows {
+  from {
+    opacity: 0;
+    scale: 0.96 0.8;
+  }
+}
+@keyframes ticks {
+  from {
+    stroke-dashoffset: 18;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    button,
+    .button,
+    select,
+    textarea,
+    input,
+    summary,
+    .edge,
+    .steps li,
+    .grid canvas,
+    #bin canvas,
+    #library-clips canvas
+  ) {
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      color 0.12s,
+      outline-color 0.12s;
+  }
+  :is(button, .button):not(:disabled, [aria-disabled='true'], #rows *, #handles *, .steps *, #shots *):active {
+    scale: 0.97;
+  }
+  button svg,
+  summary::before,
+  .chooser .back::before,
+  .steps ol li::after {
+    transition:
+      transform 0.16s,
+      translate 0.16s;
+  }
+  .steps ol li:hover::after {
+    translate: 3px;
+  }
+  .chooser .back:hover::before {
+    translate: -2px;
+  }
+  dialog[open],
+  #start:not([hidden]) {
+    animation: rises 0.18s ease-out;
+  }
+  dialog[open]::backdrop,
+  #files-panel,
+  #script-panel,
+  .chooser,
+  #details-panel > *,
+  #settings:not([hidden]),
+  #saving:not([hidden]),
+  #status,
+  #trouble {
+    animation: comes 0.16s ease-out;
+  }
+  #is-saved[data-state='saved'] svg {
+    stroke-dasharray: 18;
+    animation: ticks 0.3s ease-out;
+  }
+  #timeline .item.comes {
+    animation: grows 0.2s ease-out;
+  }
+  #timeline .item.now :is(.name, .nth),
+  #timeline .item :is(.name, .nth),
+  .sight .sign,
+  .en.says::before {
+    transition:
+      background-color 0.16s,
+      color 0.16s;
+  }
+  #rows.glides :is(.item, .join, .caption, .backdrop, .section, .place, .rule) {
+    transition:
+      left 0.22s ease-out,
+      width 0.22s ease-out;
+  }
+  #line.leaps,
+  #rows.glides:not(.plays) #line {
+    transition: transform 0.16s ease-out;
+  }
+  #play {
+    position: relative;
+  }
+  #play::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    bottom: -1px;
+    left: 8px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ink);
+    transform: scaleX(var(--loud, 0));
+  }
 }

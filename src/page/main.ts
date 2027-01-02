@@ -84,6 +84,7 @@ import { beginsAs, isTour, remember } from './starting';
 import { openStore, type Store } from './store';
 import { createTabs } from './tabs';
 import { createThumbs } from './thumbs';
+import { levelAt } from './lively';
 import { createTimeline } from './timeline';
 import { createBeating } from './beating';
 import { createTones } from './tones';
@@ -787,6 +788,7 @@ function changed(): void {
   faces.changed();
   show();
 }
+let [loud, heardAt] = [0, -1];
 /** Told with each frame as it plays, so it does no more than it has to. */
 function moved(): void {
   if (!playing.on) until = Infinity;
@@ -806,7 +808,13 @@ function moved(): void {
   const at = `${timeOf(frame())} of ${timeOf(length)}`;
   if (time.textContent !== at) time.textContent = at;
   [before.disabled, after.disabled] = [!length || !frame(), !length || shotBy(1) === undefined];
-  timeline.at(frame(), playing.on);
+  timeline.at(frame(), playing.on, playing.seconds * RATE);
+  // How loud it is, on the button that plays it, once for each frame.
+  if (!playing.on || frame() !== heardAt) {
+    heardAt = frame();
+    loud = playing.on ? levelAt(playing.mix, playing.seconds, loud) : 0;
+    play.style.setProperty('--loud', loud.toFixed(2));
+  }
   onclip.show();
   handles.show();
   waiting.show();

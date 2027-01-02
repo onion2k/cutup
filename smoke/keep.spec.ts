@@ -519,6 +519,8 @@ test('one that another version kept stays as it was where there is no room for i
   });
   await dialog(page).getByRole('button', { name: 'Open One' }).click();
   await expect(page.locator('#kept-said')).toContainText('could not be opened');
+  // It is said on the page that was loaded again, before all of that is there to be asked.
+  await ready(page);
   expect((await project(page)).media).toEqual([]);
   expect(await beside(page)).toEqual(['One', 'Two']);
   await dialog(page).getByRole('button', { name: 'Delete Two' }).click();
